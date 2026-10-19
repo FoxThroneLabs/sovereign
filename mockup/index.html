@@ -10,7 +10,7 @@
   .phone { width: 380px; height: 800px; background: #121218; border-radius: 30px; border: 2px solid #2a2a35; overflow: hidden; display: flex; flex-direction: column; position: relative; }
   .header { padding: 16px 20px; background: linear-gradient(135deg, #1a1a2e, #16213e); border-bottom: 1px solid #2a2a35; display: flex; align-items: center; gap: 14px; }
   .header img.logo { width: 52px; height: 52px; border-radius: 12px; border: 1px solid #3a3a4a; }
-  .header h1 { font-size: 22px; color: #7c3aed; letter-spacing: 2px; }
+  .header h1 { font-size: 22px; color: #f97316; letter-spacing: 2px; }
   .header p { font-size: 11px; color: #888; margin-top: 2px; }
   .content { flex: 1; overflow-y: auto; padding: 16px; }
   .tab-content { display: none; }
@@ -20,21 +20,21 @@
     50% { opacity: 0.7; transform: scale(1.02); filter: blur(1px); }
     100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
   }
-  .portal-flash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(circle, #7c3aed44, transparent 70%); opacity: 0; pointer-events: none; z-index: 10; }
+  .portal-flash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(circle, #f9731644, transparent 70%); opacity: 0; pointer-events: none; z-index: 10; }
   .portal-flash.active { animation: flash 0.4s ease-out; }
   @keyframes flash {
     0% { opacity: 0; }
     30% { opacity: 1; }
     100% { opacity: 0; }
   }
-  .tail-sweep { position: absolute; top: 50%; left: -100px; width: 200px; height: 40px; background: linear-gradient(90deg, transparent, #a78bfa88, transparent); border-radius: 20px; opacity: 0; pointer-events: none; z-index: 11; transform: translateY(-50%) rotate(-15deg); }
+  .tail-sweep { position: absolute; top: 50%; left: -100px; width: 200px; height: 40px; background: linear-gradient(90deg, transparent, #fdba7488, transparent); border-radius: 20px; opacity: 0; pointer-events: none; z-index: 11; transform: translateY(-50%) rotate(-15deg); }
   .tail-sweep.active { animation: sweep 0.5s ease-out; }
   @keyframes sweep {
     0% { left: -100px; opacity: 0; }
     20% { opacity: 1; }
     100% { left: 110%; opacity: 0; }
   }
-  .celebration { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 12; opacity: 0; background: radial-gradient(circle, #7c3aed66, #3b82f666, #7c3aed66); }
+  .celebration { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 12; opacity: 0; background: radial-gradient(circle, #f9731666, #3b82f666, #f9731666); }
   .celebration.active { animation: celebrate 1.5s ease-out; }
   @keyframes celebrate {
     0% { opacity: 0; transform: scale(0.8); }
@@ -44,7 +44,7 @@
     100% { opacity: 0; transform: scale(1); }
   }
   .card { background: #1a1a24; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #2a2a35; }
-  .card h3 { font-size: 14px; color: #a78bfa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .card h3 { font-size: 14px; color: #fdba74; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
   .status-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #22222e; }
   .status-row:last-child { border-bottom: none; }
   .badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
@@ -56,12 +56,12 @@
   .toggle-btn:active { background: #2a2a38; }
   .slider-row { margin: 12px 0; }
   .slider-row label { font-size: 13px; display: flex; justify-content: space-between; margin-bottom: 6px; }
-  .slider-row input[type=range] { width: 100%; accent-color: #7c3aed; }
+  .slider-row input[type=range] { width: 100%; accent-color: #f97316; }
   .module-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #22222e; }
   .module-item:last-child { border-bottom: none; }
   .bottom-nav { display: flex; background: #121218; border-top: 1px solid #2a2a35; padding: 8px 0; }
   .nav-btn { flex: 1; text-align: center; padding: 8px; font-size: 11px; color: #666; cursor: pointer; border: none; background: none; }
-  .nav-btn.active { color: #a78bfa; }
+  .nav-btn.active { color: #fdba74; }
   .nav-btn .icon { font-size: 20px; display: block; margin-bottom: 2px; }
   .note { text-align: center; color: #555; font-size: 12px; margin-top: 20px; padding: 0 20px; }
 </style>
@@ -133,6 +133,12 @@
         <div class="status-row"><span>Downloads</span><span class="badge green">12.4K</span></div>
         <div class="status-row"><span>GitHub Stars</span><span class="badge green">3.2K</span></div>
         <div class="status-row"><span>Patrons</span><span class="badge yellow">47</span></div>
+        <div class="status-row"><span>Contributors</span><span class="badge green">23</span></div>
+        <div class="status-row"><span>Forks</span><span>891</span></div>
+        <div class="status-row"><span>Modules</span><span class="badge green">156</span></div>
+        <div class="status-row"><span>ROMs Available</span><span class="badge green">342</span></div>
+        <div class="status-row"><span>Discord Members</span><span class="badge yellow">1.2K</span></div>
+        <div class="status-row"><span>Version</span><span>v0.1.0-alpha</span></div>
       </div>
     </div>
     <!-- BOOST TAB -->
@@ -190,6 +196,8 @@
       <div class="card">
         <h3>App Hibernation</h3>
         <div class="status-row"><span>Deep Sleeping</span><span class="badge green">8 apps</span></div>
+        <div class="status-row"><span>🧊 Smart Freeze</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Schedules</span><span>3 active</span></div>
       </div>
       <div class="card">
         <h3>Ghost Display</h3>
@@ -200,6 +208,8 @@
         <h3>Sage AI</h3>
         <div class="status-row"><span>Auto-Diagnose</span><span class="badge green">ON</span></div>
         <div class="status-row"><span>Auto-Fix</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>🤖 Predictions</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Battery Forecast</span><span>6h 23m left</span></div>
       </div>
     </div>
     <!-- MODULES TAB -->
@@ -233,6 +243,58 @@
         <div class="status-row"><span>Conflicts</span><span class="badge green">None</span></div>
       </div>
     </div>
+    <!-- SUPERUSER TAB -->
+    <div class="tab-content" id="tab-superuser">
+      <div class="card">
+        <h3>Root Requests</h3>
+        <div class="status-row"><span>Pending</span><span class="badge yellow">2</span></div>
+        <div class="module-item"><span>📱 Termux</span><span class="badge green">Granted</span></div>
+        <div class="module-item"><span>📱 Swift Backup</span><span class="badge green">Granted</span></div>
+        <div class="module-item"><span>📱 Unknown App</span><span class="badge yellow">Ask</span></div>
+      </div>
+      <div class="card">
+        <h3>Superuser Log</h3>
+        <div class="status-row"><span>Today</span><span>14 requests</span></div>
+        <div class="status-row"><span>Granted</span><span class="badge green">12</span></div>
+        <div class="status-row"><span>Denied</span><span class="badge red">2</span></div>
+      </div>
+      <div class="card">
+        <h3>Root Settings</h3>
+        <div class="status-row"><span>Auto-response</span><span>Ask</span></div>
+        <div class="status-row"><span>Request Timeout</span><span>10s</span></div>
+        <div class="status-row"><span>Biometric Auth</span><span class="badge green">ON</span></div>
+      </div>
+      <div class="card">
+        <h3>Unroot</h3>
+        <div class="status-row"><span>Restore Stock Boot</span><span class="badge green">Ready</span></div>
+        <div class="toggle-grid">
+          <div class="toggle-btn">🔓 Full Unroot</div>
+          <div class="toggle-btn">📦 Keep Backup</div>
+        </div>
+        <p style="font-size:11px; color:#888; margin-top:8px">Removes root completely. Backup saved for re-rooting later.</p>
+      </div>
+    </div>
+    <!-- SPIRIT LINK TAB -->
+    <div class="tab-content" id="tab-spiritlink">
+      <div class="card">
+        <h3>Spirit Link Status</h3>
+        <div class="status-row"><span>Version</span><span>13.5</span></div>
+        <div class="status-row"><span>Status</span><span class="badge green">Running</span></div>
+        <div class="status-row"><span>Mode</span><span>Root</span></div>
+      </div>
+      <div class="card">
+        <h3>Authorized Apps</h3>
+        <div class="module-item"><span>📱 App Manager</span><span class="badge green">Allowed</span></div>
+        <div class="module-item"><span>📱 Hail</span><span class="badge green">Allowed</span></div>
+        <div class="module-item"><span>📱 Ice Box</span><span class="badge green">Allowed</span></div>
+        <div class="module-item"><span>📱 New App</span><span class="badge yellow">Ask</span></div>
+      </div>
+      <div class="card">
+        <h3>API Settings</h3>
+        <div class="status-row"><span>Auto-start</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Notifications</span><span class="badge red">OFF</span></div>
+      </div>
+    </div>
     <!-- TOOLS TAB -->
     <div class="tab-content" id="tab-tools">
       <div class="card">
@@ -247,6 +309,51 @@
         </div>
       </div>
       <div class="card">
+        <h3>🧹 Smart Debloat</h3>
+        <div class="status-row"><span>🟢 Safe to Remove</span><span class="badge green">12 apps</span></div>
+        <div class="status-row"><span>🟡 Caution</span><span class="badge yellow">5 apps</span></div>
+        <div class="status-row"><span>🔴 Don't Touch</span><span class="badge red">3 apps</span></div>
+        <div class="module-item"><span>🤖 Analyze with Sage AI</span><span class="badge green">Scan</span></div>
+      </div>
+      <div class="card">
+        <h3>Full Device Backup</h3>
+        <div class="status-row"><span>Last Backup</span><span>Oct 18, 2026</span></div>
+        <div class="status-row"><span>Size</span><span>8.2 GB</span></div>
+        <div class="status-row"><span>Auto Backup</span><span class="badge green">Weekly</span></div>
+        <div class="status-row"><span>Backup Before OTA</span><span class="badge green">ON</span></div>
+        <div class="toggle-grid">
+          <div class="toggle-btn">📦 Full Backup</div>
+          <div class="toggle-btn">📱 Apps + Data</div>
+          <div class="toggle-btn">💾 Boot Image</div>
+          <div class="toggle-btn">☁️ Cloud Sync</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Customization</h3>
+        <div class="toggle-grid">
+          <div class="toggle-btn">🔤 Font Installer</div>
+          <div class="toggle-btn">🎬 Boot Animation</div>
+          <div class="toggle-btn">📝 Build.prop Editor</div>
+          <div class="toggle-btn">🌐 DNS Changer</div>
+          <div class="toggle-btn">📊 Per-App CPU</div>
+          <div class="toggle-btn">🔔 Notification Mgr</div>
+          <div class="toggle-btn">🎭 Device Spoofer</div>
+          <div class="toggle-btn">📍 GPS Spoofer</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🆘 Rescue Mode</h3>
+        <div class="status-row"><span>Bootloop Guard</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Failed Boots</span><span>0</span></div>
+        <div class="status-row"><span>Auto-Unroot on Critical Error</span><span class="badge green">ON</span></div>
+        <div class="toggle-grid">
+          <div class="toggle-btn">🛟 Safe Mode</div>
+          <div class="toggle-btn">🔧 Disable Modules</div>
+          <div class="toggle-btn">💾 Restore Boot</div>
+          <div class="toggle-btn">📦 Restore Backup</div>
+        </div>
+      </div>
+      <div class="card">
         <h3>Power Menu</h3>
         <div class="toggle-grid">
           <div class="toggle-btn">🔄 Reboot</div>
@@ -258,9 +365,34 @@
         </div>
       </div>
       <div class="card">
+        <h3>Network Security</h3>
+        <div class="status-row"><span>Firewall</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Blocked Apps</span><span class="badge yellow">8 apps</span></div>
+        <div class="status-row"><span>Sovereign VPN</span><span class="badge green">Connected</span></div>
+        <div class="status-row"><span>Ad Blocking</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>📡 Spy Catcher</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Data Leaks Blocked</span><span class="badge yellow">23 today</span></div>
+      </div>
+      <div class="card">
+        <h3>Lockscreen</h3>
+        <div class="status-row"><span>Trusted Auto-Unlock</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Trusted Devices</span><span>Home WiFi</span></div>
+        <div class="status-row"><span>Notification Privacy</span><span class="badge green">ON</span></div>
+        <div class="status-row"><span>Hidden Apps</span><span class="badge yellow">5 apps</span></div>
+      </div>
+      <div class="card">
+        <h3>OTA Updates</h3>
+        <div class="status-row"><span>Device Detected</span><span class="badge green">Pixel 7 (panther)</span></div>
+        <div class="status-row"><span>Partition Scheme</span><span class="badge green">A/B</span></div>
+        <div class="status-row"><span>Active Slot</span><span class="badge green">A</span></div>
+        <div class="status-row"><span>Update Available</span><span class="badge yellow">Android 17.1</span></div>
+        <div class="status-row"><span>Root Survival</span><span class="badge green">ON</span></div>
+        <div class="module-item"><span>📥 Download & Install</span><span class="badge green">Start</span></div>
+      </div>
+      <div class="card">
         <h3>Pixel ROM Hub</h3>
         <div class="status-row"><span>Source</span><span class="badge green">Google Official</span></div>
-        <div class="status-row"><span>Device</span><span>Pixel 7 (panther)</span></div>
+        <div class="status-row"><span>Device</span><span class="badge green">Auto-detected: Pixel 7</span></div>
         <div class="status-row"><span>Current Build</span><span>AP2A.250905.003</span></div>
         <div class="module-item"><span>📦 Factory Image - Android 17</span><span class="badge green">Download</span></div>
         <div class="module-item"><span>📦 OTA Image - Android 17</span><span class="badge green">Download</span></div>
@@ -291,7 +423,9 @@
     <div class="tab-content" id="tab-settings">
       <div class="card">
         <h3>App Settings</h3>
-        <div class="status-row"><span>Theme</span><span>Dark</span></div>
+        <div class="status-row"><span>Theme</span><span class="badge green">Dark</span></div>
+        <div class="status-row"><span>Accent Color</span><span style="color:#f97316">● Fox Orange</span></div>
+        <div class="status-row"><span>Wallpaper</span><span class="badge yellow">Custom</span></div>
         <div class="status-row"><span>Auto-start on Boot</span><span class="badge green">ON</span></div>
         <div class="status-row"><span>Crash Reporting</span><span class="badge red">OFF</span></div>
       </div>
@@ -307,6 +441,8 @@
           <div class="toggle-btn">☕ Ko-fi</div>
           <div class="toggle-btn">💰 Patreon</div>
           <div class="toggle-btn">⭐ Star on GitHub</div>
+          <div class="toggle-btn">💬 Discord</div>
+          <div class="toggle-btn">📧 Email Us</div>
         </div>
       </div>
       <div class="card">
@@ -323,6 +459,8 @@
     <button class="nav-btn active" onclick="switchTab('home', this)"><span class="icon">🏠</span>Home</button>
     <button class="nav-btn" onclick="switchTab('boost', this)"><span class="icon">⚡</span>Boost</button>
     <button class="nav-btn" onclick="switchTab('modules', this)"><span class="icon">🧩</span>Modules</button>
+    <button class="nav-btn" onclick="switchTab('superuser', this)"><span class="icon">👑</span>Superuser</button>
+    <button class="nav-btn" onclick="switchTab('spiritlink', this)"><span class="icon">✨</span>Spirit Link</button>
     <button class="nav-btn" onclick="switchTab('tools', this)"><span class="icon">🔧</span>Tools</button>
     <button class="nav-btn" onclick="switchTab('settings', this)"><span class="icon">⚙️</span>Settings</button>
   </div>
