@@ -18,6 +18,17 @@ Sovereign is the ultimate open-source toolkit for Android power users. Root mana
 - **Debloater** — Remove bloatware safely
 - **Terminal & Tools** — Built-in terminal, file manager, log viewer
 
+## Battery Guardian Module
+
+**Set it once in the app. Sovereign is built to re-apply it at every boot.**
+
+The Battery Guardian engine ships as a standalone Magisk / KernelSU module. You tune two values in the Sovereign app — the app writes them to a small config file, and the module is designed to apply them automatically on every boot:
+
+- **Doze aggressiveness** — how quickly your phone drops into deep idle
+- **Background process limit** — how many apps can linger in the background
+
+Only safe values are used, no system partitions are ever touched, and the settings live in `/sdcard/Sovereign/battery_guardian.conf` so your tuning is easy to inspect, edit, or back up. Disable or remove the module like any other — no harm done.
+
 ## Philosophy
 
 We believe you own your phone. Sovereign is:
