@@ -187,7 +187,7 @@ suspend fun getInstalledModules(): List<Pair<String, Boolean>> {
 }
 
 // TODO: Replace with your actual Patreon API Bearer Token
-val PATREON_TOKEN = "gS9RSpH-ahfDcJ-L65MFLHeMPpU1VI5bc_gBVCUEklU"
+val PATREON_TOKEN = "YOUR_PATREON_TOKEN"
 
 val SAFE_BLOATWARE_LIST = setOf(
     "com.google.android.apps.docs",
