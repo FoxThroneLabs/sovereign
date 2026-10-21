@@ -2,7 +2,7 @@
 
 **Your phone, your rules.**
 
-Sovereign is the ultimate open-source toolkit for Android power users. Root management, system tweaks, kernel controls, and ROM tools — all in one place.
+Sovereign is the ultimate root toolkit for Android power users. Root management, system tweaks, kernel controls, and ROM tools — all in one place.
 
 ![Sovereign Logo](assets/logo.webp)
 
@@ -32,7 +32,7 @@ Only safe values are used, no system partitions are ever touched, and the settin
 ## Philosophy
 
 We believe you own your phone. Sovereign is:
-- **Open source** (MIT) — No black boxes in root software
+- **Closed source, honest behavior** — the design is ours; the app always tells you exactly what it did and why
 - **Low maintenance** — Built on stable APIs, modular design
 - **Quick and painless** — We take the annoying manual parts away
 
@@ -51,7 +51,9 @@ Love Sovereign? Support development:
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+Proprietary — closed source. See [LICENSE](LICENSE) for details.
+
+Sovereign™, the nine-tailed fox logo, and “Your phone, your rules.” are trademarks of Sovereign Labs.
 
 ---
 Built with 🦊 by [Sovereign Labs](mailto:teamsovereignlabs@gmail.com)
