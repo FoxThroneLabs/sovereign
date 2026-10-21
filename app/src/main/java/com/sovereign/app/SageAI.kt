@@ -1,0 +1,195 @@
+package com.sovereign.app
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+object SageAI {
+    private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
+
+    suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+        val provider = prefs.getString("sage_provider", "Auto (Claude → OpenAI → Local)") ?: "Auto (Claude → OpenAI → Local)"
+        val claudeKey = prefs.getString("claude_api_key", "") ?: ""
+        val openAiKey = prefs.getString("openai_api_key", "") ?: ""
+        val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
+
+        val errorMsg = "Sage is taking a nap! Check your API keys in Settings. 😴"
+
+        when {
+            provider.startsWith("Claude", ignoreCase = true) -> {
+                if (claudeKey.isNotBlank()) {
+                    callClaude(claudeKey, prompt) ?: errorMsg
+                } else errorMsg
+            }
+            provider.startsWith("OpenAI", ignoreCase = true) -> {
+                if (openAiKey.isNotBlank()) {
+                    callOpenAI(openAiKey, prompt) ?: errorMsg
+                } else errorMsg
+            }
+            provider.startsWith("Local", ignoreCase = true) -> {
+                callLocalLLM(localUrl, prompt) ?: errorMsg
+            }
+            else -> {
+                // Auto (Claude -> OpenAI -> Local)
+                if (claudeKey.isNotBlank()) {
+                    val res = callClaude(claudeKey, prompt)
+                    if (res != null) return@withContext res
+                }
+                if (openAiKey.isNotBlank()) {
+                    val res = callOpenAI(openAiKey, prompt)
+                    if (res != null) return@withContext res
+                }
+                callLocalLLM(localUrl, prompt) ?: errorMsg
+            }
+        }
+    }
+
+    private fun callClaude(apiKey: String, prompt: String): String? {
+        return try {
+            val url = URL("https://api.anthropic.com/v1/messages")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("x-api-key", apiKey)
+            conn.setRequestProperty("anthropic-version", "2023-06-01")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.doOutput = true
+
+            val bodyJson = JSONObject().apply {
+                put("model", "claude-sonnet-4-20250514")
+                put("max_tokens", 500)
+                put("system", SYSTEM_PROMPT)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("role", "user")
+                        put("content", prompt)
+                    })
+                })
+            }
+
+            conn.outputStream.use { os ->
+                os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
+            }
+
+            if (conn.responseCode == 200) {
+                val responseText = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val json = JSONObject(responseText)
+                val contentArray = json.optJSONArray("content")
+                if (contentArray != null && contentArray.length() > 0) {
+                    val firstContent = contentArray.optJSONObject(0)
+                    firstContent?.optString("text")
+                } else null
+            } else {
+                conn.disconnect()
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun callOpenAI(apiKey: String, prompt: String): String? {
+        return try {
+            val url = URL("https://api.openai.com/v1/chat/completions")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.doOutput = true
+
+            val bodyJson = JSONObject().apply {
+                put("model", "gpt-4o-mini")
+                put("max_tokens", 500)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("role", "system")
+                        put("content", SYSTEM_PROMPT)
+                    })
+                    put(JSONObject().apply {
+                        put("role", "user")
+                        put("content", prompt)
+                    })
+                })
+            }
+
+            conn.outputStream.use { os ->
+                os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
+            }
+
+            if (conn.responseCode == 200) {
+                val responseText = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val json = JSONObject(responseText)
+                val choices = json.optJSONArray("choices")
+                if (choices != null && choices.length() > 0) {
+                    val choice = choices.optJSONObject(0)
+                    val message = choice?.optJSONObject("message")
+                    message?.optString("content")
+                } else null
+            } else {
+                conn.disconnect()
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun callLocalLLM(urlStr: String, prompt: String): String? {
+        return try {
+            val targetUrl = if (urlStr.isBlank()) "http://10.0.2.2:1234/v1/chat/completions" else urlStr
+            val url = URL(targetUrl)
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.doOutput = true
+
+            val bodyJson = JSONObject().apply {
+                put("model", "local")
+                put("max_tokens", 500)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("role", "system")
+                        put("content", SYSTEM_PROMPT)
+                    })
+                    put(JSONObject().apply {
+                        put("role", "user")
+                        put("content", prompt)
+                    })
+                })
+            }
+
+            conn.outputStream.use { os ->
+                os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
+            }
+
+            if (conn.responseCode == 200) {
+                val responseText = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val json = JSONObject(responseText)
+                val choices = json.optJSONArray("choices")
+                if (choices != null && choices.length() > 0) {
+                    val choice = choices.optJSONObject(0)
+                    val message = choice?.optJSONObject("message")
+                    message?.optString("content")
+                } else null
+            } else {
+                conn.disconnect()
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
