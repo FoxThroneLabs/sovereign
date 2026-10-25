@@ -1,11 +1,14 @@
 //! policypatch self-check: parse the stock precompiled_sepolicy, print
 //! what was found for a human eyeball pass, and verify the byte-exact
 //! round-trip of the parsed prefix (header + policycaps + permissive +
-//! SYM_COMMON + SYM_CLASSES).
+//! SYM_COMMON + SYM_CLASSES + SYM_ROLES + SYM_TYPES).
 //!
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
-use policypatch::{parse_prefix, serialize_prefix, SymtabBody, SYM_CLASSES, SYM_COMMON};
+use policypatch::{
+    parse_prefix, serialize_prefix, SymtabBody, OBJECT_R_VAL, SYM_CLASSES, SYM_COMMON,
+    SYM_ROLES, SYM_TYPES,
+};
 
 fn main() {
     let path = std::env::args().nth(1).unwrap_or_else(|| {
@@ -66,6 +69,8 @@ fn main() {
         let kind = match &e.body {
             SymtabBody::Common(_) => "parsed",
             SymtabBody::Class(_) => "parsed",
+            SymtabBody::Role(_) => "parsed",
+            SymtabBody::Type(_) => "parsed",
             SymtabBody::RawSpan => "raw-span (header only)",
             SymtabBody::Unlocated => "unlocated",
         };
@@ -140,6 +145,63 @@ fn main() {
         );
     }
 
+    if let SymtabBody::Role(roles) = &prefix.symtabs[SYM_ROLES].body {
+        println!("\n== SYM_ROLES contents (file order) ==");
+        for r in roles {
+            println!(
+                "role {:?} value={} bounds={} dominates bits={:?} types: {} bits set{}",
+                r.name_str(),
+                r.value,
+                r.bounds,
+                r.dominates.bits(),
+                r.types.bits().len(),
+                if r.value == OBJECT_R_VAL {
+                    " (object_r: empty on disk by construction)"
+                } else {
+                    ""
+                }
+            );
+        }
+    }
+
+    if let SymtabBody::Type(types) = &prefix.symtabs[SYM_TYPES].body {
+        println!("\n== SYM_TYPES summary ==");
+        println!("types parsed : {}", types.len());
+        let n_attr = types.iter().filter(|t| t.is_attribute()).count();
+        let n_primary = types.iter().filter(|t| t.is_primary()).count();
+        let n_alias = types.iter().filter(|t| t.is_alias()).count();
+        println!("attributes   : {}", n_attr);
+        println!("primary-flagged: {}", n_primary);
+        println!("aliases      : {}", n_alias);
+        for a in types.iter().filter(|t| t.is_alias()) {
+            let target_name = types
+                .iter()
+                .find(|t| t.is_primary() && t.value == a.value)
+                .map(|t| t.name_str())
+                .unwrap_or_else(|| "?".to_string());
+            println!(
+                "    alias {} -> {} (value {})",
+                a.name_str(),
+                target_name,
+                a.value
+            );
+        }
+        println!("lookups:");
+        for want in ["kernel", "init", "vold", "shell", "untrusted_app"] {
+            match types.iter().find(|t| t.name_str() == want) {
+                Some(t) => println!(
+                    "    {:<14} value={:<6} properties=0x{:02x} attribute={} bounds={}",
+                    want,
+                    t.value,
+                    t.properties,
+                    t.is_attribute(),
+                    t.bounds
+                ),
+                None => println!("    {:<14} NOT PRESENT", want),
+            }
+        }
+    }
+
     println!("\n== round-trip ==");
     let out = serialize_prefix(&prefix);
     let span = &data[..prefix.parsed_end];
@@ -150,7 +212,7 @@ fn main() {
             prefix.parsed_end
         );
         println!(
-            "unparsed tail: {} bytes starting at offset {} (SYM_ROLES datums onward)",
+            "unparsed tail: {} bytes starting at offset {} (SYM_USERS datums onward)",
             data.len() - prefix.tail_offset,
             prefix.tail_offset
         );

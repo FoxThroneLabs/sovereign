@@ -3,12 +3,12 @@
 //!
 //! Current scope (the round-trip oracle): parse and re-serialize,
 //! byte-exactly, the policydb header, the policycaps and permissive
-//! ebitmaps, and the complete SYM_COMMON and SYM_CLASSES symbol tables
-//! of Android's stock `precompiled_sepolicy` — including class
-//! constraints and validatetrans expressions. The SYM_ROLES table
-//! header (nprim/nel + offsets) is also read; its datums and the
-//! remaining five tables are recorded as placeholders until their
-//! datum framing lands in a later session.
+//! ebitmaps, and the complete SYM_COMMON, SYM_CLASSES, SYM_ROLES and
+//! SYM_TYPES symbol tables of Android's stock `precompiled_sepolicy` —
+//! including class constraints and validatetrans expressions. The
+//! SYM_USERS table header (nprim/nel + offsets) is also read; its
+//! datums and the remaining three tables are recorded as placeholders
+//! until their datum framing lands in a later session.
 //!
 //! Framing follows the public SELinux reference implementation's writers
 //! (libsepol `write.c`): every multi-byte integer is little-endian, and
@@ -31,6 +31,8 @@ pub const EBITMAP_MAPSIZE: u32 = 64;
 pub const SYM_COMMON: usize = 0;
 pub const SYM_CLASSES: usize = 1;
 pub const SYM_ROLES: usize = 2;
+pub const SYM_TYPES: usize = 3;
+pub const SYM_USERS: usize = 4;
 pub const SYMTAB_NAMES: [&str; 8] = [
     "common", "class", "role", "type", "user", "bool", "level", "cat",
 ];
@@ -590,6 +592,132 @@ impl ClassDatum {
 }
 
 // ---------------------------------------------------------------------------
+// role datum (write.c: role_write, POLICY_KERN path)
+//   name length u32, value u32, bounds u32, name bytes,
+//   dominates ebitmap, then types ebitmap.
+// For kernel policy the writer emits only the `types` ebitmap of the
+// role's type set (negset/flags are not on disk), and for object_r it
+// emits an empty ebitmap in place of the role's real type set. The
+// parser stores both ebitmaps verbatim, so serialization reproduces
+// the file exactly, object_r included.
+// ---------------------------------------------------------------------------
+
+/// The fixed value of the object_r role (OBJECT_R_VAL).
+pub const OBJECT_R_VAL: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleDatum {
+    pub value: u32,
+    pub bounds: u32,
+    pub name: Vec<u8>,
+    pub dominates: Ebitmap,
+    /// The role's type set, reduced on disk to its types ebitmap.
+    pub types: Ebitmap,
+}
+
+impl RoleDatum {
+    pub fn parse(r: &mut Reader) -> PResult<RoleDatum> {
+        let len = r.u32()? as usize;
+        let value = r.u32()?;
+        let bounds = r.u32()?;
+        let name = r.bytes(len)?.to_vec();
+        let dominates = Ebitmap::parse(r)?;
+        let types = Ebitmap::parse(r)?;
+        Ok(RoleDatum {
+            value,
+            bounds,
+            name,
+            dominates,
+            types,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.name.len() as u32);
+        w.u32(self.value);
+        w.u32(self.bounds);
+        w.bytes(&self.name);
+        self.dominates.write(w);
+        self.types.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// type datum (write.c: type_write, POLICY_KERN path)
+//   name length u32, value u32, properties u32, bounds u32, name bytes.
+// The separate `primary` u32 and the trailing types ebitmap exist only
+// in module (non-KERN) policy; for kernel policy the PRIMARY property
+// bit carries the primary marker, and attribute member types live in
+// the type_attr_map array — a later policydb region, not this table.
+// ---------------------------------------------------------------------------
+
+/// type datum property bits (TYPEDATUM_PROPERTY_* in the reference
+/// headers). In a kernel policy only PRIMARY and ATTRIBUTE are set by
+/// the writer; the rest are module-policy-only.
+/// An alias datum is the one entry with no bits at all: its flavor is
+/// TYPE_ALIAS in memory, its value is its target type's value, and the
+/// kernel writer emits neither an ALIAS bit nor a value of its own.
+pub const TYPEDATUM_PROPERTY_PRIMARY: u32 = 0x0000_0001;
+pub const TYPEDATUM_PROPERTY_ATTRIBUTE: u32 = 0x0000_0002;
+pub const TYPEDATUM_PROPERTY_ALIAS: u32 = 0x0000_0004;
+pub const TYPEDATUM_PROPERTY_PERMISSIVE: u32 = 0x0000_0008;
+pub const TYPEDATUM_PROPERTY_NEVERAUDIT: u32 = 0x0000_0010;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeDatum {
+    pub value: u32,
+    /// Stored verbatim; decode with the TYPEDATUM_PROPERTY_* bits.
+    pub properties: u32,
+    pub bounds: u32,
+    pub name: Vec<u8>,
+}
+
+impl TypeDatum {
+    pub fn parse(r: &mut Reader) -> PResult<TypeDatum> {
+        let len = r.u32()? as usize;
+        let value = r.u32()?;
+        let properties = r.u32()?;
+        let bounds = r.u32()?;
+        let name = r.bytes(len)?.to_vec();
+        Ok(TypeDatum {
+            value,
+            properties,
+            bounds,
+            name,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.name.len() as u32);
+        w.u32(self.value);
+        w.u32(self.properties);
+        w.u32(self.bounds);
+        w.bytes(&self.name);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+
+    pub fn is_primary(&self) -> bool {
+        self.properties & TYPEDATUM_PROPERTY_PRIMARY != 0
+    }
+
+    pub fn is_attribute(&self) -> bool {
+        self.properties & TYPEDATUM_PROPERTY_ATTRIBUTE != 0
+    }
+
+    /// An alias: owns no value of its own (see the property-bits note).
+    pub fn is_alias(&self) -> bool {
+        !self.is_primary() && !self.is_attribute()
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Symbol tables
 // ---------------------------------------------------------------------------
 
@@ -599,10 +727,14 @@ pub enum SymtabBody {
     Common(Vec<CommonDatum>),
     /// Fully parsed (SYM_CLASSES).
     Class(Vec<ClassDatum>),
-    /// Header read; datum span not yet walked (SYM_ROLES).
+    /// Fully parsed (SYM_ROLES).
+    Role(Vec<RoleDatum>),
+    /// Fully parsed (SYM_TYPES).
+    Type(Vec<TypeDatum>),
+    /// Header read; datum span not yet walked (SYM_USERS).
     RawSpan,
     /// Header not yet locatable — an earlier table's datums must be
-    /// walked first (SYM_TYPES .. SYM_CATS).
+    /// walked first (SYM_BOOLEANS .. SYM_CATS).
     Unlocated,
 }
 
@@ -635,7 +767,8 @@ impl SymtabEntry {
 
 // ---------------------------------------------------------------------------
 // The parsed prefix: header + policycaps + permissive + SYM_COMMON +
-// SYM_CLASSES (+ the SYM_ROLES header). serialize_prefix() reproduces
+// SYM_CLASSES + SYM_ROLES + SYM_TYPES (+ the SYM_USERS header).
+// serialize_prefix() reproduces
 // original[..parsed_end] byte-for-byte.
 // ---------------------------------------------------------------------------
 
@@ -646,9 +779,9 @@ pub struct PolicyPrefix {
     pub permissive: Ebitmap,
     pub symtabs: Vec<SymtabEntry>,
     /// Offset just past the last fully serialized byte — i.e. the end
-    /// of the SYM_CLASSES table, where the SYM_ROLES header begins.
+    /// of the SYM_TYPES table, where the SYM_USERS header begins.
     pub parsed_end: usize,
-    /// Offset where the unparsed tail begins (SYM_ROLES first datum).
+    /// Offset where the unparsed tail begins (SYM_USERS first datum).
     pub tail_offset: usize,
 }
 
@@ -713,15 +846,45 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         body: SymtabBody::Class(classes),
     };
 
-    let parsed_end = r.pos();
-
-    // SYM_ROLES — header only; datums are a raw span for now. Walking
-    // them needs role framing, which is a later milestone; tables after
-    // it stay Unlocated.
+    // SYM_ROLES — fully parsed (header + all datums, in file order).
+    // Kernel policy carries only real roles here: the writer skips
+    // role attributes entirely for POLICY_KERN (their count is
+    // deducted from the header by the writer's caller).
     let role_header_offset = r.pos();
     let role_nprim = r.u32()?;
     let role_nel = r.u32()?;
     let role_data_offset = r.pos();
+    let mut roles = Vec::with_capacity(role_nel as usize);
+    for i in 0..role_nel {
+        let at = r.pos();
+        let role = RoleDatum::parse(&mut r).map_err(|e| {
+            format!("SYM_ROLES datum {} at offset {}: {}", i, at, e)
+        })?;
+        if role.value < 1 || role.value > role_nel {
+            return Err(format!(
+                "SYM_ROLES datum {} ({:?}) at offset {}: value {} outside 1..={}",
+                i,
+                role.name_str(),
+                at,
+                role.value,
+                role_nel
+            ));
+        }
+        roles.push(role);
+    }
+    {
+        let mut seen = vec![false; role_nel as usize + 1];
+        for role in &roles {
+            if seen[role.value as usize] {
+                return Err(format!(
+                    "SYM_ROLES: duplicate value {} (role {:?})",
+                    role.value,
+                    role.name_str()
+                ));
+            }
+            seen[role.value as usize] = true;
+        }
+    }
     symtabs[SYM_ROLES] = SymtabEntry {
         index: SYM_ROLES,
         name: SYMTAB_NAMES[SYM_ROLES],
@@ -729,6 +892,97 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         nprim: Some(role_nprim),
         nel: Some(role_nel),
         data_offset: Some(role_data_offset),
+        body: SymtabBody::Role(roles),
+    };
+
+    // SYM_TYPES — fully parsed (header + all datums, in file order).
+    // Types, attributes and aliases share this one table.
+    let type_header_offset = r.pos();
+    let type_nprim = r.u32()?;
+    let type_nel = r.u32()?;
+    let type_data_offset = r.pos();
+    let mut types = Vec::with_capacity((type_nel as usize).min(8192));
+    for i in 0..type_nel {
+        let at = r.pos();
+        let typ = TypeDatum::parse(&mut r).map_err(|e| {
+            format!("SYM_TYPES datum {} at offset {}: {}", i, at, e)
+        })?;
+        if typ.value < 1 || typ.value > type_nprim {
+            return Err(format!(
+                "SYM_TYPES datum {} ({:?}) at offset {}: value {} outside 1..={} (nprim)",
+                i,
+                typ.name_str(),
+                at,
+                typ.value,
+                type_nprim
+            ));
+        }
+        types.push(typ);
+    }
+    {
+        // Value semantics in a kernel policy: PRIMARY datums own the
+        // value space 1..=nprim, uniquely and completely. An alias
+        // datum (neither PRIMARY nor ATTRIBUTE) owns no value — it
+        // reuses its target's. Stock Android has exactly one alias
+        // (rs_data_file -> app_exec_data_file, value 1795), which is
+        // why nel exceeds nprim by one in this file.
+        let mut seen = vec![false; type_nprim as usize + 1];
+        let mut primary_count = 0u32;
+        for typ in &types {
+            if typ.is_primary() {
+                if seen[typ.value as usize] {
+                    return Err(format!(
+                        "SYM_TYPES: duplicate primary value {} (type {:?})",
+                        typ.value,
+                        typ.name_str()
+                    ));
+                }
+                seen[typ.value as usize] = true;
+                primary_count += 1;
+            }
+        }
+        if primary_count != type_nprim {
+            return Err(format!(
+                "SYM_TYPES: {} primary datums but nprim is {}",
+                primary_count, type_nprim
+            ));
+        }
+        for typ in &types {
+            if !typ.is_primary() && !typ.is_attribute() && !seen[typ.value as usize] {
+                return Err(format!(
+                    "SYM_TYPES: alias {:?} points at value {} with no primary datum",
+                    typ.name_str(),
+                    typ.value
+                ));
+            }
+        }
+    }
+    symtabs[SYM_TYPES] = SymtabEntry {
+        index: SYM_TYPES,
+        name: SYMTAB_NAMES[SYM_TYPES],
+        header_offset: Some(type_header_offset),
+        nprim: Some(type_nprim),
+        nel: Some(type_nel),
+        data_offset: Some(type_data_offset),
+        body: SymtabBody::Type(types),
+    };
+
+    let parsed_end = r.pos();
+
+    // SYM_USERS — header only; datums are a raw span for now. Walking
+    // them needs user framing, which is a later milestone; tables after
+    // it stay Unlocated.
+    let user_header_offset = r.pos();
+    let user_nprim = r.u32()?;
+    let user_nel = r.u32()?;
+    let user_data_offset = r.pos();
+    symtabs[SYM_USERS] = SymtabEntry {
+        index: SYM_USERS,
+        name: SYMTAB_NAMES[SYM_USERS],
+        header_offset: Some(user_header_offset),
+        nprim: Some(user_nprim),
+        nel: Some(user_nel),
+        data_offset: Some(user_data_offset),
         body: SymtabBody::RawSpan,
     };
 
@@ -738,13 +992,13 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         permissive,
         symtabs,
         parsed_end,
-        tail_offset: role_data_offset,
+        tail_offset: user_data_offset,
     })
 }
 
 /// Re-serialize everything parse_prefix fully parsed: header, policycaps,
-/// permissive, the SYM_COMMON table (header + datums), and the
-/// SYM_CLASSES table (header + datums).
+/// permissive, and the SYM_COMMON, SYM_CLASSES, SYM_ROLES and SYM_TYPES
+/// tables (header + datums each).
 pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
     let mut w = Writer::new();
     p.header.write(&mut w);
@@ -772,6 +1026,28 @@ pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
         }
         _ => panic!("SYM_CLASSES body must be fully parsed"),
     }
+    let role = &p.symtabs[SYM_ROLES];
+    w.u32(role.nprim.expect("role nprim parsed"));
+    w.u32(role.nel.expect("role nel parsed"));
+    match &role.body {
+        SymtabBody::Role(datums) => {
+            for d in datums {
+                d.write(&mut w);
+            }
+        }
+        _ => panic!("SYM_ROLES body must be fully parsed"),
+    }
+    let typ = &p.symtabs[SYM_TYPES];
+    w.u32(typ.nprim.expect("type nprim parsed"));
+    w.u32(typ.nel.expect("type nel parsed"));
+    match &typ.body {
+        SymtabBody::Type(datums) => {
+            for d in datums {
+                d.write(&mut w);
+            }
+        }
+        _ => panic!("SYM_TYPES body must be fully parsed"),
+    }
     w.into_vec()
 }
 
@@ -792,7 +1068,7 @@ mod tests {
     }
 
     /// The oracle: the parsed prefix (now through the end of
-    /// SYM_CLASSES) re-serializes to the original file's bytes, exactly.
+    /// SYM_TYPES) re-serializes to the original file's bytes, exactly.
     #[test]
     fn roundtrip_prefix_matches_stock_bytes() {
         let data = stock_policy();
@@ -805,14 +1081,19 @@ mod tests {
             data[..prefix.parsed_end],
             "reserialized prefix differs from the stock bytes"
         );
-        // The class table header sits at the end of the session-1 span.
+        // The class table header sits at the end of the session-1 span,
+        // and the roles header at the end of the class table.
         assert_eq!(
             prefix.symtabs[SYM_CLASSES].header_offset,
             Some(1698)
         );
-        // The roles header sits exactly at the end of the parsed span.
         assert_eq!(
             prefix.symtabs[SYM_ROLES].header_offset,
+            Some(50142)
+        );
+        // The users header sits exactly at the end of the parsed span.
+        assert_eq!(
+            prefix.symtabs[SYM_USERS].header_offset,
             Some(prefix.parsed_end)
         );
         assert_eq!(prefix.tail_offset, prefix.parsed_end + 8);
@@ -907,17 +1188,108 @@ mod tests {
     }
 
     #[test]
+    fn role_table_matches_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        let entry = &prefix.symtabs[SYM_ROLES];
+        assert_eq!(entry.header_offset, Some(50142));
+        assert_eq!(entry.nprim, Some(2));
+        assert_eq!(entry.nel, Some(2));
+        assert_eq!(entry.data_offset, Some(50150));
+        let roles = match &entry.body {
+            SymtabBody::Role(r) => r,
+            other => panic!("SYM_ROLES not fully parsed: {:?}", other),
+        };
+        assert_eq!(roles.len(), 2);
+        // The stock Android policy carries exactly object_r and r.
+        let object_r = roles
+            .iter()
+            .find(|r| r.name_str() == "object_r")
+            .expect("object_r missing");
+        assert_eq!(object_r.value, OBJECT_R_VAL);
+        // The kernel writer substitutes an empty ebitmap for
+        // object_r's type set, so that is what the file must hold.
+        assert!(
+            object_r.types.is_empty(),
+            "object_r types ebitmap must be empty on disk"
+        );
+        let r_role = roles
+            .iter()
+            .find(|r| r.name_str() == "r")
+            .expect("role r missing");
+        assert_eq!(r_role.value, 2);
+    }
+
+    #[test]
+    fn type_table_matches_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        let entry = &prefix.symtabs[SYM_TYPES];
+        assert_eq!(entry.header_offset, Some(50615));
+        assert_eq!(entry.nprim, Some(3225));
+        assert_eq!(entry.nel, Some(3226));
+        assert_eq!(entry.data_offset, Some(50623));
+        let types = match &entry.body {
+            SymtabBody::Type(t) => t,
+            other => panic!("SYM_TYPES not fully parsed: {:?}", other),
+        };
+        assert_eq!(types.len(), 3226);
+        // PRIMARY datums own values 1..=nprim, uniquely and
+        // completely (the parser enforces this too).
+        let nprim = 3225usize;
+        let mut seen = vec![false; nprim + 1];
+        let mut primary_count = 0usize;
+        for t in types {
+            assert!(t.value >= 1 && t.value as usize <= nprim, "type {}", t.name_str());
+            if t.is_primary() {
+                assert!(!seen[t.value as usize], "dup primary value {}", t.value);
+                seen[t.value as usize] = true;
+                primary_count += 1;
+            }
+        }
+        assert_eq!(primary_count, nprim);
+        assert!(seen[1..].iter().all(|s| *s), "primary values must cover 1..=nprim");
+        // A kernel-policy writer only ever sets the PRIMARY and
+        // ATTRIBUTE property bits; any other bit means the framing
+        // drifted somewhere upstream.
+        for t in types {
+            assert_eq!(
+                t.properties
+                    & !(TYPEDATUM_PROPERTY_PRIMARY | TYPEDATUM_PROPERTY_ATTRIBUTE),
+                0,
+                "type {} has unexpected properties 0x{:08x}",
+                t.name_str(),
+                t.properties
+            );
+        }
+        // Stock breakdown: 3,010 plain primary types, 215 primary
+        // attributes, and exactly one alias — rs_data_file, reusing
+        // app_exec_data_file's value (that is why nel = nprim + 1).
+        assert_eq!(types.iter().filter(|t| t.is_primary() && !t.is_attribute()).count(), 3010);
+        assert_eq!(types.iter().filter(|t| t.is_attribute()).count(), 215);
+        let aliases: Vec<&TypeDatum> = types.iter().filter(|t| t.is_alias()).collect();
+        assert_eq!(aliases.len(), 1);
+        assert_eq!(aliases[0].name_str(), "rs_data_file");
+        let target = types
+            .iter()
+            .find(|t| t.name_str() == "app_exec_data_file")
+            .expect("app_exec_data_file missing");
+        assert_eq!(aliases[0].value, target.value);
+        assert!(target.is_primary());
+    }
+
+    #[test]
     fn later_tables_are_placeholders() {
         let data = stock_policy();
         let prefix = parse_prefix(&data).expect("parse_prefix failed");
-        // SYM_ROLES: header located, datums a raw span.
-        let role = &prefix.symtabs[SYM_ROLES];
-        assert_eq!(role.body, SymtabBody::RawSpan);
-        assert!(role.nprim.is_some() && role.nel.is_some());
-        assert_eq!(role.nprim, role.nel);
-        // SYM_TYPES..SYM_CATS cannot be located until role datums are
-        // walked; they must be honest unlocated placeholders.
-        for e in &prefix.symtabs[SYM_ROLES + 1..] {
+        // SYM_USERS: header located, datums a raw span.
+        let user = &prefix.symtabs[SYM_USERS];
+        assert_eq!(user.body, SymtabBody::RawSpan);
+        assert!(user.nprim.is_some() && user.nel.is_some());
+        assert_eq!(user.nprim, user.nel);
+        // SYM_BOOLEANS..SYM_CATS cannot be located until user datums
+        // are walked; they must be honest unlocated placeholders.
+        for e in &prefix.symtabs[SYM_USERS + 1..] {
             assert_eq!(e.body, SymtabBody::Unlocated, "table {}", e.name);
             assert_eq!(e.header_offset, None);
         }
@@ -1058,5 +1430,69 @@ mod tests {
         let back = ClassDatum::parse(&mut r).expect("class parse failed");
         assert_eq!(back, c);
         assert_eq!(r.pos(), bytes.len());
+    }
+
+    #[test]
+    fn synthetic_role_roundtrip() {
+        let role = RoleDatum {
+            value: 2,
+            bounds: 0,
+            name: b"r".to_vec(),
+            dominates: Ebitmap {
+                mapsize: EBITMAP_MAPSIZE,
+                highbit: 64,
+                nodes: vec![EbitmapNode {
+                    startbit: 0,
+                    map: 0b10,
+                }],
+            },
+            types: Ebitmap {
+                mapsize: EBITMAP_MAPSIZE,
+                highbit: 128,
+                nodes: vec![
+                    EbitmapNode {
+                        startbit: 0,
+                        map: 0b101,
+                    },
+                    EbitmapNode {
+                        startbit: 64,
+                        map: 0b1,
+                    },
+                ],
+            },
+        };
+        let mut w = Writer::new();
+        role.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = RoleDatum::parse(&mut r).expect("role parse failed");
+        assert_eq!(back, role);
+        assert_eq!(r.pos(), bytes.len());
+    }
+
+    #[test]
+    fn synthetic_type_roundtrip() {
+        // A plain primary type and an attribute, back to back.
+        let plain = TypeDatum {
+            value: 42,
+            properties: TYPEDATUM_PROPERTY_PRIMARY,
+            bounds: 0,
+            name: b"vold".to_vec(),
+        };
+        let attrib = TypeDatum {
+            value: 43,
+            properties: TYPEDATUM_PROPERTY_ATTRIBUTE,
+            bounds: 0,
+            name: b"domain".to_vec(),
+        };
+        for t in [plain, attrib] {
+            let mut w = Writer::new();
+            t.write(&mut w);
+            let bytes = w.into_vec();
+            let mut r = Reader::new(&bytes);
+            let back = TypeDatum::parse(&mut r).expect("type parse failed");
+            assert_eq!(back, t);
+            assert_eq!(r.pos(), bytes.len());
+        }
     }
 }
