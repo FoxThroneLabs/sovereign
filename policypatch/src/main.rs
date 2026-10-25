@@ -35,12 +35,21 @@ fn class_name(classes: &[ClassDatum], value: u16) -> String {
 fn main() {
     // Subcommands: `policypatch patch [stock_path] [out_path]`
     // applies the Stage A (§6) rule set and verifies the result;
-    // `patch-a1` applies Stage A + the Stage A.1 noatsecure entry.
-    // Anything else runs the self-check below.
+    // `patch-a1` applies Stage A + the Stage A.1 noatsecure entry;
+    // `patch-a2` applies Stage A.2 (A.1 + the sovereignd
+    // self-socket lifecycle entry). Anything else runs the
+    // self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
-        Some("patch") => std::process::exit(policypatch::patch::patch_cli(&argv[2..], false)),
-        Some("patch-a1") => std::process::exit(policypatch::patch::patch_cli(&argv[2..], true)),
+        Some("patch") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A))
+        }
+        Some("patch-a1") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A1))
+        }
+        Some("patch-a2") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A2))
+        }
         _ => {}
     }
 
