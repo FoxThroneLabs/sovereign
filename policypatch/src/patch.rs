@@ -12,6 +12,16 @@
 //! — and readers derive attribute member sets at load; the two new
 //! types simply append two new forward maps.)
 //!
+//! Rule insertion follows the kernel's avtab key semantics: a new
+//! entry whose (source, target, class, specified) key collides with
+//! an entry already inserted is MERGED into it (permission bits
+//! OR'd), never appended as a duplicate — the kernel rejects a
+//! policy carrying two entries for one key at load time. Every spec
+//! key in this rule set involves a freshly allocated type, so a
+//! merge can only ever land on an entry this same patch inserted,
+//! never on a stock entry; the verifier's confinement check treats
+//! any change to the stock prefix as fatal, keeping that honest.
+//!
 //! Leg 0 of the study (the Stage B selinuxfs / kernel:security
 //! grants) is deliberately NOT implemented here: it is Stage B
 //! territory and collides with an absolute neverallow.
@@ -24,8 +34,8 @@
 use crate::{
     parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, AvtabEntry, ClassDatum,
     CommonDatum, Ebitmap, EbitmapNode, PolicyPrefix, SymtabBody, TypeDatum,
-    AVTAB_ALLOWED, AVTAB_TRANSITION, EBITMAP_MAPSIZE, SYM_CLASSES, SYM_COMMON,
-    SYM_ROLES, SYM_TYPES, TYPEDATUM_PROPERTY_PRIMARY,
+    AVTAB_ALLOWED, AVTAB_AV_MASK, AVTAB_TRANSITION, EBITMAP_MAPSIZE, SYM_CLASSES,
+    SYM_COMMON, SYM_ROLES, SYM_TYPES, TYPEDATUM_PROPERTY_PRIMARY,
 };
 
 type PResult<T> = Result<T, String>;
@@ -232,6 +242,120 @@ pub fn ebitmap_from_bits(bits: &[u32]) -> Ebitmap {
 }
 
 // ---------------------------------------------------------------------------
+// Avtab insertion with the kernel's key-collision semantics, and the
+// duplicate-key gate over serialized output
+// ---------------------------------------------------------------------------
+
+/// The identity under which two avtab entries collide — what
+/// avtab_insert (and with it the kernel's policydb reader) keys on:
+/// the (source, target, class, specified) tuple. For xperms entries
+/// the identity additionally includes the datum's rule-kind byte and
+/// driver byte: entries that differ only in the driver are separate
+/// legal entries (the stock policy carries hundreds of such groups),
+/// while same-subtype, same-driver xperms for one key are one entry.
+pub fn avtab_identity(e: &AvtabEntry) -> (u16, u16, u16, u16, Option<(u8, u8)>) {
+    match &e.datum {
+        AvtabDatum::Data(_) => (
+            e.source_type,
+            e.target_type,
+            e.target_class,
+            e.specified,
+            None,
+        ),
+        AvtabDatum::Xperms(x) => (
+            e.source_type,
+            e.target_type,
+            e.target_class,
+            e.specified,
+            Some((x.specified, x.driver)),
+        ),
+    }
+}
+
+/// Insert `entry` into `entries`, merging on key collision instead
+/// of appending a duplicate. The kernel rejects a policy whose avtab
+/// carries two entries for one key — avtab_insert fails and the
+/// whole policy load fails with it (the attempt-16 boot failure: the
+/// Stage A.1 noatsecure spec appended a second (init, sovereignd,
+/// process) datum beside the §6 one). Merging follows .te
+/// semantics: permission datums are OR'd together; xperms sharing a
+/// subtype and driver OR their bitmaps; a type-kind datum
+/// (transition/member/change — an opaque type value, not a mask)
+/// merges only with an identical value and errors otherwise, rather
+/// than guessing which rule should win.
+pub fn avtab_insert_merging(entries: &mut Vec<AvtabEntry>, entry: AvtabEntry) -> PResult<()> {
+    let ident = avtab_identity(&entry);
+    let existing = match entries.iter_mut().find(|e| avtab_identity(e) == ident) {
+        Some(e) => e,
+        None => {
+            entries.push(entry);
+            return Ok(());
+        }
+    };
+    match (&mut existing.datum, &entry.datum) {
+        (AvtabDatum::Data(have), AvtabDatum::Data(want)) => {
+            if entry.specified & AVTAB_AV_MASK != 0 {
+                *have |= *want;
+            } else if have != want {
+                return Err(format!(
+                    "avtab key collision (src={} tgt={} cls={} spec=0x{:04x}) between \
+                     incompatible type-rule datums {} and {} — refusing to guess",
+                    entry.source_type, entry.target_type, entry.target_class,
+                    entry.specified, have, want
+                ));
+            }
+        }
+        (AvtabDatum::Xperms(have), AvtabDatum::Xperms(want)) => {
+            for i in 0..8 {
+                have.perms[i] |= want.perms[i];
+            }
+        }
+        _ => {
+            return Err(format!(
+                "avtab key collision (src={} tgt={} cls={} spec=0x{:04x}) across \
+                 datum kinds — refusing to guess",
+                entry.source_type, entry.target_type, entry.target_class, entry.specified
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every avtab identity occurring more than once in `entries`, with
+/// its occurrence count — the duplicate-key gate's evidence.
+pub fn duplicate_avtab_keys(
+    entries: &[AvtabEntry],
+) -> Vec<((u16, u16, u16, u16, Option<(u8, u8)>), usize)> {
+    let mut counts: Vec<((u16, u16, u16, u16, Option<(u8, u8)>), usize)> = Vec::new();
+    for e in entries {
+        let id = avtab_identity(e);
+        match counts.iter_mut().find(|(k, _)| *k == id) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((id, 1)),
+        }
+    }
+    counts.retain(|(_, n)| *n > 1);
+    counts
+}
+
+/// The duplicate-key gate: re-parse a serialized policy from its raw
+/// bytes and assert its avtab holds zero duplicate keys under the
+/// kernel's criterion. (The stock policy passes: its xperms groups
+/// differ by driver and are distinct identities.)
+pub fn assert_no_duplicate_avtab_keys(bytes: &[u8]) -> PResult<()> {
+    let p = parse_prefix(bytes)?;
+    let dups = duplicate_avtab_keys(&p.avtab.entries);
+    if dups.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "duplicate avtab keys in serialized policy: {:?}",
+            dups
+        ))
+    }
+}
+
+// ---------------------------------------------------------------------------
 // The §6 rule set, as data (names only — every value is resolved)
 // ---------------------------------------------------------------------------
 
@@ -299,6 +423,13 @@ fn allow_specs() -> Vec<AllowSpec> {
 /// `avc: denied { noatsecure }` on every sovereignd start (the
 /// daemon's own exit was the token-dir label, a separate fix); this
 /// clears the denial. Nothing else changes vs Stage A.
+///
+/// The spec's key (init, sovereignd, process) is the §6 process
+/// entry's key, so on insertion it MERGES into that entry's datum
+/// (0x00500002 | noatsecure 0x00080000 = 0x00580002) — it does not
+/// become a second entry. The first A.1 cut appended it as one and
+/// attempt 16 never booted: the kernel rejects duplicate avtab keys
+/// at policy load.
 fn a1_allow_specs() -> Vec<AllowSpec> {
     vec![AllowSpec { source: "init", target: "sovereignd", class: "process",
         perms: &["noatsecure"] }]
@@ -352,7 +483,11 @@ pub fn next_type_value(type_nprim: u32) -> u32 {
 ///    types (their attribute sets, including the self bit every
 ///    stock map carries). Existing maps are NOT touched — member
 ///    sets are derived by readers at load.
-/// 4. Avtab: the §6 allow and type_transition entries, appended.
+/// 4. Avtab: the §6 allow and type_transition entries (plus the
+///    A.1 entry when `include_a1`), inserted with
+///    merge-on-key-collision (see `avtab_insert_merging`) — a spec
+///    whose key an earlier spec already claimed ORs its datum into
+///    that entry instead of appending a duplicate.
 ///
 /// Stock-content offsets recorded in the PolicyPrefix become stale;
 /// serialization does not use them.
@@ -465,9 +600,11 @@ pub fn apply_stage_a(p: &mut PolicyPrefix, include_a1: bool) -> PResult<StageACh
     p.type_attr_map.maps.push(sovereignd_map);
     p.type_attr_map.maps.push(sovereignd_exec_map);
 
-    // 4. Avtab appends.
+    // 4. Avtab inserts (merge on key collision — see the helper).
     let avtab_before = p.avtab.entries.len();
-    p.avtab.entries.extend(new_avtab.iter().cloned());
+    for e in new_avtab.iter().cloned() {
+        avtab_insert_merging(&mut p.avtab.entries, e)?;
+    }
     p.avtab.nel = p.avtab.entries.len() as u32;
 
     // ---- describe ----
@@ -533,13 +670,16 @@ fn fail<T>(msg: impl Into<String>) -> PResult<T> {
 
 /// Run the full Stage A verification against the stock and patched
 /// byte strings. When `expect_a1` is true the patched policy must
-/// additionally carry the Stage A.1 noatsecure entry, and the
-/// confinement diff must account for exactly 15 appended entries
-/// instead of 14. Returns human-readable PASS lines; Err describes
-/// the first failed check precisely.
+/// additionally carry the Stage A.1 noatsecure bit — merged into the
+/// §6 (init, sovereignd, process) datum, so the net avtab growth is
+/// 14 entries for both variants (15 specs, one merge). Returns
+/// human-readable PASS lines; Err describes the first failed check
+/// precisely.
 pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<Vec<String>> {
-    let added_entries = if expect_a1 { 15 } else { 14 };
     let mut lines: Vec<String> = Vec::new();
+    // Net avtab growth, set by check (b) once the expected tail is
+    // folded through the merge; consumed by the confinement diff.
+    let added_entries: usize;
     let sp = parse_prefix(stock)?;
     let pp = parse_prefix(patched)?;
 
@@ -628,6 +768,18 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<
                 datum: AvtabDatum::Data(resolve(spec.new_type)?),
             });
         }
+        // Fold the spec-level list through the same
+        // merge-on-collision insertion the patcher performs: the
+        // A.1 noatsecure spec lands IN the §6 (init, sovereignd,
+        // process) datum, so presence is checked against the folded
+        // (binary-level) entries, and the fold's length is the net
+        // avtab growth the confinement diff must account for.
+        let mut folded: Vec<AvtabEntry> = Vec::new();
+        for e in expected.iter().cloned() {
+            avtab_insert_merging(&mut folded, e)?;
+        }
+        added_entries = folded.len();
+        let expected = folded;
         for e in &expected {
             if !pp.avtab.entries.contains(e) {
                 return fail(format!("(b) expected avtab entry missing: {:?}", e));
@@ -867,6 +1019,18 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<
             st.len()
         ));
     }
+
+    // (f) duplicate-key gate: a fresh parse of the written bytes
+    // must find zero duplicate avtab keys under the kernel's
+    // criterion — a policy carrying one is rejected whole at load
+    // (the attempt-16 failure this gate now stands against).
+    assert_no_duplicate_avtab_keys(patched).map_err(|e| format!("(f) {}", e))?;
+    lines.push(format!(
+        "(f) PASS duplicate-key gate: fresh parse of the written bytes finds zero \
+         duplicate avtab keys among {} entries (kernel avtab_insert criterion; \
+         xperms identity includes subtype + driver)",
+        pp.avtab.entries.len()
+    ));
 
     Ok(lines)
 }
@@ -1112,7 +1276,7 @@ mod tests {
         assert_eq!(patched.len(), data.len() + 297);
         let lines = verify_stage_a(&data, &patched, false).expect("verify");
         let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
-        assert_eq!(checks.len(), 8); // (a) + (b)x2 + (c)x3 + (d) + (e)
+        assert_eq!(checks.len(), 9); // (a) + (b)x2 + (c)x3 + (d) + (e) + (f)
         assert!(checks.iter().all(|l| l.contains("PASS")));
         // The patched policy still satisfies the parser's own
         // invariants (primary completeness over 1..=nprim etc.):
@@ -1136,31 +1300,38 @@ mod tests {
 
         let mut p = parse_prefix(&data).expect("parse");
         let changes = apply_stage_a(&mut p, true).expect("apply stage A.1");
+        // Spec level the patch still describes 15 rules (14 §6 +
+        // the A.1 noatsecure line) ...
         assert_eq!(changes.added_rules.len(), 15);
         assert!(changes
             .added_rules
             .iter()
             .any(|r| r == "allow init sovereignd:process { noatsecure }"));
         let patched = serialize_prefix(&p);
-        // Stage A growth (297) + exactly one 12-byte avtab entry.
-        assert_eq!(patched.len(), stage_a.len() + 12);
+        // ... but binary level the noatsecure spec's key collides
+        // with the §6 (init, sovereignd, process) entry and MERGES
+        // into its datum, so the A.1 file is exactly Stage A's
+        // length. (The pre-fix cut appended a second entry for the
+        // key, +12 bytes; the kernel rejected the policy at load
+        // and attempt 16 never booted.)
+        assert_eq!(patched.len(), stage_a.len());
         let lines = verify_stage_a(&data, &patched, true).expect("verify a1");
         let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
-        assert_eq!(checks.len(), 8);
+        assert_eq!(checks.len(), 9);
         assert!(checks.iter().all(|l| l.contains("PASS")));
 
-        // The A.1 entry itself, resolved by name in the output:
-        // allow init sovereignd:process { noatsecure } — and no
-        // other init -> sovereignd process datum exists alongside it
-        // (the §6 entry carries { transition siginh rlimitinh }).
+        // Exactly ONE (init, sovereignd, process, AVTAB_ALLOWED)
+        // entry in the output, its datum the OR of the §6 mask and
+        // the noatsecure bit: 0x00500002 | 0x00080000 = 0x00580002;
+        // the avtab count is Stage A's 62,387, not 62,388.
         let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_387);
         let types = sym_types(&pp).unwrap();
         let classes = sym_classes(&pp).unwrap();
         let commons = sym_commons(&pp).unwrap();
         let init = type_value(types, "init").unwrap();
         let sov = type_value(types, "sovereignd").unwrap();
         let proc = class_value(classes, "process").unwrap();
-        let want = perm_mask(classes, commons, "process", &["noatsecure"]).unwrap();
         let hits: Vec<&AvtabEntry> = pp
             .avtab
             .entries
@@ -1170,28 +1341,72 @@ mod tests {
                     && e.target_type as u32 == sov
                     && e.target_class as u32 == proc
                     && e.specified == AVTAB_ALLOWED
-                    && e.datum == AvtabDatum::Data(want)
             })
             .collect();
-        assert_eq!(hits.len(), 1, "exactly one noatsecure entry");
-        // And the Stage A.1 output differs from Stage A ONLY in the
-        // avtab: same types, same maps — one appended entry (the
-        // A.1 entry is appended after the §6 allows, before the
-        // transitions, so the tail is compared as a multiset here).
+        assert_eq!(hits.len(), 1, "exactly one entry for the merged key");
+        let merged = perm_mask(
+            classes,
+            commons,
+            "process",
+            &["transition", "siginh", "rlimitinh", "noatsecure"],
+        )
+        .unwrap();
+        assert_eq!(merged, 0x0058_0002);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(merged));
+
+        // A.1 vs Stage A: identical symtabs and type-attr maps,
+        // identical avtab length, and exactly one entry position
+        // differs — the merged datum, 0x00500002 -> 0x00580002.
         let spa = parse_prefix(&stage_a).expect("parse stage A");
+        assert_eq!(spa.avtab.nel, pp.avtab.nel);
+        assert_eq!(spa.avtab.entries.len(), pp.avtab.entries.len());
         assert_eq!(spa.symtabs.len(), pp.symtabs.len());
         for idx in 0..spa.symtabs.len() {
             assert_eq!(spa.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
         }
         assert_eq!(spa.type_attr_map, pp.type_attr_map);
-        assert_eq!(pp.avtab.entries.len(), spa.avtab.entries.len() + 1);
-        let extra: Vec<&AvtabEntry> = pp
-            .avtab
-            .entries
-            .iter()
-            .filter(|e| !spa.avtab.entries.contains(e))
+        let diffs: Vec<usize> = (0..spa.avtab.entries.len())
+            .filter(|&i| spa.avtab.entries[i] != pp.avtab.entries[i])
             .collect();
-        assert_eq!(extra.len(), 1);
-        assert_eq!(extra[0], hits[0]);
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(spa.avtab.entries[diffs[0]].datum, AvtabDatum::Data(0x0050_0002));
+        assert_eq!(pp.avtab.entries[diffs[0]].datum, AvtabDatum::Data(0x0058_0002));
+    }
+
+    #[test]
+    fn duplicate_key_gate_rejects_a_naive_append() {
+        // The gate passes the stock policy (its xperms groups differ
+        // by driver — distinct identities, not duplicates) ...
+        let data = stock_policy();
+        assert_no_duplicate_avtab_keys(&data).expect("stock passes the gate");
+        // ... and rejects the pre-fix failure shape, reproduced by
+        // hand: the fixed A.1 policy plus the noatsecure rule pushed
+        // as a second entry for the same key.
+        let mut p = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p, true).expect("apply stage A.1");
+        let dup = {
+            let types = sym_types(&p).unwrap();
+            let classes = sym_classes(&p).unwrap();
+            let commons = sym_commons(&p).unwrap();
+            AvtabEntry {
+                source_type: type_value(types, "init").unwrap() as u16,
+                target_type: type_value(types, "sovereignd").unwrap() as u16,
+                target_class: class_value(classes, "process").unwrap() as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(
+                    perm_mask(classes, commons, "process", &["noatsecure"]).unwrap(),
+                ),
+            }
+        };
+        p.avtab.entries.push(dup);
+        p.avtab.nel = p.avtab.entries.len() as u32;
+        let broken = serialize_prefix(&p);
+        let err = assert_no_duplicate_avtab_keys(&broken)
+            .expect_err("gate must reject duplicate avtab keys");
+        assert!(err.contains("duplicate avtab keys"), "{}", err);
+        // The full verifier rejects the same bytes too (its
+        // confinement diff trips on the extra entry before the
+        // check-(f) gate is even reached).
+        assert!(verify_stage_a(&data, &broken, true).is_err());
     }
 }
