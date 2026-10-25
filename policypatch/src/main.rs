@@ -40,7 +40,8 @@ fn main() {
     // self-socket lifecycle entry); `patch-a3` applies Stage A.3
     // (A.2 + the sovereignd self-process lifecycle entry);
     // `patch-a4` applies Stage A.4 (A.3 + the sovereignd
-    // self-capability DAC entry).
+    // self-capability DAC entry); `patch-a5` applies Stage
+    // A.5 (A.4 + the Leg A chmod/rename bit-merges).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -58,6 +59,9 @@ fn main() {
         }
         Some("patch-a4") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A4))
+        }
+        Some("patch-a5") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A5))
         }
         _ => {}
     }
