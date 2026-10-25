@@ -7,11 +7,22 @@
 //! `precompiled_sepolicy` — SYM_COMMON, SYM_CLASSES, SYM_ROLES,
 //! SYM_TYPES, SYM_USERS, SYM_BOOLEANS, SYM_LEVELS (sens) and SYM_CATS
 //! — including class constraints and validatetrans expressions and
-//! the users' MLS ranges — and the avtab, the rule list that follows
-//! the symbol tables (62,373 entries in this file, xperms included).
-//! The regions after the avtab (the conditional list and beyond) are
-//! not yet parsed; `parsed_end` marks exactly where the avtab ends
-//! and they begin.
+//! the users' MLS ranges — the avtab, the rule list that follows the
+//! symbol tables (62,373 entries in this file, xperms included), and
+//! the four post-avtab lists policydb_write emits next, in order: the
+//! conditional list (empty here — the stock policy defines no
+//! booleans), the role transitions (empty), the role allows (empty),
+//! and the filename transitions (237 compat-format entries).
+//! `parsed_end` marks exactly where the filename transitions end and
+//! the ocontext sections begin.
+//!
+//! Region map of a v30 kernel policydb after the symbol tables, in
+//! policydb_write order (write.c): avtab → conditional list → role
+//! transitions → role allows → filename transitions → ocontext
+//! sections (ocon_num of them) → genfs → range transitions →
+//! type-attribute map. Note the range transitions come AFTER the
+//! ocontext/genfs regions, not immediately after the filename
+//! transitions.
 //!
 //! Framing follows the public SELinux reference implementation's writers
 //! (libsepol `write.c`): every multi-byte integer is little-endian, and
@@ -1270,6 +1281,368 @@ impl Avtab {
 }
 
 // ---------------------------------------------------------------------------
+// Post-avtab lists (write.c: policydb_write, POLICY_KERN path). In
+// file order: conditional list, role transitions, role allows,
+// filename transitions. (The ocontext sections, genfs, range
+// transitions and the type-attribute map follow; they are not part
+// of the parsed prefix yet.)
+// ---------------------------------------------------------------------------
+
+/// One boolean-expression atom of a conditional node (write.c:
+/// cond_write_node). NOTE: a kernel-policy conditional expression is
+/// a flat (expr_type, boolean) pair list — NOT the ConsExpr shape
+/// used by class constraints/validatetrans: no operator payload and
+/// no NAMES payload follows the pair. expr_type uses the CEXPR_*
+/// values (NOT and ATTR carry the boolean's value in `boolean`; AND
+/// and OR are pure operators and store 0 there).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CondExpr {
+    pub expr_type: u32,
+    /// The boolean's value (a SYM_BOOLEANS value) for NOT/ATTR exprs.
+    pub boolean: u32,
+}
+
+impl CondExpr {
+    pub fn parse(r: &mut Reader) -> PResult<CondExpr> {
+        let at = r.pos();
+        let expr_type = r.u32()?;
+        let boolean = r.u32()?;
+        if !(CEXPR_NOT..=CEXPR_NAMES).contains(&expr_type) {
+            return Err(format!(
+                "conditional expr at offset {}: expr_type {} outside \
+                 the CEXPR_* range 1..=5 (framing disagrees with \
+                 cond_write_node; refusing to guess)",
+                at, expr_type
+            ));
+        }
+        Ok(CondExpr { expr_type, boolean })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.expr_type);
+        w.u32(self.boolean);
+    }
+}
+
+/// One conditional rule block (write.c: cond_write_node, POLICY_KERN
+/// path): current state u32, the boolean expression, then the true
+/// and false rule lists. Each rule list is a count u32 followed by
+/// that many avtab items in the exact avtab_write_item encoding
+/// (cond_write_av_list) — the rules are stored inline here, not in
+/// the main avtab. (The module-policy path writes avrule blocks and
+/// a trailing flags u32 instead; never taken for a kernel policy.)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CondNode {
+    pub cur_state: u32,
+    pub exprs: Vec<CondExpr>,
+    pub true_list: Vec<AvtabEntry>,
+    pub false_list: Vec<AvtabEntry>,
+}
+
+impl CondNode {
+    pub fn parse(r: &mut Reader) -> PResult<CondNode> {
+        let cur_state = r.u32()?;
+        let nexpr = r.u32()? as usize;
+        let mut exprs = Vec::with_capacity(nexpr);
+        for _ in 0..nexpr {
+            exprs.push(CondExpr::parse(r)?);
+        }
+        let true_list = parse_cond_av_list(r)?;
+        let false_list = parse_cond_av_list(r)?;
+        Ok(CondNode {
+            cur_state,
+            exprs,
+            true_list,
+            false_list,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.cur_state);
+        w.u32(self.exprs.len() as u32);
+        for e in &self.exprs {
+            e.write(w);
+        }
+        write_cond_av_list(w, &self.true_list);
+        write_cond_av_list(w, &self.false_list);
+    }
+}
+
+fn parse_cond_av_list(r: &mut Reader) -> PResult<Vec<AvtabEntry>> {
+    let n = r.u32()? as usize;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        out.push(AvtabEntry::parse(r, i)?);
+    }
+    Ok(out)
+}
+
+fn write_cond_av_list(w: &mut Writer, list: &[AvtabEntry]) {
+    w.u32(list.len() as u32);
+    for e in list {
+        e.write(w);
+    }
+}
+
+/// The conditional list (write.c: cond_write_list): a count u32,
+/// then that many cond nodes. Empty in any policy that defines no
+/// booleans — including this stock file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CondList {
+    pub nodes: Vec<CondNode>,
+}
+
+impl CondList {
+    pub fn parse(r: &mut Reader) -> PResult<CondList> {
+        let n = r.u32()? as usize;
+        let mut nodes = Vec::with_capacity(n);
+        for _ in 0..n {
+            nodes.push(CondNode::parse(r)?);
+        }
+        Ok(CondList { nodes })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.nodes.len() as u32);
+        for n in &self.nodes {
+            n.write(w);
+        }
+    }
+}
+
+/// One role transition (write.c: role_trans_write): role, type and
+/// new_role u32s, then the class u32 (the class field is written for
+/// every policy version this parser targets; it only disappears
+/// below the role-trans-class version, far older than v30).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleTransItem {
+    pub role: u32,
+    pub typ: u32,
+    pub new_role: u32,
+    pub tclass: u32,
+}
+
+impl RoleTransItem {
+    pub fn parse(r: &mut Reader) -> PResult<RoleTransItem> {
+        let role = r.u32()?;
+        let typ = r.u32()?;
+        let new_role = r.u32()?;
+        let tclass = r.u32()?;
+        Ok(RoleTransItem {
+            role,
+            typ,
+            new_role,
+            tclass,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.role);
+        w.u32(self.typ);
+        w.u32(self.new_role);
+        w.u32(self.tclass);
+    }
+}
+
+/// The role transition list: a count u32, then that many items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleTransList {
+    pub items: Vec<RoleTransItem>,
+}
+
+impl RoleTransList {
+    pub fn parse(r: &mut Reader) -> PResult<RoleTransList> {
+        let n = r.u32()? as usize;
+        let mut items = Vec::with_capacity(n);
+        for _ in 0..n {
+            items.push(RoleTransItem::parse(r)?);
+        }
+        Ok(RoleTransList { items })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.items.len() as u32);
+        for i in &self.items {
+            i.write(w);
+        }
+    }
+}
+
+/// One role allow pair (write.c: role_allow_write): the role that
+/// may transition, and the role it may transition to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleAllowItem {
+    pub role: u32,
+    pub new_role: u32,
+}
+
+impl RoleAllowItem {
+    pub fn parse(r: &mut Reader) -> PResult<RoleAllowItem> {
+        let role = r.u32()?;
+        let new_role = r.u32()?;
+        Ok(RoleAllowItem { role, new_role })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.role);
+        w.u32(self.new_role);
+    }
+}
+
+/// The role allow list: a count u32, then that many pairs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleAllowList {
+    pub items: Vec<RoleAllowItem>,
+}
+
+impl RoleAllowList {
+    pub fn parse(r: &mut Reader) -> PResult<RoleAllowList> {
+        let n = r.u32()? as usize;
+        let mut items = Vec::with_capacity(n);
+        for _ in 0..n {
+            items.push(RoleAllowItem::parse(r)?);
+        }
+        Ok(RoleAllowList { items })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.items.len() as u32);
+        for i in &self.items {
+            i.write(w);
+        }
+    }
+}
+
+/// One filename transition, COMPAT encoding (write.c:
+/// filename_write_one_compat / policydb.c:
+/// filename_trans_read_one_compat). filename_trans_write selects
+/// the compat writer whenever the policy version is below
+/// POLICYDB_VERSION_COMP_FTRANS — which includes v30: each rule is
+/// written expanded, one record per (name, source type) pair:
+/// name length u32, name bytes, then stype, ttype, tclass and
+/// otype u32s. (The compressed format — name once, then per-datum
+/// stypes ebitmaps — only appears at the newer version.)
+///
+/// The bytes convict the compat choice for this file: read as the
+/// compressed format, the first record's tclass would be 3159, far
+/// outside the class space; read as compat, all 237 records keep
+/// every field in range and the walk lands exactly on the first
+/// ocontext section's count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilenameTransEntry {
+    pub name: Vec<u8>,
+    pub stype: u32,
+    pub ttype: u32,
+    pub tclass: u32,
+    pub otype: u32,
+}
+
+impl FilenameTransEntry {
+    pub fn parse(r: &mut Reader) -> PResult<FilenameTransEntry> {
+        let len = r.u32()? as usize;
+        let name = r.bytes(len)?.to_vec();
+        let stype = r.u32()?;
+        let ttype = r.u32()?;
+        let tclass = r.u32()?;
+        let otype = r.u32()?;
+        Ok(FilenameTransEntry {
+            name,
+            stype,
+            ttype,
+            tclass,
+            otype,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.name.len() as u32);
+        w.bytes(&self.name);
+        w.u32(self.stype);
+        w.u32(self.ttype);
+        w.u32(self.tclass);
+        w.u32(self.otype);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+/// The filename transition list: a count u32 (the EXPANDED rule
+/// count in compat mode — several entries can share one name),
+/// then that many entries in file (hashtab) order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilenameTransList {
+    pub entries: Vec<FilenameTransEntry>,
+}
+
+impl FilenameTransList {
+    pub fn parse(r: &mut Reader) -> PResult<FilenameTransList> {
+        let n = r.u32()? as usize;
+        let mut entries = Vec::with_capacity(n);
+        for _ in 0..n {
+            entries.push(FilenameTransEntry::parse(r)?);
+        }
+        Ok(FilenameTransList { entries })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.entries.len() as u32);
+        for e in &self.entries {
+            e.write(w);
+        }
+    }
+
+    /// Distinct names in first-appearance order.
+    pub fn distinct_names(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for e in &self.entries {
+            let n = e.name_str();
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+        out
+    }
+}
+
+/// One range transition (write.c: range_write / range_write_helper):
+/// source type, target type and target class u32s, then the MLS
+/// range. PARSED ONLY as a standalone type in this milestone: in
+/// policydb_write order the range transition region sits after the
+/// ocontext sections and genfs, so it is not yet part of the
+/// contiguous parsed prefix.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RangeTransItem {
+    pub source_type: u32,
+    pub target_type: u32,
+    pub target_class: u32,
+    pub range: MlsRange,
+}
+
+impl RangeTransItem {
+    pub fn parse(r: &mut Reader) -> PResult<RangeTransItem> {
+        let source_type = r.u32()?;
+        let target_type = r.u32()?;
+        let target_class = r.u32()?;
+        let range = MlsRange::parse(r)?;
+        Ok(RangeTransItem {
+            source_type,
+            target_type,
+            target_class,
+            range,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.source_type);
+        w.u32(self.target_type);
+        w.u32(self.target_class);
+        self.range.write(w);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Symbol tables
 // ---------------------------------------------------------------------------
 
@@ -1326,9 +1699,11 @@ impl SymtabEntry {
 
 // ---------------------------------------------------------------------------
 // The parsed prefix: header + policycaps + permissive + all eight
-// symbol tables + the avtab. serialize_prefix() reproduces
-// original[..parsed_end] byte-for-byte; parsed_end is the end of the
-// avtab, where the post-avtab regions (conditional list first) begin.
+// symbol tables + the avtab + the four post-avtab lists (conditional
+// list, role transitions, role allows, filename transitions).
+// serialize_prefix() reproduces original[..parsed_end]
+// byte-for-byte; parsed_end is the end of the filename transitions,
+// where the ocontext sections begin.
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1342,12 +1717,23 @@ pub struct PolicyPrefix {
     pub avtab_offset: usize,
     /// The rule list, fully parsed.
     pub avtab: Avtab,
+    /// Offset of the conditional list's count word — the first
+    /// post-avtab list, immediately after the avtab.
+    pub cond_offset: usize,
+    /// The conditional list (empty in this stock policy).
+    pub cond_list: CondList,
+    /// The role transitions (empty in this stock policy).
+    pub role_trans: RoleTransList,
+    /// The role allows (empty in this stock policy).
+    pub role_allow: RoleAllowList,
+    /// The filename transitions (237 compat entries here).
+    pub filename_trans: FilenameTransList,
     /// Offset just past the last fully serialized byte — the end of
-    /// the avtab.
+    /// the filename transitions.
     pub parsed_end: usize,
-    /// Offset where the unparsed tail begins; equal to parsed_end now
-    /// that the avtab is parsed (the tail is the conditional list and
-    /// the regions after it).
+    /// Offset where the unparsed tail begins; equal to parsed_end
+    /// (the tail is the ocontext sections and the regions after
+    /// them: genfs, range transitions, type-attribute map).
     pub tail_offset: usize,
 }
 
@@ -1711,6 +2097,91 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         }
     }
 
+    // Post-avtab lists, in policydb_write order: conditional list,
+    // role transitions, role allows, filename transitions.
+    let cond_offset = r.pos();
+    let cond_list = CondList::parse(&mut r)?;
+    // Conditional exprs reference booleans by value; in a policy
+    // with no booleans the list must be empty, and in any case no
+    // expr may name a boolean outside 1..=bool nprim.
+    let bool_nprim = symtabs[SYM_BOOLEANS].nprim.expect("bool nprim parsed");
+    for (i, node) in cond_list.nodes.iter().enumerate() {
+        for e in &node.exprs {
+            if (e.expr_type == CEXPR_NOT || e.expr_type == CEXPR_ATTR)
+                && (e.boolean == 0 || e.boolean > bool_nprim)
+            {
+                return Err(format!(
+                    "cond node {}: expr names boolean {} outside \
+                     1..={} (framing disagrees with the file)",
+                    i, e.boolean, bool_nprim
+                ));
+            }
+        }
+    }
+    let role_trans = RoleTransList::parse(&mut r)?;
+    let role_nprim = symtabs[SYM_ROLES].nprim.expect("role nprim parsed");
+    for (i, it) in role_trans.items.iter().enumerate() {
+        if it.role == 0
+            || it.role > role_nprim
+            || it.new_role == 0
+            || it.new_role > role_nprim
+            || it.typ == 0
+            || it.typ > type_nprim
+            || it.tclass == 0
+            || it.tclass > class_nprim
+        {
+            return Err(format!(
+                "role_trans item {}: ({}, {}, new {}, class {}) outside \
+                 role 1..={} / type 1..={} / class 1..={} (framing \
+                 disagrees with the file)",
+                i, it.role, it.typ, it.new_role, it.tclass, role_nprim,
+                type_nprim, class_nprim
+            ));
+        }
+    }
+    let role_allow = RoleAllowList::parse(&mut r)?;
+    for (i, it) in role_allow.items.iter().enumerate() {
+        if it.role == 0
+            || it.role > role_nprim
+            || it.new_role == 0
+            || it.new_role > role_nprim
+        {
+            return Err(format!(
+                "role_allow item {}: ({}, {}) outside role 1..={} \
+                 (framing disagrees with the file)",
+                i, it.role, it.new_role, role_nprim
+            ));
+        }
+    }
+    let filename_trans = FilenameTransList::parse(&mut r)?;
+    for (i, e) in filename_trans.entries.iter().enumerate() {
+        if e.name.is_empty()
+            || !e.name.iter().all(|b| (0x20..0x7f).contains(b))
+            || e.stype == 0
+            || e.stype > type_nprim
+            || e.ttype == 0
+            || e.ttype > type_nprim
+            || e.tclass == 0
+            || e.tclass > class_nprim
+            || e.otype == 0
+            || e.otype > type_nprim
+        {
+            return Err(format!(
+                "filename_trans entry {} ({:?}): stype {} ttype {} \
+                 tclass {} otype {} outside type 1..={} / class \
+                 1..={} (framing disagrees with the file)",
+                i,
+                e.name_str(),
+                e.stype,
+                e.ttype,
+                e.tclass,
+                e.otype,
+                type_nprim,
+                class_nprim
+            ));
+        }
+    }
+
     let parsed_end = r.pos();
 
     Ok(PolicyPrefix {
@@ -1720,14 +2191,20 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         symtabs,
         avtab_offset,
         avtab,
+        cond_offset,
+        cond_list,
+        role_trans,
+        role_allow,
+        filename_trans,
         parsed_end,
         tail_offset: parsed_end,
     })
 }
 
 /// Re-serialize everything parse_prefix fully parsed: header, policycaps,
-/// permissive, all eight symbol tables (header + datums each), and the
-/// avtab (nel + items).
+/// permissive, all eight symbol tables (header + datums each), the
+/// avtab (nel + items), and the four post-avtab lists (conditional
+/// list, role transitions, role allows, filename transitions).
 pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
     let mut w = Writer::new();
     p.header.write(&mut w);
@@ -1822,6 +2299,10 @@ pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
         _ => panic!("SYM_CATS body must be fully parsed"),
     }
     p.avtab.write(&mut w);
+    p.cond_list.write(&mut w);
+    p.role_trans.write(&mut w);
+    p.role_allow.write(&mut w);
+    p.filename_trans.write(&mut w);
     w.into_vec()
 }
 
@@ -1841,9 +2322,10 @@ mod tests {
         std::fs::read(path).expect("stock precompiled_sepolicy must be readable")
     }
 
-    /// The oracle: the parsed prefix (all eight symbol tables plus
-    /// the avtab, through the end of the rule list) re-serializes to
-    /// the original file's bytes, exactly.
+    /// The oracle: the parsed prefix (all eight symbol tables, the
+    /// avtab, and the four post-avtab lists, through the end of the
+    /// filename transitions) re-serializes to the original file's
+    /// bytes, exactly.
     #[test]
     fn roundtrip_prefix_matches_stock_bytes() {
         let data = stock_policy();
@@ -1858,8 +2340,10 @@ mod tests {
         );
         // Table headers chain end to end: each table starts where the
         // previous one finished, SYM_CATS completes the symtab region
-        // at offset 181969, and the avtab runs to offset 966179, where
-        // the conditional list begins.
+        // at offset 181969, the avtab runs to offset 966179, the
+        // conditional/role lists occupy four zero count words, and
+        // the filename transitions end at offset 973412, where the
+        // ocontext sections begin.
         assert_eq!(prefix.symtabs[SYM_CLASSES].header_offset, Some(1698));
         assert_eq!(prefix.symtabs[SYM_ROLES].header_offset, Some(50142));
         assert_eq!(prefix.symtabs[SYM_USERS].header_offset, Some(165140));
@@ -1867,8 +2351,163 @@ mod tests {
         assert_eq!(prefix.symtabs[SYM_LEVELS].header_offset, Some(165437));
         assert_eq!(prefix.symtabs[SYM_CATS].header_offset, Some(165663));
         assert_eq!(prefix.avtab_offset, 181_969);
-        assert_eq!(prefix.parsed_end, 966_179);
+        assert_eq!(prefix.cond_offset, 966_179);
+        assert_eq!(prefix.parsed_end, 973_412);
         assert_eq!(prefix.tail_offset, prefix.parsed_end);
+    }
+
+    #[test]
+    fn post_avtab_lists_match_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        // The stock policy defines no booleans, so the conditional
+        // list is empty; there are no role transitions or role
+        // allows either. All three regions are a single zero count
+        // word each (offsets 966179, 966183, 966187).
+        assert!(prefix.cond_list.nodes.is_empty());
+        assert!(prefix.role_trans.items.is_empty());
+        assert!(prefix.role_allow.items.is_empty());
+        // Filename transitions: 237 compat-format entries sharing
+        // just 6 distinct names (Android's anon-inode transitions).
+        let ft = &prefix.filename_trans;
+        assert_eq!(ft.entries.len(), 237);
+        assert_eq!(ft.distinct_names().len(), 6);
+        let e0 = &ft.entries[0];
+        assert_eq!(e0.name_str(), "[wrapfd]");
+        assert_eq!(e0.stype, 3159);
+        assert_eq!(e0.ttype, 3159);
+        assert_eq!(e0.tclass, 7);
+        assert_eq!(e0.otype, 3162);
+        let e2 = &ft.entries[2];
+        assert_eq!(e2.name_str(), "[userfaultfd]");
+        assert_eq!(e2.stype, 1575);
+        assert_eq!(e2.otype, 2260);
+        // Every entry's name is one of the six distinct names.
+        for e in &ft.entries {
+            assert!(ft.distinct_names().contains(&e.name_str()));
+        }
+    }
+
+    #[test]
+    fn synthetic_post_avtab_lists_roundtrip() {
+        let allow = AvtabEntry {
+            source_type: 10,
+            target_type: 20,
+            target_class: 6,
+            specified: AVTAB_ALLOWED,
+            datum: AvtabDatum::Data(0x3),
+        };
+        let cond = CondList {
+            nodes: vec![CondNode {
+                cur_state: 1,
+                exprs: vec![
+                    CondExpr {
+                        expr_type: CEXPR_NOT,
+                        boolean: 2,
+                    },
+                    CondExpr {
+                        expr_type: CEXPR_ATTR,
+                        boolean: 2,
+                    },
+                    CondExpr {
+                        expr_type: CEXPR_AND,
+                        boolean: 0,
+                    },
+                ],
+                true_list: vec![allow.clone()],
+                false_list: vec![],
+            }],
+        };
+        let mut w = Writer::new();
+        cond.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = CondList::parse(&mut r).expect("cond list parse failed");
+        assert_eq!(back, cond);
+        assert_eq!(r.pos(), bytes.len());
+
+        let rt = RoleTransList {
+            items: vec![RoleTransItem {
+                role: 1,
+                typ: 42,
+                new_role: 2,
+                tclass: 6,
+            }],
+        };
+        let mut w = Writer::new();
+        rt.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        assert_eq!(RoleTransList::parse(&mut r).expect("role_trans parse"), rt);
+        assert_eq!(r.pos(), bytes.len());
+
+        let ra = RoleAllowList {
+            items: vec![RoleAllowItem {
+                role: 1,
+                new_role: 2,
+            }],
+        };
+        let mut w = Writer::new();
+        ra.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        assert_eq!(RoleAllowList::parse(&mut r).expect("role_allow parse"), ra);
+        assert_eq!(r.pos(), bytes.len());
+
+        let ft = FilenameTransList {
+            entries: vec![
+                FilenameTransEntry {
+                    name: b"[wrapfd]".to_vec(),
+                    stype: 3159,
+                    ttype: 3159,
+                    tclass: 7,
+                    otype: 3162,
+                },
+                FilenameTransEntry {
+                    name: b"[wrapfd]".to_vec(),
+                    stype: 1588,
+                    ttype: 1588,
+                    tclass: 7,
+                    otype: 1590,
+                },
+            ],
+        };
+        let mut w = Writer::new();
+        ft.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = FilenameTransList::parse(&mut r).expect("filename parse failed");
+        assert_eq!(back, ft);
+        assert_eq!(r.pos(), bytes.len());
+        assert_eq!(back.distinct_names(), vec!["[wrapfd]".to_string()]);
+
+        // Range transition item (standalone type this milestone):
+        // a two-level MLS range round-trips.
+        let item = RangeTransItem {
+            source_type: 100,
+            target_type: 200,
+            target_class: 6,
+            range: MlsRange {
+                low: MlsLevel {
+                    sens: 1,
+                    cat: Ebitmap {
+                        mapsize: EBITMAP_MAPSIZE,
+                        highbit: 64,
+                        nodes: vec![EbitmapNode {
+                            startbit: 0,
+                            map: 0b1,
+                        }],
+                    },
+                },
+                high: None,
+            },
+        };
+        let mut w = Writer::new();
+        item.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        assert_eq!(RangeTransItem::parse(&mut r).expect("range item parse"), item);
+        assert_eq!(r.pos(), bytes.len());
     }
 
     #[test]
