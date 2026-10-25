@@ -515,27 +515,74 @@ fn a3_allow_specs() -> Vec<AllowSpec> {
         class: "process", perms: &A3_PROCESS_PERMS[..] }]
 }
 
+/// Stage A.4 (attempt 20): exactly one allow beyond Stage A.3 —
+/// the daemon's DAC-override rights on its OWN capability set.
+///
+/// Attempt 19 forensics (bugreport-a19 + live probes): the A.3
+/// self-process grant made sovereignd STABLE for the first time
+/// in its own domain — one start, no exits, init reports the
+/// service [running], pidof returns the boot pid. The ENTIRE
+/// report then contains exactly two sovereignd AVCs, both
+/// `denied { dac_override }` with scontext=tcontext=sovereignd,
+/// tclass=capability — no file-class denials (the §6 Leg A
+/// shell_data_file grants are correct), no socket or process
+/// denials. And /data/local/tmp holds no su and no
+/// .su.installing residue: the Leg A shim install died at its
+/// first write. The install creates /data/local/tmp/.su
+/// .installing in a shell-owned directory (drwxrwx--x); the
+/// daemon runs as uid 0, but the SELinux capability class gates
+/// CAP_DAC_OVERRIDE separately from the file rules, so the
+/// create fails EACCES before a single byte lands — the file
+/// rules pass; the capability layer stops it.
+///
+/// The set is exactly the two DAC bits: dac_override (the
+/// observed denial) and dac_read_search (a disclosed judgment
+/// addition — the inseparable sibling for root file access:
+/// any file operation that needs the write-side override
+/// family reaches for the read-side twin next). Everything
+/// else in the capability class — sys_admin, sys_ptrace,
+/// net_admin, mknod, chown, fowner, kill, ... — stays OUT
+/// until a log names it; the stopped full-closure draft's
+/// vold-parity capability datum (0x08AC103F, 12 names) is
+/// deliberately NOT mirrored. Composed against this file's
+/// class table (class capability has no comkey; values
+/// dac_override=2, dac_read_search=3), datum 0x00000006. The
+/// key (sovereignd, sovereignd, capability) is NEW —
+/// sovereignd's A.3 self entries are the unix_stream_socket
+/// and process ones — so this appends exactly one entry.
+const A4_CAP_PERMS: [&str; 2] = ["dac_override", "dac_read_search"];
+
+fn a4_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "sovereignd",
+        class: "capability", perms: &A4_CAP_PERMS[..] }]
+}
+
 /// Which cumulative stage a patch / verify run targets: Stage A
 /// (§6 only), Stage A.1 (§6 + the noatsecure merge), Stage A.2
-/// (A.1 + the sovereignd self-socket lifecycle entry), or Stage
-/// A.3 (A.2 + the sovereignd self-process lifecycle entry).
+/// (A.1 + the sovereignd self-socket lifecycle entry), Stage
+/// A.3 (A.2 + the sovereignd self-process lifecycle entry), or
+/// Stage A.4 (A.3 + the sovereignd self-capability DAC entry).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
     A1,
     A2,
     A3,
+    A4,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3)
+        matches!(self, Stage::A3 | Stage::A4)
+    }
+    fn includes_a4(self) -> bool {
+        matches!(self, Stage::A4)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -544,6 +591,7 @@ impl Stage {
             Stage::A1 => "§6 + Stage A.1",
             Stage::A2 => "§6 + Stage A.1 + Stage A.2",
             Stage::A3 => "§6 + Stage A.1 + Stage A.2 + Stage A.3",
+            Stage::A4 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4",
         }
     }
     /// Success banner for the patch CLI.
@@ -553,6 +601,7 @@ impl Stage {
             Stage::A1 => "STAGE A.1 PATCH VERIFIED",
             Stage::A2 => "STAGE A.2 PATCH VERIFIED",
             Stage::A3 => "STAGE A.3 PATCH VERIFIED",
+            Stage::A4 => "STAGE A.4 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -562,6 +611,7 @@ impl Stage {
             Stage::A1 => "precompiled_sepolicy.stageA1",
             Stage::A2 => "precompiled_sepolicy.stageA2",
             Stage::A3 => "precompiled_sepolicy.stageA3",
+            Stage::A4 => "precompiled_sepolicy.stageA4",
         }
     }
 }
@@ -622,6 +672,12 @@ pub fn apply_stage_a3(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A3)
 }
 
+/// Apply the Stage A.4 set (Stage A.3 + the self-capability
+/// DAC entry) to a parsed policy, in place.
+pub fn apply_stage_a4(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A4)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -677,6 +733,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a3() {
             specs.extend(a3_allow_specs());
+        }
+        if stage.includes_a4() {
+            specs.extend(a4_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -852,6 +911,14 @@ pub fn verify_stage_a3(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A3)
 }
 
+/// Run the full verification for a Stage A.4 patched policy: the
+/// Stage A.3 content plus exactly one further avtab entry (the
+/// sovereignd self-capability DAC grant, a NEW key), so the net
+/// avtab growth over stock is 17 entries (19 specs, one merge).
+pub fn verify_stage_a4(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A4)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -932,6 +999,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a3() {
             all_specs.extend(a3_allow_specs());
+        }
+        if stage.includes_a4() {
+            all_specs.extend(a4_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -1223,6 +1293,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a1 [stock_path] [out_path]     (Stage A + A.1)
 //      policypatch patch-a2 [stock_path] [out_path]     (Stage A.2)
 //      policypatch patch-a3 [stock_path] [out_path]     (Stage A.3)
+//      policypatch patch-a4 [stock_path] [out_path]     (Stage A.4)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -1820,5 +1891,129 @@ mod tests {
         // The raw-bytes duplicate-key gate passes on the A.3
         // output (also exercised as verify check (f) above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.3 bytes");
+    }
+
+    #[test]
+    fn stage_a4_adds_exactly_the_self_capability_entry() {
+        let data = stock_policy();
+        // All four shipped baselines pinned: regenerating Stage
+        // A, the fixed Stage A.1, Stage A.2 and Stage A.3 through
+        // the stage-parameterized path must reproduce them
+        // byte-for-byte — A.4 work must not perturb any of them.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a4(&mut p).expect("apply stage A.4");
+        // Spec level: 18 described rules — the A.3 set's 17 lines
+        // plus the A.4 self-capability line.
+        assert_eq!(changes.added_rules.len(), 18);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:capability { dac_override dac_read_search }"));
+        let patched = serialize_prefix(&p);
+        // The self-capability key is NEW (sovereignd's A.3 self
+        // entries are the unix_stream_socket and process ones),
+        // so the insert APPENDS: the file grows by exactly one
+        // 12-byte avtab entry over Stage A.3 and the count
+        // reaches 62,390.
+        assert_eq!(patched.len(), stage_a3.len() + 12);
+        assert_eq!(changes.avtab_after, 62_390);
+        let lines = verify_stage_a4(&data, &patched).expect("verify a4");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (sovereignd, sovereignd, capability,
+        // AVTAB_ALLOWED) entry, its datum exactly the two DAC
+        // bits composed from THIS file's class table: class
+        // capability (no comkey) carries dac_override at value 2
+        // and dac_read_search at value 3, so the mask is
+        // 0x00000006 — and NOT any other bit of vold's 12-name
+        // parity datum 0x08AC103F.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_390);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let cap_cls = class_value(classes, "capability").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == cap_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one self-capability entry");
+        let want = perm_mask(classes, commons, "capability", &A4_CAP_PERMS).unwrap();
+        assert_eq!(want, 0x0000_0006);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(want));
+        // Decoded back, the grant is exactly the two names in
+        // perm-value order (dac_override=2 before
+        // dac_read_search=3) — nothing more, nothing less.
+        let want_names: Vec<String> = ["dac_override", "dac_read_search"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            decode_mask(classes, commons, "capability", want),
+            want_names
+        );
+
+        // A.4 vs A.3: identical symtabs and type-attr maps, and
+        // the avtab multiset differs by exactly the one
+        // self-capability entry (an append, not a merge).
+        let sp3 = parse_prefix(&stage_a3).expect("parse a3");
+        assert_eq!(sp3.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp3.symtabs.len() {
+            assert_eq!(sp3.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp3.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp3.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.3 entry is missing from the A.4 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 1);
+        assert_eq!(&rest[0], hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.4
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.4 bytes");
     }
 }
