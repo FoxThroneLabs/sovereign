@@ -33,6 +33,14 @@ fn class_name(classes: &[ClassDatum], value: u16) -> String {
 }
 
 fn main() {
+    // Subcommand: `policypatch patch [stock_path] [out_path]` applies
+    // the Stage A (§6) rule set and verifies the result. Anything
+    // else runs the self-check below.
+    let argv: Vec<String> = std::env::args().collect();
+    if argv.get(1).map(|s| s.as_str()) == Some("patch") {
+        std::process::exit(policypatch::patch::patch_cli(&argv[2..]));
+    }
+
     let path = std::env::args().nth(1).unwrap_or_else(|| {
         concat!(
             env!("CARGO_MANIFEST_DIR"),

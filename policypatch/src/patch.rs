@@ -1,0 +1,1084 @@
+//! Stage A patch: appends the Sovereign rule set (POLICY_ENGINE_STUDY
+//! §6) to a parsed stock policydb, producing the patched policy.
+//!
+//! The mutation strategy is the study's sanctioned one — append-only
+//! symbol allocation and append-only rule insertion; no existing
+//! datum, entry or byte-run is modified or removed, with exactly two
+//! in-place exceptions, both bit-sets inside existing ebitmaps:
+//! role `r`'s types ebitmap gains the `sovereignd` bit (the §6
+//! "one role-membership edit"), and that is all. (The type-attribute
+//! map needs no edits to existing entries at all: this binary format
+//! stores only the forward direction — each type's own attribute set
+//! — and readers derive attribute member sets at load; the two new
+//! types simply append two new forward maps.)
+//!
+//! Leg 0 of the study (the Stage B selinuxfs / kernel:security
+//! grants) is deliberately NOT implemented here: it is Stage B
+//! territory and collides with an absolute neverallow.
+//!
+//! Everything is resolved by name against the parsed policy at run
+//! time — no type, class or permission value is hardcoded — so a
+//! policy whose layout differs from expectations fails loudly
+//! instead of producing a quietly wrong file.
+
+use crate::{
+    parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, AvtabEntry, ClassDatum,
+    CommonDatum, Ebitmap, EbitmapNode, PolicyPrefix, SymtabBody, TypeDatum,
+    AVTAB_ALLOWED, AVTAB_TRANSITION, EBITMAP_MAPSIZE, SYM_CLASSES, SYM_COMMON,
+    SYM_ROLES, SYM_TYPES, TYPEDATUM_PROPERTY_PRIMARY,
+};
+
+type PResult<T> = Result<T, String>;
+
+// ---------------------------------------------------------------------------
+// Name resolution against a parsed policy
+// ---------------------------------------------------------------------------
+
+fn sym_types(p: &PolicyPrefix) -> PResult<&Vec<TypeDatum>> {
+    match &p.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(t) => Ok(t),
+        _ => Err("SYM_TYPES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_types_mut(p: &mut PolicyPrefix) -> PResult<&mut Vec<TypeDatum>> {
+    match &mut p.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(t) => Ok(t),
+        _ => Err("SYM_TYPES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_classes(p: &PolicyPrefix) -> PResult<&Vec<ClassDatum>> {
+    match &p.symtabs[SYM_CLASSES].body {
+        SymtabBody::Class(c) => Ok(c),
+        _ => Err("SYM_CLASSES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_commons(p: &PolicyPrefix) -> PResult<&Vec<CommonDatum>> {
+    match &p.symtabs[SYM_COMMON].body {
+        SymtabBody::Common(c) => Ok(c),
+        _ => Err("SYM_COMMON body is not fully parsed".to_string()),
+    }
+}
+
+/// The primary datum owning `name` (aliases share their target's
+/// value and own no value, so resolution is by primary datum).
+pub fn type_value(types: &[TypeDatum], name: &str) -> PResult<u32> {
+    types
+        .iter()
+        .find(|t| t.is_primary() && t.name_str() == name)
+        .map(|t| t.value)
+        .ok_or_else(|| format!("type {:?} not found in SYM_TYPES", name))
+}
+
+pub fn type_name(types: &[TypeDatum], value: u32) -> String {
+    types
+        .iter()
+        .find(|t| t.is_primary() && t.value == value)
+        .map(|t| t.name_str())
+        .unwrap_or_else(|| format!("<type {}>", value))
+}
+
+pub fn class_value(classes: &[ClassDatum], name: &str) -> PResult<u32> {
+    classes
+        .iter()
+        .find(|c| c.name_str() == name)
+        .map(|c| c.value)
+        .ok_or_else(|| format!("class {:?} not found in SYM_CLASSES", name))
+}
+
+pub fn class_name(classes: &[ClassDatum], value: u32) -> String {
+    classes
+        .iter()
+        .find(|c| c.value == value)
+        .map(|c| c.name_str())
+        .unwrap_or_else(|| format!("<class {}>", value))
+}
+
+/// The value of one permission within a class's effective permission
+/// space: the common's perms (via the class's comkey) followed by the
+/// class's own perms. Stored perm values are already the combined
+/// values, so this is a plain lookup in the union.
+pub fn perm_value(
+    classes: &[ClassDatum],
+    commons: &[CommonDatum],
+    class: &str,
+    perm: &str,
+) -> PResult<u32> {
+    let c = classes
+        .iter()
+        .find(|c| c.name_str() == class)
+        .ok_or_else(|| format!("class {:?} not found", class))?;
+    if let Some(p) = c.perm(perm) {
+        return Ok(p.value);
+    }
+    if !c.comkey.is_empty() {
+        let common = commons
+            .iter()
+            .find(|k| k.name == c.comkey)
+            .ok_or_else(|| format!("class {:?}: comkey {:?} not found", class, c.comkey_str()))?;
+        if let Some(p) = common.perm(perm) {
+            return Ok(p.value);
+        }
+    }
+    Err(format!(
+        "perm {:?} not found in class {:?} (own perms + comkey {:?})",
+        perm,
+        class,
+        c.comkey_str()
+    ))
+}
+
+/// An avtab permission bitmask from permission names: bit (value-1)
+/// per permission, as the binary format encodes allow datums.
+pub fn perm_mask(
+    classes: &[ClassDatum],
+    commons: &[CommonDatum],
+    class: &str,
+    perms: &[&str],
+) -> PResult<u32> {
+    let mut mask = 0u32;
+    for perm in perms {
+        let v = perm_value(classes, commons, class, perm)?;
+        if v < 1 || v > 32 {
+            return Err(format!(
+                "perm {:?} in class {:?} has value {} — outside the u32 mask space",
+                perm, class, v
+            ));
+        }
+        mask |= 1u32 << (v - 1);
+    }
+    Ok(mask)
+}
+
+/// Decode an avtab allow datum back to permission names (ascending
+/// perm value), for reports and presence checks.
+pub fn decode_mask(
+    classes: &[ClassDatum],
+    commons: &[CommonDatum],
+    class: &str,
+    mask: u32,
+) -> Vec<String> {
+    let c = match classes.iter().find(|c| c.name_str() == class) {
+        Some(c) => c,
+        None => return vec![format!("<class {:?} missing>", class)],
+    };
+    let mut all: Vec<(u32, String)> = Vec::new();
+    if !c.comkey.is_empty() {
+        if let Some(k) = commons.iter().find(|k| k.name == c.comkey) {
+            for p in &k.perms {
+                all.push((p.value, p.name_str()));
+            }
+        }
+    }
+    for p in &c.perms {
+        all.push((p.value, p.name_str()));
+    }
+    all.sort();
+    all.iter()
+        .filter(|(v, _)| *v >= 1 && *v <= 32 && mask & (1u32 << (v - 1)) != 0)
+        .map(|(_, n)| n.clone())
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Ebitmap bit surgery (mirrors the file's stored conventions: nodes at
+// multiples of 64, highbit = last node's startbit + 64, 0 when empty)
+// ---------------------------------------------------------------------------
+
+/// Set one bit, inserting its 64-bit node in sorted position if the
+/// node does not exist yet.
+pub fn ebitmap_set_bit(eb: &mut Ebitmap, bit: u32) {
+    let startbit = bit / 64 * 64;
+    let word = bit % 64;
+    match eb.nodes.iter_mut().find(|n| n.startbit == startbit) {
+        Some(n) => {
+            n.map |= 1u64 << word;
+        }
+        None => {
+            let at = eb
+                .nodes
+                .iter()
+                .position(|n| n.startbit > startbit)
+                .unwrap_or(eb.nodes.len());
+            eb.nodes.insert(
+                at,
+                EbitmapNode {
+                    startbit,
+                    map: 1u64 << word,
+                },
+            );
+        }
+    }
+    let want_high = eb.nodes.last().map(|n| n.startbit + 64).unwrap_or(0);
+    if eb.highbit < want_high {
+        eb.highbit = want_high;
+    }
+}
+
+/// Build an ebitmap from a set of bit positions, in the file's
+/// stored shape.
+pub fn ebitmap_from_bits(bits: &[u32]) -> Ebitmap {
+    let mut eb = Ebitmap {
+        mapsize: EBITMAP_MAPSIZE,
+        highbit: 0,
+        nodes: Vec::new(),
+    };
+    for &b in bits {
+        ebitmap_set_bit(&mut eb, b);
+    }
+    eb
+}
+
+// ---------------------------------------------------------------------------
+// The §6 rule set, as data (names only — every value is resolved)
+// ---------------------------------------------------------------------------
+
+struct AllowSpec {
+    source: &'static str,
+    target: &'static str,
+    class: &'static str,
+    perms: &'static [&'static str],
+}
+
+struct TransSpec {
+    source: &'static str,
+    target: &'static str,
+    class: &'static str,
+    /// Name of the type the transition lands on.
+    new_type: &'static str,
+}
+
+/// §6 allows, in the study's textual order (startup, housekeeping,
+/// Leg A, Leg B, Leg C, Leg D).
+fn allow_specs() -> Vec<AllowSpec> {
+    vec![
+        // ---- startup: mirror of the init->vold machinery ----
+        AllowSpec { source: "init", target: "sovereignd_exec", class: "file",
+            perms: &["read", "open", "getattr", "map", "execute"] },
+        AllowSpec { source: "init", target: "sovereignd", class: "process",
+            perms: &["transition", "siginh", "rlimitinh"] },
+        AllowSpec { source: "sovereignd", target: "sovereignd_exec", class: "file",
+            perms: &["entrypoint", "read", "open", "getattr", "map", "execute"] },
+        // ---- daemon housekeeping ----
+        AllowSpec { source: "sovereignd", target: "vendor_configs_file", class: "file",
+            perms: &["read", "open", "getattr", "map"] },
+        AllowSpec { source: "sovereignd", target: "vold_data_file", class: "dir",
+            perms: &["create", "open", "read", "write", "getattr", "setattr",
+                     "add_name", "remove_name", "search", "rename", "reparent"] },
+        AllowSpec { source: "sovereignd", target: "vold_data_file", class: "file",
+            perms: &["create", "open", "read", "write", "getattr", "setattr",
+                     "rename", "unlink", "map", "lock", "append", "ioctl",
+                     "watch", "watch_reads"] },
+        // ---- Leg A: install the shim ----
+        AllowSpec { source: "sovereignd", target: "vendor_file", class: "file",
+            perms: &["read", "open", "getattr"] },
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "dir",
+            perms: &["write", "add_name", "search", "getattr"] },
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            perms: &["create", "open", "write", "getattr"] },
+        // ---- Leg B: shell callers ----
+        AllowSpec { source: "shell", target: "sovereignd", class: "unix_stream_socket",
+            perms: &["connectto"] },
+        // ---- Leg C: the app ----
+        AllowSpec { source: "untrusted_app", target: "sovereignd", class: "unix_stream_socket",
+            perms: &["connectto"] },
+        // ---- Leg D: spawned root shells stay in-domain ----
+        // §6 carries this line for the dedicated domain (it mirrors
+        // vold's existing grant); without it the NEW type would have
+        // no shell_exec access at all.
+        AllowSpec { source: "sovereignd", target: "shell_exec", class: "file",
+            perms: &["read", "open", "getattr", "map", "execute", "execute_no_trans"] },
+    ]
+}
+
+/// §6 type transitions, in the study's order.
+fn trans_specs() -> Vec<TransSpec> {
+    vec![
+        TransSpec { source: "init", target: "sovereignd_exec", class: "process",
+            new_type: "sovereignd" },
+        TransSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            new_type: "shell_data_file" },
+    ]
+}
+
+/// Attributes the new types join (§6 type/typeattribute lines):
+/// sovereignd ∈ {domain, mlstrustedsubject};
+/// sovereignd_exec ∈ {exec_type, file_type, vendor_file_type}.
+const SOVEREIGND_ATTRS: [&str; 2] = ["domain", "mlstrustedsubject"];
+const SOVEREIGND_EXEC_ATTRS: [&str; 3] = ["exec_type", "file_type", "vendor_file_type"];
+
+/// A human-readable description of everything apply_stage_a changed,
+/// with all names decoded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageAChanges {
+    pub sovereignd_value: u32,
+    pub sovereignd_exec_value: u32,
+    /// Decoded lines, e.g. "allow shell sovereignd:unix_stream_socket { connectto }".
+    pub added_rules: Vec<String>,
+    pub types_before: (u32, u32),
+    pub types_after: (u32, u32),
+    pub avtab_before: usize,
+    pub avtab_after: usize,
+}
+
+/// The next value an append-only allocation must take: nprim + 1.
+/// (Primary values own 1..=nprim completely; an append extends the
+/// space by exactly one at the end.)
+pub fn next_type_value(type_nprim: u32) -> u32 {
+    type_nprim + 1
+}
+
+/// Apply the §6 Stage A set to a parsed policy, in place.
+///
+/// Mutations, exhaustively:
+/// 1. SYM_TYPES: two appended primary datums (sovereignd,
+///    sovereignd_exec) with fresh end-of-table values; nprim/nel
+///    each += 2.
+/// 2. SYM_ROLES: role `r`'s types ebitmap gains the sovereignd bit.
+/// 3. Type-attribute map: two appended forward maps for the new
+///    types (their attribute sets, including the self bit every
+///    stock map carries). Existing maps are NOT touched — member
+///    sets are derived by readers at load.
+/// 4. Avtab: the §6 allow and type_transition entries, appended.
+///
+/// Stock-content offsets recorded in the PolicyPrefix become stale;
+/// serialization does not use them.
+pub fn apply_stage_a(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    // ---- resolve everything against the stock layout first ----
+    let (types_nprim, types_nel) = {
+        let e = &p.symtabs[SYM_TYPES];
+        (
+            e.nprim.ok_or("SYM_TYPES nprim missing")?,
+            e.nel.ok_or("SYM_TYPES nel missing")?,
+        )
+    };
+    let sovereignd = next_type_value(types_nprim);
+    let sovereignd_exec = sovereignd + 1;
+
+    let new_avtab: Vec<AvtabEntry> = {
+        let types = sym_types(p)?;
+        let classes = sym_classes(p)?;
+        let commons = sym_commons(p)?;
+        // The new types are not in the table yet; resolve their
+        // names to the freshly allocated values via a shim lookup.
+        let resolve_type = |name: &str| -> PResult<u32> {
+            match name {
+                "sovereignd" => Ok(sovereignd),
+                "sovereignd_exec" => Ok(sovereignd_exec),
+                other => type_value(types, other),
+            }
+        };
+        let mut entries = Vec::new();
+        for spec in allow_specs() {
+            entries.push(AvtabEntry {
+                source_type: resolve_type(spec.source)? as u16,
+                target_type: resolve_type(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, spec.class, spec.perms)?),
+            });
+        }
+        for spec in trans_specs() {
+            entries.push(AvtabEntry {
+                source_type: resolve_type(spec.source)? as u16,
+                target_type: resolve_type(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_TRANSITION,
+                datum: AvtabDatum::Data(resolve_type(spec.new_type)?),
+            });
+        }
+        entries
+    };
+
+    let sovereignd_map = {
+        let types = sym_types(p)?;
+        let mut bits: Vec<u32> = SOVEREIGND_ATTRS
+            .iter()
+            .map(|a| type_value(types, a).map(|v| v - 1))
+            .collect::<PResult<Vec<u32>>>()?;
+        bits.push(sovereignd - 1); // self bit, as on every stock map
+        ebitmap_from_bits(&bits)
+    };
+    let sovereignd_exec_map = {
+        let types = sym_types(p)?;
+        let mut bits: Vec<u32> = SOVEREIGND_EXEC_ATTRS
+            .iter()
+            .map(|a| type_value(types, a).map(|v| v - 1))
+            .collect::<PResult<Vec<u32>>>()?;
+        bits.push(sovereignd_exec - 1);
+        ebitmap_from_bits(&bits)
+    };
+
+    // ---- mutate ----
+    // 1. SYM_TYPES appends + header counts.
+    {
+        let types = sym_types_mut(p)?;
+        types.push(TypeDatum {
+            value: sovereignd,
+            properties: TYPEDATUM_PROPERTY_PRIMARY,
+            bounds: 0,
+            name: b"sovereignd".to_vec(),
+        });
+        types.push(TypeDatum {
+            value: sovereignd_exec,
+            properties: TYPEDATUM_PROPERTY_PRIMARY,
+            bounds: 0,
+            name: b"sovereignd_exec".to_vec(),
+        });
+    }
+    {
+        let e = &mut p.symtabs[SYM_TYPES];
+        e.nprim = Some(types_nprim + 2);
+        e.nel = Some(types_nel + 2);
+    }
+
+    // 2. Role `r` gains the sovereignd bit in its types ebitmap.
+    match &mut p.symtabs[SYM_ROLES].body {
+        SymtabBody::Role(roles) => {
+            let r = roles
+                .iter_mut()
+                .find(|r| r.name_str() == "r")
+                .ok_or("role \"r\" not found in SYM_ROLES")?;
+            ebitmap_set_bit(&mut r.types, sovereignd - 1);
+        }
+        _ => return Err("SYM_ROLES body is not fully parsed".to_string()),
+    }
+
+    // 3. Type-attribute map: append the two forward maps.
+    p.type_attr_map.maps.push(sovereignd_map);
+    p.type_attr_map.maps.push(sovereignd_exec_map);
+
+    // 4. Avtab appends.
+    let avtab_before = p.avtab.entries.len();
+    p.avtab.entries.extend(new_avtab.iter().cloned());
+    p.avtab.nel = p.avtab.entries.len() as u32;
+
+    // ---- describe ----
+    let added_rules = describe_entries(p, &new_avtab)?;
+    Ok(StageAChanges {
+        sovereignd_value: sovereignd,
+        sovereignd_exec_value: sovereignd_exec,
+        added_rules,
+        types_before: (types_nprim, types_nel),
+        types_after: (types_nprim + 2, types_nel + 2),
+        avtab_before,
+        avtab_after: p.avtab.entries.len(),
+    })
+}
+
+/// Decode avtab entries to .te-style lines using a policy's tables
+/// (works on the patched policy, where the new types have names).
+pub fn describe_entries(p: &PolicyPrefix, entries: &[AvtabEntry]) -> PResult<Vec<String>> {
+    let types = sym_types(p)?;
+    let classes = sym_classes(p)?;
+    let commons = sym_commons(p)?;
+    let mut out = Vec::new();
+    for e in entries {
+        let src = type_name(types, e.source_type as u32);
+        let tgt = type_name(types, e.target_type as u32);
+        let cls = class_name(classes, e.target_class as u32);
+        match (e.specified, &e.datum) {
+            (AVTAB_ALLOWED, AvtabDatum::Data(mask)) => {
+                let perms = decode_mask(classes, commons, &cls, *mask);
+                out.push(format!(
+                    "allow {} {}:{} {{ {} }}",
+                    src,
+                    tgt,
+                    cls,
+                    perms.join(" ")
+                ));
+            }
+            (AVTAB_TRANSITION, AvtabDatum::Data(new)) => {
+                out.push(format!(
+                    "type_transition {} {}:{} {}",
+                    src,
+                    tgt,
+                    cls,
+                    type_name(types, *new)
+                ));
+            }
+            _ => out.push(format!(
+                "<entry src={} tgt={} cls={} spec=0x{:x}>",
+                src, tgt, cls, e.specified
+            )),
+        }
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Verification: stock bytes vs patched bytes, checks (a)-(e)
+// ---------------------------------------------------------------------------
+
+fn fail<T>(msg: impl Into<String>) -> PResult<T> {
+    Err(msg.into())
+}
+
+/// Run the full Stage A verification against the stock and patched
+/// byte strings. Returns human-readable PASS lines; Err describes
+/// the first failed check precisely.
+pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    let mut lines: Vec<String> = Vec::new();
+    let sp = parse_prefix(stock)?;
+    let pp = parse_prefix(patched)?;
+
+    // (a) self-oracle: patched parses and re-serializes to itself.
+    let reser = serialize_prefix(&pp);
+    if reser != patched {
+        return fail("(a) patched policy does not re-serialize to itself");
+    }
+    lines.push(format!(
+        "(a) PASS self-oracle: patched parses and re-serializes byte-identically ({} bytes, sha256 {})",
+        patched.len(),
+        sha256_hex(patched)
+    ));
+
+    // Expected allocation, from the stock baseline.
+    let (s_nprim, s_nel) = (
+        sp.symtabs[SYM_TYPES].nprim.unwrap(),
+        sp.symtabs[SYM_TYPES].nel.unwrap(),
+    );
+    let sovereignd = next_type_value(s_nprim);
+    let sovereignd_exec = sovereignd + 1;
+
+    // (b) semantic presence in the patched policy.
+    {
+        let types = sym_types(&pp)?;
+        if type_value(types, "sovereignd")? != sovereignd {
+            return fail("(b) sovereignd has the wrong value in the patched policy");
+        }
+        if type_value(types, "sovereignd_exec")? != sovereignd_exec {
+            return fail("(b) sovereignd_exec has the wrong value in the patched policy");
+        }
+        for (name, attrs) in [
+            ("sovereignd", &SOVEREIGND_ATTRS[..]),
+            ("sovereignd_exec", &SOVEREIGND_EXEC_ATTRS[..]),
+        ] {
+            let v = type_value(types, name)?;
+            let mut want: Vec<u32> = attrs
+                .iter()
+                .map(|a| type_value(types, a).map(|x| x - 1))
+                .collect::<PResult<Vec<u32>>>()?;
+            want.push(v - 1); // self bit
+            want.sort();
+            let got = pp.type_attr_map.maps[(v - 1) as usize].bits();
+            if got != want {
+                return fail(format!(
+                    "(b) type_attr_map for {} is {:?}, expected attribute bits {:?}",
+                    name, got, want
+                ));
+            }
+        }
+        lines.push(format!(
+            "(b) PASS new types: sovereignd={} sovereignd_exec={} (primary datums, bounds 0); \
+             type_attr_map[sovereignd] = {{domain, mlstrustedsubject, self}}, \
+             type_attr_map[sovereignd_exec] = {{exec_type, file_type, vendor_file_type, self}}",
+            sovereignd, sovereignd_exec
+        ));
+    }
+    {
+        // Every §6 entry must be present in the patched avtab,
+        // rebuilt from the specs against the PATCHED tables (an
+        // independent resolution from the one that mutated).
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let resolve = |n: &str| type_value(types, n);
+        let mut expected: Vec<AvtabEntry> = Vec::new();
+        for spec in allow_specs() {
+            expected.push(AvtabEntry {
+                source_type: resolve(spec.source)? as u16,
+                target_type: resolve(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, spec.class, spec.perms)?),
+            });
+        }
+        for spec in trans_specs() {
+            expected.push(AvtabEntry {
+                source_type: resolve(spec.source)? as u16,
+                target_type: resolve(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_TRANSITION,
+                datum: AvtabDatum::Data(resolve(spec.new_type)?),
+            });
+        }
+        for e in &expected {
+            if !pp.avtab.entries.contains(e) {
+                return fail(format!("(b) expected avtab entry missing: {:?}", e));
+            }
+        }
+        let decoded = describe_entries(&pp, &expected)?;
+        lines.push(format!(
+            "(b) PASS all {} §6 avtab entries present in the patched policy:",
+            expected.len()
+        ));
+        for d in &decoded {
+            lines.push(format!("      {}", d));
+        }
+    }
+
+    // (c) confinement diff.
+    {
+        if sp.header != pp.header || sp.policycaps != pp.policycaps || sp.permissive != pp.permissive {
+            return fail("(c) header/policycaps/permissive changed");
+        }
+        for idx in 0..sp.symtabs.len() {
+            let (a, b) = (&sp.symtabs[idx], &pp.symtabs[idx]);
+            match idx {
+                SYM_TYPES => {
+                    if b.nprim != Some(s_nprim + 2) || b.nel != Some(s_nel + 2) {
+                        return fail("(c) SYM_TYPES header counts are not stock + 2");
+                    }
+                    let (st, pt) = (sym_types(&sp)?, sym_types(&pp)?);
+                    if pt.len() != st.len() + 2 || pt[..st.len()] != st[..] {
+                        return fail("(c) SYM_TYPES body is not the stock body plus two appends");
+                    }
+                    let d1 = &pt[st.len()];
+                    let d2 = &pt[st.len() + 1];
+                    if d1.name_str() != "sovereignd"
+                        || d1.value != sovereignd
+                        || d1.properties != TYPEDATUM_PROPERTY_PRIMARY
+                        || d1.bounds != 0
+                        || d2.name_str() != "sovereignd_exec"
+                        || d2.value != sovereignd_exec
+                        || d2.properties != TYPEDATUM_PROPERTY_PRIMARY
+                        || d2.bounds != 0
+                    {
+                        return fail("(c) appended type datums differ from the §6 expectation");
+                    }
+                }
+                SYM_ROLES => {
+                    if a.nprim != b.nprim || a.nel != b.nel {
+                        return fail("(c) SYM_ROLES header counts changed");
+                    }
+                    let (sr, pr) = match (&a.body, &b.body) {
+                        (SymtabBody::Role(x), SymtabBody::Role(y)) => (x, y),
+                        _ => return fail("(c) SYM_ROLES body shape changed"),
+                    };
+                    if sr.len() != pr.len() {
+                        return fail("(c) SYM_ROLES datum count changed");
+                    }
+                    for (x, y) in sr.iter().zip(pr.iter()) {
+                        if x.name_str() != "r" {
+                            if x != y {
+                                return fail(format!("(c) role {} changed", x.name_str()));
+                            }
+                            continue;
+                        }
+                        if x.value != y.value || x.bounds != y.bounds || x.name != y.name
+                            || x.dominates != y.dominates
+                        {
+                            return fail("(c) role r changed outside its types ebitmap");
+                        }
+                        let (xb, yb) = (x.types.bits(), y.types.bits());
+                        let added: Vec<u32> =
+                            yb.iter().filter(|b| !xb.contains(b)).cloned().collect();
+                        let removed: Vec<u32> =
+                            xb.iter().filter(|b| !yb.contains(b)).cloned().collect();
+                        if added != vec![sovereignd - 1] || !removed.is_empty() {
+                            return fail(format!(
+                                "(c) role r types diff is +{:?} -{:?}, expected +[{}] only",
+                                added,
+                                removed,
+                                sovereignd - 1
+                            ));
+                        }
+                    }
+                }
+                _ => {
+                    if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                        return fail(format!("(c) symbol table {} changed", a.name));
+                    }
+                }
+            }
+        }
+        lines.push(
+            "(c) PASS symbol tables: only SYM_TYPES (+2 datums, counts 3225/3226 -> 3227/3228) \
+             and role r's types ebitmap (+sovereignd bit) differ"
+                .to_string(),
+        );
+
+        if pp.avtab.nel != sp.avtab.nel + 14
+            || pp.avtab.entries.len() != sp.avtab.entries.len() + 14
+            || pp.avtab.entries[..sp.avtab.entries.len()] != sp.avtab.entries[..]
+        {
+            return fail("(c) avtab is not the stock avtab plus 14 appended entries");
+        }
+        if sp.cond_list != pp.cond_list
+            || sp.role_trans != pp.role_trans
+            || sp.role_allow != pp.role_allow
+            || sp.filename_trans != pp.filename_trans
+            || sp.ocontexts != pp.ocontexts
+            || sp.genfs != pp.genfs
+            || sp.range_trans != pp.range_trans
+        {
+            return fail("(c) a post-avtab region changed");
+        }
+        if pp.type_attr_map.maps.len() != sp.type_attr_map.maps.len() + 2
+            || pp.type_attr_map.maps[..sp.type_attr_map.maps.len()] != sp.type_attr_map.maps[..]
+        {
+            return fail("(c) type_attr_map is not the stock maps plus two appends");
+        }
+        lines.push(
+            "(c) PASS avtab = stock + 14 appends; cond/role/filename/ocon/genfs/range regions \
+             identical; type_attr_map = stock maps untouched + 2 appends"
+                .to_string(),
+        );
+
+        // Byte-delta accounting: every differing region, sized.
+        use crate::Writer;
+        let mut w = Writer::new();
+        let pt = sym_types(&pp)?;
+        pt[pt.len() - 2].write(&mut w);
+        pt[pt.len() - 1].write(&mut w);
+        let types_growth = w.len();
+        let avtab_growth = 14 * 12; // 4 x u16 key + u32 datum per entry
+        let mut w2 = Writer::new();
+        pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 2].write(&mut w2);
+        pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 1].write(&mut w2);
+        let tam_growth = w2.len();
+        let delta = patched.len() as i64 - stock.len() as i64;
+        if delta != (types_growth + avtab_growth + tam_growth) as i64 {
+            return fail(format!(
+                "(c) size delta {} does not equal the accounted growth {} (types {} + avtab {} + type_attr_map {}; role r bit was in-place)",
+                delta,
+                types_growth + avtab_growth + tam_growth,
+                types_growth,
+                avtab_growth,
+                tam_growth
+            ));
+        }
+        lines.push(format!(
+            "(c) PASS size delta +{} bytes = SYM_TYPES +{} (datums at stock offset 50623+, \
+             shifting later regions), avtab +{} (appended at stock end-of-avtab 966179), \
+             type_attr_map +{} (appended at EOF); role r bit in-place (+0)",
+            delta, types_growth, avtab_growth, tam_growth
+        ));
+    }
+
+    // (d) neverallow spot-check: Stage B territory stays untouched.
+    {
+        let classes = sym_classes(&pp)?;
+        let sec = class_value(classes, "security")?;
+        let count_in = |p: &PolicyPrefix| {
+            p.avtab
+                .entries
+                .iter()
+                .filter(|e| e.target_class as u32 == sec)
+                .count()
+        };
+        if count_in(&sp) != count_in(&pp) {
+            return fail("(d) the set of security-class avtab entries changed");
+        }
+        for e in &sp.avtab.entries {
+            if e.target_class as u32 == sec
+                && pp
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|x| *x == e)
+                    .count()
+                    != sp.avtab.entries.iter().filter(|x| *x == e).count()
+            {
+                return fail("(d) a security-class avtab entry changed multiplicity");
+            }
+        }
+        // None of the appended entries (the avtab tail) touches the
+        // security class or decodes to a Stage B permission.
+        let added = &pp.avtab.entries[sp.avtab.entries.len()..];
+        for e in added {
+            if e.target_class as u32 == sec {
+                return fail("(d) an appended entry targets the security class");
+            }
+            if e.specified == AVTAB_ALLOWED {
+                if let AvtabDatum::Data(mask) = e.datum {
+                    let cls = class_name(classes, e.target_class as u32);
+                    for perm in decode_mask(classes, sym_commons(&pp)?, &cls, mask) {
+                        if ["load_policy", "read_policy", "setenforce"].contains(&perm.as_str()) {
+                            return fail(format!("(d) appended entry grants {}", perm));
+                        }
+                    }
+                }
+            }
+        }
+        lines.push(
+            "(d) PASS neverallow spot-check: security-class entries identical to stock; \
+             no appended rule touches kernel:security, load_policy, read_policy or setenforce \
+             (Leg 0 absent, as specified)"
+                .to_string(),
+        );
+    }
+
+    // (e) existing-content preservation (multiset inclusion).
+    {
+        use std::collections::HashMap;
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for e in &pp.avtab.entries {
+            *counts.entry(format!("{:?}", e)).or_default() += 1;
+        }
+        for e in &sp.avtab.entries {
+            let k = format!("{:?}", e);
+            match counts.get_mut(&k) {
+                Some(n) if *n > 0 => *n -= 1,
+                _ => return fail("(e) a stock avtab entry is missing from the patched policy"),
+            }
+        }
+        let (st, pt) = (sym_types(&sp)?, sym_types(&pp)?);
+        for t in st {
+            if !pt.contains(t) {
+                return fail(format!("(e) stock type {:?} missing from patched", t.name_str()));
+            }
+        }
+        lines.push(format!(
+            "(e) PASS preservation: all {} stock avtab entries and all {} stock type datums \
+             present unchanged in the patched policy (multiset inclusion); all other regions \
+             proven value-equal in (c), so every stock context is preserved",
+            sp.avtab.entries.len(),
+            st.len()
+        ));
+    }
+
+    Ok(lines)
+}
+
+// ---------------------------------------------------------------------------
+// CLI: policypatch patch [stock_path] [out_path]
+// ---------------------------------------------------------------------------
+
+pub fn patch_cli(args: &[String]) -> i32 {
+    let stock_path = args.get(0).cloned().unwrap_or_else(|| {
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../recon/2026-10-24/policy/precompiled_sepolicy"
+        )
+        .to_string()
+    });
+    let out_path = args.get(1).cloned().unwrap_or_else(|| {
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/out/precompiled_sepolicy.stageA"
+        )
+        .to_string()
+    });
+
+    let stock = match std::fs::read(&stock_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cannot read stock policy {}: {}", stock_path, e);
+            return 1;
+        }
+    };
+    println!("stock:   {} ({} bytes, sha256 {})", stock_path, stock.len(), sha256_hex(&stock));
+
+    let mut policy = match parse_prefix(&stock) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("stock parse failed: {}", e);
+            return 1;
+        }
+    };
+    let changes = match apply_stage_a(&mut policy) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("patch failed: {}", e);
+            return 1;
+        }
+    };
+    println!(
+        "applied: sovereignd={} sovereignd_exec={}; SYM_TYPES {:?} -> {:?}; avtab {} -> {} entries",
+        changes.sovereignd_value,
+        changes.sovereignd_exec_value,
+        changes.types_before,
+        changes.types_after,
+        changes.avtab_before,
+        changes.avtab_after
+    );
+
+    let patched = serialize_prefix(&policy);
+    if let Some(parent) = std::path::Path::new(&out_path).parent() {
+        if !parent.as_os_str().is_empty() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                eprintln!("cannot create {}: {}", parent.display(), e);
+                return 1;
+            }
+        }
+    }
+    if let Err(e) = std::fs::write(&out_path, &patched) {
+        eprintln!("cannot write {}: {}", out_path, e);
+        return 1;
+    }
+    // Read the written file back: what is on disk is what gets verified.
+    let on_disk = match std::fs::read(&out_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cannot re-read {}: {}", out_path, e);
+            return 1;
+        }
+    };
+    if on_disk != patched {
+        eprintln!("written file does not match the serialized patch");
+        return 1;
+    }
+    println!(
+        "patched: {} ({} bytes, sha256 {})",
+        out_path,
+        on_disk.len(),
+        sha256_hex(&on_disk)
+    );
+
+    match verify_stage_a(&stock, &on_disk) {
+        Ok(lines) => {
+            for l in lines {
+                println!("{}", l);
+            }
+            println!("STAGE A PATCH VERIFIED");
+            0
+        }
+        Err(e) => {
+            eprintln!("VERIFICATION FAILED: {}", e);
+            1
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stock_policy() -> Vec<u8> {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../recon/2026-10-24/policy/precompiled_sepolicy"
+        );
+        std::fs::read(path).expect("stock precompiled_sepolicy must be readable")
+    }
+
+    #[test]
+    fn append_allocation_is_nprim_plus_one() {
+        let data = stock_policy();
+        let p = parse_prefix(&data).expect("parse");
+        let nprim = p.symtabs[SYM_TYPES].nprim.unwrap();
+        assert_eq!(nprim, 3225);
+        assert_eq!(next_type_value(nprim), 3226);
+        // The allocated values must be unowned in the stock table.
+        let types = sym_types(&p).unwrap();
+        assert!(types.iter().all(|t| t.value != 3226 && t.value != 3227));
+    }
+
+    #[test]
+    fn ebitmap_bit_surgery_matches_file_conventions() {
+        // Empty -> first node.
+        let mut eb = ebitmap_from_bits(&[]);
+        assert_eq!(eb.highbit, 0);
+        assert!(eb.nodes.is_empty());
+        ebitmap_set_bit(&mut eb, 0);
+        assert_eq!(eb.nodes.len(), 1);
+        assert_eq!(eb.highbit, 64);
+        // Insert a far node: sorted position + highbit follows.
+        ebitmap_set_bit(&mut eb, 3225);
+        assert_eq!(eb.nodes.len(), 2);
+        assert_eq!(eb.nodes[1].startbit, 3200);
+        assert_eq!(eb.highbit, 3264);
+        // Setting an existing bit changes nothing structurally.
+        let before = eb.clone();
+        ebitmap_set_bit(&mut eb, 3225);
+        assert_eq!(eb, before);
+        // from_bits reproduces every parsed stock ebitmap exactly:
+        // bits -> rebuild -> same nodes, same highbit.
+        let data = stock_policy();
+        let p = parse_prefix(&data).expect("parse");
+        let samples = [
+            &p.policycaps,
+            &p.type_attr_map.maps[1636], // vold's attribute set
+            &p.type_attr_map.maps[2],    // domain's own map
+        ];
+        for eb in samples {
+            let rebuilt = ebitmap_from_bits(&eb.bits());
+            assert_eq!(&rebuilt, eb);
+        }
+    }
+
+    #[test]
+    fn perm_resolution_matches_measured_stock_grants() {
+        // Anchors from the study §5, measured from this file: the
+        // name-resolution path must reproduce them exactly.
+        let data = stock_policy();
+        let p = parse_prefix(&data).expect("parse");
+        let types = sym_types(&p).unwrap();
+        let classes = sym_classes(&p).unwrap();
+        let commons = sym_commons(&p).unwrap();
+        let (vold, shell_exec, init) = (
+            type_value(types, "vold").unwrap(),
+            type_value(types, "shell_exec").unwrap(),
+            type_value(types, "init").unwrap(),
+        );
+        let file = class_value(classes, "file").unwrap();
+        let find = |s: u32, t: u32, c: u32| {
+            p.avtab
+                .entries
+                .iter()
+                .find(|e| {
+                    e.source_type as u32 == s
+                        && e.target_type as u32 == t
+                        && e.target_class as u32 == c
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .map(|e| match e.datum {
+                    AvtabDatum::Data(m) => m,
+                    _ => panic!("expected data datum"),
+                })
+                .expect("stock entry")
+        };
+        // vold -> shell_exec must cover the §5 set.
+        let m = find(vold, shell_exec, file);
+        let names = decode_mask(classes, commons, "file", m);
+        for want in ["execute", "execute_no_trans", "read", "open", "getattr", "map"] {
+            assert!(names.iter().any(|n| n == want), "missing {} in {:?}", want, names);
+        }
+        // init -> vold : process decodes to exactly the trio §6 mirrors.
+        let proc = class_value(classes, "process").unwrap();
+        let m = find(init, vold, proc);
+        assert_eq!(
+            decode_mask(classes, commons, "process", m),
+            vec!["transition", "siginh", "rlimitinh"]
+        );
+        // And building that mask from names returns the same datum.
+        assert_eq!(
+            perm_mask(classes, commons, "process", &["transition", "siginh", "rlimitinh"])
+                .unwrap(),
+            m
+        );
+    }
+
+    #[test]
+    fn stage_a_patch_verifies_end_to_end() {
+        let data = stock_policy();
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a(&mut p).expect("apply");
+        assert_eq!(changes.sovereignd_value, 3226);
+        assert_eq!(changes.sovereignd_exec_value, 3227);
+        assert_eq!(changes.added_rules.len(), 14);
+        let patched = serialize_prefix(&p);
+        assert_eq!(patched.len(), data.len() + 297);
+        let lines = verify_stage_a(&data, &patched).expect("verify");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 8); // (a) + (b)x2 + (c)x3 + (d) + (e)
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+        // The patched policy still satisfies the parser's own
+        // invariants (primary completeness over 1..=nprim etc.):
+        // verify_stage_a already re-parsed it; assert the alias is
+        // untouched.
+        let pp = parse_prefix(&patched).expect("reparse");
+        let types = sym_types(&pp).unwrap();
+        let alias = types.iter().find(|t| t.is_alias()).expect("alias");
+        assert_eq!(alias.name_str(), "rs_data_file");
+        assert_eq!(alias.value, 1795);
+    }
+}
