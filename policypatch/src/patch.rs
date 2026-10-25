@@ -701,6 +701,71 @@ fn a7_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.8 (attempt 24): exactly three changes beyond Stage
+/// A.7 — two NEW entries and one bit-merge, all named verbatim
+/// by bugreport-a23 (pulled 2026-10-25 18:53; the full census
+/// holds exactly THREE sovereign denial kinds, the daemon
+/// started once and runs, and there are NO install denials —
+/// A.7's unlink merge closed the replace path):
+///
+///   denied { getattr } scontext=sovereignd
+///     tcontext=toolbox_exec tclass=file (x8),
+///     path=/system/bin/toybox, comm="sh" — the session
+///     shell stats the toybox binary during its PATH search
+///     for `id`; denied, it never reaches execve. This is
+///     the wall behind "id: inaccessible or not found", now
+///     the ONLY line in the verdict output (A.7's lnk_file
+///     grant already cleared the linker spam).
+///   denied { getattr } scontext=sovereignd
+///     tcontext=vendor_toolbox_exec tclass=file (x8),
+///     path=/vendor/bin/toybox_vendor — the same PATH search
+///     walking /vendor/bin (the daemon's session PATH is
+///     /product/bin:/apex/com.android.runtime/bin:/system/bin:
+///     /system/xbin:/vendor/bin, read from the daemon source).
+///   denied { ioctl } scontext=tcontext=sovereignd
+///     tclass=fifo_file (x16), ioctlcmd=0x5401 (TCGETS) on
+///     the session pipes, comm="sh" — the shell probes
+///     whether its stdio is a terminal.
+///
+/// The changes are exactly those three:
+///   (sovereignd, toolbox_exec, file) and
+///   (sovereignd, vendor_toolbox_exec, file), each
+///   { getattr read open execute_no_trans }: getattr is the
+///   observed denial; read/open/execute_no_trans are the
+///   disclosed exec-half of the same operation — the shell
+///   stats the binary for exactly one reason, to run it, and
+///   a getattr-only grant would move the wall one syscall
+///   later. The set mirrors the exec core of Leg D's grant
+///   on shell_exec (which additionally carries map and
+///   execute for the daemon's own direct spawn; neither is
+///   added here — no log names them on the toolbox path).
+///   Both keys are NEW (no A.7 entry targets either toolbox
+///   type from sovereignd), so both inserts APPEND.
+///   fifo_file += { ioctl }: this spec carries the A.6 self
+///   key, so it MERGES into that entry — its A.6/A.7 datum
+///   0x00000006 { read write } gains exactly the ioctl bit
+///   (fifo_file takes the `file` common, ioctl=1 ->
+///   0x00000001; absent from 0x00000006 — asserted against
+///   the A.7 policy by the regression test before the merge
+///   is trusted).
+/// NO other bits — in particular no system_file grants
+/// (nothing named them): the avtab gains exactly two
+/// entries (62,393 -> 62,395) and the file grows by exactly
+/// 24 bytes over A.7.
+const A8_TOOLBOX_PERMS: [&str; 4] = ["getattr", "read", "open", "execute_no_trans"];
+const A8_FIFO_PERMS: [&str; 1] = ["ioctl"];
+
+fn a8_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "toolbox_exec", class: "file",
+            perms: &A8_TOOLBOX_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "vendor_toolbox_exec", class: "file",
+            perms: &A8_TOOLBOX_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "fifo_file",
+            perms: &A8_FIFO_PERMS[..] },
+    ]
+}
+
 /// Which cumulative stage a patch / verify run targets: Stage A
 /// (§6 only), Stage A.1 (§6 + the noatsecure merge), Stage A.2
 /// (A.1 + the sovereignd self-socket lifecycle entry), Stage
@@ -710,7 +775,9 @@ fn a7_allow_specs() -> Vec<AllowSpec> {
 /// new avtab entries), or Stage A.6 (A.5 + the fifo_file and
 /// /proc-dir self-grants the first live sessions named), or
 /// Stage A.7 (A.6 + the Leg A unlink merge and the sovereignd
-/// self lnk_file read entry bugreport-a22 named).
+/// self lnk_file read entry bugreport-a22 named), or Stage A.8
+/// (A.7 + the two toolbox exec entries and the fifo_file ioctl
+/// merge bugreport-a23 named).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
@@ -721,29 +788,33 @@ pub enum Stage {
     A5,
     A6,
     A7,
+    A8,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7)
+        matches!(self, Stage::A7 | Stage::A8)
+    }
+    fn includes_a8(self) -> bool {
+        matches!(self, Stage::A8)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -756,6 +827,7 @@ impl Stage {
             Stage::A5 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5",
             Stage::A6 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6",
             Stage::A7 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7",
+            Stage::A8 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8",
         }
     }
     /// Success banner for the patch CLI.
@@ -769,6 +841,7 @@ impl Stage {
             Stage::A5 => "STAGE A.5 PATCH VERIFIED",
             Stage::A6 => "STAGE A.6 PATCH VERIFIED",
             Stage::A7 => "STAGE A.7 PATCH VERIFIED",
+            Stage::A8 => "STAGE A.8 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -782,6 +855,7 @@ impl Stage {
             Stage::A5 => "precompiled_sepolicy.stageA5",
             Stage::A6 => "precompiled_sepolicy.stageA6",
             Stage::A7 => "precompiled_sepolicy.stageA7",
+            Stage::A8 => "precompiled_sepolicy.stageA8",
         }
     }
 }
@@ -874,6 +948,16 @@ pub fn apply_stage_a7(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A7)
 }
 
+/// Apply the Stage A.8 set (Stage A.7 + the two toolbox exec
+/// entries and the fifo_file ioctl bit-merge) to a parsed
+/// policy, in place. The toolbox keys are new, so both append;
+/// the fifo spec reuses the A.6 self key, so it merges: the
+/// avtab gains exactly two entries and the file grows by
+/// exactly 24 bytes over A.7.
+pub fn apply_stage_a8(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A8)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -941,6 +1025,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a7() {
             specs.extend(a7_allow_specs());
+        }
+        if stage.includes_a8() {
+            specs.extend(a8_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -1153,6 +1240,17 @@ pub fn verify_stage_a7(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A7)
 }
 
+/// Run the full verification for a Stage A.8 patched policy: the
+/// Stage A.7 content plus three further specs — the two toolbox
+/// exec specs (toolbox_exec and vendor_toolbox_exec, both NEW
+/// keys, so both append) and the fifo_file ioctl spec, which
+/// MERGES into the A.6 self entry — so the net avtab growth over
+/// stock rises by exactly two entries over Stage A.7 and the
+/// file grows by exactly 24 bytes over A.7.
+pub fn verify_stage_a8(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A8)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -1245,6 +1343,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a7() {
             all_specs.extend(a7_allow_specs());
+        }
+        if stage.includes_a8() {
+            all_specs.extend(a8_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -1540,6 +1641,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a5 [stock_path] [out_path]     (Stage A.5)
 //      policypatch patch-a6 [stock_path] [out_path]     (Stage A.6)
 //      policypatch patch-a7 [stock_path] [out_path]     (Stage A.7)
+//      policypatch patch-a8 [stock_path] [out_path]     (Stage A.8)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -2807,8 +2909,13 @@ mod tests {
         // A.7 vs A.6: identical symtabs and type-attr maps;
         // the avtab is A.6's entries with exactly ONE position
         // changed (the Leg A file entry, datum merged) plus
-        // exactly ONE appended entry at the end (the lnk_file
-        // grant).
+        // exactly ONE appended entry (the lnk_file grant).
+        // Position note: apply_stage inserts the allow specs
+        // in stage order and the two §6 type_transitions
+        // LAST, so every stage's avtab ends with the two
+        // transition entries and a stage's own appends sit
+        // immediately before them — the lnk entry is at
+        // A.6's old transition slot, not at the very end.
         let sp6 = parse_prefix(&stage_a6).expect("parse a6");
         assert_eq!(sp6.symtabs.len(), pp.symtabs.len());
         for idx in 0..sp6.symtabs.len() {
@@ -2816,8 +2923,14 @@ mod tests {
         }
         assert_eq!(sp6.type_attr_map, pp.type_attr_map);
         assert_eq!(pp.avtab.entries.len(), sp6.avtab.entries.len() + 1);
-        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 1], *lnk_hit);
-        let diffs: Vec<usize> = (0..sp6.avtab.entries.len())
+        // The two §6 transitions still close the avtab,
+        // unchanged; the appended lnk entry sits immediately
+        // before them.
+        let n6 = sp6.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 2], sp6.avtab.entries[n6 - 2]);
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 1], sp6.avtab.entries[n6 - 1]);
+        assert_eq!(pp.avtab.entries[n6 - 2], *lnk_hit);
+        let diffs: Vec<usize> = (0..n6 - 2)
             .filter(|&i| sp6.avtab.entries[i] != pp.avtab.entries[i])
             .collect();
         assert_eq!(diffs.len(), 1, "exactly the Leg A file entry changes");
@@ -2831,5 +2944,302 @@ mod tests {
         // The raw-bytes duplicate-key gate passes on the A.7
         // output (also exercised as verify check (f) above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.7 bytes");
+    }
+
+    #[test]
+    fn stage_a8_adds_the_toolbox_entries_and_merges_ioctl() {
+        let data = stock_policy();
+        // All eight shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2, Stage A.3,
+        // Stage A.4, Stage A.5, Stage A.6 and Stage A.7 through
+        // the stage-parameterized path must reproduce them
+        // byte-for-byte — A.8 work must not perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+        let mut p7 = parse_prefix(&data).expect("parse");
+        apply_stage_a7(&mut p7).expect("apply stage A.7");
+        let stage_a7 = serialize_prefix(&p7);
+        assert_eq!(
+            sha256_hex(&stage_a7),
+            "302c1151877f5e5dbf5c9b48ff6429f00b7554e57f71fa94ff881a3c992d9d40"
+        );
+
+        // The added masks, composed from THIS file's class
+        // tables: the toolbox set composes datum 0x02040012,
+        // decoding to exactly read/getattr/open/
+        // execute_no_trans — Leg D's (sovereignd, shell_exec,
+        // file) datum in A.7 is 0x02044412, and the toolbox
+        // datum is exactly that minus the map and execute
+        // bits no log names on the toolbox path. The fifo
+        // ioctl mask is 0x00000001 (fifo_file takes the
+        // `file` common, ioctl=1).
+        let (toolbox_mask, ioctl_mask) = {
+            let sp7 = parse_prefix(&stage_a7).expect("parse a7");
+            let types = sym_types(&sp7).unwrap();
+            let classes = sym_classes(&sp7).unwrap();
+            let commons = sym_commons(&sp7).unwrap();
+            let tb = perm_mask(classes, commons, "file", &A8_TOOLBOX_PERMS).unwrap();
+            assert_eq!(tb, 0x0204_0012);
+            assert_eq!(
+                decode_mask(classes, commons, "file", tb),
+                vec!["read", "getattr", "open", "execute_no_trans"]
+            );
+            let sov = type_value(types, "sovereignd").unwrap();
+            let se = type_value(types, "shell_exec").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let legd: Vec<&AvtabEntry> = sp7
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == se
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(legd.len(), 1, "exactly one Leg D shell_exec entry in A.7");
+            let legd_datum = match &legd[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(legd_datum, 0x0204_4412);
+            assert_eq!(
+                decode_mask(classes, commons, "file", legd_datum & !tb),
+                vec!["map", "execute"]
+            );
+            let fi = perm_mask(classes, commons, "fifo_file", &A8_FIFO_PERMS).unwrap();
+            assert_eq!(fi, 0x0000_0001);
+            (tb, fi)
+        };
+
+        // Gates on the A.7 policy, checked BEFORE the merge
+        // is trusted:
+        // (1) both toolbox keys are NEW in A.7 — if either
+        //     already existed, its A.8 insert would merge
+        //     instead of append;
+        // (2) the (sovereignd, sovereignd, fifo_file) entry
+        //     exists exactly once, with the A.6/A.7 datum
+        //     0x00000006, and the ioctl bit is genuinely
+        //     ABSENT from it — if it were already set, the
+        //     merge would be a no-op and this stage's shape
+        //     would be wrong.
+        {
+            let sp7 = parse_prefix(&stage_a7).expect("parse a7");
+            let types = sym_types(&sp7).unwrap();
+            let classes = sym_classes(&sp7).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let fifo_cls = class_value(classes, "fifo_file").unwrap();
+            for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+                let t = type_value(types, tname).unwrap();
+                let hits = sp7
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.source_type as u32 == sov
+                            && e.target_type as u32 == t
+                            && e.target_class as u32 == file_cls
+                            && e.specified == AVTAB_ALLOWED
+                    })
+                    .count();
+                assert_eq!(hits, 0, "{} key must be new in A.7", tname);
+            }
+            let fifo_hits: Vec<&AvtabEntry> = sp7
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sov
+                        && e.target_class as u32 == fifo_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry in A.7");
+            let d7 = match &fifo_hits[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(d7, 0x0000_0006);
+            assert_eq!(d7 & ioctl_mask, 0, "ioctl bit must be absent in A.7");
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a8(&mut p).expect("apply stage A.8");
+        // Spec level: 27 described rules — the A.7 set's 24
+        // lines plus the two toolbox lines and the fifo
+        // ioctl merge line (each described by its own spec
+        // mask).
+        assert_eq!(changes.added_rules.len(), 27);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd toolbox_exec:file { read getattr open execute_no_trans }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd vendor_toolbox_exec:file { read getattr open execute_no_trans }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:fifo_file { ioctl }"));
+        let patched = serialize_prefix(&p);
+        // The two toolbox specs append and the fifo spec
+        // merges: the file grows by exactly two 12-byte avtab
+        // entries over Stage A.7 and the count reaches 62,395.
+        assert_eq!(patched.len(), stage_a7.len() + 24);
+        assert_eq!(changes.avtab_after, 62_395);
+        let lines = verify_stage_a8(&data, &patched).expect("verify a8");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.8's three landing spots, read back from the
+        // parsed output:
+        // (1) exactly ONE entry per toolbox key, each datum
+        //     exactly the composed toolbox mask;
+        // (2) the fifo entry: datum is old | ioctl with
+        //     old & ioctl == 0 (disjoint), i.e. 0x00000006 |
+        //     0x00000001 = 0x00000007, decoding to exactly
+        //     the three names.
+        let pp = parse_prefix(&patched).expect("reparse a8");
+        assert_eq!(pp.avtab.nel, 62_395);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let fifo_cls = class_value(classes, "fifo_file").unwrap();
+        let mut toolbox_hits: Vec<&AvtabEntry> = Vec::new();
+        for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+            let t = type_value(types, tname).unwrap();
+            let hits: Vec<&AvtabEntry> = pp
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == t
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(hits.len(), 1, "exactly one {} entry in A.8", tname);
+            assert_eq!(hits[0].datum, AvtabDatum::Data(toolbox_mask));
+            toolbox_hits.push(hits[0]);
+        }
+        assert_eq!(
+            decode_mask(classes, commons, "file", toolbox_mask),
+            vec!["read", "getattr", "open", "execute_no_trans"]
+        );
+        let fifo_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == fifo_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry in A.8");
+        let d8 = match &fifo_hits[0].datum {
+            AvtabDatum::Data(d) => *d,
+            _ => panic!("expected a data datum"),
+        };
+        assert_eq!(0x0000_0006u32 & ioctl_mask, 0, "merge must be disjoint");
+        assert_eq!(d8, 0x0000_0006 | ioctl_mask);
+        assert_eq!(d8, 0x0000_0007);
+        assert_eq!(
+            decode_mask(classes, commons, "fifo_file", d8),
+            vec!["ioctl", "read", "write"]
+        );
+
+        // A.8 vs A.7: identical symtabs and type-attr maps;
+        // the avtab is A.7's entries with exactly ONE position
+        // changed (the fifo entry, datum merged) plus exactly
+        // TWO appended entries, in spec order (the
+        // toolbox_exec grant, then vendor_toolbox_exec).
+        // Position note (same construction as every stage):
+        // apply_stage inserts the allow specs in stage order
+        // and the two §6 type_transitions LAST, so the
+        // appended toolbox entries sit immediately before the
+        // two transition entries that close the avtab.
+        let sp7 = parse_prefix(&stage_a7).expect("parse a7");
+        assert_eq!(sp7.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp7.symtabs.len() {
+            assert_eq!(sp7.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp7.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp7.avtab.entries.len() + 2);
+        let n7 = sp7.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 2], sp7.avtab.entries[n7 - 2]);
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 1], sp7.avtab.entries[n7 - 1]);
+        assert_eq!(pp.avtab.entries[n7 - 2], *toolbox_hits[0]);
+        assert_eq!(pp.avtab.entries[n7 - 1], *toolbox_hits[1]);
+        let diffs: Vec<usize> = (0..n7 - 2)
+            .filter(|&i| sp7.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 1, "exactly the fifo entry changes");
+        let (old, new) = (&sp7.avtab.entries[diffs[0]], &pp.avtab.entries[diffs[0]]);
+        assert_eq!(old.source_type, new.source_type);
+        assert_eq!(old.target_type, new.target_type);
+        assert_eq!(old.target_class, new.target_class);
+        assert_eq!(old.specified, new.specified);
+        assert_eq!(*new, *fifo_hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.8
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.8 bytes");
     }
 }
