@@ -38,7 +38,9 @@ fn main() {
     // `patch-a1` applies Stage A + the Stage A.1 noatsecure entry;
     // `patch-a2` applies Stage A.2 (A.1 + the sovereignd
     // self-socket lifecycle entry); `patch-a3` applies Stage A.3
-    // (A.2 + the sovereignd self-process lifecycle entry).
+    // (A.2 + the sovereignd self-process lifecycle entry);
+    // `patch-a4` applies Stage A.4 (A.3 + the sovereignd
+    // self-capability DAC entry).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -53,6 +55,9 @@ fn main() {
         }
         Some("patch-a3") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A3))
+        }
+        Some("patch-a4") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A4))
         }
         _ => {}
     }
