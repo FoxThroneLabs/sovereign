@@ -2,19 +2,23 @@
 //! parser/serializer.
 //!
 //! Current scope (the round-trip oracle): parse and re-serialize,
-//! byte-exactly, the policydb header, the policycaps and permissive
-//! ebitmaps, and all eight symbol tables of Android's stock
-//! `precompiled_sepolicy` — SYM_COMMON, SYM_CLASSES, SYM_ROLES,
+//! byte-exactly, the ENTIRE policydb — the header, the policycaps
+//! and permissive ebitmaps, and all eight symbol tables of Android's
+//! stock `precompiled_sepolicy` — SYM_COMMON, SYM_CLASSES, SYM_ROLES,
 //! SYM_TYPES, SYM_USERS, SYM_BOOLEANS, SYM_LEVELS (sens) and SYM_CATS
 //! — including class constraints and validatetrans expressions and
 //! the users' MLS ranges — the avtab, the rule list that follows the
-//! symbol tables (62,373 entries in this file, xperms included), and
-//! the four post-avtab lists policydb_write emits next, in order: the
+//! symbol tables (62,373 entries in this file, xperms included), the
+//! four post-avtab lists policydb_write emits next, in order: the
 //! conditional list (empty here — the stock policy defines no
 //! booleans), the role transitions (empty), the role allows (empty),
-//! and the filename transitions (237 compat-format entries).
-//! `parsed_end` marks exactly where the filename transitions end and
-//! the ocontext sections begin.
+//! and the filename transitions (237 compat-format entries) — and
+//! finally the ocontext sections (27 ISID + 21 FSUSE entries here),
+//! the genfs region (24 fstypes, 792 entries), the range transitions
+//! (empty) and the type-attribute map (one ebitmap per type value,
+//! 3,225 of them). `parsed_end` equals the file length exactly: the
+//! round-trip covers the whole file, and the oracle test also checks
+//! SHA-256 equality of the reserialization.
 //!
 //! Region map of a v30 kernel policydb after the symbol tables, in
 //! policydb_write order (write.c): avtab → conditional list → role
@@ -1608,10 +1612,9 @@ impl FilenameTransList {
 
 /// One range transition (write.c: range_write / range_write_helper):
 /// source type, target type and target class u32s, then the MLS
-/// range. PARSED ONLY as a standalone type in this milestone: in
-/// policydb_write order the range transition region sits after the
-/// ocontext sections and genfs, so it is not yet part of the
-/// contiguous parsed prefix.
+/// range. In policydb_write order the range transition region sits
+/// after the ocontext sections and genfs; the items are written as
+/// a counted list (see RangeTransList below).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RangeTransItem {
     pub source_type: u32,
@@ -1640,6 +1643,647 @@ impl RangeTransItem {
         w.u32(self.target_class);
         self.range.write(w);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Security context (write.c: context_write, POLICY_KERN path)
+//   user u32, role u32, type u32, then the MLS range (helper framing).
+// The three values are symbol values (1-based) into SYM_USERS,
+// SYM_ROLES and SYM_TYPES.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PolicyContext {
+    pub user: u32,
+    pub role: u32,
+    pub typ: u32,
+    pub range: MlsRange,
+}
+
+impl PolicyContext {
+    pub fn parse(r: &mut Reader) -> PResult<PolicyContext> {
+        let user = r.u32()?;
+        let role = r.u32()?;
+        let typ = r.u32()?;
+        let range = MlsRange::parse(r)?;
+        Ok(PolicyContext {
+            user,
+            role,
+            typ,
+            range,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.user);
+        w.u32(self.role);
+        w.u32(self.typ);
+        self.range.write(w);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Ocontext sections (write.c: ocontext_write_selinux). Section order
+// follows the OCON_* constants; a v30 SELinux kernel policydb has
+// ocon_num == 7 sections. Each section is a count u32 followed by that
+// many entries:
+//   ISID : sid u32, context
+//   FS   : name len + bytes, context[0], context[1]
+//   PORT : protocol u32, low port u32, high port u32, context
+//   NETIF: name len + bytes, context[0], context[1]
+//   NODE : addr word, mask word, context — the words hold IPv4
+//          addr/mask in network order and pass through the file
+//          unconverted; they are stored here as the raw u32 words the
+//          little-endian cursor reads, so writing reproduces the
+//          exact bytes.
+//   FSUSE: behavior u32, name len + bytes, context
+//   NODE6: 4 addr words, 4 mask words (network order, same treatment
+//          as NODE), context
+// The ISID section's count omits any SID with no context assigned
+// (the writer skips those); on disk the count is simply the number
+// of entries present, which is what is stored here.
+// ---------------------------------------------------------------------------
+
+/// Ocontext section indices, in file order (OCON_* constants).
+pub const OCON_ISID: usize = 0;
+pub const OCON_FS: usize = 1;
+pub const OCON_PORT: usize = 2;
+pub const OCON_NETIF: usize = 3;
+pub const OCON_NODE: usize = 4;
+pub const OCON_FSUSE: usize = 5;
+pub const OCON_NODE6: usize = 6;
+pub const OCON_NAMES: [&str; 7] = [
+    "isid", "fs", "port", "netif", "node", "fsuse", "node6",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconIsid {
+    pub sid: u32,
+    pub context: PolicyContext,
+}
+
+impl OconIsid {
+    pub fn parse(r: &mut Reader) -> PResult<OconIsid> {
+        let sid = r.u32()?;
+        let context = PolicyContext::parse(r)?;
+        Ok(OconIsid { sid, context })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.sid);
+        self.context.write(w);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconFs {
+    pub name: Vec<u8>,
+    pub context0: PolicyContext,
+    pub context1: PolicyContext,
+}
+
+impl OconFs {
+    pub fn parse(r: &mut Reader) -> PResult<OconFs> {
+        let name = r.len_string()?;
+        let context0 = PolicyContext::parse(r)?;
+        let context1 = PolicyContext::parse(r)?;
+        Ok(OconFs {
+            name,
+            context0,
+            context1,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.len_string(&self.name);
+        self.context0.write(w);
+        self.context1.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconPort {
+    pub protocol: u32,
+    pub low_port: u32,
+    pub high_port: u32,
+    pub context: PolicyContext,
+}
+
+impl OconPort {
+    pub fn parse(r: &mut Reader) -> PResult<OconPort> {
+        let protocol = r.u32()?;
+        let low_port = r.u32()?;
+        let high_port = r.u32()?;
+        let context = PolicyContext::parse(r)?;
+        Ok(OconPort {
+            protocol,
+            low_port,
+            high_port,
+            context,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.protocol);
+        w.u32(self.low_port);
+        w.u32(self.high_port);
+        self.context.write(w);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconNetif {
+    pub name: Vec<u8>,
+    pub context0: PolicyContext,
+    pub context1: PolicyContext,
+}
+
+impl OconNetif {
+    pub fn parse(r: &mut Reader) -> PResult<OconNetif> {
+        let name = r.len_string()?;
+        let context0 = PolicyContext::parse(r)?;
+        let context1 = PolicyContext::parse(r)?;
+        Ok(OconNetif {
+            name,
+            context0,
+            context1,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.len_string(&self.name);
+        self.context0.write(w);
+        self.context1.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconNode {
+    /// Raw word as stored (IPv4 address in network order).
+    pub addr: u32,
+    /// Raw word as stored (IPv4 mask in network order).
+    pub mask: u32,
+    pub context: PolicyContext,
+}
+
+impl OconNode {
+    pub fn parse(r: &mut Reader) -> PResult<OconNode> {
+        let addr = r.u32()?;
+        let mask = r.u32()?;
+        let context = PolicyContext::parse(r)?;
+        Ok(OconNode { addr, mask, context })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.addr);
+        w.u32(self.mask);
+        self.context.write(w);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconFsuse {
+    pub behavior: u32,
+    pub name: Vec<u8>,
+    pub context: PolicyContext,
+}
+
+impl OconFsuse {
+    pub fn parse(r: &mut Reader) -> PResult<OconFsuse> {
+        let behavior = r.u32()?;
+        let name = r.len_string()?;
+        let context = PolicyContext::parse(r)?;
+        Ok(OconFsuse {
+            behavior,
+            name,
+            context,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.behavior);
+        w.len_string(&self.name);
+        self.context.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OconNode6 {
+    /// Raw words as stored (IPv6 address in network order).
+    pub addr: [u32; 4],
+    /// Raw words as stored (IPv6 mask in network order).
+    pub mask: [u32; 4],
+    pub context: PolicyContext,
+}
+
+impl OconNode6 {
+    pub fn parse(r: &mut Reader) -> PResult<OconNode6> {
+        let mut addr = [0u32; 4];
+        for a in addr.iter_mut() {
+            *a = r.u32()?;
+        }
+        let mut mask = [0u32; 4];
+        for m in mask.iter_mut() {
+            *m = r.u32()?;
+        }
+        let context = PolicyContext::parse(r)?;
+        Ok(OconNode6 { addr, mask, context })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        for a in self.addr.iter() {
+            w.u32(*a);
+        }
+        for m in self.mask.iter() {
+            w.u32(*m);
+        }
+        self.context.write(w);
+    }
+}
+
+/// All ocon_num ocontext sections, in OCON_* order. Only the v30
+/// SELinux set of seven sections is implemented; parse rejects any
+/// other ocon_num rather than guessing section shapes.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Ocontexts {
+    pub isid: Vec<OconIsid>,
+    pub fs: Vec<OconFs>,
+    pub port: Vec<OconPort>,
+    pub netif: Vec<OconNetif>,
+    pub node: Vec<OconNode>,
+    pub fsuse: Vec<OconFsuse>,
+    pub node6: Vec<OconNode6>,
+}
+
+impl Ocontexts {
+    pub fn parse(r: &mut Reader, ocon_num: u32) -> PResult<Ocontexts> {
+        if ocon_num as usize != OCON_NAMES.len() {
+            return Err(format!(
+                "ocon_num {} at the ocontext sections: this parser \
+                 knows the {} SELinux v30 sections (framing would \
+                 disagree; refusing to guess)",
+                ocon_num,
+                OCON_NAMES.len()
+            ));
+        }
+        let mut out = Ocontexts::default();
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.isid.push(OconIsid::parse(r)?);
+        }
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.fs.push(OconFs::parse(r)?);
+        }
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.port.push(OconPort::parse(r)?);
+        }
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.netif.push(OconNetif::parse(r)?);
+        }
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.node.push(OconNode::parse(r)?);
+        }
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.fsuse.push(OconFsuse::parse(r)?);
+        }
+        let n = r.u32()? as usize;
+        for _ in 0..n {
+            out.node6.push(OconNode6::parse(r)?);
+        }
+        Ok(out)
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.isid.len() as u32);
+        for e in &self.isid {
+            e.write(w);
+        }
+        w.u32(self.fs.len() as u32);
+        for e in &self.fs {
+            e.write(w);
+        }
+        w.u32(self.port.len() as u32);
+        for e in &self.port {
+            e.write(w);
+        }
+        w.u32(self.netif.len() as u32);
+        for e in &self.netif {
+            e.write(w);
+        }
+        w.u32(self.node.len() as u32);
+        for e in &self.node {
+            e.write(w);
+        }
+        w.u32(self.fsuse.len() as u32);
+        for e in &self.fsuse {
+            e.write(w);
+        }
+        w.u32(self.node6.len() as u32);
+        for e in &self.node6 {
+            e.write(w);
+        }
+    }
+
+    /// Per-section entry counts, in OCON_* order.
+    pub fn counts(&self) -> [usize; 7] {
+        [
+            self.isid.len(),
+            self.fs.len(),
+            self.port.len(),
+            self.netif.len(),
+            self.node.len(),
+            self.fsuse.len(),
+            self.node6.len(),
+        ]
+    }
+
+    /// Every context in the sections, in file order (FS and NETIF
+    /// contribute both of theirs). For cross-validation.
+    pub fn contexts(&self) -> Vec<&PolicyContext> {
+        let mut out = Vec::new();
+        for e in &self.isid {
+            out.push(&e.context);
+        }
+        for e in &self.fs {
+            out.push(&e.context0);
+            out.push(&e.context1);
+        }
+        for e in &self.port {
+            out.push(&e.context);
+        }
+        for e in &self.netif {
+            out.push(&e.context0);
+            out.push(&e.context1);
+        }
+        for e in &self.node {
+            out.push(&e.context);
+        }
+        for e in &self.fsuse {
+            out.push(&e.context);
+        }
+        for e in &self.node6 {
+            out.push(&e.context);
+        }
+        out
+    }
+}
+
+// ---------------------------------------------------------------------------
+// genfs (write.c: genfs_write)
+//   fstype count u32, then per fstype: name len + bytes, entry
+//   count u32, then per entry: path len + bytes, sclass u32,
+//   context.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenfsEntry {
+    pub name: Vec<u8>,
+    pub sclass: u32,
+    pub context: PolicyContext,
+}
+
+impl GenfsEntry {
+    pub fn parse(r: &mut Reader) -> PResult<GenfsEntry> {
+        let name = r.len_string()?;
+        let sclass = r.u32()?;
+        let context = PolicyContext::parse(r)?;
+        Ok(GenfsEntry {
+            name,
+            sclass,
+            context,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.len_string(&self.name);
+        w.u32(self.sclass);
+        self.context.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenfsFstype {
+    pub fstype: Vec<u8>,
+    pub entries: Vec<GenfsEntry>,
+}
+
+impl GenfsFstype {
+    pub fn parse(r: &mut Reader) -> PResult<GenfsFstype> {
+        let fstype = r.len_string()?;
+        let n = r.u32()? as usize;
+        let mut entries = Vec::with_capacity(n);
+        for _ in 0..n {
+            entries.push(GenfsEntry::parse(r)?);
+        }
+        Ok(GenfsFstype { fstype, entries })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.len_string(&self.fstype);
+        w.u32(self.entries.len() as u32);
+        for e in &self.entries {
+            e.write(w);
+        }
+    }
+
+    pub fn fstype_str(&self) -> String {
+        String::from_utf8_lossy(&self.fstype).into_owned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Genfs {
+    pub fstypes: Vec<GenfsFstype>,
+}
+
+impl Genfs {
+    pub fn parse(r: &mut Reader) -> PResult<Genfs> {
+        let n = r.u32()? as usize;
+        let mut fstypes = Vec::with_capacity(n);
+        for _ in 0..n {
+            fstypes.push(GenfsFstype::parse(r)?);
+        }
+        Ok(Genfs { fstypes })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.fstypes.len() as u32);
+        for f in &self.fstypes {
+            f.write(w);
+        }
+    }
+
+    /// Total genfs entries across all fstypes.
+    pub fn total_entries(&self) -> usize {
+        self.fstypes.iter().map(|f| f.entries.len()).sum()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Range transition list region (write.c: range_write)
+//   count u32 (the range_tr hashtab's nel), then that many
+//   RangeTransItem records in hashtab iteration order.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RangeTransList {
+    pub items: Vec<RangeTransItem>,
+}
+
+impl RangeTransList {
+    pub fn parse(r: &mut Reader) -> PResult<RangeTransList> {
+        let n = r.u32()? as usize;
+        let mut items = Vec::with_capacity(n);
+        for _ in 0..n {
+            items.push(RangeTransItem::parse(r)?);
+        }
+        Ok(RangeTransList { items })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.items.len() as u32);
+        for it in &self.items {
+            it.write(w);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Type-attribute map (policydb_write, final region): one ebitmap per
+// type value — p_types.nprim ebitmaps, no count word. Type value v's
+// bitmap (index v - 1) holds the attribute values the type belongs
+// to. The file ends immediately after the last ebitmap.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeAttrMap {
+    pub maps: Vec<Ebitmap>,
+}
+
+impl TypeAttrMap {
+    pub fn parse(r: &mut Reader, ntypes: usize) -> PResult<TypeAttrMap> {
+        let mut maps = Vec::with_capacity(ntypes);
+        for _ in 0..ntypes {
+            maps.push(Ebitmap::parse(r)?);
+        }
+        Ok(TypeAttrMap { maps })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        for m in &self.maps {
+            m.write(w);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// SHA-256 (FIPS 180-4), implemented from the standard so the oracle
+// can state the reserialized file's hash without any external crate.
+// ---------------------------------------------------------------------------
+
+const SHA256_K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+    0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+    0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+    0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+    0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+/// Lowercase hex SHA-256 digest of `data`.
+pub fn sha256_hex(data: &[u8]) -> String {
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
+        0x1f83d9ab, 0x5be0cd19,
+    ];
+    let bitlen = (data.len() as u64).wrapping_mul(8);
+    let mut msg: Vec<u8> = Vec::with_capacity(data.len() + 72);
+    msg.extend_from_slice(data);
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bitlen.to_be_bytes());
+    let mut w = [0u32; 64];
+    for block in msg.chunks_exact(64) {
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                block[4 * i],
+                block[4 * i + 1],
+                block[4 * i + 2],
+                block[4 * i + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
+            (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(SHA256_K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+    let mut out = String::with_capacity(64);
+    for v in h.iter() {
+        out.push_str(&format!("{:08x}", v));
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -1698,12 +2342,14 @@ impl SymtabEntry {
 }
 
 // ---------------------------------------------------------------------------
-// The parsed prefix: header + policycaps + permissive + all eight
+// The parsed policy: header + policycaps + permissive + all eight
 // symbol tables + the avtab + the four post-avtab lists (conditional
-// list, role transitions, role allows, filename transitions).
-// serialize_prefix() reproduces original[..parsed_end]
-// byte-for-byte; parsed_end is the end of the filename transitions,
-// where the ocontext sections begin.
+// list, role transitions, role allows, filename transitions) + the
+// final regions (ocontext sections, genfs, range transitions,
+// type-attribute map). serialize_prefix() now reproduces the ENTIRE
+// file byte-for-byte; parsed_end == the file length and the tail is
+// empty. ("prefix" is kept in the names for continuity with the
+// earlier milestones, when only a prefix was parsed.)
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1728,12 +2374,22 @@ pub struct PolicyPrefix {
     pub role_allow: RoleAllowList,
     /// The filename transitions (237 compat entries here).
     pub filename_trans: FilenameTransList,
-    /// Offset just past the last fully serialized byte — the end of
-    /// the filename transitions.
+    /// Offset of the first ocontext section's count word — the end
+    /// of the filename transitions.
+    pub ocon_offset: usize,
+    /// The ocontext sections (7 in this file).
+    pub ocontexts: Ocontexts,
+    /// The genfs region (24 fstypes, 792 entries here).
+    pub genfs: Genfs,
+    /// The range transition list region (empty here).
+    pub range_trans: RangeTransList,
+    /// The type-attribute map: one ebitmap per type value (3,225).
+    pub type_attr_map: TypeAttrMap,
+    /// Offset just past the last serialized byte. With the final
+    /// regions parsed this equals the file length exactly.
     pub parsed_end: usize,
     /// Offset where the unparsed tail begins; equal to parsed_end
-    /// (the tail is the ocontext sections and the regions after
-    /// them: genfs, range transitions, type-attribute map).
+    /// and to the file length — the tail is empty.
     pub tail_offset: usize,
 }
 
@@ -2182,7 +2838,86 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         }
     }
 
+    // The final regions, in policydb_write order: the ocontext
+    // sections, genfs, the range transition list, and the
+    // type-attribute map. The walk must land exactly on EOF.
+    let ocon_offset = r.pos();
+    let ocontexts = Ocontexts::parse(&mut r, header.ocon_num)?;
+    // Cross-validate every ocontext and genfs context against the
+    // symbol tables: a mis-framed context would blow these bounds
+    // almost surely.
+    let user_nprim = symtabs[SYM_USERS].nprim.expect("user nprim parsed");
+    let check_context = |c: &PolicyContext, what: &str| -> PResult<()> {
+        if c.user == 0
+            || c.user > user_nprim
+            || c.role == 0
+            || c.role > role_nprim
+            || c.typ == 0
+            || c.typ > type_nprim
+        {
+            return Err(format!(
+                "{}: context (user {}, role {}, type {}) outside \
+                 user 1..={} / role 1..={} / type 1..={} (framing \
+                 disagrees with the file)",
+                what, c.user, c.role, c.typ, user_nprim, role_nprim,
+                type_nprim
+            ));
+        }
+        Ok(())
+    };
+    for (i, c) in ocontexts.contexts().iter().enumerate() {
+        check_context(c, &format!("ocontext context {}", i))?;
+    }
+    let genfs = Genfs::parse(&mut r)?;
+    for f in &genfs.fstypes {
+        for (i, e) in f.entries.iter().enumerate() {
+            check_context(
+                &e.context,
+                &format!("genfs {:?} entry {}", f.fstype_str(), i),
+            )?;
+            if e.sclass > class_nprim {
+                return Err(format!(
+                    "genfs {:?} entry {}: sclass {} outside class \
+                     0..={} (framing disagrees with the file)",
+                    f.fstype_str(),
+                    i,
+                    e.sclass,
+                    class_nprim
+                ));
+            }
+        }
+    }
+    let range_trans = RangeTransList::parse(&mut r)?;
+    for (i, it) in range_trans.items.iter().enumerate() {
+        if it.source_type == 0
+            || it.source_type > type_nprim
+            || it.target_type == 0
+            || it.target_type > type_nprim
+            || it.target_class == 0
+            || it.target_class > class_nprim
+        {
+            return Err(format!(
+                "range_trans item {}: ({}, {}, {}) outside type \
+                 1..={} / class 1..={} (framing disagrees with \
+                 the file)",
+                i, it.source_type, it.target_type, it.target_class,
+                type_nprim, class_nprim
+            ));
+        }
+    }
+    let type_attr_map = TypeAttrMap::parse(&mut r, type_nprim as usize)?;
+
     let parsed_end = r.pos();
+    if parsed_end != buf.len() {
+        return Err(format!(
+            "parsed regions end at offset {} but the file is {} \
+             bytes: {} unparsed trailing bytes remain (a region's \
+             framing disagrees with the file)",
+            parsed_end,
+            buf.len(),
+            buf.len() - parsed_end
+        ));
+    }
 
     Ok(PolicyPrefix {
         header,
@@ -2196,15 +2931,22 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         role_trans,
         role_allow,
         filename_trans,
+        ocon_offset,
+        ocontexts,
+        genfs,
+        range_trans,
+        type_attr_map,
         parsed_end,
         tail_offset: parsed_end,
     })
 }
 
-/// Re-serialize everything parse_prefix fully parsed: header, policycaps,
+/// Re-serialize everything parse_prefix parsed: header, policycaps,
 /// permissive, all eight symbol tables (header + datums each), the
-/// avtab (nel + items), and the four post-avtab lists (conditional
-/// list, role transitions, role allows, filename transitions).
+/// avtab (nel + items), the four post-avtab lists (conditional list,
+/// role transitions, role allows, filename transitions), and the
+/// final regions (ocontext sections, genfs, range transitions,
+/// type-attribute map) — i.e. the entire file.
 pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
     let mut w = Writer::new();
     p.header.write(&mut w);
@@ -2303,6 +3045,10 @@ pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
     p.role_trans.write(&mut w);
     p.role_allow.write(&mut w);
     p.filename_trans.write(&mut w);
+    p.ocontexts.write(&mut w);
+    p.genfs.write(&mut w);
+    p.range_trans.write(&mut w);
+    p.type_attr_map.write(&mut w);
     w.into_vec()
 }
 
@@ -2322,10 +3068,12 @@ mod tests {
         std::fs::read(path).expect("stock precompiled_sepolicy must be readable")
     }
 
-    /// The oracle: the parsed prefix (all eight symbol tables, the
-    /// avtab, and the four post-avtab lists, through the end of the
-    /// filename transitions) re-serializes to the original file's
-    /// bytes, exactly.
+    /// THE FULL-FILE ORACLE: the parsed policy (all eight symbol
+    /// tables, the avtab, the four post-avtab lists, and the final
+    /// regions — ocontexts, genfs, range transitions, type-attribute
+    /// map) re-serializes to the original file's bytes, exactly, all
+    /// 1,154,543 of them, and the reserialization's SHA-256 equals
+    /// the stock file's known digest.
     #[test]
     fn roundtrip_prefix_matches_stock_bytes() {
         let data = stock_policy();
@@ -2333,17 +3081,18 @@ mod tests {
         let prefix = parse_prefix(&data).expect("parse_prefix failed");
         let out = serialize_prefix(&prefix);
         assert_eq!(out.len(), prefix.parsed_end);
+        assert_eq!(out, data, "reserialized file differs from the stock bytes");
         assert_eq!(
-            out,
-            data[..prefix.parsed_end],
-            "reserialized prefix differs from the stock bytes"
+            sha256_hex(&data),
+            "01374546a9ff06961adfba7df3a081dce301bae8cde5b1b0fb9dffb84dae0e2e"
         );
+        assert_eq!(sha256_hex(&out), sha256_hex(&data));
         // Table headers chain end to end: each table starts where the
         // previous one finished, SYM_CATS completes the symtab region
         // at offset 181969, the avtab runs to offset 966179, the
-        // conditional/role lists occupy four zero count words, and
-        // the filename transitions end at offset 973412, where the
-        // ocontext sections begin.
+        // conditional/role lists occupy four zero count words, the
+        // filename transitions end at offset 973412 where the
+        // ocontext sections begin, and the final regions run to EOF.
         assert_eq!(prefix.symtabs[SYM_CLASSES].header_offset, Some(1698));
         assert_eq!(prefix.symtabs[SYM_ROLES].header_offset, Some(50142));
         assert_eq!(prefix.symtabs[SYM_USERS].header_offset, Some(165140));
@@ -2352,8 +3101,210 @@ mod tests {
         assert_eq!(prefix.symtabs[SYM_CATS].header_offset, Some(165663));
         assert_eq!(prefix.avtab_offset, 181_969);
         assert_eq!(prefix.cond_offset, 966_179);
-        assert_eq!(prefix.parsed_end, 973_412);
+        assert_eq!(prefix.ocon_offset, 973_412);
+        assert_eq!(prefix.parsed_end, 1_154_543);
+        assert_eq!(prefix.parsed_end, data.len());
         assert_eq!(prefix.tail_offset, prefix.parsed_end);
+    }
+
+    #[test]
+    fn final_regions_match_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        // Ocontext sections, in OCON_* order: only ISID and FSUSE
+        // are populated in this stock policy.
+        let oc = &prefix.ocontexts;
+        assert_eq!(oc.counts(), [27, 0, 0, 0, 0, 21, 0]);
+        // ISID 1 is the kernel SID: user 1, role 2 ("r" in this
+        // file's role table), type 880 (kernel). ISID 2 carries
+        // role 1 (object_r) with the same kernel type.
+        let isid0 = &oc.isid[0];
+        assert_eq!(isid0.sid, 1);
+        assert_eq!(isid0.context.user, 1);
+        assert_eq!(isid0.context.role, 2);
+        assert_eq!(isid0.context.typ, 880);
+        let isid1 = &oc.isid[1];
+        assert_eq!(isid1.sid, 2);
+        assert_eq!(isid1.context.role, 1);
+        assert_eq!(isid1.context.typ, 880);
+        assert_eq!(oc.isid[26].sid, 27);
+        assert_eq!(oc.isid[26].context.typ, 272);
+        // FSUSE: behavior 1 (FSUSE_XATTR in the reference headers)
+        // entries, starting with btrfs, all labeled type 338.
+        let fs0 = &oc.fsuse[0];
+        assert_eq!(fs0.behavior, 1);
+        assert_eq!(fs0.name_str(), "btrfs");
+        assert_eq!(fs0.context.typ, 338);
+        assert_eq!(oc.fsuse[1].name_str(), "erofs");
+        // Genfs: 24 fstypes, 792 entries total. The first fstype is
+        // binder with 13 entries; its root entry is "/" with
+        // sclass 0 and context type 343.
+        let g = &prefix.genfs;
+        assert_eq!(g.fstypes.len(), 24);
+        assert_eq!(g.total_entries(), 792);
+        let binder = &g.fstypes[0];
+        assert_eq!(binder.fstype_str(), "binder");
+        assert_eq!(binder.entries.len(), 13);
+        assert_eq!(binder.entries[0].name_str(), "/");
+        assert_eq!(binder.entries[0].sclass, 0);
+        assert_eq!(binder.entries[0].context.typ, 343);
+        assert_eq!(binder.entries[1].name_str(), "/binder");
+        assert_eq!(binder.entries[1].context.typ, 240);
+        // Range transitions: the stock policy has none (a bare zero
+        // count word at offset 1039591).
+        assert!(prefix.range_trans.items.is_empty());
+        // Type-attribute map: one ebitmap per type value (nprim).
+        assert_eq!(prefix.type_attr_map.maps.len(), 3225);
+    }
+
+    #[test]
+    fn synthetic_final_regions_roundtrip() {
+        let ctx = |typ: u32| PolicyContext {
+            user: 1,
+            role: 1,
+            typ,
+            range: MlsRange {
+                low: MlsLevel {
+                    sens: 1,
+                    cat: Ebitmap {
+                        mapsize: EBITMAP_MAPSIZE,
+                        highbit: 0,
+                        nodes: vec![],
+                    },
+                },
+                high: None,
+            },
+        };
+        let oc = Ocontexts {
+            isid: vec![OconIsid {
+                sid: 1,
+                context: ctx(880),
+            }],
+            fs: vec![OconFs {
+                name: b"/".to_vec(),
+                context0: ctx(10),
+                context1: ctx(11),
+            }],
+            port: vec![OconPort {
+                protocol: 6,
+                low_port: 80,
+                high_port: 80,
+                context: ctx(12),
+            }],
+            netif: vec![OconNetif {
+                name: b"eth0".to_vec(),
+                context0: ctx(13),
+                context1: ctx(14),
+            }],
+            node: vec![OconNode {
+                addr: 0x0100007f,
+                mask: 0x00ffffff,
+                context: ctx(15),
+            }],
+            fsuse: vec![OconFsuse {
+                behavior: 1,
+                name: b"ext4".to_vec(),
+                context: ctx(16),
+            }],
+            node6: vec![OconNode6 {
+                addr: [0x00000000, 0x00000000, 0x00000000, 0x01000000],
+                mask: [0xffffffff, 0xffffffff, 0x00000000, 0x00000000],
+                context: ctx(17),
+            }],
+        };
+        let mut w = Writer::new();
+        oc.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = Ocontexts::parse(&mut r, 7).expect("ocontexts parse failed");
+        assert_eq!(back, oc);
+        assert_eq!(r.pos(), bytes.len());
+        assert_eq!(back.counts(), [1, 1, 1, 1, 1, 1, 1]);
+        // A foreign ocon_num is refused, not guessed at.
+        let mut r = Reader::new(&bytes);
+        assert!(Ocontexts::parse(&mut r, 9).is_err());
+
+        let genfs = Genfs {
+            fstypes: vec![GenfsFstype {
+                fstype: b"proc".to_vec(),
+                entries: vec![
+                    GenfsEntry {
+                        name: b"/".to_vec(),
+                        sclass: 0,
+                        context: ctx(20),
+                    },
+                    GenfsEntry {
+                        name: b"/sys".to_vec(),
+                        sclass: 8,
+                        context: ctx(21),
+                    },
+                ],
+            }],
+        };
+        let mut w = Writer::new();
+        genfs.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        assert_eq!(Genfs::parse(&mut r).expect("genfs parse"), genfs);
+        assert_eq!(r.pos(), bytes.len());
+
+        let rtl = RangeTransList {
+            items: vec![RangeTransItem {
+                source_type: 5,
+                target_type: 6,
+                target_class: 7,
+                range: ctx(0).range.clone(),
+            }],
+        };
+        let mut w = Writer::new();
+        rtl.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        assert_eq!(
+            RangeTransList::parse(&mut r).expect("range_trans parse"),
+            rtl
+        );
+        assert_eq!(r.pos(), bytes.len());
+
+        let tam = TypeAttrMap {
+            maps: vec![
+                Ebitmap {
+                    mapsize: EBITMAP_MAPSIZE,
+                    highbit: 64,
+                    nodes: vec![EbitmapNode {
+                        startbit: 0,
+                        map: 0b101,
+                    }],
+                },
+                Ebitmap {
+                    mapsize: EBITMAP_MAPSIZE,
+                    highbit: 0,
+                    nodes: vec![],
+                },
+            ],
+        };
+        let mut w = Writer::new();
+        tam.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        assert_eq!(
+            TypeAttrMap::parse(&mut r, 2).expect("type_attr_map parse"),
+            tam
+        );
+        assert_eq!(r.pos(), bytes.len());
+    }
+
+    #[test]
+    fn sha256_known_vectors() {
+        // FIPS 180-4 examples.
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]
