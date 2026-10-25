@@ -7,9 +7,11 @@
 //! `precompiled_sepolicy` — SYM_COMMON, SYM_CLASSES, SYM_ROLES,
 //! SYM_TYPES, SYM_USERS, SYM_BOOLEANS, SYM_LEVELS (sens) and SYM_CATS
 //! — including class constraints and validatetrans expressions and
-//! the users' MLS ranges. The regions after the symbol tables (the
-//! avtab and beyond) are not yet parsed; `parsed_end` marks exactly
-//! where SYM_CATS ends and they begin.
+//! the users' MLS ranges — and the avtab, the rule list that follows
+//! the symbol tables (62,373 entries in this file, xperms included).
+//! The regions after the avtab (the conditional list and beyond) are
+//! not yet parsed; `parsed_end` marks exactly where the avtab ends
+//! and they begin.
 //!
 //! Framing follows the public SELinux reference implementation's writers
 //! (libsepol `write.c`): every multi-byte integer is little-endian, and
@@ -50,6 +52,42 @@ pub const CEXPR_OR: u32 = 3;
 pub const CEXPR_ATTR: u32 = 4;
 pub const CEXPR_NAMES: u32 = 5;
 
+/// AVTAB key "specified" bits (the reference avtab headers). A key's
+/// specified selects the rule kind; in this v30 file every entry's
+/// specified is exactly one bit.
+pub const AVTAB_ALLOWED: u16 = 0x0001;
+pub const AVTAB_AUDITALLOW: u16 = 0x0002;
+/// The dontaudit kind (named AUDITDENY in the reference headers).
+pub const AVTAB_AUDITDENY: u16 = 0x0004;
+pub const AVTAB_AV_MASK: u16 = 0x0007;
+pub const AVTAB_TRANSITION: u16 = 0x0010;
+pub const AVTAB_MEMBER: u16 = 0x0020;
+pub const AVTAB_CHANGE: u16 = 0x0040;
+pub const AVTAB_TYPE_MASK: u16 = 0x0070;
+
+/// Extended-permissions flavors in the key's specified. All three
+/// carry the identical datum on the wire — an xperms specified byte, a
+/// driver byte, and eight u32 bitmap words — and the reference
+/// avtab_write_item tests them through a single AVTAB_XPERMS mask.
+/// 0x0100 is the long-standing ioctl flavor (1,184 entries in this
+/// file; the driver byte is the ioctl driver number). 0x0200 (4
+/// entries: self-rules on a netlink socket class, driver 0) is the
+/// nlmsg flavor. 0x0400 (3 entries, driver 84) is a third flavor the
+/// fetched reference does not name; it is recorded as observed.
+pub const AVTAB_XPERMS_IOCTL: u16 = 0x0100;
+pub const AVTAB_XPERMS_NLMSG: u16 = 0x0200;
+pub const AVTAB_XPERMS_0400: u16 = 0x0400;
+pub const AVTAB_XPERMS_MASK: u16 = 0x0700;
+/// Every specified bit this parser accepts; anything outside it means
+/// the framing disagrees with the file, and parsing stops.
+pub const AVTAB_SPECIFIED_KNOWN: u16 = 0x0777;
+
+/// The xperms datum's own specified byte is a bitmask of these (an
+/// allowed and an auditallow rule can share one bitmap: byte 3).
+pub const AVTAB_XPERMS_ALLOWED: u8 = 0x01;
+pub const AVTAB_XPERMS_AUDITALLOW: u8 = 0x02;
+pub const AVTAB_XPERMS_DONTAUDIT: u8 = 0x04;
+
 pub type PResult<T> = Result<T, String>;
 
 // ---------------------------------------------------------------------------
@@ -89,6 +127,15 @@ impl<'a> Reader<'a> {
         Ok(s)
     }
 
+    pub fn u8(&mut self) -> PResult<u8> {
+        Ok(self.bytes(1)?[0])
+    }
+
+    pub fn u16(&mut self) -> PResult<u16> {
+        let b = self.bytes(2)?;
+        Ok(u16::from_le_bytes([b[0], b[1]]))
+    }
+
     pub fn u32(&mut self) -> PResult<u32> {
         let b = self.bytes(4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
@@ -126,6 +173,14 @@ impl Writer {
 
     pub fn is_empty(&self) -> bool {
         self.buf.is_empty()
+    }
+
+    pub fn u8(&mut self, v: u8) {
+        self.buf.push(v);
+    }
+
+    pub fn u16(&mut self, v: u16) {
+        self.buf.extend_from_slice(&v.to_le_bytes());
     }
 
     pub fn u32(&mut self, v: u32) {
@@ -980,6 +1035,241 @@ impl CatDatum {
 }
 
 // ---------------------------------------------------------------------------
+// avtab — the rule list (write.c: avtab_write / avtab_write_item)
+//   nel u32, then nel items in hashtab order.
+//   item: source_type u16, target_type u16, target_class u16,
+//         specified u16, then the datum:
+//         - if specified & AVTAB_XPERMS_MASK: xperms — specified u8,
+//           driver u8, perms[8] u32 (the 256-bit command bitmap)
+//         - else: one u32 — a permission bitmask for the AV kinds
+//           (allowed / auditallow / dontaudit), or the new type value
+//           for the type kinds (transition / member / change)
+//   The reader in the reference (avtab_read_item, mirrored by the
+//   avrule xperms reader in policydb.c) confirms the same layout.
+// ---------------------------------------------------------------------------
+
+/// An extended-permissions datum: which rule kinds share the bitmap
+/// (the AVTAB_XPERMS_* byte bitmask), the driver/protocol byte, and
+/// the 256-bit bitmap of permitted command numbers (8 u32 words).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvtabXperms {
+    pub specified: u8,
+    pub driver: u8,
+    pub perms: [u32; 8],
+}
+
+impl AvtabXperms {
+    pub fn parse(r: &mut Reader) -> PResult<AvtabXperms> {
+        let specified = r.u8()?;
+        let driver = r.u8()?;
+        let mut perms = [0u32; 8];
+        for word in perms.iter_mut() {
+            *word = r.u32()?;
+        }
+        Ok(AvtabXperms {
+            specified,
+            driver,
+            perms,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u8(self.specified);
+        w.u8(self.driver);
+        for word in self.perms.iter() {
+            w.u32(*word);
+        }
+    }
+
+    /// All set bit positions in the command bitmap, ascending.
+    pub fn set_bits(&self) -> Vec<u32> {
+        let mut out = Vec::new();
+        for (i, word) in self.perms.iter().enumerate() {
+            for b in 0..32u32 {
+                if (word >> b) & 1 == 1 {
+                    out.push(i as u32 * 32 + b);
+                }
+            }
+        }
+        out
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AvtabDatum {
+    /// A plain u32: permission bitmask, or new type for type rules.
+    Data(u32),
+    /// An extended-permissions structure.
+    Xperms(AvtabXperms),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvtabEntry {
+    pub source_type: u16,
+    pub target_type: u16,
+    pub target_class: u16,
+    /// The rule-kind bit (AVTAB_*); selects the datum's shape.
+    pub specified: u16,
+    pub datum: AvtabDatum,
+}
+
+impl AvtabEntry {
+    pub fn parse(r: &mut Reader, index: usize) -> PResult<AvtabEntry> {
+        let at = r.pos();
+        let source_type = r.u16()?;
+        let target_type = r.u16()?;
+        let target_class = r.u16()?;
+        let specified = r.u16()?;
+        if specified == 0 || specified & !AVTAB_SPECIFIED_KNOWN != 0 {
+            return Err(format!(
+                "avtab entry {} at offset {}: specified 0x{:04x} is zero \
+                 or carries bits outside the known AVTAB_* set 0x{:04x} \
+                 (framing disagrees with the file; refusing to guess)",
+                index, at, specified, AVTAB_SPECIFIED_KNOWN
+            ));
+        }
+        let datum = if specified & AVTAB_XPERMS_MASK != 0 {
+            AvtabDatum::Xperms(AvtabXperms::parse(r)?)
+        } else {
+            AvtabDatum::Data(r.u32()?)
+        };
+        Ok(AvtabEntry {
+            source_type,
+            target_type,
+            target_class,
+            specified,
+            datum,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u16(self.source_type);
+        w.u16(self.target_type);
+        w.u16(self.target_class);
+        w.u16(self.specified);
+        match &self.datum {
+            AvtabDatum::Data(d) => w.u32(*d),
+            AvtabDatum::Xperms(x) => x.write(w),
+        }
+    }
+
+    pub fn is_xperms(&self) -> bool {
+        matches!(self.datum, AvtabDatum::Xperms(_))
+    }
+}
+
+/// Entry counts by rule kind, from the entries' specified bits.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct AvtabBreakdown {
+    pub allowed: usize,
+    pub auditallow: usize,
+    /// dontaudit (AVTAB_AUDITDENY).
+    pub dontaudit: usize,
+    pub transition: usize,
+    pub member: usize,
+    pub change: usize,
+    pub xperms_ioctl: usize,
+    pub xperms_nlmsg: usize,
+    pub xperms_0400: usize,
+}
+
+impl AvtabBreakdown {
+    pub fn total(&self) -> usize {
+        self.allowed
+            + self.auditallow
+            + self.dontaudit
+            + self.transition
+            + self.member
+            + self.change
+            + self.xperms_ioctl
+            + self.xperms_nlmsg
+            + self.xperms_0400
+    }
+
+    pub fn xperms_total(&self) -> usize {
+        self.xperms_ioctl + self.xperms_nlmsg + self.xperms_0400
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Avtab {
+    /// The stored entry count; equals entries.len() in a well-formed
+    /// file (avtab_write emits a->nel, the live entry count — the
+    /// avtab has no nprim/nel split like the symbol tables).
+    pub nel: u32,
+    pub entries: Vec<AvtabEntry>,
+}
+
+impl Avtab {
+    pub fn parse(r: &mut Reader) -> PResult<Avtab> {
+        let nel = r.u32()?;
+        let mut entries = Vec::with_capacity(nel as usize);
+        for i in 0..nel as usize {
+            entries.push(AvtabEntry::parse(r, i)?);
+        }
+        Ok(Avtab { nel, entries })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.nel);
+        for e in &self.entries {
+            e.write(w);
+        }
+    }
+
+    pub fn breakdown(&self) -> AvtabBreakdown {
+        let mut b = AvtabBreakdown::default();
+        for e in &self.entries {
+            match e.specified {
+                AVTAB_ALLOWED => b.allowed += 1,
+                AVTAB_AUDITALLOW => b.auditallow += 1,
+                AVTAB_AUDITDENY => b.dontaudit += 1,
+                AVTAB_TRANSITION => b.transition += 1,
+                AVTAB_MEMBER => b.member += 1,
+                AVTAB_CHANGE => b.change += 1,
+                AVTAB_XPERMS_IOCTL => b.xperms_ioctl += 1,
+                AVTAB_XPERMS_NLMSG => b.xperms_nlmsg += 1,
+                AVTAB_XPERMS_0400 => b.xperms_0400 += 1,
+                // parse() rejects unknown bits, so a specified that
+                // reaches here is a combination of known bits; this
+                // file contains none, but count it by its parts
+                // rather than dropping it silently.
+                other => {
+                    if other & AVTAB_ALLOWED != 0 {
+                        b.allowed += 1;
+                    }
+                    if other & AVTAB_AUDITALLOW != 0 {
+                        b.auditallow += 1;
+                    }
+                    if other & AVTAB_AUDITDENY != 0 {
+                        b.dontaudit += 1;
+                    }
+                    if other & AVTAB_TRANSITION != 0 {
+                        b.transition += 1;
+                    }
+                    if other & AVTAB_MEMBER != 0 {
+                        b.member += 1;
+                    }
+                    if other & AVTAB_CHANGE != 0 {
+                        b.change += 1;
+                    }
+                    if other & AVTAB_XPERMS_IOCTL != 0 {
+                        b.xperms_ioctl += 1;
+                    }
+                    if other & AVTAB_XPERMS_NLMSG != 0 {
+                        b.xperms_nlmsg += 1;
+                    }
+                    if other & AVTAB_XPERMS_0400 != 0 {
+                        b.xperms_0400 += 1;
+                    }
+                }
+            }
+        }
+        b
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Symbol tables
 // ---------------------------------------------------------------------------
 
@@ -1036,9 +1326,9 @@ impl SymtabEntry {
 
 // ---------------------------------------------------------------------------
 // The parsed prefix: header + policycaps + permissive + all eight
-// symbol tables. serialize_prefix() reproduces
-// original[..parsed_end] byte-for-byte; parsed_end is the end of
-// SYM_CATS, where the post-symtab regions (avtab first) begin.
+// symbol tables + the avtab. serialize_prefix() reproduces
+// original[..parsed_end] byte-for-byte; parsed_end is the end of the
+// avtab, where the post-avtab regions (conditional list first) begin.
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1047,12 +1337,17 @@ pub struct PolicyPrefix {
     pub policycaps: Ebitmap,
     pub permissive: Ebitmap,
     pub symtabs: Vec<SymtabEntry>,
+    /// Offset of the avtab's nel word — the first post-symtab region,
+    /// immediately after SYM_CATS.
+    pub avtab_offset: usize,
+    /// The rule list, fully parsed.
+    pub avtab: Avtab,
     /// Offset just past the last fully serialized byte — the end of
-    /// the SYM_CATS table.
+    /// the avtab.
     pub parsed_end: usize,
     /// Offset where the unparsed tail begins; equal to parsed_end now
-    /// that all eight symbol tables are parsed (the tail is the
-    /// post-symtab region: avtab, conditional list, and beyond).
+    /// that the avtab is parsed (the tail is the conditional list and
+    /// the regions after it).
     pub tail_offset: usize,
 }
 
@@ -1382,6 +1677,40 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         body: SymtabBody::Cat(cats),
     };
 
+    // AVTAB — the rule list, the first post-symtab region. Framing
+    // per avtab_write: one nel u32, then the items in file order.
+    let avtab_offset = r.pos();
+    let avtab = Avtab::parse(&mut r)?;
+    if avtab.entries.len() as u64 != avtab.nel as u64 {
+        return Err(format!(
+            "avtab at offset {}: parsed {} entries but the header claims {}",
+            avtab_offset,
+            avtab.entries.len(),
+            avtab.nel
+        ));
+    }
+    // Cross-check the keys against the symbol tables: type values run
+    // 1..=SYM_TYPES nprim (aliases reuse primary values, so no key can
+    // exceed it), class values 1..=SYM_CLASSES nprim. A framing error
+    // anywhere upstream would land a key outside these ranges.
+    let type_nprim = symtabs[SYM_TYPES].nprim.expect("type nprim parsed");
+    let class_nprim = symtabs[SYM_CLASSES].nprim.expect("class nprim parsed");
+    for (i, e) in avtab.entries.iter().enumerate() {
+        if e.source_type == 0
+            || e.source_type as u32 > type_nprim
+            || e.target_type == 0
+            || e.target_type as u32 > type_nprim
+            || e.target_class == 0
+            || e.target_class as u32 > class_nprim
+        {
+            return Err(format!(
+                "avtab entry {}: key ({}, {}, class {}) outside type \
+                 1..={} / class 1..={} (framing disagrees with the file)",
+                i, e.source_type, e.target_type, e.target_class, type_nprim, class_nprim
+            ));
+        }
+    }
+
     let parsed_end = r.pos();
 
     Ok(PolicyPrefix {
@@ -1389,13 +1718,16 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         policycaps,
         permissive,
         symtabs,
+        avtab_offset,
+        avtab,
         parsed_end,
         tail_offset: parsed_end,
     })
 }
 
 /// Re-serialize everything parse_prefix fully parsed: header, policycaps,
-/// permissive, and all eight symbol tables (header + datums each).
+/// permissive, all eight symbol tables (header + datums each), and the
+/// avtab (nel + items).
 pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
     let mut w = Writer::new();
     p.header.write(&mut w);
@@ -1489,6 +1821,7 @@ pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
         }
         _ => panic!("SYM_CATS body must be fully parsed"),
     }
+    p.avtab.write(&mut w);
     w.into_vec()
 }
 
@@ -1508,9 +1841,9 @@ mod tests {
         std::fs::read(path).expect("stock precompiled_sepolicy must be readable")
     }
 
-    /// The oracle: the parsed prefix (now all eight symbol tables,
-    /// through the end of SYM_CATS) re-serializes to the original
-    /// file's bytes, exactly.
+    /// The oracle: the parsed prefix (all eight symbol tables plus
+    /// the avtab, through the end of the rule list) re-serializes to
+    /// the original file's bytes, exactly.
     #[test]
     fn roundtrip_prefix_matches_stock_bytes() {
         let data = stock_policy();
@@ -1524,16 +1857,144 @@ mod tests {
             "reserialized prefix differs from the stock bytes"
         );
         // Table headers chain end to end: each table starts where the
-        // previous one finished, and SYM_CATS completes the symtab
-        // region at offset 181969.
+        // previous one finished, SYM_CATS completes the symtab region
+        // at offset 181969, and the avtab runs to offset 966179, where
+        // the conditional list begins.
         assert_eq!(prefix.symtabs[SYM_CLASSES].header_offset, Some(1698));
         assert_eq!(prefix.symtabs[SYM_ROLES].header_offset, Some(50142));
         assert_eq!(prefix.symtabs[SYM_USERS].header_offset, Some(165140));
         assert_eq!(prefix.symtabs[SYM_BOOLEANS].header_offset, Some(165429));
         assert_eq!(prefix.symtabs[SYM_LEVELS].header_offset, Some(165437));
         assert_eq!(prefix.symtabs[SYM_CATS].header_offset, Some(165663));
-        assert_eq!(prefix.parsed_end, 181_969);
+        assert_eq!(prefix.avtab_offset, 181_969);
+        assert_eq!(prefix.parsed_end, 966_179);
         assert_eq!(prefix.tail_offset, prefix.parsed_end);
+    }
+
+    #[test]
+    fn avtab_matches_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        let avtab = &prefix.avtab;
+        // 0xf3a5 entries, every one accounted for by kind. There are
+        // no member/change entries and no combined-specified keys in
+        // this file; the xperms datum's own specified byte is 1
+        // (allowed) 1,117 times and 3 (allowed|auditallow) 74 times.
+        assert_eq!(avtab.nel, 62_373);
+        assert_eq!(avtab.entries.len(), 62_373);
+        let b = avtab.breakdown();
+        assert_eq!(b.allowed, 57_746);
+        assert_eq!(b.auditallow, 135);
+        assert_eq!(b.dontaudit, 2_016);
+        assert_eq!(b.transition, 1_285);
+        assert_eq!(b.member, 0);
+        assert_eq!(b.change, 0);
+        assert_eq!(b.xperms_ioctl, 1_184);
+        assert_eq!(b.xperms_nlmsg, 4);
+        assert_eq!(b.xperms_0400, 3);
+        assert_eq!(b.total(), 62_373);
+        assert_eq!(b.xperms_total(), 1_191);
+
+        let mut xspec1 = 0usize;
+        let mut xspec3 = 0usize;
+        for e in &avtab.entries {
+            assert_ne!(e.specified, 0);
+            assert_eq!(e.specified & !AVTAB_SPECIFIED_KNOWN, 0);
+            if let AvtabDatum::Xperms(x) = &e.datum {
+                assert!(e.is_xperms());
+                match x.specified {
+                    AVTAB_XPERMS_ALLOWED => xspec1 += 1,
+                    3 => xspec3 += 1,
+                    other => panic!("unexpected xperms specified byte {}", other),
+                }
+            }
+        }
+        assert_eq!(xspec1, 1_117);
+        assert_eq!(xspec3, 74);
+
+        // First entries, in file order: an allow on class file(6),
+        // an allow on class 19, and the first ioctl xperms entry
+        // (driver 137) on that same triple.
+        let e0 = &avtab.entries[0];
+        assert_eq!(
+            (e0.source_type, e0.target_type, e0.target_class, e0.specified),
+            (900, 680, 6, AVTAB_ALLOWED)
+        );
+        assert_eq!(e0.datum, AvtabDatum::Data(0x657));
+        let e2 = &avtab.entries[2];
+        assert_eq!(
+            (e2.source_type, e2.target_type, e2.target_class, e2.specified),
+            (1191, 1191, 19, AVTAB_XPERMS_IOCTL)
+        );
+        match &e2.datum {
+            AvtabDatum::Xperms(x) => {
+                assert_eq!(x.specified, AVTAB_XPERMS_ALLOWED);
+                assert_eq!(x.driver, 137);
+                assert!(!x.set_bits().is_empty());
+            }
+            other => panic!("entry 2 must be xperms, got {:?}", other),
+        }
+        // First type_transition: init(869) -> type 2518 on class
+        // process(2), new type 2517.
+        let t = avtab
+            .entries
+            .iter()
+            .find(|e| e.specified == AVTAB_TRANSITION)
+            .expect("stock policy must contain transitions");
+        assert_eq!(
+            (t.source_type, t.target_type, t.target_class),
+            (869, 2518, 2)
+        );
+        assert_eq!(t.datum, AvtabDatum::Data(2517));
+    }
+
+    #[test]
+    fn synthetic_avtab_roundtrip() {
+        // One plain entry and one xperms entry of each flavor shape.
+        let avtab = Avtab {
+            nel: 3,
+            entries: vec![
+                AvtabEntry {
+                    source_type: 10,
+                    target_type: 20,
+                    target_class: 6,
+                    specified: AVTAB_ALLOWED,
+                    datum: AvtabDatum::Data(0x657),
+                },
+                AvtabEntry {
+                    source_type: 30,
+                    target_type: 30,
+                    target_class: 19,
+                    specified: AVTAB_XPERMS_IOCTL,
+                    datum: AvtabDatum::Xperms(AvtabXperms {
+                        specified: AVTAB_XPERMS_ALLOWED,
+                        driver: 137,
+                        perms: [0x1, 0x8000_0000, 0, 0, 0, 0, 0, 0x4],
+                    }),
+                },
+                AvtabEntry {
+                    source_type: 40,
+                    target_type: 50,
+                    target_class: 2,
+                    specified: AVTAB_TRANSITION,
+                    datum: AvtabDatum::Data(49),
+                },
+            ],
+        };
+        let mut w = Writer::new();
+        avtab.write(&mut w);
+        let bytes = w.into_vec();
+        // 4 (nel) + 12 (plain) + 42 (xperms) + 12 (plain).
+        assert_eq!(bytes.len(), 70);
+        let mut r = Reader::new(&bytes);
+        let back = Avtab::parse(&mut r).expect("avtab parse failed");
+        assert_eq!(back, avtab);
+        assert_eq!(r.pos(), bytes.len());
+        let b = back.breakdown();
+        assert_eq!(b.allowed, 1);
+        assert_eq!(b.transition, 1);
+        assert_eq!(b.xperms_ioctl, 1);
+        assert_eq!(b.total(), 3);
     }
 
     #[test]

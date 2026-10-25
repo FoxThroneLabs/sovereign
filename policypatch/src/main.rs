@@ -1,14 +1,35 @@
 //! policypatch self-check: parse the stock precompiled_sepolicy, print
 //! what was found for a human eyeball pass, and verify the byte-exact
 //! round-trip of the parsed prefix (header + policycaps + permissive +
-//! all eight symbol tables, through the end of SYM_CATS).
+//! all eight symbol tables + the avtab, through the end of the rule
+//! list).
 //!
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
 use policypatch::{
-    parse_prefix, serialize_prefix, SymtabBody, OBJECT_R_VAL, SYM_BOOLEANS, SYM_CATS,
-    SYM_CLASSES, SYM_COMMON, SYM_LEVELS, SYM_ROLES, SYM_TYPES, SYM_USERS,
+    parse_prefix, serialize_prefix, AvtabDatum, ClassDatum, SymtabBody, TypeDatum,
+    AVTAB_ALLOWED, AVTAB_XPERMS_0400, AVTAB_XPERMS_IOCTL, AVTAB_XPERMS_NLMSG,
+    OBJECT_R_VAL, SYM_BOOLEANS, SYM_CATS, SYM_CLASSES, SYM_COMMON, SYM_LEVELS,
+    SYM_ROLES, SYM_TYPES, SYM_USERS,
 };
+
+/// Resolve a type value to its primary datum's name (aliases share
+/// their target's value, so the primary owns the name).
+fn type_name(types: &[TypeDatum], value: u16) -> String {
+    types
+        .iter()
+        .find(|t| t.is_primary() && t.value == value as u32)
+        .map(|t| t.name_str())
+        .unwrap_or_else(|| format!("<type {}>", value))
+}
+
+fn class_name(classes: &[ClassDatum], value: u16) -> String {
+    classes
+        .iter()
+        .find(|c| c.value == value as u32)
+        .map(|c| c.name_str())
+        .unwrap_or_else(|| format!("<class {}>", value))
+}
 
 fn main() {
     let path = std::env::args().nth(1).unwrap_or_else(|| {
@@ -296,6 +317,110 @@ fn main() {
         }
     }
 
+    println!("\n== AVTAB (rule list) ==");
+    println!("region offset : {}", prefix.avtab_offset);
+    println!("entries (nel) : {}", prefix.avtab.nel);
+    let bd = prefix.avtab.breakdown();
+    println!("  allowed      : {}", bd.allowed);
+    println!("  auditallow   : {}", bd.auditallow);
+    println!("  dontaudit    : {}", bd.dontaudit);
+    println!("  transition   : {}", bd.transition);
+    println!("  member       : {}", bd.member);
+    println!("  change       : {}", bd.change);
+    println!(
+        "  xperms       : {} (ioctl 0x0100: {}, nlmsg 0x0200: {}, flavor 0x0400: {})",
+        bd.xperms_total(),
+        bd.xperms_ioctl,
+        bd.xperms_nlmsg,
+        bd.xperms_0400
+    );
+
+    if let (SymtabBody::Type(types), SymtabBody::Class(classes)) = (
+        &prefix.symtabs[SYM_TYPES].body,
+        &prefix.symtabs[SYM_CLASSES].body,
+    ) {
+        let decode = |e: &policypatch::AvtabEntry| {
+            format!(
+                "{} -> {} : {}",
+                type_name(types, e.source_type),
+                type_name(types, e.target_type),
+                class_name(classes, e.target_class)
+            )
+        };
+        println!("samples (names resolved via SYM_TYPES / SYM_CLASSES):");
+        if let Some(e0) = prefix.avtab.entries.first() {
+            println!(
+                "    [0] allow {} {{ perms 0x{:x} }}",
+                decode(e0),
+                match &e0.datum {
+                    AvtabDatum::Data(d) => *d,
+                    _ => 0,
+                }
+            );
+        }
+        // Probe: the first allow rule granted to vold.
+        if let Some(vold) = types.iter().find(|t| t.is_primary() && t.name_str() == "vold") {
+            if let Some(e) = prefix.avtab.entries.iter().find(|e| {
+                e.specified == AVTAB_ALLOWED && e.source_type as u32 == vold.value
+            }) {
+                println!(
+                    "    probe allow {} {{ perms 0x{:x} }} (source vold, value {})",
+                    decode(e),
+                    match &e.datum {
+                        AvtabDatum::Data(d) => *d,
+                        _ => 0,
+                    },
+                    vold.value
+                );
+            }
+        }
+        // One decoded xperms sample (entry 2: the first ioctl rule).
+        if let Some(e) = prefix.avtab.entries.get(2) {
+            if let AvtabDatum::Xperms(x) = &e.datum {
+                let bits = x.set_bits();
+                println!(
+                    "    [2] xperms {} driver={} kinds byte={} ({} commands allowed, first {:?})",
+                    decode(e),
+                    x.driver,
+                    x.specified,
+                    bits.len(),
+                    &bits[..bits.len().min(6)]
+                );
+            }
+        }
+        // The rare xperms flavors, one sample each.
+        for (flag, label) in [
+            (AVTAB_XPERMS_IOCTL, "ioctl"),
+            (AVTAB_XPERMS_NLMSG, "nlmsg"),
+            (AVTAB_XPERMS_0400, "0x0400"),
+        ] {
+            if flag == AVTAB_XPERMS_IOCTL {
+                continue; // entry 2 above is the ioctl sample
+            }
+            if let Some(e) = prefix
+                .avtab
+                .entries
+                .iter()
+                .find(|e| e.specified == flag)
+            {
+                if let AvtabDatum::Xperms(x) = &e.datum {
+                    println!(
+                        "    xperms flavor {} sample: {} driver={} kinds byte={} ({} commands allowed)",
+                        label,
+                        decode(e),
+                        x.driver,
+                        x.specified,
+                        x.set_bits().len()
+                    );
+                }
+            }
+        }
+    }
+    println!(
+        "next region begins at offset {} (conditional list, unparsed)",
+        prefix.parsed_end
+    );
+
     println!("\n== round-trip ==");
     let out = serialize_prefix(&prefix);
     let span = &data[..prefix.parsed_end];
@@ -306,7 +431,7 @@ fn main() {
             prefix.parsed_end
         );
         println!(
-            "unparsed tail: {} bytes starting at offset {} (post-symtab regions: avtab onward)",
+            "unparsed tail: {} bytes starting at offset {} (post-avtab regions: conditional list onward)",
             data.len() - prefix.tail_offset,
             prefix.tail_offset
         );
