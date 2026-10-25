@@ -49,6 +49,13 @@
 //!   attempt 13 and produced no file on-device; the daemon doing
 //!   its own install is the replacement. Install failures are
 //!   logged per attempt and are never fatal to serving.
+//! - Stage 3.2 (v0.5.2): the startup shim install records its final
+//!   outcome (installed byte count, or the OS error that ended the
+//!   retry loop) in daemon state, and the `status` verb reports it
+//!   as a trailing `shim_install=` field. In v0.5.1 the outcome
+//!   existed only in the daemon's log file — on attempt 14 the
+//!   install was refused by policy and the refusal was invisible
+//!   to anything that can be queried on-device.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -218,6 +225,29 @@ fn peer_cred(stream: &UnixStream) -> io::Result<PeerCred> {
 // Daemon state
 // ---------------------------------------------------------------------------
 
+/// Recorded outcome of the startup shim install (Stage 3.2). The
+/// install thread writes the final state once its retry loop ends;
+/// `status_line` renders it as the `shim_install=` field.
+enum ShimInstall {
+    Pending,
+    Installed(u64),
+    Failed(String),
+}
+
+impl ShimInstall {
+    fn render(&self) -> String {
+        match self {
+            ShimInstall::Pending => "pending".to_string(),
+            ShimInstall::Installed(n) => format!("ok:{}", n),
+            // The status line is space-separated key=value pairs, so
+            // the OS error's whitespace collapses to underscores.
+            ShimInstall::Failed(e) => {
+                format!("failed:{}", e.split_whitespace().collect::<Vec<_>>().join("_"))
+            }
+        }
+    }
+}
+
 struct Daemon {
     state_dir: PathBuf,
     socket_path: PathBuf,
@@ -227,6 +257,7 @@ struct Daemon {
     token_key: Vec<u8>,
     degraded: bool,
     started: Instant,
+    shim_install: std::sync::Mutex<ShimInstall>,
 }
 
 impl Daemon {
@@ -236,13 +267,14 @@ impl Daemon {
 
     fn status_line(&self) -> String {
         format!(
-            "ok version={} protocol={} mode={} pid={} uptime_s={} boot_attempts={}",
+            "ok version={} protocol={} mode={} pid={} uptime_s={} boot_attempts={} shim_install={}",
             env!("CARGO_PKG_VERSION"),
             PROTOCOL_VERSION,
             if self.degraded { "degraded" } else { "full" },
             std::process::id(),
             self.started.elapsed().as_secs(),
-            self.boot_attempts().unwrap_or_else(|| "unknown".to_string())
+            self.boot_attempts().unwrap_or_else(|| "unknown".to_string()),
+            self.shim_install.lock().unwrap().render()
         )
     }
 
@@ -837,8 +869,11 @@ fn install_shim(src: &Path, dst: &Path) -> io::Result<u64> {
 /// Startup shim install (Stage 3.1): up to 3 attempts, retrying only
 /// on ENOENT (the destination directory may not exist yet while /data
 /// is still coming up), 2 s between attempts, one log line per attempt.
-/// Runs on a side thread; failure is never fatal to serving.
-fn install_shim_at_startup(log: &Logger) {
+/// Runs on a side thread; failure is never fatal to serving. The final
+/// outcome is recorded in daemon state (Stage 3.2) so the `status`
+/// verb can report it.
+fn install_shim_at_startup(daemon: &Daemon) {
+    let log = &daemon.log;
     for attempt in 1..=3 {
         match install_shim(Path::new(SHIM_SRC), Path::new(SHIM_DST)) {
             Ok(n) => {
@@ -846,11 +881,14 @@ fn install_shim_at_startup(log: &Logger) {
                     "shim install: {} -> {} ({} bytes, attempt {})",
                     SHIM_SRC, SHIM_DST, n, attempt
                 ));
+                *daemon.shim_install.lock().unwrap() = ShimInstall::Installed(n);
                 return;
             }
             Err(e) => {
                 log.log(&format!("shim install attempt {} failed: {}", attempt, e));
                 if e.kind() != io::ErrorKind::NotFound || attempt == 3 {
+                    *daemon.shim_install.lock().unwrap() =
+                        ShimInstall::Failed(e.to_string());
                     return;
                 }
                 std::thread::sleep(Duration::from_secs(2));
@@ -991,6 +1029,7 @@ fn main() {
         token_key,
         degraded,
         started: Instant::now(),
+        shim_install: std::sync::Mutex::new(ShimInstall::Pending),
     });
     daemon.log.log(&format!(
         "sovereignd {} starting (protocol {}, mode={})",
@@ -1004,7 +1043,7 @@ fn main() {
     // accept loop; install failures are logged, never fatal.
     {
         let d = daemon.clone();
-        std::thread::spawn(move || install_shim_at_startup(&d.log));
+        std::thread::spawn(move || install_shim_at_startup(&d));
     }
 
     // One thread per connection (Stage 3): an exec may run for two
@@ -1077,6 +1116,7 @@ mod tests {
             token_key: Vec::new(),
             degraded,
             started: Instant::now(),
+            shim_install: std::sync::Mutex::new(ShimInstall::Pending),
         }
     }
 
@@ -1598,6 +1638,30 @@ mod tests {
         let mode = fs::metadata(&dst).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o755);
         assert!(!shim_temp_path(&dst).exists(), "temp file must not remain");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // --- Stage 3.2: shim install outcome in the status verb -----------
+
+    #[test]
+    fn status_reports_shim_install_outcome() {
+        let dir = temp_state_dir("shim-status");
+        let d = make_daemon(&dir, false);
+        assert!(
+            d.status_line().contains("shim_install=pending"),
+            "fresh daemon must report a pending install: {}",
+            d.status_line()
+        );
+        *d.shim_install.lock().unwrap() = ShimInstall::Installed(66347);
+        assert!(d.status_line().contains("shim_install=ok:66347"));
+        *d.shim_install.lock().unwrap() =
+            ShimInstall::Failed("Permission denied (os error 13)".to_string());
+        assert!(
+            d.status_line()
+                .contains("shim_install=failed:Permission_denied_(os_error_13)"),
+            "failure must render the OS error without spaces: {}",
+            d.status_line()
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
