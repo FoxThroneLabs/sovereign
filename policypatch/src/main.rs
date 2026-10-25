@@ -43,7 +43,9 @@ fn main() {
     // self-capability DAC entry); `patch-a5` applies Stage
     // A.5 (A.4 + the Leg A chmod/rename bit-merges);
     // `patch-a6` applies Stage A.6 (A.5 + the fifo_file and
-    // /proc-dir self-grants).
+    // /proc-dir self-grants); `patch-a7` applies Stage A.7
+    // (A.6 + the Leg A unlink merge and the sovereignd self
+    // lnk_file read entry).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -67,6 +69,9 @@ fn main() {
         }
         Some("patch-a6") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A6))
+        }
+        Some("patch-a7") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A7))
         }
         _ => {}
     }
