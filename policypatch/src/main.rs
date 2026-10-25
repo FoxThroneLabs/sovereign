@@ -1,8 +1,8 @@
 //! policypatch self-check: parse the stock precompiled_sepolicy, print
 //! what was found for a human eyeball pass, and verify the byte-exact
 //! round-trip of the parsed prefix (header + policycaps + permissive +
-//! all eight symbol tables + the avtab, through the end of the rule
-//! list).
+//! all eight symbol tables + the avtab + the four post-avtab lists,
+//! through the end of the filename transitions).
 //!
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
@@ -416,8 +416,51 @@ fn main() {
             }
         }
     }
+    println!("\n== post-avtab lists ==");
     println!(
-        "next region begins at offset {} (conditional list, unparsed)",
+        "conditional list : {} nodes (offset {})",
+        prefix.cond_list.nodes.len(),
+        prefix.cond_offset
+    );
+    println!(
+        "role transitions : {} items",
+        prefix.role_trans.items.len()
+    );
+    println!("role allows      : {} items", prefix.role_allow.items.len());
+    let ft = &prefix.filename_trans;
+    println!(
+        "filename trans.  : {} entries (compat format), {} distinct names:",
+        ft.entries.len(),
+        ft.distinct_names().len()
+    );
+    for n in ft.distinct_names() {
+        let count = ft.entries.iter().filter(|e| e.name_str() == n).count();
+        println!("    {:?} x{}", n, count);
+    }
+    if let Some(e0) = ft.entries.first() {
+        println!(
+            "    first: {:?} stype={} ttype={} tclass={} otype={} (names via SYM_TYPES: {} -> {}, class {})",
+            e0.name_str(),
+            e0.stype,
+            e0.ttype,
+            e0.tclass,
+            e0.otype,
+            match &prefix.symtabs[SYM_TYPES].body {
+                SymtabBody::Type(types) => type_name(types, e0.stype as u16),
+                _ => "?".to_string(),
+            },
+            match &prefix.symtabs[SYM_TYPES].body {
+                SymtabBody::Type(types) => type_name(types, e0.otype as u16),
+                _ => "?".to_string(),
+            },
+            match &prefix.symtabs[SYM_CLASSES].body {
+                SymtabBody::Class(classes) => class_name(classes, e0.tclass as u16),
+                _ => "?".to_string(),
+            }
+        );
+    }
+    println!(
+        "next region begins at offset {} (ocontext sections, unparsed)",
         prefix.parsed_end
     );
 
@@ -431,7 +474,7 @@ fn main() {
             prefix.parsed_end
         );
         println!(
-            "unparsed tail: {} bytes starting at offset {} (post-avtab regions: conditional list onward)",
+            "unparsed tail: {} bytes starting at offset {} (ocontext sections onward: ocontexts, genfs, range transitions, type-attribute map)",
             data.len() - prefix.tail_offset,
             prefix.tail_offset
         );
