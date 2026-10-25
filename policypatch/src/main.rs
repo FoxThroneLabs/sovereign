@@ -1,16 +1,17 @@
 //! policypatch self-check: parse the stock precompiled_sepolicy, print
 //! what was found for a human eyeball pass, and verify the byte-exact
-//! round-trip of the parsed prefix (header + policycaps + permissive +
-//! all eight symbol tables + the avtab + the four post-avtab lists,
-//! through the end of the filename transitions).
+//! round-trip of the ENTIRE file (header + policycaps + permissive +
+//! all eight symbol tables + the avtab + the four post-avtab lists +
+//! the final regions: ocontext sections, genfs, range transitions,
+//! type-attribute map), including SHA-256 equality.
 //!
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
 use policypatch::{
-    parse_prefix, serialize_prefix, AvtabDatum, ClassDatum, SymtabBody, TypeDatum,
-    AVTAB_ALLOWED, AVTAB_XPERMS_0400, AVTAB_XPERMS_IOCTL, AVTAB_XPERMS_NLMSG,
-    OBJECT_R_VAL, SYM_BOOLEANS, SYM_CATS, SYM_CLASSES, SYM_COMMON, SYM_LEVELS,
-    SYM_ROLES, SYM_TYPES, SYM_USERS,
+    parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, ClassDatum, SymtabBody,
+    TypeDatum, AVTAB_ALLOWED, AVTAB_XPERMS_0400, AVTAB_XPERMS_IOCTL,
+    AVTAB_XPERMS_NLMSG, OBJECT_R_VAL, OCON_NAMES, SYM_BOOLEANS, SYM_CATS,
+    SYM_CLASSES, SYM_COMMON, SYM_LEVELS, SYM_ROLES, SYM_TYPES, SYM_USERS,
 };
 
 /// Resolve a type value to its primary datum's name (aliases share
@@ -459,37 +460,82 @@ fn main() {
             }
         );
     }
+    println!("\n== final regions ==");
     println!(
-        "next region begins at offset {} (ocontext sections, unparsed)",
-        prefix.parsed_end
+        "ocontext sections: begin at offset {}",
+        prefix.ocon_offset
+    );
+    let counts = prefix.ocontexts.counts();
+    for (i, name) in OCON_NAMES.iter().enumerate() {
+        println!("    {:<7}: {} entries", name, counts[i]);
+    }
+    if let Some(e0) = prefix.ocontexts.isid.first() {
+        println!(
+            "    first ISID: sid={} context user={} role={} type={} ({})",
+            e0.sid,
+            e0.context.user,
+            e0.context.role,
+            e0.context.typ,
+            match &prefix.symtabs[SYM_TYPES].body {
+                SymtabBody::Type(types) => type_name(types, e0.context.typ as u16),
+                _ => "?".to_string(),
+            }
+        );
+    }
+    if let Some(f0) = prefix.ocontexts.fsuse.first() {
+        println!(
+            "    first FSUSE: behavior={} name={:?}",
+            f0.behavior,
+            f0.name_str()
+        );
+    }
+    let g = &prefix.genfs;
+    println!(
+        "genfs            : {} fstypes, {} entries total",
+        g.fstypes.len(),
+        g.total_entries()
+    );
+    for f in g.fstypes.iter().take(3) {
+        println!(
+            "    fstype {:<12} {} entries (first {:?})",
+            f.fstype_str(),
+            f.entries.len(),
+            f.entries.first().map(|e| e.name_str()).unwrap_or_default()
+        );
+    }
+    println!(
+        "range transitions: {} items",
+        prefix.range_trans.items.len()
+    );
+    println!(
+        "type-attr map    : {} ebitmaps (one per type value)",
+        prefix.type_attr_map.maps.len()
     );
 
-    println!("\n== round-trip ==");
+    println!("\n== round-trip (FULL FILE) ==");
     let out = serialize_prefix(&prefix);
-    let span = &data[..prefix.parsed_end];
-    if out == span {
+    println!("stock SHA-256      : {}", sha256_hex(&data));
+    println!("reserialized SHA-256: {}", sha256_hex(&out));
+    if out == data && prefix.parsed_end == data.len() {
         println!(
-            "PASS: reserialized prefix ({} bytes, offsets 0..{}) is byte-identical to the stock file",
+            "PASS: reserialized file ({} bytes, offsets 0..{}) is byte-identical to the stock file, SHA-256 equal",
             out.len(),
             prefix.parsed_end
         );
-        println!(
-            "unparsed tail: {} bytes starting at offset {} (ocontext sections onward: ocontexts, genfs, range transitions, type-attribute map)",
-            data.len() - prefix.tail_offset,
-            prefix.tail_offset
-        );
+        println!("unparsed tail: 0 bytes — the walk lands exactly on EOF");
     } else {
         println!(
-            "FAIL: reserialized {} bytes vs stock span {} bytes",
+            "FAIL: reserialized {} bytes vs stock {} bytes (parsed_end {})",
             out.len(),
-            span.len()
+            data.len(),
+            prefix.parsed_end
         );
-        let n = out.len().min(span.len());
+        let n = out.len().min(data.len());
         for i in 0..n {
-            if out[i] != span[i] {
+            if out[i] != data[i] {
                 println!(
                     "first difference at offset {}: ours=0x{:02x} stock=0x{:02x}",
-                    i, out[i], span[i]
+                    i, out[i], data[i]
                 );
                 break;
             }
