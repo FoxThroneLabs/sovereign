@@ -435,6 +435,85 @@ fn a1_allow_specs() -> Vec<AllowSpec> {
         perms: &["noatsecure"] }]
 }
 
+/// Stage A.2 (attempt 18): exactly one allow beyond Stage A.1 —
+/// the daemon's lifecycle permissions on its OWN stream socket.
+///
+/// Attempt 17 forensics (bugreport-a17): the dir-label fix carried
+/// the daemon past its token gate (init exit code changed 3 -> 1;
+/// 60 starts, 60 exits, all status 1), and the ONLY sovereignd
+/// AVC in the entire report was `denied { create }` with
+/// scontext=u:r:sovereignd, tcontext=u:r:sovereignd,
+/// tclass=unix_stream_socket — the daemon reaches socket
+/// creation and SELinux refuses it a socket of its own, so the
+/// bind never happens and the Leg A shim install (which runs on a
+/// thread started after the bind) is never even attempted. §6
+/// granted cross-domain connectto (Legs B/C) but never the
+/// mundane self-socket lifecycle; the denial stayed invisible
+/// until the daemon lived long enough to create a socket.
+///
+/// The perm set is the AOSP create_stream_socket_perms
+/// expansion, mapped onto THIS file's class table — verified
+/// against the stock binary: class unix_stream_socket (value 25)
+/// takes the `socket` common (values 1-21) plus its own
+/// connectto (22); the macro set resolves to common values
+/// 1,2,3,4,5,6,7,10,12,13,14,15,16,17,18,19,20, i.e. datum
+/// 0x000FFA7F. name_bind (value 21 — a separate, sockfs-path
+/// concern) and connectto (cross-domain client access, already
+/// the Legs B/C shape) are deliberately NOT in the set.
+const A2_SOCKET_PERMS: [&str; 17] = [
+    "ioctl", "read", "write", "create", "getattr", "setattr", "lock", "append",
+    "bind", "connect", "listen", "accept", "getopt", "setopt", "shutdown",
+    "recvfrom", "sendto",
+];
+
+fn a2_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "sovereignd",
+        class: "unix_stream_socket", perms: &A2_SOCKET_PERMS[..] }]
+}
+
+/// Which cumulative stage a patch / verify run targets: Stage A
+/// (§6 only), Stage A.1 (§6 + the noatsecure merge), or Stage A.2
+/// (A.1 + the sovereignd self-socket lifecycle entry).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stage {
+    A,
+    A1,
+    A2,
+}
+
+impl Stage {
+    fn includes_a1(self) -> bool {
+        matches!(self, Stage::A1 | Stage::A2)
+    }
+    fn includes_a2(self) -> bool {
+        matches!(self, Stage::A2)
+    }
+    /// Label for verification reports.
+    fn specs_label(self) -> &'static str {
+        match self {
+            Stage::A => "§6",
+            Stage::A1 => "§6 + Stage A.1",
+            Stage::A2 => "§6 + Stage A.1 + Stage A.2",
+        }
+    }
+    /// Success banner for the patch CLI.
+    fn banner(self) -> &'static str {
+        match self {
+            Stage::A => "STAGE A PATCH VERIFIED",
+            Stage::A1 => "STAGE A.1 PATCH VERIFIED",
+            Stage::A2 => "STAGE A.2 PATCH VERIFIED",
+        }
+    }
+    /// Default output file name under policypatch/out/.
+    fn out_name(self) -> &'static str {
+        match self {
+            Stage::A => "precompiled_sepolicy.stageA",
+            Stage::A1 => "precompiled_sepolicy.stageA1",
+            Stage::A2 => "precompiled_sepolicy.stageA2",
+        }
+    }
+}
+
 /// §6 type transitions, in the study's order.
 fn trans_specs() -> Vec<TransSpec> {
     vec![
@@ -472,7 +551,21 @@ pub fn next_type_value(type_nprim: u32) -> u32 {
     type_nprim + 1
 }
 
-/// Apply the §6 Stage A set to a parsed policy, in place.
+/// Apply the §6 Stage A set (plus the Stage A.1 noatsecure entry
+/// when `include_a1`) to a parsed policy, in place. Thin wrapper
+/// over `apply_stage`; see it for the mutation list.
+pub fn apply_stage_a(p: &mut PolicyPrefix, include_a1: bool) -> PResult<StageAChanges> {
+    apply_stage(p, if include_a1 { Stage::A1 } else { Stage::A })
+}
+
+/// Apply the Stage A.2 set (§6 + Stage A.1 + the self-socket
+/// lifecycle entry) to a parsed policy, in place.
+pub fn apply_stage_a2(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A2)
+}
+
+/// Apply a cumulative stage's rule set to a parsed policy, in
+/// place.
 ///
 /// Mutations, exhaustively:
 /// 1. SYM_TYPES: two appended primary datums (sovereignd,
@@ -483,15 +576,15 @@ pub fn next_type_value(type_nprim: u32) -> u32 {
 ///    types (their attribute sets, including the self bit every
 ///    stock map carries). Existing maps are NOT touched — member
 ///    sets are derived by readers at load.
-/// 4. Avtab: the §6 allow and type_transition entries (plus the
-///    A.1 entry when `include_a1`), inserted with
-///    merge-on-key-collision (see `avtab_insert_merging`) — a spec
-///    whose key an earlier spec already claimed ORs its datum into
-///    that entry instead of appending a duplicate.
+/// 4. Avtab: the stage's allow and type_transition entries,
+///    inserted with merge-on-key-collision (see
+///    `avtab_insert_merging`) — a spec whose key an earlier spec
+///    already claimed ORs its datum into that entry instead of
+///    appending a duplicate.
 ///
 /// Stock-content offsets recorded in the PolicyPrefix become stale;
 /// serialization does not use them.
-pub fn apply_stage_a(p: &mut PolicyPrefix, include_a1: bool) -> PResult<StageAChanges> {
+fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     // ---- resolve everything against the stock layout first ----
     let (types_nprim, types_nel) = {
         let e = &p.symtabs[SYM_TYPES];
@@ -518,8 +611,11 @@ pub fn apply_stage_a(p: &mut PolicyPrefix, include_a1: bool) -> PResult<StageACh
         };
         let mut entries = Vec::new();
         let mut specs = allow_specs();
-        if include_a1 {
+        if stage.includes_a1() {
             specs.extend(a1_allow_specs());
+        }
+        if stage.includes_a2() {
+            specs.extend(a2_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -676,6 +772,18 @@ fn fail<T>(msg: impl Into<String>) -> PResult<T> {
 /// human-readable PASS lines; Err describes the first failed check
 /// precisely.
 pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, if expect_a1 { Stage::A1 } else { Stage::A })
+}
+
+/// Run the full verification for a Stage A.2 patched policy: the
+/// Stage A.1 content plus exactly one further avtab entry (the
+/// sovereignd self-socket lifecycle grant, a NEW key), so the net
+/// avtab growth over stock is 15 entries (17 specs, one merge).
+pub fn verify_stage_a2(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A2)
+}
+
+fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
     // folded through the merge; consumed by the confinement diff.
@@ -747,8 +855,11 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<
         let resolve = |n: &str| type_value(types, n);
         let mut expected: Vec<AvtabEntry> = Vec::new();
         let mut all_specs = allow_specs();
-        if expect_a1 {
+        if stage.includes_a1() {
             all_specs.extend(a1_allow_specs());
+        }
+        if stage.includes_a2() {
+            all_specs.extend(a2_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -789,7 +900,7 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<
         lines.push(format!(
             "(b) PASS all {} {} avtab entries present in the patched policy:",
             expected.len(),
-            if expect_a1 { "§6 + Stage A.1" } else { "§6" }
+            stage.specs_label()
         ));
         for d in &decoded {
             lines.push(format!("      {}", d));
@@ -1038,9 +1149,10 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<
 // ---------------------------------------------------------------------------
 // CLI: policypatch patch [stock_path] [out_path]        (Stage A)
 //      policypatch patch-a1 [stock_path] [out_path]     (Stage A + A.1)
+//      policypatch patch-a2 [stock_path] [out_path]     (Stage A.2)
 // ---------------------------------------------------------------------------
 
-pub fn patch_cli(args: &[String], include_a1: bool) -> i32 {
+pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
     let stock_path = args.get(0).cloned().unwrap_or_else(|| {
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -1049,19 +1161,10 @@ pub fn patch_cli(args: &[String], include_a1: bool) -> i32 {
         .to_string()
     });
     let out_path = args.get(1).cloned().unwrap_or_else(|| {
-        if include_a1 {
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/out/precompiled_sepolicy.stageA1"
-            )
-            .to_string()
-        } else {
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/out/precompiled_sepolicy.stageA"
-            )
-            .to_string()
-        }
+        format!(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/out/{}"),
+            stage.out_name()
+        )
     });
 
     let stock = match std::fs::read(&stock_path) {
@@ -1080,7 +1183,7 @@ pub fn patch_cli(args: &[String], include_a1: bool) -> i32 {
             return 1;
         }
     };
-    let changes = match apply_stage_a(&mut policy, include_a1) {
+    let changes = match apply_stage(&mut policy, stage) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("patch failed: {}", e);
@@ -1129,19 +1232,12 @@ pub fn patch_cli(args: &[String], include_a1: bool) -> i32 {
         sha256_hex(&on_disk)
     );
 
-    match verify_stage_a(&stock, &on_disk, include_a1) {
+    match verify_stage(&stock, &on_disk, stage) {
         Ok(lines) => {
             for l in lines {
                 println!("{}", l);
             }
-            println!(
-                "{}",
-                if include_a1 {
-                    "STAGE A.1 PATCH VERIFIED"
-                } else {
-                    "STAGE A PATCH VERIFIED"
-                }
-            );
+            println!("{}", stage.banner());
             0
         }
         Err(e) => {
@@ -1408,5 +1504,110 @@ mod tests {
         // confinement diff trips on the extra entry before the
         // check-(f) gate is even reached).
         assert!(verify_stage_a(&data, &broken, true).is_err());
+    }
+
+    #[test]
+    fn stage_a2_adds_exactly_the_self_socket_entry() {
+        let data = stock_policy();
+        // Baselines pinned to the shipped artifacts: regenerating
+        // Stage A and the fixed Stage A.1 through the stage-
+        // parameterized path must reproduce them byte-for-byte —
+        // A.2 work must not perturb either.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a2(&mut p).expect("apply stage A.2");
+        // Spec level: 16 described rules — the §6 set's 14 lines
+        // (12 allows + 2 transitions) plus the A.1 noatsecure line
+        // plus the A.2 self-socket line.
+        assert_eq!(changes.added_rules.len(), 16);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r.starts_with("allow sovereignd sovereignd:unix_stream_socket")));
+        let patched = serialize_prefix(&p);
+        // The self-socket key is NEW: sovereignd is a freshly
+        // allocated type, so no stock or §6/A.1 entry can already
+        // hold (sovereignd, sovereignd, unix_stream_socket) — the
+        // insert must APPEND, not merge, and the file grows by
+        // exactly one 12-byte avtab entry over the fixed A.1.
+        assert_eq!(patched.len(), stage_a1.len() + 12);
+        assert_eq!(changes.avtab_after, 62_388);
+        let lines = verify_stage_a2(&data, &patched).expect("verify a2");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (sovereignd, sovereignd, unix_stream_socket,
+        // AVTAB_ALLOWED) entry, its datum the create_stream_socket
+        // _perms set composed from THIS file's class table.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_388);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let uss = class_value(classes, "unix_stream_socket").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == uss
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one self-socket entry");
+        // Composed from the class table by name (socket common
+        // values 1-7, 10, 12-20), the mask is 0x000FFA7F.
+        let want = perm_mask(classes, commons, "unix_stream_socket", &A2_SOCKET_PERMS).unwrap();
+        assert_eq!(want, 0x000F_FA7F);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(want));
+        // Decoded back, the grant is exactly the macro set in
+        // perm-value order — no name_bind, no connectto, no extra.
+        let want_names: Vec<String> = A2_SOCKET_PERMS.iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            decode_mask(classes, commons, "unix_stream_socket", want),
+            want_names
+        );
+
+        // A.2 vs A.1: symtabs and type-attr maps identical; the
+        // avtab multiset differs by exactly the one self-socket
+        // entry (proves an append, not a merge).
+        let sp1 = parse_prefix(&stage_a1).expect("parse a1");
+        assert_eq!(sp1.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp1.symtabs.len() {
+            assert_eq!(sp1.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp1.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp1.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.1 entry is missing from the A.2 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 1);
+        assert_eq!(&rest[0], hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.2
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.2 bytes");
     }
 }
