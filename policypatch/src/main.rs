@@ -1,11 +1,11 @@
 //! policypatch self-check: parse the stock precompiled_sepolicy, print
 //! what was found for a human eyeball pass, and verify the byte-exact
 //! round-trip of the parsed prefix (header + policycaps + permissive +
-//! SYM_COMMON).
+//! SYM_COMMON + SYM_CLASSES).
 //!
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
-use policypatch::{parse_prefix, serialize_prefix, SymtabBody, SYM_COMMON};
+use policypatch::{parse_prefix, serialize_prefix, SymtabBody, SYM_CLASSES, SYM_COMMON};
 
 fn main() {
     let path = std::env::args().nth(1).unwrap_or_else(|| {
@@ -65,6 +65,7 @@ fn main() {
     for e in &prefix.symtabs {
         let kind = match &e.body {
             SymtabBody::Common(_) => "parsed",
+            SymtabBody::Class(_) => "parsed",
             SymtabBody::RawSpan => "raw-span (header only)",
             SymtabBody::Unlocated => "unlocated",
         };
@@ -100,6 +101,45 @@ fn main() {
         }
     }
 
+    if let SymtabBody::Class(classes) = &prefix.symtabs[SYM_CLASSES].body {
+        println!("\n== SYM_CLASSES summary ==");
+        println!("classes parsed : {}", classes.len());
+        let total_constraints: usize = classes.iter().map(|c| c.constraints.len()).sum();
+        let total_vt: usize = classes.iter().map(|c| c.validatetrans.len()).sum();
+        let total_exprs: usize = classes
+            .iter()
+            .flat_map(|c| c.constraints.iter().chain(c.validatetrans.iter()))
+            .map(|n| n.exprs.len())
+            .sum();
+        println!("total constraints   : {}", total_constraints);
+        println!("total validatetrans : {}", total_vt);
+        println!("total cons exprs    : {}", total_exprs);
+        println!("samples (file order):");
+        for want in ["file", "dir", "process", "socket", "tcp_socket", "binder"] {
+            if let Some(c) = classes.iter().find(|c| c.name_str() == want) {
+                println!(
+                    "    class {:<12} value={:<4} comkey={:<10} own perms={} constraints={} validatetrans={}",
+                    c.name_str(),
+                    c.value,
+                    if c.comkey.is_empty() {
+                        "-".to_string()
+                    } else {
+                        c.comkey_str()
+                    },
+                    c.perms_nel,
+                    c.constraints.len(),
+                    c.validatetrans.len()
+                );
+            }
+        }
+        let with_cons = classes.iter().filter(|c| !c.constraints.is_empty()).count();
+        let with_vt = classes.iter().filter(|c| !c.validatetrans.is_empty()).count();
+        println!(
+            "classes with constraints: {}; with validatetrans: {}",
+            with_cons, with_vt
+        );
+    }
+
     println!("\n== round-trip ==");
     let out = serialize_prefix(&prefix);
     let span = &data[..prefix.parsed_end];
@@ -110,7 +150,7 @@ fn main() {
             prefix.parsed_end
         );
         println!(
-            "unparsed tail: {} bytes starting at offset {} (SYM_CLASSES datums onward)",
+            "unparsed tail: {} bytes starting at offset {} (SYM_ROLES datums onward)",
             data.len() - prefix.tail_offset,
             prefix.tail_offset
         );
