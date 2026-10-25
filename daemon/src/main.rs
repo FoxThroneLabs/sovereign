@@ -1,4 +1,4 @@
-//! sovereignd — Sovereign Alpha Core daemon, Stage 1.
+//! sovereignd — Sovereign Alpha Core daemon, Stage 1 + Spirit Link Stage 2.
 //!
 //! Original code, written from the Alpha Core daemon design doc
 //! (`alpha-core-daemon-design.md`), which is the specification for this
@@ -8,37 +8,87 @@
 //!   check before trusting it), stale-socket discipline, own log file.
 //! - §3: filesystem Unix socket in a 0700 root-owned directory (never
 //!   /dev/socket, never abstract), socket file 0660, SO_PEERCRED on every
-//!   connection (uid must be 0), then a per-install token handshake:
-//!   daemon sends a fresh nonce, client answers HMAC-SHA256(token, nonce)
-//!   so the token itself never crosses the socket in reusable form.
+//!   connection (peer uid must be 0 or 2000 — root, or the adb shell),
+//!   then a per-install token handshake: daemon sends a fresh nonce,
+//!   client answers HMAC-SHA256(token, nonce) so the token itself never
+//!   crosses the socket in reusable form.
 //! - §5: allow-list protocol only — a fixed set of versioned verbs, length-
-//!   framed, size-capped, read-timeouts, every request audit-logged. There
-//!   is deliberately NO verb that runs a command or a shell.
+//!   framed, size-capped, read-timeouts, every request audit-logged. The
+//!   single verb that runs anything is `exec` (Stage 3, below); it is not
+//!   a shell escape hatch — argv comes in as data, never as a string the
+//!   daemon interprets.
 //! - Rescue Guard contract: if the Core module's `degraded` flag file is
 //!   present at start, the daemon runs in reduced mode (status/ping/
 //!   boot-state/shutdown only) until the flag clears on a healthy boot.
+//! - Stage 2 (v0.2.0): Spirit Link policy verbs over the same
+//!   authenticated channel — `spirit-policy-read`, `spirit-policy-write`,
+//!   `spirit-authorize`, `spirit-set-enabled` — backed by the policy store
+//!   at `<state-dir>/spirit-link-policy.json` (see `policy.rs`). The store
+//!   is schema-validated as a whole on every write and swapped in
+//!   atomically; authorization fails closed and every decision is
+//!   audit-logged. In degraded mode the three mutating/deciding verbs
+//!   refuse with `err degraded-mode`; reads still work.
+//! - Stage 3 (v0.5.0): the `exec` verb — the su server. Behind the same
+//!   SO_PEERCRED + HMAC gates, a peer asks the daemon to run ONE command
+//!   as root: the request is `exec <json>` (argv/cwd/env as data),
+//!   followed by one raw stdin frame; the daemon streams the child's
+//!   stdout/stderr back as base64 frames and ends with an `exit ...`
+//!   frame. Non-root peers (uid 2000) may use only `ping` and `exec`;
+//!   every exec is audit-logged with its exit outcome, and degraded
+//!   mode refuses exec outright. The su shim (crate `sovereign-su`) is
+//!   the reference client. Stdin is a single pre-loaded payload, not an
+//!   interactive stream — this protocol revision serves the
+//!   command/response pattern every su caller actually uses.
+//! - Stage 3.1 (v0.5.1): the daemon installs the su shim itself at
+//!   startup. The adb shell domain cannot stat or execute anything
+//!   under /vendor/bin on the stock build, but it can execute from
+//!   /data/local/tmp — so once the socket is bound, a side thread
+//!   copies /vendor/bin/su to /data/local/tmp/su atomically (temp
+//!   file, chmod 0755, rename over the destination). The v0.5.0-era
+//!   plan — an init rc `on post-fs-data` copy stanza — shipped in
+//!   attempt 13 and produced no file on-device; the daemon doing
+//!   its own install is the replacement. Install failures are
+//!   logged per attempt and are never fatal to serving.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
 //! `--socket` is a NAME: the socket file is <state-dir>/<name>.sock.
 
+mod b64;
+mod json;
+mod policy;
 mod sha256;
 
 use sha256::{ct_eq, hex_decode, hex_encode, hmac_sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::io::AsRawFd;
+use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::linux::net::SocketAddrExt as _;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const PROTOCOL_VERSION: u32 = 1;
 const DEFAULT_STATE_DIR: &str = "/data/adb/sovereign";
 const MAX_AUTH_FRAME: usize = 4096;
 const MAX_CMD_FRAME: usize = 65536;
+const MAX_STDIN_FRAME: usize = 1024 * 1024;
+const EXEC_TIMEOUT: Duration = Duration::from_secs(120);
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
+/// The adb shell's uid — the only non-root peer allowed through the door
+/// (Stage 3). It holds the token and speaks for the device's owner at a
+/// physical/debug console; app uids stay locked out entirely.
+const SHELL_UID: u32 = 2000;
+/// Where the su shim binary ships in the vendor image (Stage 3.1).
+const SHIM_SRC: &str = "/vendor/bin/su";
+/// Where the adb shell can actually execute it (Stage 3.1): stock
+/// SELinux policy gives the shell domain no stat/execute on anything
+/// under /vendor/bin, but /data/local/tmp is executable for it.
+const SHIM_DST: &str = "/data/local/tmp/su";
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
 
@@ -76,6 +126,14 @@ fn now_stamp() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     format_utc(secs)
+}
+
+/// Epoch milliseconds, for Spirit Link policy timestamps.
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 struct Logger {
@@ -163,6 +221,7 @@ fn peer_cred(stream: &UnixStream) -> io::Result<PeerCred> {
 struct Daemon {
     state_dir: PathBuf,
     socket_path: PathBuf,
+    socket_borrowed: bool,
     pid_path: PathBuf,
     log: Logger,
     token_key: Vec<u8>,
@@ -215,9 +274,314 @@ impl Daemon {
                 let start = lines.len().saturating_sub(n);
                 (format!("ok {}", lines[start..].join("\n")), true)
             }
+            "spirit-policy-read" => (self.cmd_spirit_policy_read(), true),
+            "spirit-policy-write" => (self.cmd_spirit_policy_write(arg), true),
+            "spirit-authorize" => (self.cmd_spirit_authorize(arg), true),
+            "spirit-set-enabled" => (self.cmd_spirit_set_enabled(arg), true),
             "" => ("err empty-command".to_string(), true),
             _ => ("err unknown-command".to_string(), true),
         }
+    }
+
+    // -------------------------------------------------------------------
+    // Spirit Link policy verbs (Stage 2) — see policy.rs for the store.
+    // -------------------------------------------------------------------
+
+    fn cmd_spirit_policy_read(&self) -> String {
+        match policy::read_store_raw(&self.state_dir) {
+            Ok(text) => format!("ok {}", text),
+            Err(()) => "err policy-corrupt".to_string(),
+        }
+    }
+
+    fn cmd_spirit_policy_write(&self, payload: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let bytes = payload.len();
+        match policy::validate_policy_json(payload) {
+            Ok(store) => match policy::save_store(&self.state_dir, &store, true) {
+                Ok(()) => {
+                    self.log
+                        .log(&format!("spirit policy-write bytes={} result=ok", bytes));
+                    "ok written".to_string()
+                }
+                Err(_) => {
+                    self.log.log(&format!(
+                        "spirit policy-write bytes={} result=invalid",
+                        bytes
+                    ));
+                    "err invalid-policy io-error".to_string()
+                }
+            },
+            Err(reason) => {
+                self.log.log(&format!(
+                    "spirit policy-write bytes={} result=invalid",
+                    bytes
+                ));
+                format!("err invalid-policy {}", reason)
+            }
+        }
+    }
+
+    fn cmd_spirit_authorize(&self, arg: &str) -> String {
+        let toks: Vec<&str> = arg.split_whitespace().collect();
+        if self.degraded {
+            let pkg = toks.first().copied().unwrap_or("-");
+            let scope = toks.get(2).copied().unwrap_or("-");
+            self.log.log(&format!(
+                "spirit authorize pkg={} scope={} result=degraded",
+                pkg, scope
+            ));
+            return "err degraded-mode".to_string();
+        }
+        if toks.len() != 3 {
+            return "err invalid-args".to_string();
+        }
+        let outcome = policy::authorize(&self.state_dir, toks[0], toks[1], toks[2], now_ms());
+        self.log.log(&format!(
+            "spirit authorize pkg={} scope={} result={}",
+            toks[0],
+            toks[2],
+            outcome.log_token()
+        ));
+        outcome.reply().to_string()
+    }
+
+    fn cmd_spirit_set_enabled(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        match arg {
+            "0" => {
+                let _ = fs::write(self.state_dir.join(policy::DISABLED_FILE), b"");
+                "ok enabled=0".to_string()
+            }
+            "1" => {
+                let _ = fs::remove_file(self.state_dir.join(policy::DISABLED_FILE));
+                "ok enabled=1".to_string()
+            }
+            _ => "err invalid-args".to_string(),
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Stage 3: the exec verb — the su server.
+    // -------------------------------------------------------------------
+
+    /// Handle one `exec` request on an authenticated connection. The
+    /// command frame has already been read by the caller; exactly one
+    /// more frame follows it on the wire — the stdin payload — and we
+    /// read it before anything else, so an error reply never races
+    /// unread client bytes on a closing socket.
+    fn handle_exec(&self, stream: &mut UnixStream, cmd: &str, cred: &PeerCred) {
+        // From here the 120 s exec budget governs, not the 5 s verb
+        // timeout: the stdin read gets that budget, and streaming runs
+        // against the deadline in run_exec.
+        let _ = stream.set_write_timeout(None);
+        let _ = stream.set_read_timeout(Some(EXEC_TIMEOUT));
+        let stdin_payload = match read_frame(stream, MAX_STDIN_FRAME) {
+            Ok(p) => p,
+            Err(_) => {
+                let _ = write_frame(stream, b"err exec-bad-request");
+                self.log.log(&format!(
+                    "exec uid={} pid={} result=bad-stdin-frame",
+                    cred.uid, cred.pid
+                ));
+                return;
+            }
+        };
+        let _ = stream.set_read_timeout(None);
+
+        if self.degraded {
+            let _ = write_frame(stream, b"err degraded-mode");
+            self.log.log(&format!(
+                "exec uid={} pid={} result=degraded",
+                cred.uid, cred.pid
+            ));
+            return;
+        }
+
+        let arg = cmd
+            .splitn(2, char::is_whitespace)
+            .nth(1)
+            .unwrap_or("")
+            .trim();
+        let req = match parse_exec_request(arg).and_then(validate_exec_request) {
+            Ok(r) => r,
+            Err(()) => {
+                let _ = write_frame(stream, b"err exec-bad-request");
+                self.log.log(&format!(
+                    "exec uid={} pid={} result=bad-request",
+                    cred.uid, cred.pid
+                ));
+                return;
+            }
+        };
+        self.run_exec(stream, &req, &stdin_payload, cred);
+    }
+
+    /// Spawn the requested command as root and stream its stdio back:
+    /// `out <base64>` / `err <base64>` frames, then exactly one terminal
+    /// frame — `exit <code>`, `exit signal <signo>`, or `exit timeout`
+    /// (the child is killed at the 120 s deadline). Every run ends in
+    /// exactly one audit-log line carrying the outcome.
+    fn run_exec(
+        &self,
+        stream: &mut UnixStream,
+        req: &ExecRequest,
+        stdin_payload: &[u8],
+        cred: &PeerCred,
+    ) {
+        let argv_joined: String = req.argv.join(" ").chars().take(200).collect();
+        let mut command = Command::new(&req.argv[0]);
+        command
+            .args(&req.argv[1..])
+            .current_dir(req.cwd.as_deref().unwrap_or("/"))
+            .env_clear()
+            .env(
+                "PATH",
+                "/product/bin:/apex/com.android.runtime/bin:/system/bin:/system/xbin:/vendor/bin",
+            )
+            .env("HOME", "/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in &req.env {
+            command.env(k, v);
+        }
+        let mut child = match command.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = write_frame(stream, b"err exec-spawn-failed");
+                self.log.log(&format!(
+                    "exec uid={} pid={} argv=\"{}\" result=spawn-failed ({})",
+                    cred.uid, cred.pid, argv_joined, e
+                ));
+                return;
+            }
+        };
+
+        // stdin pump: deliver the one payload, then EOF.
+        let mut child_stdin = child.stdin.take();
+        let payload = stdin_payload.to_vec();
+        let stdin_thread = std::thread::spawn(move || {
+            if let Some(mut si) = child_stdin.take() {
+                let _ = si.write_all(&payload);
+                let _ = si.flush();
+            }
+        });
+
+        // stdout/stderr pumps: tagged chunks over one channel, so this
+        // handler thread stays the only writer on the socket and frames
+        // can never interleave. The pump threads are deliberately not
+        // joined: a grandchild that inherits a pipe could otherwise pin
+        // this handler past the deadline; a stuck pump ends when the
+        // pipe finally closes.
+        let (tx, rx) = mpsc::channel::<(bool, Vec<u8>)>();
+        for is_err in [false, true] {
+            let pipe: Option<Box<dyn Read + Send>> = if is_err {
+                child
+                    .stderr
+                    .take()
+                    .map(|p| Box::new(p) as Box<dyn Read + Send>)
+            } else {
+                child
+                    .stdout
+                    .take()
+                    .map(|p| Box::new(p) as Box<dyn Read + Send>)
+            };
+            if let Some(mut pipe) = pipe {
+                let tx = tx.clone();
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 8192];
+                    loop {
+                        match pipe.read(&mut buf) {
+                            Ok(0) => break,
+                            Ok(n) => {
+                                if tx.send((is_err, buf[..n].to_vec())).is_err() {
+                                    break;
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                });
+            }
+        }
+        drop(tx);
+
+        let deadline = Instant::now() + EXEC_TIMEOUT;
+        let mut status: Option<std::process::ExitStatus> = None;
+        let mut timed_out = false;
+        let mut chan_open = true;
+        let mut client_gone = false;
+        loop {
+            if status.is_none() {
+                match child.try_wait() {
+                    Ok(s) => status = s,
+                    Err(_) => break,
+                }
+            }
+            if status.is_some() && !chan_open {
+                break;
+            }
+            if Instant::now() >= deadline {
+                if status.is_none() {
+                    let _ = child.kill();
+                    timed_out = true;
+                    status = child.wait().ok();
+                }
+                while let Ok((is_err, chunk)) = rx.try_recv() {
+                    if send_chunk(stream, is_err, &chunk).is_err() {
+                        client_gone = true;
+                        break;
+                    }
+                }
+                break;
+            }
+            match rx.recv_timeout(Duration::from_millis(50)) {
+                Ok((is_err, chunk)) => {
+                    if send_chunk(stream, is_err, &chunk).is_err() {
+                        client_gone = true;
+                        let _ = child.kill();
+                        status = child.wait().ok();
+                        break;
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    chan_open = false;
+                    if status.is_some() {
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = stdin_thread.join();
+
+        use std::os::unix::process::ExitStatusExt as _;
+        let (frame, outcome) = if timed_out {
+            ("exit timeout".to_string(), "timeout".to_string())
+        } else {
+            match status {
+                Some(s) => match (s.code(), s.signal()) {
+                    (Some(code), _) => (format!("exit {}", code), format!("exit {}", code)),
+                    (None, Some(sig)) => {
+                        (format!("exit signal {}", sig), format!("signal {}", sig))
+                    }
+                    _ => ("exit signal".to_string(), "signal".to_string()),
+                },
+                None => ("exit signal".to_string(), "signal".to_string()),
+            }
+        };
+        if !client_gone {
+            let _ = write_frame(stream, frame.as_bytes());
+        }
+        self.log.log(&format!(
+            "exec uid={} pid={} argv=\"{}\" result={}",
+            cred.uid, cred.pid, argv_joined, outcome
+        ));
     }
 
     fn handle_client(&self, mut stream: UnixStream) {
@@ -232,12 +596,12 @@ impl Daemon {
                 return;
             }
         };
-        if cred.uid != 0 {
+        if cred.uid != 0 && cred.uid != SHELL_UID {
             self.log.log(&format!(
-                "connection denied: uid={} pid={} (root-only)",
+                "connection denied: uid={} pid={} (root-or-shell-only)",
                 cred.uid, cred.pid
             ));
-            let _ = write_frame(&mut stream, b"err root-only");
+            let _ = write_frame(&mut stream, b"err root-or-shell-only");
             return;
         }
 
@@ -275,13 +639,93 @@ impl Daemon {
         };
         let cmd = String::from_utf8_lossy(&cmd_frame).trim().to_string();
         let verb = cmd.split_whitespace().next().unwrap_or("").to_string();
-        let (response, keep_running) = self.handle_command(&cmd);
         self.log.log(&format!("cmd verb={} pid={}", verb, cred.pid));
+        // Non-root peers live in a two-verb world: ping (proof of life)
+        // and exec (the su server). Root keeps the full verb set.
+        if cred.uid != 0 && verb != "ping" && verb != "exec" {
+            self.log.log(&format!(
+                "forbidden verb={} uid={} pid={}",
+                verb, cred.uid, cred.pid
+            ));
+            let _ = write_frame(&mut stream, b"err forbidden");
+            return;
+        }
+        if verb == "exec" {
+            self.handle_exec(&mut stream, &cmd, &cred);
+            return;
+        }
+        let (response, keep_running) = self.handle_command(&cmd);
         let _ = write_frame(&mut stream, response.as_bytes());
         if !keep_running {
             SHUTDOWN.store(true, Ordering::SeqCst);
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Stage 3 exec: request shape, parsing, validation, chunk framing
+// ---------------------------------------------------------------------------
+
+/// One exec request, already decoded from JSON. `argv` is data — it is
+/// never joined into a string for a shell to re-parse; the daemon hands
+/// it to execvp via std::process::Command.
+struct ExecRequest {
+    argv: Vec<String>,
+    cwd: Option<String>,
+    env: Vec<(String, String)>,
+}
+
+/// Structural validation of the `exec <json>` argument: argv must be a
+/// non-empty array of strings with a non-empty argv[0]; cwd, if present,
+/// must be a string; env, if present, must be an object of string ->
+/// string. Anything else is `err exec-bad-request` on the wire.
+fn parse_exec_request(text: &str) -> Result<ExecRequest, ()> {
+    let root = json::Json::parse(text).map_err(|_| ())?;
+    let argv_json = root.get("argv").ok_or(())?.as_array().ok_or(())?;
+    if argv_json.is_empty() || argv_json.len() > 512 {
+        return Err(());
+    }
+    let mut argv = Vec::with_capacity(argv_json.len());
+    for a in argv_json {
+        argv.push(a.as_str().ok_or(())?.to_string());
+    }
+    if argv[0].is_empty() {
+        return Err(());
+    }
+    let cwd = match root.get("cwd") {
+        None => None,
+        Some(c) => Some(c.as_str().ok_or(())?.to_string()),
+    };
+    let mut env = Vec::new();
+    if let Some(e) = root.get("env") {
+        for (k, v) in e.as_object().ok_or(())? {
+            if k.is_empty() {
+                return Err(());
+            }
+            env.push((k.clone(), v.as_str().ok_or(())?.to_string()));
+        }
+    }
+    Ok(ExecRequest { argv, cwd, env })
+}
+
+/// Filesystem validation: a named cwd must exist and be a directory.
+fn validate_exec_request(req: ExecRequest) -> Result<ExecRequest, ()> {
+    if let Some(cwd) = &req.cwd {
+        let md = fs::metadata(cwd).map_err(|_| ())?;
+        if !md.is_dir() {
+            return Err(());
+        }
+    }
+    Ok(req)
+}
+
+/// One streamed stdio frame: `out <base64>` or `err <base64>`.
+fn send_chunk(stream: &mut UnixStream, is_err: bool, chunk: &[u8]) -> io::Result<()> {
+    let tag: &[u8] = if is_err { b"err " } else { b"out " };
+    let mut payload = Vec::with_capacity(tag.len() + (chunk.len() + 2) / 3 * 4);
+    payload.extend_from_slice(tag);
+    payload.extend_from_slice(b64::encode(chunk).as_bytes());
+    write_frame(stream, &payload)
 }
 
 // ---------------------------------------------------------------------------
@@ -361,6 +805,60 @@ fn claim_pidfile(pid_path: &Path) -> io::Result<bool> {
     Ok(false)
 }
 
+/// The temp sibling used for an atomic shim install:
+/// `<dir>/.<name>.installing` (for the destination /data/local/tmp/su
+/// that is /data/local/tmp/.su.installing).
+fn shim_temp_path(dst: &Path) -> PathBuf {
+    let name = dst
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "su".to_string());
+    dst.with_file_name(format!(".{}.installing", name))
+}
+
+/// Copy `src` onto `dst` atomically: read the source, write a temp
+/// sibling, chmod 0755, rename over the destination. The temp file is
+/// removed again if any step fails. Returns the number of bytes copied.
+fn install_shim(src: &Path, dst: &Path) -> io::Result<u64> {
+    let tmp = shim_temp_path(dst);
+    let result = (|| -> io::Result<u64> {
+        let bytes = fs::read(src)?;
+        fs::write(&tmp, &bytes)?;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))?;
+        fs::rename(&tmp, dst)?;
+        Ok(bytes.len() as u64)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+/// Startup shim install (Stage 3.1): up to 3 attempts, retrying only
+/// on ENOENT (the destination directory may not exist yet while /data
+/// is still coming up), 2 s between attempts, one log line per attempt.
+/// Runs on a side thread; failure is never fatal to serving.
+fn install_shim_at_startup(log: &Logger) {
+    for attempt in 1..=3 {
+        match install_shim(Path::new(SHIM_SRC), Path::new(SHIM_DST)) {
+            Ok(n) => {
+                log.log(&format!(
+                    "shim install: {} -> {} ({} bytes, attempt {})",
+                    SHIM_SRC, SHIM_DST, n, attempt
+                ));
+                return;
+            }
+            Err(e) => {
+                log.log(&format!("shim install attempt {} failed: {}", attempt, e));
+                if e.kind() != io::ErrorKind::NotFound || attempt == 3 {
+                    return;
+                }
+                std::thread::sleep(Duration::from_secs(2));
+            }
+        }
+    }
+}
+
 fn main() {
     // Files we create (socket, logs, token-adjacent state) start private (§5).
     unsafe {
@@ -418,29 +916,82 @@ fn main() {
     };
 
     let degraded = args.state_dir.join("degraded").exists();
-    let socket_path = args.state_dir.join(format!("{}.sock", args.socket_name));
-    // We hold the pidfile, so a leftover socket file is stale by definition.
-    let _ = fs::remove_file(&socket_path);
-    let listener = match UnixListener::bind(&socket_path) {
-        Ok(l) => l,
-        Err(e) => {
-            log.log(&format!("socket bind failed: {}", e));
-            let _ = fs::remove_file(&pid_path);
-            std::process::exit(1);
+    // Stock-Android hosting (v0.3.0): init may hand us a ready-made socket
+    // via the rc `socket` option (ANDROID_SOCKET_<name> holds the fd). No
+    // stock SELinux domain may create its own sock_file, so when the fd is
+    // offered we adopt it; otherwise we bind the state-dir path as before
+    // (module-hosted mode).
+    // Abstract mode (v0.4.0): a socket name starting with '@' binds an
+    // abstract-namespace socket - no filesystem node at all. Stock SELinux
+    // grants every domain create/bind on its OWN unix sockets
+    // (allow domain self unix_stream_socket ...), while creating a
+    // sock_file is forbidden to daemon domains and init has no socket
+    // type transition for unregistered services. Trade-off vs design SS3:
+    // the filesystem-permission layer is given up in this hosting mode;
+    // SO_PEERCRED (uid 0) + the HMAC token handshake still gate every
+    // connection, and other domains still need connectto on ours.
+    let (listener, socket_path, socket_borrowed) = if let Some(abs_name) =
+        args.socket_name.strip_prefix('@')
+    {
+        let addr = match std::os::unix::net::SocketAddr::from_abstract_name(abs_name.as_bytes()) {
+            Ok(a) => a,
+            Err(e) => {
+                log.log(&format!("abstract socket name invalid: {}", e));
+                let _ = fs::remove_file(&pid_path);
+                std::process::exit(1);
+            }
+        };
+        let listener = match UnixListener::bind_addr(&addr) {
+            Ok(l) => l,
+            Err(e) => {
+                log.log(&format!("abstract socket bind failed: {}", e));
+                let _ = fs::remove_file(&pid_path);
+                std::process::exit(1);
+            }
+        };
+        log.log(&format!("listening on abstract socket @{}", abs_name));
+        (listener, PathBuf::from(format!("@{}", abs_name)), true)
+    } else {
+        match std::env::var(format!("ANDROID_SOCKET_{}", args.socket_name)) {
+            Ok(fd_str) if fd_str.parse::<i32>().is_ok() => {
+                let fd = fd_str.parse::<i32>().unwrap();
+                log.log("adopted init-provided socket (ANDROID_SOCKET)");
+                let listener = unsafe { UnixListener::from_raw_fd(fd) };
+                (
+                    listener,
+                    PathBuf::from(format!("/dev/socket/{}", args.socket_name)),
+                    true,
+                )
+            }
+            _ => {
+                let path = args.state_dir.join(format!("{}.sock", args.socket_name));
+                // We hold the pidfile, so a leftover socket file is stale by definition.
+                let _ = fs::remove_file(&path);
+                let listener = match UnixListener::bind(&path) {
+                    Ok(l) => l,
+                    Err(e) => {
+                        log.log(&format!("socket bind failed: {}", e));
+                        let _ = fs::remove_file(&pid_path);
+                        std::process::exit(1);
+                    }
+                };
+                let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o660));
+                (listener, path, false)
+            }
         }
     };
-    let _ = fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o660));
     let _ = listener.set_nonblocking(true);
 
-    let daemon = Daemon {
+    let daemon = std::sync::Arc::new(Daemon {
         state_dir: args.state_dir.clone(),
         socket_path: socket_path.clone(),
+        socket_borrowed,
         pid_path: pid_path.clone(),
         log,
         token_key,
         degraded,
         started: Instant::now(),
-    };
+    });
     daemon.log.log(&format!(
         "sovereignd {} starting (protocol {}, mode={})",
         env!("CARGO_PKG_VERSION"),
@@ -448,9 +999,24 @@ fn main() {
         if degraded { "degraded" } else { "full" }
     ));
 
+    // Stage 3.1: install the su shim where the adb shell can execute
+    // it. A side thread, so a slow or absent /data never delays the
+    // accept loop; install failures are logged, never fatal.
+    {
+        let d = daemon.clone();
+        std::thread::spawn(move || install_shim_at_startup(&d.log));
+    }
+
+    // One thread per connection (Stage 3): an exec may run for two
+    // minutes and must not starve status/ping on other connections.
+    // The daemon's shared state is append-only log lines and files, so
+    // an Arc is all the synchronization this needs.
     while !SHUTDOWN.load(Ordering::SeqCst) {
         match listener.accept() {
-            Ok((stream, _addr)) => daemon.handle_client(stream),
+            Ok((stream, _addr)) => {
+                let d = daemon.clone();
+                std::thread::spawn(move || d.handle_client(stream));
+            }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(100));
             }
@@ -462,11 +1028,588 @@ fn main() {
     }
 
     daemon.log.log("sovereignd shutting down");
-    let _ = fs::remove_file(&daemon.socket_path);
+    if !daemon.socket_borrowed {
+        let _ = fs::remove_file(&daemon.socket_path);
+    }
     // Only remove the pidfile if it is still ours.
     if read_file_trimmed(&daemon.pid_path).and_then(|s| s.parse::<u32>().ok())
         == Some(std::process::id())
     {
         let _ = fs::remove_file(&daemon.pid_path);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests — Spirit Link policy verbs, hermetic (temp state dirs, verbs driven
+// through handle_command exactly as the socket layer calls them)
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
+
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+    fn temp_state_dir(tag: &str) -> PathBuf {
+        let n = COUNTER.fetch_add(1, AtomicOrdering::SeqCst);
+        let dir = std::env::temp_dir().join(format!(
+            "sovereignd-test-{}-{}-{}",
+            std::process::id(),
+            tag,
+            n
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn make_daemon(dir: &Path, degraded: bool) -> Daemon {
+        Daemon {
+            state_dir: dir.to_path_buf(),
+            socket_path: dir.join("sovereignd.sock"),
+            socket_borrowed: false,
+            pid_path: dir.join("sovereignd.pid"),
+            log: Logger {
+                path: dir.join("daemon.log"),
+            },
+            token_key: Vec::new(),
+            degraded,
+            started: Instant::now(),
+        }
+    }
+
+    fn cert_a() -> String {
+        "a".repeat(64)
+    }
+
+    fn cert_b() -> String {
+        "b".repeat(64)
+    }
+
+    /// A one-grant policy document, already in canonical serialized form.
+    fn policy_json(package: &str, cert: &str, scopes: &[&str], dangerous: bool, mode: &str) -> String {
+        let scopes_json = scopes
+            .iter()
+            .map(|s| format!("\"{}\"", s))
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            "{{\"version\":1,\"grants\":[{{\"package\":\"{}\",\"cert\":\"{}\",\"scopes\":[{}],\"dangerous\":{},\"mode\":\"{}\",\"firstGranted\":1000,\"lastUsed\":0,\"connections\":0}}]}}",
+            package, cert, scopes_json, dangerous, mode
+        )
+    }
+
+    fn seed(d: &Daemon, json: &str) {
+        let resp = d.handle_command(&format!("spirit-policy-write {}", json)).0;
+        assert_eq!(resp, "ok written");
+    }
+
+    fn load(dir: &Path) -> policy::PolicyStore {
+        match policy::load_store(dir) {
+            policy::LoadResult::Loaded(s) => s,
+            _ => panic!("store must load"),
+        }
+    }
+
+    #[test]
+    fn policy_read_missing_file_returns_empty_store() {
+        let dir = temp_state_dir("read-missing");
+        let d = make_daemon(&dir, false);
+        let (resp, _) = d.handle_command("spirit-policy-read");
+        assert_eq!(resp, "ok {\"version\":1,\"grants\":[]}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_then_read_roundtrip() {
+        let dir = temp_state_dir("roundtrip");
+        let d = make_daemon(&dir, false);
+        let json = policy_json(
+            "com.example",
+            &cert_a(),
+            &["stats.read", "device.info"],
+            false,
+            "allow",
+        );
+        seed(&d, &json);
+        let (resp, _) = d.handle_command("spirit-policy-read");
+        assert_eq!(resp, format!("ok {}", json));
+        let log = fs::read_to_string(dir.join("daemon.log")).unwrap();
+        assert!(
+            log.contains("spirit policy-write bytes=") && log.contains("result=ok"),
+            "log: {}",
+            log
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn valid_write_rotates_backup_and_sets_mode_0600() {
+        let dir = temp_state_dir("bak");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.one", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        seed(
+            &d,
+            &policy_json("com.two", &cert_b(), &["device.info"], false, "allow"),
+        );
+        let bak = fs::read_to_string(dir.join(policy::POLICY_BAK_FILE)).unwrap();
+        assert!(bak.contains("com.one"), "bak: {}", bak);
+        let cur = fs::read_to_string(dir.join(policy::POLICY_FILE)).unwrap();
+        assert!(cur.contains("com.two"), "cur: {}", cur);
+        let mode = fs::metadata(dir.join(policy::POLICY_FILE))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn malformed_write_rejected_and_previous_preserved() {
+        let dir = temp_state_dir("bad-write");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        let before = fs::read_to_string(dir.join(policy::POLICY_FILE)).unwrap();
+
+        let (resp, _) = d.handle_command("spirit-policy-write {not json");
+        assert!(resp.starts_with("err invalid-policy"), "resp: {}", resp);
+
+        // Syntactically fine JSON that violates the schema (uppercase cert)
+        // is rejected the same way.
+        let bad_cert = policy_json(
+            "com.example",
+            &"A".repeat(64),
+            &["stats.read"],
+            false,
+            "allow",
+        );
+        let (resp2, _) = d.handle_command(&format!("spirit-policy-write {}", bad_cert));
+        assert!(resp2.starts_with("err invalid-policy"), "resp: {}", resp2);
+
+        let after = fs::read_to_string(dir.join(policy::POLICY_FILE)).unwrap();
+        assert_eq!(before, after);
+        let log = fs::read_to_string(dir.join("daemon.log")).unwrap();
+        assert!(log.contains("result=invalid"), "log: {}", log);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_grant_success_updates_counters() {
+        let dir = temp_state_dir("authz-ok");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "ok granted");
+
+        let store = load(&dir);
+        assert_eq!(store.grants.len(), 1);
+        assert_eq!(store.grants[0].connections, 1);
+        assert!(store.grants[0].last_used > 0, "lastUsed must be stamped");
+
+        assert_eq!(d.handle_command(&cmd).0, "ok granted");
+        let store = load(&dir);
+        assert_eq!(store.grants[0].connections, 2);
+
+        let log = fs::read_to_string(dir.join("daemon.log")).unwrap();
+        assert!(
+            log.contains("spirit authorize pkg=com.example scope=stats.read result=ok"),
+            "log: {}",
+            log
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_no_grant() {
+        let dir = temp_state_dir("authz-nogrant");
+        let d = make_daemon(&dir, false);
+        // No store file at all.
+        let cmd = format!("spirit-authorize com.unknown {} stats.read", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err no-grant");
+        // Store exists, but holds a different package.
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        assert_eq!(d.handle_command(&cmd).0, "err no-grant");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_denied_mode_wins_over_cert() {
+        let dir = temp_state_dir("authz-deny");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "deny"),
+        );
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err denied");
+        // Decision order: mode is checked before the certificate.
+        let cmd_bad_cert = format!("spirit-authorize com.example {} stats.read", cert_b());
+        assert_eq!(d.handle_command(&cmd_bad_cert).0, "err denied");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_cert_mismatch() {
+        let dir = temp_state_dir("authz-cert");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_b());
+        assert_eq!(d.handle_command(&cmd).0, "err cert-mismatch");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_scope_denied() {
+        let dir = temp_state_dir("authz-scope");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        let cmd = format!("spirit-authorize com.example {} device.info", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err scope-denied");
+        // Decision order: an unlisted dangerous scope is scope-denied,
+        // not dangerous-scope (membership is checked first).
+        let cmd2 = format!("spirit-authorize com.example {} shell.exec", cert_a());
+        assert_eq!(d.handle_command(&cmd2).0, "err scope-denied");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_dangerous_scope_blocked_without_flag() {
+        let dir = temp_state_dir("authz-danger-no");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["shell.exec"], false, "allow"),
+        );
+        let cmd = format!("spirit-authorize com.example {} shell.exec", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err dangerous-scope");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_dangerous_scope_allowed_with_flag() {
+        let dir = temp_state_dir("authz-danger-yes");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["shell.exec"], true, "allow"),
+        );
+        let cmd = format!("spirit-authorize com.example {} shell.exec", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "ok granted");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn authorize_spirit_disabled_refusal() {
+        let dir = temp_state_dir("authz-disabled");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        fs::write(dir.join(policy::DISABLED_FILE), b"").unwrap();
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err spirit-disabled");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn set_enabled_toggles_spirit_disabled() {
+        let dir = temp_state_dir("set-enabled");
+        let d = make_daemon(&dir, false);
+        seed(
+            &d,
+            &policy_json("com.example", &cert_a(), &["stats.read"], false, "allow"),
+        );
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_a());
+        assert_eq!(d.handle_command("spirit-set-enabled 0").0, "ok enabled=0");
+        assert_eq!(d.handle_command(&cmd).0, "err spirit-disabled");
+        assert_eq!(d.handle_command("spirit-set-enabled 1").0, "ok enabled=1");
+        assert_eq!(d.handle_command(&cmd).0, "ok granted");
+        assert_eq!(d.handle_command("spirit-set-enabled 2").0, "err invalid-args");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_store_read_and_authorize_fail_closed() {
+        let dir = temp_state_dir("corrupt");
+        let d = make_daemon(&dir, false);
+        fs::write(dir.join(policy::POLICY_FILE), b"garbage{").unwrap();
+        assert_eq!(d.handle_command("spirit-policy-read").0, "err policy-corrupt");
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err no-grant");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn degraded_mode_refuses_mutations_but_reads() {
+        let dir = temp_state_dir("degraded");
+        let d = make_daemon(&dir, true);
+        let json = policy_json("com.example", &cert_a(), &["stats.read"], false, "allow");
+        assert_eq!(
+            d.handle_command(&format!("spirit-policy-write {}", json)).0,
+            "err degraded-mode"
+        );
+        let cmd = format!("spirit-authorize com.example {} stats.read", cert_a());
+        assert_eq!(d.handle_command(&cmd).0, "err degraded-mode");
+        assert_eq!(d.handle_command("spirit-set-enabled 0").0, "err degraded-mode");
+        // Reads still work in degraded mode.
+        assert_eq!(
+            d.handle_command("spirit-policy-read").0,
+            "ok {\"version\":1,\"grants\":[]}"
+        );
+        let log = fs::read_to_string(dir.join("daemon.log")).unwrap();
+        assert!(
+            log.contains("spirit authorize pkg=com.example scope=stats.read result=degraded"),
+            "log: {}",
+            log
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ------------------------------------------------------------------
+    // Stage 3: exec request validation + end-to-end over a socket pair
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn exec_request_parse_minimal() {
+        let r = parse_exec_request("{\"argv\":[\"/system/bin/sh\",\"-c\",\"id\"]}").unwrap();
+        assert_eq!(r.argv, vec!["/system/bin/sh", "-c", "id"]);
+        assert_eq!(r.cwd, None);
+        assert!(r.env.is_empty());
+    }
+
+    #[test]
+    fn exec_request_parse_full() {
+        let r = parse_exec_request(
+            "{\"argv\":[\"/bin/echo\"],\"cwd\":\"/tmp\",\"env\":{\"A\":\"1\",\"B\":\"two\"}}",
+        )
+        .unwrap();
+        assert_eq!(r.cwd.as_deref(), Some("/tmp"));
+        assert_eq!(
+            r.env,
+            vec![
+                ("A".to_string(), "1".to_string()),
+                ("B".to_string(), "two".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn exec_request_parse_rejects_bad_shapes() {
+        assert!(parse_exec_request("{}").is_err());
+        assert!(parse_exec_request("{\"argv\":[]}").is_err());
+        assert!(parse_exec_request("{\"argv\":[\"\"]}").is_err());
+        assert!(parse_exec_request("{\"argv\":\"id\"}").is_err());
+        assert!(parse_exec_request("{\"argv\":[1]}").is_err());
+        assert!(parse_exec_request("{\"argv\":[\"/bin/true\"],\"cwd\":7}").is_err());
+        assert!(parse_exec_request("{\"argv\":[\"/bin/true\"],\"env\":{\"A\":1}}").is_err());
+        assert!(parse_exec_request("{\"argv\":[\"/bin/true\"],\"env\":[]}").is_err());
+        assert!(parse_exec_request("not json").is_err());
+    }
+
+    #[test]
+    fn exec_request_validate_cwd() {
+        let dir = temp_state_dir("exec-cwd");
+        let ok = parse_exec_request(&format!(
+            "{{\"argv\":[\"/bin/true\"],\"cwd\":\"{}\"}}",
+            dir.display()
+        ))
+        .unwrap();
+        assert!(validate_exec_request(ok).is_ok());
+        // Default (no cwd) validates too.
+        let nocwd = parse_exec_request("{\"argv\":[\"/bin/true\"]}").unwrap();
+        assert!(validate_exec_request(nocwd).is_ok());
+        // A nonexistent path does not.
+        let missing =
+            parse_exec_request("{\"argv\":[\"/bin/true\"],\"cwd\":\"/definitely/not/a/real/dir\"}")
+                .unwrap();
+        assert!(validate_exec_request(missing).is_err());
+        // Neither does a regular file.
+        let f = dir.join("afile");
+        fs::write(&f, b"x").unwrap();
+        let filecwd = parse_exec_request(&format!(
+            "{{\"argv\":[\"/bin/true\"],\"cwd\":\"{}\"}}",
+            f.display()
+        ))
+        .unwrap();
+        assert!(validate_exec_request(filecwd).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Drive one authenticated session over a UnixStream::pair against a
+    /// real Daemon. `script` runs the client side. Needs the test
+    /// process to be uid 0 (the door admits only 0 / 2000); skipped
+    /// otherwise.
+    fn with_pair_session(
+        tag: &str,
+        degraded: bool,
+        script: impl FnOnce(&mut UnixStream, &[u8]),
+    ) {
+        if unsafe { libc::getuid() } != 0 {
+            return;
+        }
+        let dir = temp_state_dir(tag);
+        let mut d = make_daemon(&dir, degraded);
+        d.token_key = vec![0x42u8; 32];
+        let key = d.token_key.clone();
+        std::thread::scope(|s| {
+            let (mut client, server) = UnixStream::pair().unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(15)))
+                .unwrap();
+            let handle = s.spawn(|| d.handle_client(server));
+            script(&mut client, &key);
+            drop(client);
+            handle.join().unwrap();
+        });
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn pair_auth(client: &mut UnixStream, key: &[u8]) {
+        let nonce_frame = read_frame(client, MAX_AUTH_FRAME).unwrap();
+        let nonce_text = String::from_utf8(nonce_frame).unwrap();
+        let nonce_hex = nonce_text.strip_prefix("nonce ").unwrap().trim();
+        let nonce = hex_decode(nonce_hex).unwrap();
+        let mac = hex_encode(&hmac_sha256(key, &nonce));
+        write_frame(client, format!("auth {}", mac).as_bytes()).unwrap();
+    }
+
+    fn pair_exec(
+        client: &mut UnixStream,
+        json: &str,
+        stdin_payload: &[u8],
+    ) -> (Vec<u8>, Vec<u8>, String) {
+        write_frame(client, format!("exec {}", json).as_bytes()).unwrap();
+        write_frame(client, stdin_payload).unwrap();
+        let mut out_all = Vec::new();
+        let mut err_all = Vec::new();
+        loop {
+            let f = read_frame(client, MAX_STDIN_FRAME).unwrap();
+            let text = String::from_utf8(f).unwrap();
+            if let Some(rest) = text.strip_prefix("out ") {
+                out_all.extend(b64::decode(rest).unwrap());
+            } else if let Some(rest) = text.strip_prefix("err ") {
+                match b64::decode(rest) {
+                    Some(bytes) => err_all.extend(bytes),
+                    None => return (out_all, err_all, text),
+                }
+            } else {
+                return (out_all, err_all, text);
+            }
+        }
+    }
+
+    #[test]
+    fn exec_end_to_end_stdout_stderr_exit_code() {
+        with_pair_session("exec-e2e", false, |client, key| {
+            pair_auth(client, key);
+            let (out, err, terminal) = pair_exec(
+                client,
+                "{\"argv\":[\"/bin/sh\",\"-c\",\"echo hello-out; echo hello-err >&2; exit 7\"]}",
+                b"",
+            );
+            assert_eq!(terminal, "exit 7");
+            assert_eq!(String::from_utf8(out).unwrap(), "hello-out\n");
+            assert_eq!(String::from_utf8(err).unwrap(), "hello-err\n");
+        });
+    }
+
+    #[test]
+    fn exec_end_to_end_stdin_is_delivered() {
+        with_pair_session("exec-stdin", false, |client, key| {
+            pair_auth(client, key);
+            let (out, err, terminal) =
+                pair_exec(client, "{\"argv\":[\"/bin/cat\"]}", b"hello-stdin");
+            assert_eq!(terminal, "exit 0");
+            assert_eq!(String::from_utf8(out).unwrap(), "hello-stdin");
+            assert!(err.is_empty());
+        });
+    }
+
+    #[test]
+    fn exec_end_to_end_bad_request() {
+        with_pair_session("exec-bad", false, |client, key| {
+            pair_auth(client, key);
+            let (_out, _err, terminal) = pair_exec(client, "{\"argv\":[]}", b"");
+            assert_eq!(terminal, "err exec-bad-request");
+        });
+    }
+
+    #[test]
+    fn exec_refused_in_degraded_mode() {
+        with_pair_session("exec-degraded", true, |client, key| {
+            pair_auth(client, key);
+            let (_out, _err, terminal) =
+                pair_exec(client, "{\"argv\":[\"/bin/true\"]}", b"");
+            assert_eq!(terminal, "err degraded-mode");
+        });
+    }
+
+    // --- Stage 3.1: shim self-install -------------------------------------
+
+    #[test]
+    fn shim_install_copies_bytes_and_mode() {
+        let dir = temp_state_dir("shim-copy");
+        let src = dir.join("vendor-su");
+        let dst = dir.join("su");
+        let payload: Vec<u8> = (0u8..=255).collect();
+        fs::write(&src, &payload).unwrap();
+        let n = install_shim(&src, &dst).unwrap();
+        assert_eq!(n, payload.len() as u64);
+        assert_eq!(fs::read(&dst).unwrap(), payload);
+        let mode = fs::metadata(&dst).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755);
+        assert!(!shim_temp_path(&dst).exists(), "temp file must not remain");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn shim_install_overwrites_existing_destination() {
+        let dir = temp_state_dir("shim-overwrite");
+        let src = dir.join("vendor-su");
+        let dst = dir.join("su");
+        fs::write(&src, b"new-shim").unwrap();
+        fs::write(&dst, b"stale-shim-with-more-bytes").unwrap();
+        let _ = fs::set_permissions(&dst, fs::Permissions::from_mode(0o644));
+        let n = install_shim(&src, &dst).unwrap();
+        assert_eq!(n, 8);
+        assert_eq!(fs::read(&dst).unwrap(), b"new-shim");
+        let mode = fs::metadata(&dst).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755);
+        assert!(!shim_temp_path(&dst).exists(), "temp file must not remain");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn shim_install_missing_source_creates_nothing() {
+        let dir = temp_state_dir("shim-missing");
+        let src = dir.join("no-such-shim");
+        let dst = dir.join("su");
+        let err = install_shim(&src, &dst).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+        assert!(!dst.exists());
+        assert!(!shim_temp_path(&dst).exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
