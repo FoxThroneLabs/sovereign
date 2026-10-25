@@ -471,22 +471,71 @@ fn a2_allow_specs() -> Vec<AllowSpec> {
         class: "unix_stream_socket", perms: &A2_SOCKET_PERMS[..] }]
 }
 
+/// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
+/// the daemon's lifecycle permissions on its OWN processes.
+///
+/// Attempt 18 forensics (bugreport-a18): the A.2 self-socket grant
+/// carried sovereignd past socket creation, and the shim install
+/// (Leg A) finally ran — and the daemon then died where it spawns
+/// the command child: the ONLY sovereignd process-class denials
+/// in the report were `denied { fork }` (x158) and
+/// `denied { signal }` (x316), both scontext=tcontext=sovereignd.
+/// A first A.3 draft mirrored vold's ENTIRE self-rule closure
+/// (14 entries incl. vold's full capability set, a lockdown grant,
+/// uevent-netlink and keyring classes); the measured delta was far
+/// beyond the evidence and the run stopped at its sanity gate.
+/// This rescope follows the house method — evidence-led minimal
+/// deltas: the ONLY sovereignd self:process denial class ever
+/// observed in any bugreport (a15/a17/a18) is { fork, signal }.
+///
+/// The set is vold's measured (vold, vold, process) grant — datum
+/// 0x00277f35 in the stock file, verified against this binary's
+/// class table (class process has no comkey; values fork=1,
+/// sigchld=3, sigstop=5, signull=6, getsched=9, setsched=10,
+/// getsession=11, getpgid=12, setpgid=13, getcap=14, setcap=15,
+/// getattr=17, setexec=18, setfscreate=19, setrlimit=22) — PLUS
+/// signal (value 7; the observed denial) PLUS sigkill (value 4;
+/// a disclosed judgment addition: the daemon's core job includes
+/// killing its own session children). Nothing else: the other
+/// classes from the stopped draft (capability, lockdown,
+/// netlink_kobject_uevent, key, ...) stay out until a log names
+/// them. Composed datum 0x00277F7D. The key (sovereignd,
+/// sovereignd, process) is NEW — sovereignd's only self entry in
+/// A.2 is the unix_stream_socket one — so this appends exactly
+/// one entry; it does NOT touch the (init, sovereignd, process)
+/// entry carrying transition+siginh+rlimitinh+noatsecure.
+const A3_PROCESS_PERMS: [&str; 17] = [
+    "fork", "sigchld", "sigstop", "signull", "getsched", "setsched",
+    "getsession", "getpgid", "setpgid", "getcap", "setcap", "getattr",
+    "setexec", "setfscreate", "setrlimit", "signal", "sigkill",
+];
+
+fn a3_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "sovereignd",
+        class: "process", perms: &A3_PROCESS_PERMS[..] }]
+}
+
 /// Which cumulative stage a patch / verify run targets: Stage A
-/// (§6 only), Stage A.1 (§6 + the noatsecure merge), or Stage A.2
-/// (A.1 + the sovereignd self-socket lifecycle entry).
+/// (§6 only), Stage A.1 (§6 + the noatsecure merge), Stage A.2
+/// (A.1 + the sovereignd self-socket lifecycle entry), or Stage
+/// A.3 (A.2 + the sovereignd self-process lifecycle entry).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
     A1,
     A2,
+    A3,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2)
+        matches!(self, Stage::A2 | Stage::A3)
+    }
+    fn includes_a3(self) -> bool {
+        matches!(self, Stage::A3)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -494,6 +543,7 @@ impl Stage {
             Stage::A => "§6",
             Stage::A1 => "§6 + Stage A.1",
             Stage::A2 => "§6 + Stage A.1 + Stage A.2",
+            Stage::A3 => "§6 + Stage A.1 + Stage A.2 + Stage A.3",
         }
     }
     /// Success banner for the patch CLI.
@@ -502,6 +552,7 @@ impl Stage {
             Stage::A => "STAGE A PATCH VERIFIED",
             Stage::A1 => "STAGE A.1 PATCH VERIFIED",
             Stage::A2 => "STAGE A.2 PATCH VERIFIED",
+            Stage::A3 => "STAGE A.3 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -510,6 +561,7 @@ impl Stage {
             Stage::A => "precompiled_sepolicy.stageA",
             Stage::A1 => "precompiled_sepolicy.stageA1",
             Stage::A2 => "precompiled_sepolicy.stageA2",
+            Stage::A3 => "precompiled_sepolicy.stageA3",
         }
     }
 }
@@ -564,6 +616,12 @@ pub fn apply_stage_a2(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A2)
 }
 
+/// Apply the Stage A.3 set (Stage A.2 + the self-process
+/// lifecycle entry) to a parsed policy, in place.
+pub fn apply_stage_a3(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A3)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -616,6 +674,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a2() {
             specs.extend(a2_allow_specs());
+        }
+        if stage.includes_a3() {
+            specs.extend(a3_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -783,6 +844,14 @@ pub fn verify_stage_a2(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A2)
 }
 
+/// Run the full verification for a Stage A.3 patched policy: the
+/// Stage A.2 content plus exactly one further avtab entry (the
+/// sovereignd self-process lifecycle grant, a NEW key), so the net
+/// avtab growth over stock is 16 entries (18 specs, one merge).
+pub fn verify_stage_a3(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A3)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -860,6 +929,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a2() {
             all_specs.extend(a2_allow_specs());
+        }
+        if stage.includes_a3() {
+            all_specs.extend(a3_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -1150,6 +1222,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 // CLI: policypatch patch [stock_path] [out_path]        (Stage A)
 //      policypatch patch-a1 [stock_path] [out_path]     (Stage A + A.1)
 //      policypatch patch-a2 [stock_path] [out_path]     (Stage A.2)
+//      policypatch patch-a3 [stock_path] [out_path]     (Stage A.3)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -1609,5 +1682,143 @@ mod tests {
         // The raw-bytes duplicate-key gate passes on the A.2
         // output (also exercised as verify check (f) above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.2 bytes");
+    }
+
+    #[test]
+    fn stage_a3_adds_exactly_the_self_process_entry() {
+        let data = stock_policy();
+        // All three shipped baselines pinned: regenerating Stage
+        // A, the fixed Stage A.1 and Stage A.2 through the stage-
+        // parameterized path must reproduce them byte-for-byte —
+        // A.3 work must not perturb any of them.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a3(&mut p).expect("apply stage A.3");
+        // Spec level: 17 described rules — the A.2 set's 16 lines
+        // plus the A.3 self-process line.
+        assert_eq!(changes.added_rules.len(), 17);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r.starts_with("allow sovereignd sovereignd:process")));
+        let patched = serialize_prefix(&p);
+        // The self-process key is NEW (sovereignd's only A.2 self
+        // entry is the unix_stream_socket one), so the insert
+        // APPENDS: the file grows by exactly one 12-byte avtab
+        // entry over Stage A.2 and the count reaches 62,389.
+        assert_eq!(patched.len(), stage_a2.len() + 12);
+        assert_eq!(changes.avtab_after, 62_389);
+        let lines = verify_stage_a3(&data, &patched).expect("verify a3");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (sovereignd, sovereignd, process,
+        // AVTAB_ALLOWED) entry, its datum the A.3 set composed
+        // from THIS file's class table: vold's measured self set
+        // (0x00277F35 — the stock (vold, vold, process) datum,
+        // reproduced here from names) plus signal and sigkill.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_389);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let proc_cls = class_value(classes, "process").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == proc_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one self-process entry");
+        let vold = type_value(types, "vold").unwrap();
+        let vold_datum = pp
+            .avtab
+            .entries
+            .iter()
+            .find(|e| {
+                e.source_type as u32 == vold
+                    && e.target_type as u32 == vold
+                    && e.target_class as u32 == proc_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .map(|e| match e.datum {
+                AvtabDatum::Data(d) => d,
+                _ => panic!("expected a data datum"),
+            })
+            .expect("stock (vold, vold, process) entry");
+        assert_eq!(vold_datum, 0x0027_7F35);
+        let want = perm_mask(classes, commons, "process", &A3_PROCESS_PERMS).unwrap();
+        assert_eq!(want, 0x0027_7F7D);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(want));
+        // Decoded back, the grant is exactly the 17 names in
+        // perm-value order (sigkill at value 4 precedes sigstop;
+        // signal at value 7) — nothing more, nothing less.
+        let want_names: Vec<String> = [
+            "fork", "sigchld", "sigkill", "sigstop", "signull", "signal",
+            "getsched", "setsched", "getsession", "getpgid", "setpgid",
+            "getcap", "setcap", "getattr", "setexec", "setfscreate",
+            "setrlimit",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            decode_mask(classes, commons, "process", want),
+            want_names
+        );
+
+        // A.3 vs A.2: identical symtabs and type-attr maps, and
+        // the avtab multiset differs by exactly the one
+        // self-process entry (an append, not a merge) — in
+        // particular the (init, sovereignd, process) entry is
+        // untouched by the A.3 insert.
+        let sp2 = parse_prefix(&stage_a2).expect("parse a2");
+        assert_eq!(sp2.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp2.symtabs.len() {
+            assert_eq!(sp2.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp2.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp2.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.2 entry is missing from the A.3 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 1);
+        assert_eq!(&rest[0], hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.3
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.3 bytes");
     }
 }
