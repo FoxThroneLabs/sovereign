@@ -33,12 +33,15 @@ fn class_name(classes: &[ClassDatum], value: u16) -> String {
 }
 
 fn main() {
-    // Subcommand: `policypatch patch [stock_path] [out_path]` applies
-    // the Stage A (§6) rule set and verifies the result. Anything
-    // else runs the self-check below.
+    // Subcommands: `policypatch patch [stock_path] [out_path]`
+    // applies the Stage A (§6) rule set and verifies the result;
+    // `patch-a1` applies Stage A + the Stage A.1 noatsecure entry.
+    // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
-    if argv.get(1).map(|s| s.as_str()) == Some("patch") {
-        std::process::exit(policypatch::patch::patch_cli(&argv[2..]));
+    match argv.get(1).map(|s| s.as_str()) {
+        Some("patch") => std::process::exit(policypatch::patch::patch_cli(&argv[2..], false)),
+        Some("patch-a1") => std::process::exit(policypatch::patch::patch_cli(&argv[2..], true)),
+        _ => {}
     }
 
     let path = std::env::args().nth(1).unwrap_or_else(|| {

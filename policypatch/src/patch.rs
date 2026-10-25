@@ -293,6 +293,17 @@ fn allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.1 (attempt 16): exactly one allow beyond §6 — the
+/// noatsecure grant on the init -> sovereignd process transition.
+/// Exit-3 forensics on attempt 15 showed init logging
+/// `avc: denied { noatsecure }` on every sovereignd start (the
+/// daemon's own exit was the token-dir label, a separate fix); this
+/// clears the denial. Nothing else changes vs Stage A.
+fn a1_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "init", target: "sovereignd", class: "process",
+        perms: &["noatsecure"] }]
+}
+
 /// §6 type transitions, in the study's order.
 fn trans_specs() -> Vec<TransSpec> {
     vec![
@@ -345,7 +356,7 @@ pub fn next_type_value(type_nprim: u32) -> u32 {
 ///
 /// Stock-content offsets recorded in the PolicyPrefix become stale;
 /// serialization does not use them.
-pub fn apply_stage_a(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+pub fn apply_stage_a(p: &mut PolicyPrefix, include_a1: bool) -> PResult<StageAChanges> {
     // ---- resolve everything against the stock layout first ----
     let (types_nprim, types_nel) = {
         let e = &p.symtabs[SYM_TYPES];
@@ -371,7 +382,11 @@ pub fn apply_stage_a(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
             }
         };
         let mut entries = Vec::new();
-        for spec in allow_specs() {
+        let mut specs = allow_specs();
+        if include_a1 {
+            specs.extend(a1_allow_specs());
+        }
+        for spec in specs.iter() {
             entries.push(AvtabEntry {
                 source_type: resolve_type(spec.source)? as u16,
                 target_type: resolve_type(spec.target)? as u16,
@@ -517,9 +532,13 @@ fn fail<T>(msg: impl Into<String>) -> PResult<T> {
 }
 
 /// Run the full Stage A verification against the stock and patched
-/// byte strings. Returns human-readable PASS lines; Err describes
+/// byte strings. When `expect_a1` is true the patched policy must
+/// additionally carry the Stage A.1 noatsecure entry, and the
+/// confinement diff must account for exactly 15 appended entries
+/// instead of 14. Returns human-readable PASS lines; Err describes
 /// the first failed check precisely.
-pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<Vec<String>> {
+    let added_entries = if expect_a1 { 15 } else { 14 };
     let mut lines: Vec<String> = Vec::new();
     let sp = parse_prefix(stock)?;
     let pp = parse_prefix(patched)?;
@@ -587,7 +606,11 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
         let commons = sym_commons(&pp)?;
         let resolve = |n: &str| type_value(types, n);
         let mut expected: Vec<AvtabEntry> = Vec::new();
-        for spec in allow_specs() {
+        let mut all_specs = allow_specs();
+        if expect_a1 {
+            all_specs.extend(a1_allow_specs());
+        }
+        for spec in all_specs.iter() {
             expected.push(AvtabEntry {
                 source_type: resolve(spec.source)? as u16,
                 target_type: resolve(spec.target)? as u16,
@@ -612,8 +635,9 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
         }
         let decoded = describe_entries(&pp, &expected)?;
         lines.push(format!(
-            "(b) PASS all {} §6 avtab entries present in the patched policy:",
-            expected.len()
+            "(b) PASS all {} {} avtab entries present in the patched policy:",
+            expected.len(),
+            if expect_a1 { "§6 + Stage A.1" } else { "§6" }
         ));
         for d in &decoded {
             lines.push(format!("      {}", d));
@@ -701,11 +725,14 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
                 .to_string(),
         );
 
-        if pp.avtab.nel != sp.avtab.nel + 14
-            || pp.avtab.entries.len() != sp.avtab.entries.len() + 14
+        if pp.avtab.nel != sp.avtab.nel + added_entries as u32
+            || pp.avtab.entries.len() != sp.avtab.entries.len() + added_entries
             || pp.avtab.entries[..sp.avtab.entries.len()] != sp.avtab.entries[..]
         {
-            return fail("(c) avtab is not the stock avtab plus 14 appended entries");
+            return fail(format!(
+                "(c) avtab is not the stock avtab plus {} appended entries",
+                added_entries
+            ));
         }
         if sp.cond_list != pp.cond_list
             || sp.role_trans != pp.role_trans
@@ -722,11 +749,11 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
         {
             return fail("(c) type_attr_map is not the stock maps plus two appends");
         }
-        lines.push(
-            "(c) PASS avtab = stock + 14 appends; cond/role/filename/ocon/genfs/range regions \
-             identical; type_attr_map = stock maps untouched + 2 appends"
-                .to_string(),
-        );
+        lines.push(format!(
+            "(c) PASS avtab = stock + {} appends; cond/role/filename/ocon/genfs/range regions \
+             identical; type_attr_map = stock maps untouched + 2 appends",
+            added_entries
+        ));
 
         // Byte-delta accounting: every differing region, sized.
         use crate::Writer;
@@ -735,7 +762,7 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
         pt[pt.len() - 2].write(&mut w);
         pt[pt.len() - 1].write(&mut w);
         let types_growth = w.len();
-        let avtab_growth = 14 * 12; // 4 x u16 key + u32 datum per entry
+        let avtab_growth = added_entries * 12; // 4 x u16 key + u32 datum per entry
         let mut w2 = Writer::new();
         pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 2].write(&mut w2);
         pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 1].write(&mut w2);
@@ -845,10 +872,11 @@ pub fn verify_stage_a(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
 }
 
 // ---------------------------------------------------------------------------
-// CLI: policypatch patch [stock_path] [out_path]
+// CLI: policypatch patch [stock_path] [out_path]        (Stage A)
+//      policypatch patch-a1 [stock_path] [out_path]     (Stage A + A.1)
 // ---------------------------------------------------------------------------
 
-pub fn patch_cli(args: &[String]) -> i32 {
+pub fn patch_cli(args: &[String], include_a1: bool) -> i32 {
     let stock_path = args.get(0).cloned().unwrap_or_else(|| {
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -857,11 +885,19 @@ pub fn patch_cli(args: &[String]) -> i32 {
         .to_string()
     });
     let out_path = args.get(1).cloned().unwrap_or_else(|| {
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/out/precompiled_sepolicy.stageA"
-        )
-        .to_string()
+        if include_a1 {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/out/precompiled_sepolicy.stageA1"
+            )
+            .to_string()
+        } else {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/out/precompiled_sepolicy.stageA"
+            )
+            .to_string()
+        }
     });
 
     let stock = match std::fs::read(&stock_path) {
@@ -880,7 +916,7 @@ pub fn patch_cli(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let changes = match apply_stage_a(&mut policy) {
+    let changes = match apply_stage_a(&mut policy, include_a1) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("patch failed: {}", e);
@@ -929,12 +965,19 @@ pub fn patch_cli(args: &[String]) -> i32 {
         sha256_hex(&on_disk)
     );
 
-    match verify_stage_a(&stock, &on_disk) {
+    match verify_stage_a(&stock, &on_disk, include_a1) {
         Ok(lines) => {
             for l in lines {
                 println!("{}", l);
             }
-            println!("STAGE A PATCH VERIFIED");
+            println!(
+                "{}",
+                if include_a1 {
+                    "STAGE A.1 PATCH VERIFIED"
+                } else {
+                    "STAGE A PATCH VERIFIED"
+                }
+            );
             0
         }
         Err(e) => {
@@ -1061,13 +1104,13 @@ mod tests {
     fn stage_a_patch_verifies_end_to_end() {
         let data = stock_policy();
         let mut p = parse_prefix(&data).expect("parse");
-        let changes = apply_stage_a(&mut p).expect("apply");
+        let changes = apply_stage_a(&mut p, false).expect("apply");
         assert_eq!(changes.sovereignd_value, 3226);
         assert_eq!(changes.sovereignd_exec_value, 3227);
         assert_eq!(changes.added_rules.len(), 14);
         let patched = serialize_prefix(&p);
         assert_eq!(patched.len(), data.len() + 297);
-        let lines = verify_stage_a(&data, &patched).expect("verify");
+        let lines = verify_stage_a(&data, &patched, false).expect("verify");
         let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
         assert_eq!(checks.len(), 8); // (a) + (b)x2 + (c)x3 + (d) + (e)
         assert!(checks.iter().all(|l| l.contains("PASS")));
@@ -1080,5 +1123,75 @@ mod tests {
         let alias = types.iter().find(|t| t.is_alias()).expect("alias");
         assert_eq!(alias.name_str(), "rs_data_file");
         assert_eq!(alias.value, 1795);
+    }
+
+    #[test]
+    fn stage_a1_adds_exactly_the_noatsecure_entry() {
+        let data = stock_policy();
+        // Stage A baseline, for the A.1 delta comparison.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(stage_a.len(), data.len() + 297);
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a(&mut p, true).expect("apply stage A.1");
+        assert_eq!(changes.added_rules.len(), 15);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow init sovereignd:process { noatsecure }"));
+        let patched = serialize_prefix(&p);
+        // Stage A growth (297) + exactly one 12-byte avtab entry.
+        assert_eq!(patched.len(), stage_a.len() + 12);
+        let lines = verify_stage_a(&data, &patched, true).expect("verify a1");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 8);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // The A.1 entry itself, resolved by name in the output:
+        // allow init sovereignd:process { noatsecure } — and no
+        // other init -> sovereignd process datum exists alongside it
+        // (the §6 entry carries { transition siginh rlimitinh }).
+        let pp = parse_prefix(&patched).expect("reparse");
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let init = type_value(types, "init").unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let proc = class_value(classes, "process").unwrap();
+        let want = perm_mask(classes, commons, "process", &["noatsecure"]).unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == init
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == proc
+                    && e.specified == AVTAB_ALLOWED
+                    && e.datum == AvtabDatum::Data(want)
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one noatsecure entry");
+        // And the Stage A.1 output differs from Stage A ONLY in the
+        // avtab: same types, same maps — one appended entry (the
+        // A.1 entry is appended after the §6 allows, before the
+        // transitions, so the tail is compared as a multiset here).
+        let spa = parse_prefix(&stage_a).expect("parse stage A");
+        assert_eq!(spa.symtabs.len(), pp.symtabs.len());
+        for idx in 0..spa.symtabs.len() {
+            assert_eq!(spa.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(spa.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), spa.avtab.entries.len() + 1);
+        let extra: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| !spa.avtab.entries.contains(e))
+            .collect();
+        assert_eq!(extra.len(), 1);
+        assert_eq!(extra[0], hits[0]);
     }
 }
