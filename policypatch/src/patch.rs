@@ -649,6 +649,58 @@ fn a6_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.7 (attempt 23): exactly two changes beyond Stage
+/// A.6 — one bit-merge into an existing entry and one new
+/// entry, both named verbatim by bugreport-a22 (pulled
+/// 2026-10-25 18:20; the full census holds exactly TWO
+/// sovereign denial kinds, nothing else):
+///
+///   denied { read } scontext=tcontext=sovereignd
+///     tclass=lnk_file (x49), comm="sh" — targets
+///     /proc/self/fd/<n> and /proc/self/exe. The dynamic
+///     linker in session children readlinks those paths
+///     while resolving libraries (live warnings on attempt
+///     22: "unable to get realpath for the library" for
+///     libc/libdl/libm/libc++/libnetd_client), and the
+///     session's `id` died as "inaccessible or not found"
+///     with NO execute-class AVC anywhere in the report —
+///     the readlink failure is the prime suspect for the
+///     exec death.
+///   denied { unlink } scontext=sovereignd
+///     tcontext=shell_data_file tclass=file (x4),
+///     comm="sovereignd" at boot — targets "su" and
+///     ".su.installing": the daemon's shim-install REPLACE
+///     path (an older shim already installed) unlinks
+///     before rewriting and is refused. The a22 image
+///     carries sushim 0.1.1 while the phone's installed
+///     copy may still be 0.1.0 because of this.
+///
+/// The changes are exactly those two:
+///   file += { unlink }: this spec carries the §6 Leg A
+///     key, so it MERGES into that entry — its A.5/A.6
+///     datum 0x0004203C gains exactly the unlink bit
+///     (file common unlink=12 -> 0x00000800; absent from
+///     0x0004203C — asserted against the A.6 policy by the
+///     regression test before the merge is trusted).
+///   (sovereignd, sovereignd, lnk_file) { read }: a NEW
+///     entry — lnk_file takes the `file` common, so read=2
+///     composes datum 0x00000002. Read is the only
+///     observed denial; no other lnk bits are added.
+/// NO execute grants (none were denied) and no other bits:
+/// the avtab gains exactly one entry (62,392 -> 62,393)
+/// and the file grows by exactly 12 bytes over A.6.
+const A7_FILE_PERMS: [&str; 1] = ["unlink"];
+const A7_LNK_PERMS: [&str; 1] = ["read"];
+
+fn a7_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            perms: &A7_FILE_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "lnk_file",
+            perms: &A7_LNK_PERMS[..] },
+    ]
+}
+
 /// Which cumulative stage a patch / verify run targets: Stage A
 /// (§6 only), Stage A.1 (§6 + the noatsecure merge), Stage A.2
 /// (A.1 + the sovereignd self-socket lifecycle entry), Stage
@@ -656,7 +708,9 @@ fn a6_allow_specs() -> Vec<AllowSpec> {
 /// Stage A.4 (A.3 + the sovereignd self-capability DAC entry),
 /// or Stage A.5 (A.4 + the Leg A chmod/rename bit-merges — no
 /// new avtab entries), or Stage A.6 (A.5 + the fifo_file and
-/// /proc-dir self-grants the first live sessions named).
+/// /proc-dir self-grants the first live sessions named), or
+/// Stage A.7 (A.6 + the Leg A unlink merge and the sovereignd
+/// self lnk_file read entry bugreport-a22 named).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
@@ -666,26 +720,30 @@ pub enum Stage {
     A4,
     A5,
     A6,
+    A7,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6)
+        matches!(self, Stage::A6 | Stage::A7)
+    }
+    fn includes_a7(self) -> bool {
+        matches!(self, Stage::A7)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -697,6 +755,7 @@ impl Stage {
             Stage::A4 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4",
             Stage::A5 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5",
             Stage::A6 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6",
+            Stage::A7 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7",
         }
     }
     /// Success banner for the patch CLI.
@@ -709,6 +768,7 @@ impl Stage {
             Stage::A4 => "STAGE A.4 PATCH VERIFIED",
             Stage::A5 => "STAGE A.5 PATCH VERIFIED",
             Stage::A6 => "STAGE A.6 PATCH VERIFIED",
+            Stage::A7 => "STAGE A.7 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -721,6 +781,7 @@ impl Stage {
             Stage::A4 => "precompiled_sepolicy.stageA4",
             Stage::A5 => "precompiled_sepolicy.stageA5",
             Stage::A6 => "precompiled_sepolicy.stageA6",
+            Stage::A7 => "precompiled_sepolicy.stageA7",
         }
     }
 }
@@ -803,6 +864,16 @@ pub fn apply_stage_a6(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A6)
 }
 
+/// Apply the Stage A.7 set (Stage A.6 + the Leg A unlink
+/// bit-merge and the sovereignd self lnk_file read entry) to
+/// a parsed policy, in place. The file spec reuses the §6
+/// Leg A key, so it merges; the lnk_file key is new, so it
+/// appends: the avtab gains exactly one entry and the file
+/// grows by exactly 12 bytes over A.6.
+pub fn apply_stage_a7(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A7)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -867,6 +938,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a6() {
             specs.extend(a6_allow_specs());
+        }
+        if stage.includes_a7() {
+            specs.extend(a7_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -1069,6 +1143,16 @@ pub fn verify_stage_a6(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A6)
 }
 
+/// Run the full verification for a Stage A.7 patched policy: the
+/// Stage A.6 content plus two further specs — the Leg A file
+/// unlink spec, which MERGES into the §6 entry, and the
+/// sovereignd self lnk_file read spec, a NEW key — so the net
+/// avtab growth over stock rises by exactly one entry over
+/// Stage A.6 and the file grows by exactly 12 bytes over A.6.
+pub fn verify_stage_a7(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A7)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -1158,6 +1242,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a6() {
             all_specs.extend(a6_allow_specs());
+        }
+        if stage.includes_a7() {
+            all_specs.extend(a7_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -1452,6 +1539,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a4 [stock_path] [out_path]     (Stage A.4)
 //      policypatch patch-a5 [stock_path] [out_path]     (Stage A.5)
 //      policypatch patch-a6 [stock_path] [out_path]     (Stage A.6)
+//      policypatch patch-a7 [stock_path] [out_path]     (Stage A.7)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -2507,5 +2595,241 @@ mod tests {
         // The raw-bytes duplicate-key gate passes on the A.6
         // output (also exercised as verify check (f) above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.6 bytes");
+    }
+
+    #[test]
+    fn stage_a7_merges_unlink_and_adds_the_lnk_file_entry() {
+        let data = stock_policy();
+        // All seven shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2, Stage A.3,
+        // Stage A.4, Stage A.5 and Stage A.6 through the
+        // stage-parameterized path must reproduce them
+        // byte-for-byte — A.7 work must not perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+
+        // The added masks, composed from THIS file's class
+        // tables: file takes the `file` common with unlink=12,
+        // so the mask is 0x00000800; lnk_file takes the same
+        // common with read=2, so the mask is 0x00000002.
+        let unlink_mask = {
+            let sp6 = parse_prefix(&stage_a6).expect("parse a6");
+            let classes = sym_classes(&sp6).unwrap();
+            let commons = sym_commons(&sp6).unwrap();
+            let m = perm_mask(classes, commons, "file", &A7_FILE_PERMS).unwrap();
+            assert_eq!(m, 0x0000_0800);
+            m
+        };
+
+        // Gates on the A.6 policy, checked BEFORE the merge
+        // is trusted:
+        // (1) the Leg A file entry exists exactly once, with
+        //     the A.5 datum 0x0004203C, and the unlink bit is
+        //     genuinely ABSENT from it — if it were already
+        //     set, the merge would be a no-op and this
+        //     stage's shape would be wrong;
+        // (2) the (sovereignd, sovereignd, lnk_file) key is
+        //     NEW in A.6 — if it already existed, the A.7
+        //     insert would merge instead of append.
+        {
+            let sp6 = parse_prefix(&stage_a6).expect("parse a6");
+            let types = sym_types(&sp6).unwrap();
+            let classes = sym_classes(&sp6).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let sdf = type_value(types, "shell_data_file").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let lnk_cls = class_value(classes, "lnk_file").unwrap();
+            let file_hits: Vec<&AvtabEntry> = sp6
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sdf
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(file_hits.len(), 1, "exactly one Leg A file entry in A.6");
+            let d6 = match &file_hits[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(d6, 0x0004_203C);
+            assert_eq!(d6 & unlink_mask, 0, "unlink bit must be absent in A.6");
+            let lnk_hits = sp6
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sov
+                        && e.target_class as u32 == lnk_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .count();
+            assert_eq!(lnk_hits, 0, "lnk_file key must be new in A.6");
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a7(&mut p).expect("apply stage A.7");
+        // Spec level: 24 described rules — the A.6 set's 22
+        // lines plus the unlink merge line and the lnk_file
+        // line (each described by its own spec mask).
+        assert_eq!(changes.added_rules.len(), 24);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd shell_data_file:file { unlink }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:lnk_file { read }"));
+        let patched = serialize_prefix(&p);
+        // The file spec merges and the lnk_file spec appends:
+        // the file grows by exactly one 12-byte avtab entry
+        // over Stage A.6 and the count reaches 62,393.
+        assert_eq!(patched.len(), stage_a6.len() + 12);
+        assert_eq!(changes.avtab_after, 62_393);
+        let lines = verify_stage_a7(&data, &patched).expect("verify a7");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.7's two landing spots, read back from the parsed
+        // output:
+        // (1) the Leg A file entry: datum is old | unlink
+        //     with old & unlink == 0 (disjoint), i.e.
+        //     0x0004203C | 0x00000800 = 0x0004283C, decoding
+        //     to exactly the seven names;
+        // (2) exactly ONE (sovereignd, sovereignd, lnk_file)
+        //     entry, datum exactly the composed { read }.
+        let pp = parse_prefix(&patched).expect("reparse a7");
+        assert_eq!(pp.avtab.nel, 62_393);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let sdf = type_value(types, "shell_data_file").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let lnk_cls = class_value(classes, "lnk_file").unwrap();
+        let file_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sdf
+                    && e.target_class as u32 == file_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(file_hits.len(), 1, "exactly one Leg A file entry in A.7");
+        let d7 = match &file_hits[0].datum {
+            AvtabDatum::Data(d) => *d,
+            _ => panic!("expected a data datum"),
+        };
+        assert_eq!(0x0004_203Cu32 & unlink_mask, 0, "merge must be disjoint");
+        assert_eq!(d7, 0x0004_203C | unlink_mask);
+        assert_eq!(d7, 0x0004_283C);
+        assert_eq!(
+            decode_mask(classes, commons, "file", d7),
+            vec!["write", "create", "getattr", "setattr", "unlink", "rename", "open"]
+        );
+        let lnk_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == lnk_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(lnk_hits.len(), 1, "exactly one lnk_file entry in A.7");
+        let lnk_hit = lnk_hits[0];
+        let want_lnk = perm_mask(classes, commons, "lnk_file", &A7_LNK_PERMS).unwrap();
+        assert_eq!(want_lnk, 0x0000_0002);
+        assert_eq!(lnk_hit.datum, AvtabDatum::Data(want_lnk));
+        assert_eq!(
+            decode_mask(classes, commons, "lnk_file", want_lnk),
+            vec!["read"]
+        );
+
+        // A.7 vs A.6: identical symtabs and type-attr maps;
+        // the avtab is A.6's entries with exactly ONE position
+        // changed (the Leg A file entry, datum merged) plus
+        // exactly ONE appended entry at the end (the lnk_file
+        // grant).
+        let sp6 = parse_prefix(&stage_a6).expect("parse a6");
+        assert_eq!(sp6.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp6.symtabs.len() {
+            assert_eq!(sp6.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp6.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp6.avtab.entries.len() + 1);
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 1], *lnk_hit);
+        let diffs: Vec<usize> = (0..sp6.avtab.entries.len())
+            .filter(|&i| sp6.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 1, "exactly the Leg A file entry changes");
+        let (old, new) = (&sp6.avtab.entries[diffs[0]], &pp.avtab.entries[diffs[0]]);
+        assert_eq!(old.source_type, new.source_type);
+        assert_eq!(old.target_type, new.target_type);
+        assert_eq!(old.target_class, new.target_class);
+        assert_eq!(old.specified, new.specified);
+        assert_eq!(*new, *file_hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.7
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.7 bytes");
     }
 }
