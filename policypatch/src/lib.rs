@@ -3,12 +3,13 @@
 //!
 //! Current scope (the round-trip oracle): parse and re-serialize,
 //! byte-exactly, the policydb header, the policycaps and permissive
-//! ebitmaps, and the complete SYM_COMMON, SYM_CLASSES, SYM_ROLES and
-//! SYM_TYPES symbol tables of Android's stock `precompiled_sepolicy` —
-//! including class constraints and validatetrans expressions. The
-//! SYM_USERS table header (nprim/nel + offsets) is also read; its
-//! datums and the remaining three tables are recorded as placeholders
-//! until their datum framing lands in a later session.
+//! ebitmaps, and all eight symbol tables of Android's stock
+//! `precompiled_sepolicy` — SYM_COMMON, SYM_CLASSES, SYM_ROLES,
+//! SYM_TYPES, SYM_USERS, SYM_BOOLEANS, SYM_LEVELS (sens) and SYM_CATS
+//! — including class constraints and validatetrans expressions and
+//! the users' MLS ranges. The regions after the symbol tables (the
+//! avtab and beyond) are not yet parsed; `parsed_end` marks exactly
+//! where SYM_CATS ends and they begin.
 //!
 //! Framing follows the public SELinux reference implementation's writers
 //! (libsepol `write.c`): every multi-byte integer is little-endian, and
@@ -33,6 +34,9 @@ pub const SYM_CLASSES: usize = 1;
 pub const SYM_ROLES: usize = 2;
 pub const SYM_TYPES: usize = 3;
 pub const SYM_USERS: usize = 4;
+pub const SYM_BOOLEANS: usize = 5;
+pub const SYM_LEVELS: usize = 6;
+pub const SYM_CATS: usize = 7;
 pub const SYMTAB_NAMES: [&str; 8] = [
     "common", "class", "role", "type", "user", "bool", "level", "cat",
 ];
@@ -718,6 +722,264 @@ impl TypeDatum {
 }
 
 // ---------------------------------------------------------------------------
+// MLS level and range (write.c: mls_write_level, mls_write_range_helper)
+//   level: sens u32, categories ebitmap.
+//   range: count u32 (1 or 2), low level's sens u32, the high level's
+//   sens u32 (only when count == 2), the low level's categories
+//   ebitmap, the high level's categories ebitmap (count == 2 only).
+// The writer collapses the range to one level when low == high in BOTH
+// sens and categories; the reader re-expands it by copying, so a
+// one-level range on disk means high == low semantically.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MlsLevel {
+    pub sens: u32,
+    pub cat: Ebitmap,
+}
+
+impl MlsLevel {
+    pub fn parse(r: &mut Reader) -> PResult<MlsLevel> {
+        let sens = r.u32()?;
+        let cat = Ebitmap::parse(r)?;
+        Ok(MlsLevel { sens, cat })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.sens);
+        self.cat.write(w);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MlsRange {
+    pub low: MlsLevel,
+    /// The high level, present on disk iff the stored count was 2.
+    pub high: Option<MlsLevel>,
+}
+
+impl MlsRange {
+    pub fn parse(r: &mut Reader) -> PResult<MlsRange> {
+        let at = r.pos();
+        let count = r.u32()?;
+        if count != 1 && count != 2 {
+            return Err(format!(
+                "MLS range at offset {}: count {} is neither 1 nor 2 \
+                 (framing disagrees with mls_read_range_helper; \
+                 refusing to guess)",
+                at, count
+            ));
+        }
+        let low_sens = r.u32()?;
+        let high_sens = if count == 2 { Some(r.u32()?) } else { None };
+        let low_cat = Ebitmap::parse(r)?;
+        let high = match high_sens {
+            Some(sens) => Some(MlsLevel {
+                sens,
+                cat: Ebitmap::parse(r)?,
+            }),
+            None => None,
+        };
+        Ok(MlsRange {
+            low: MlsLevel {
+                sens: low_sens,
+                cat: low_cat,
+            },
+            high,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        match &self.high {
+            None => {
+                w.u32(1);
+                w.u32(self.low.sens);
+                self.low.cat.write(w);
+            }
+            Some(high) => {
+                w.u32(2);
+                w.u32(self.low.sens);
+                w.u32(high.sens);
+                self.low.cat.write(w);
+                high.cat.write(w);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// user datum (write.c: user_write, POLICY_KERN path)
+//   name length u32, value u32, bounds u32, name bytes, roles ebitmap,
+//   MLS range (helper framing above), default MLS level.
+// The module-policy branches (role_set_write for the roles, the
+// semantic range/level helpers with their category-range lists) are
+// never taken for a kernel policy and are not implemented.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserDatum {
+    pub value: u32,
+    pub bounds: u32,
+    pub name: Vec<u8>,
+    /// Role values minus one, as ebitmap bits (ebitmap bit b = the
+    /// role whose value is b + 1).
+    pub roles: Ebitmap,
+    pub range: MlsRange,
+    pub dflt_level: MlsLevel,
+}
+
+impl UserDatum {
+    pub fn parse(r: &mut Reader) -> PResult<UserDatum> {
+        let len = r.u32()? as usize;
+        let value = r.u32()?;
+        let bounds = r.u32()?;
+        let name = r.bytes(len)?.to_vec();
+        let roles = Ebitmap::parse(r)?;
+        let range = MlsRange::parse(r)?;
+        let dflt_level = MlsLevel::parse(r)?;
+        Ok(UserDatum {
+            value,
+            bounds,
+            name,
+            roles,
+            range,
+            dflt_level,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.name.len() as u32);
+        w.u32(self.value);
+        w.u32(self.bounds);
+        w.bytes(&self.name);
+        self.roles.write(w);
+        self.range.write(w);
+        self.dflt_level.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// bool datum (write.c: cond_write_bool, POLICY_KERN path)
+//   value u32, state u32, name length u32, name bytes.
+// Field order differs from the other symbol datums (value and state
+// precede the length). The trailing flags u32 exists only in module
+// policy and is never written for POLICY_KERN.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoolDatum {
+    pub value: u32,
+    /// Stored verbatim: 0 = false, nonzero = true.
+    pub state: u32,
+    pub name: Vec<u8>,
+}
+
+impl BoolDatum {
+    pub fn parse(r: &mut Reader) -> PResult<BoolDatum> {
+        let value = r.u32()?;
+        let state = r.u32()?;
+        let len = r.u32()? as usize;
+        let name = r.bytes(len)?.to_vec();
+        Ok(BoolDatum { value, state, name })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.value);
+        w.u32(self.state);
+        w.u32(self.name.len() as u32);
+        w.bytes(&self.name);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// sens datum (SYM_LEVELS; write.c: sens_write)
+//   name length u32, isalias u32, name bytes, MLS level.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SensDatum {
+    /// Stored verbatim: nonzero marks an alias of another level.
+    pub isalias: u32,
+    pub name: Vec<u8>,
+    pub level: MlsLevel,
+}
+
+impl SensDatum {
+    pub fn parse(r: &mut Reader) -> PResult<SensDatum> {
+        let len = r.u32()? as usize;
+        let isalias = r.u32()?;
+        let name = r.bytes(len)?.to_vec();
+        let level = MlsLevel::parse(r)?;
+        Ok(SensDatum {
+            isalias,
+            name,
+            level,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.name.len() as u32);
+        w.u32(self.isalias);
+        w.bytes(&self.name);
+        self.level.write(w);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// cat datum (write.c: cat_write)
+//   name length u32, value u32, isalias u32, name bytes.
+// Neither the writer nor the reader emits any version-conditional
+// trailer for cat datums at policy version 30 — the datum ends with
+// the name (verified against both sides of the reference
+// implementation).
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatDatum {
+    pub value: u32,
+    /// Stored verbatim: nonzero marks an alias of another category.
+    pub isalias: u32,
+    pub name: Vec<u8>,
+}
+
+impl CatDatum {
+    pub fn parse(r: &mut Reader) -> PResult<CatDatum> {
+        let len = r.u32()? as usize;
+        let value = r.u32()?;
+        let isalias = r.u32()?;
+        let name = r.bytes(len)?.to_vec();
+        Ok(CatDatum {
+            value,
+            isalias,
+            name,
+        })
+    }
+
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.name.len() as u32);
+        w.u32(self.value);
+        w.u32(self.isalias);
+        w.bytes(&self.name);
+    }
+
+    pub fn name_str(&self) -> String {
+        String::from_utf8_lossy(&self.name).into_owned()
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Symbol tables
 // ---------------------------------------------------------------------------
 
@@ -731,10 +993,17 @@ pub enum SymtabBody {
     Role(Vec<RoleDatum>),
     /// Fully parsed (SYM_TYPES).
     Type(Vec<TypeDatum>),
-    /// Header read; datum span not yet walked (SYM_USERS).
-    RawSpan,
+    /// Fully parsed (SYM_USERS).
+    User(Vec<UserDatum>),
+    /// Fully parsed (SYM_BOOLEANS).
+    Bool(Vec<BoolDatum>),
+    /// Fully parsed (SYM_LEVELS).
+    Sens(Vec<SensDatum>),
+    /// Fully parsed (SYM_CATS).
+    Cat(Vec<CatDatum>),
     /// Header not yet locatable — an earlier table's datums must be
-    /// walked first (SYM_BOOLEANS .. SYM_CATS).
+    /// walked first (no table remains in this state now that all
+    /// eight are parsed; kept for future region work).
     Unlocated,
 }
 
@@ -766,10 +1035,10 @@ impl SymtabEntry {
 }
 
 // ---------------------------------------------------------------------------
-// The parsed prefix: header + policycaps + permissive + SYM_COMMON +
-// SYM_CLASSES + SYM_ROLES + SYM_TYPES (+ the SYM_USERS header).
-// serialize_prefix() reproduces
-// original[..parsed_end] byte-for-byte.
+// The parsed prefix: header + policycaps + permissive + all eight
+// symbol tables. serialize_prefix() reproduces
+// original[..parsed_end] byte-for-byte; parsed_end is the end of
+// SYM_CATS, where the post-symtab regions (avtab first) begin.
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -778,10 +1047,12 @@ pub struct PolicyPrefix {
     pub policycaps: Ebitmap,
     pub permissive: Ebitmap,
     pub symtabs: Vec<SymtabEntry>,
-    /// Offset just past the last fully serialized byte — i.e. the end
-    /// of the SYM_TYPES table, where the SYM_USERS header begins.
+    /// Offset just past the last fully serialized byte — the end of
+    /// the SYM_CATS table.
     pub parsed_end: usize,
-    /// Offset where the unparsed tail begins (SYM_USERS first datum).
+    /// Offset where the unparsed tail begins; equal to parsed_end now
+    /// that all eight symbol tables are parsed (the tail is the
+    /// post-symtab region: avtab, conditional list, and beyond).
     pub tail_offset: usize,
 }
 
@@ -967,15 +1238,29 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         body: SymtabBody::Type(types),
     };
 
-    let parsed_end = r.pos();
-
-    // SYM_USERS — header only; datums are a raw span for now. Walking
-    // them needs user framing, which is a later milestone; tables after
-    // it stay Unlocated.
+    // SYM_USERS — fully parsed (header + all datums, in file order).
     let user_header_offset = r.pos();
     let user_nprim = r.u32()?;
     let user_nel = r.u32()?;
     let user_data_offset = r.pos();
+    let mut users = Vec::with_capacity(user_nel as usize);
+    for i in 0..user_nel {
+        let at = r.pos();
+        let user = UserDatum::parse(&mut r).map_err(|e| {
+            format!("SYM_USERS datum {} at offset {}: {}", i, at, e)
+        })?;
+        if user.value < 1 || user.value > user_nprim {
+            return Err(format!(
+                "SYM_USERS datum {} ({:?}) at offset {}: value {} outside 1..={} (nprim)",
+                i,
+                user.name_str(),
+                at,
+                user.value,
+                user_nprim
+            ));
+        }
+        users.push(user);
+    }
     symtabs[SYM_USERS] = SymtabEntry {
         index: SYM_USERS,
         name: SYMTAB_NAMES[SYM_USERS],
@@ -983,8 +1268,121 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         nprim: Some(user_nprim),
         nel: Some(user_nel),
         data_offset: Some(user_data_offset),
-        body: SymtabBody::RawSpan,
+        body: SymtabBody::User(users),
     };
+
+    // SYM_BOOLEANS — fully parsed (header + all datums, in file
+    // order). The stock policy's table is empty; the framing is the
+    // kernel cond_write_bool layout regardless of the count.
+    let bool_header_offset = r.pos();
+    let bool_nprim = r.u32()?;
+    let bool_nel = r.u32()?;
+    let bool_data_offset = r.pos();
+    let mut bools = Vec::with_capacity(bool_nel as usize);
+    for i in 0..bool_nel {
+        let at = r.pos();
+        let b = BoolDatum::parse(&mut r).map_err(|e| {
+            format!("SYM_BOOLEANS datum {} at offset {}: {}", i, at, e)
+        })?;
+        if b.value < 1 || b.value > bool_nprim {
+            return Err(format!(
+                "SYM_BOOLEANS datum {} ({:?}) at offset {}: value {} outside 1..={} (nprim)",
+                i,
+                b.name_str(),
+                at,
+                b.value,
+                bool_nprim
+            ));
+        }
+        bools.push(b);
+    }
+    symtabs[SYM_BOOLEANS] = SymtabEntry {
+        index: SYM_BOOLEANS,
+        name: SYMTAB_NAMES[SYM_BOOLEANS],
+        header_offset: Some(bool_header_offset),
+        nprim: Some(bool_nprim),
+        nel: Some(bool_nel),
+        data_offset: Some(bool_data_offset),
+        body: SymtabBody::Bool(bools),
+    };
+
+    // SYM_LEVELS (sens) — fully parsed (header + all datums, in file
+    // order).
+    let sens_header_offset = r.pos();
+    let sens_nprim = r.u32()?;
+    let sens_nel = r.u32()?;
+    let sens_data_offset = r.pos();
+    let mut sens = Vec::with_capacity(sens_nel as usize);
+    for i in 0..sens_nel {
+        let at = r.pos();
+        let s = SensDatum::parse(&mut r).map_err(|e| {
+            format!("SYM_LEVELS datum {} at offset {}: {}", i, at, e)
+        })?;
+        sens.push(s);
+    }
+    symtabs[SYM_LEVELS] = SymtabEntry {
+        index: SYM_LEVELS,
+        name: SYMTAB_NAMES[SYM_LEVELS],
+        header_offset: Some(sens_header_offset),
+        nprim: Some(sens_nprim),
+        nel: Some(sens_nel),
+        data_offset: Some(sens_data_offset),
+        body: SymtabBody::Sens(sens),
+    };
+
+    // SYM_CATS — fully parsed (header + all datums, in file order).
+    // The last symbol table: parsed_end lands where the post-symtab
+    // regions begin.
+    let cat_header_offset = r.pos();
+    let cat_nprim = r.u32()?;
+    let cat_nel = r.u32()?;
+    let cat_data_offset = r.pos();
+    let mut cats = Vec::with_capacity(cat_nel as usize);
+    for i in 0..cat_nel {
+        let at = r.pos();
+        let c = CatDatum::parse(&mut r).map_err(|e| {
+            format!("SYM_CATS datum {} at offset {}: {}", i, at, e)
+        })?;
+        if c.value < 1 || c.value > cat_nprim {
+            return Err(format!(
+                "SYM_CATS datum {} ({:?}) at offset {}: value {} outside 1..={} (nprim)",
+                i,
+                c.name_str(),
+                at,
+                c.value,
+                cat_nprim
+            ));
+        }
+        cats.push(c);
+    }
+    {
+        // Category values own the space 1..=nprim; non-alias datums
+        // must hold them uniquely (aliases reuse a target's value).
+        let mut seen = vec![false; cat_nprim as usize + 1];
+        for c in &cats {
+            if c.isalias == 0 {
+                if seen[c.value as usize] {
+                    return Err(format!(
+                        "SYM_CATS: duplicate non-alias value {} (cat {:?})",
+                        c.value,
+                        c.name_str()
+                    ));
+                }
+                seen[c.value as usize] = true;
+            }
+        }
+    }
+    symtabs[SYM_CATS] = SymtabEntry {
+        index: SYM_CATS,
+        name: SYMTAB_NAMES[SYM_CATS],
+        header_offset: Some(cat_header_offset),
+        nprim: Some(cat_nprim),
+        nel: Some(cat_nel),
+        data_offset: Some(cat_data_offset),
+        body: SymtabBody::Cat(cats),
+    };
+
+    let parsed_end = r.pos();
 
     Ok(PolicyPrefix {
         header,
@@ -992,13 +1390,12 @@ pub fn parse_prefix(buf: &[u8]) -> PResult<PolicyPrefix> {
         permissive,
         symtabs,
         parsed_end,
-        tail_offset: user_data_offset,
+        tail_offset: parsed_end,
     })
 }
 
 /// Re-serialize everything parse_prefix fully parsed: header, policycaps,
-/// permissive, and the SYM_COMMON, SYM_CLASSES, SYM_ROLES and SYM_TYPES
-/// tables (header + datums each).
+/// permissive, and all eight symbol tables (header + datums each).
 pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
     let mut w = Writer::new();
     p.header.write(&mut w);
@@ -1048,6 +1445,50 @@ pub fn serialize_prefix(p: &PolicyPrefix) -> Vec<u8> {
         }
         _ => panic!("SYM_TYPES body must be fully parsed"),
     }
+    let user = &p.symtabs[SYM_USERS];
+    w.u32(user.nprim.expect("user nprim parsed"));
+    w.u32(user.nel.expect("user nel parsed"));
+    match &user.body {
+        SymtabBody::User(datums) => {
+            for d in datums {
+                d.write(&mut w);
+            }
+        }
+        _ => panic!("SYM_USERS body must be fully parsed"),
+    }
+    let booltab = &p.symtabs[SYM_BOOLEANS];
+    w.u32(booltab.nprim.expect("bool nprim parsed"));
+    w.u32(booltab.nel.expect("bool nel parsed"));
+    match &booltab.body {
+        SymtabBody::Bool(datums) => {
+            for d in datums {
+                d.write(&mut w);
+            }
+        }
+        _ => panic!("SYM_BOOLEANS body must be fully parsed"),
+    }
+    let sens = &p.symtabs[SYM_LEVELS];
+    w.u32(sens.nprim.expect("sens nprim parsed"));
+    w.u32(sens.nel.expect("sens nel parsed"));
+    match &sens.body {
+        SymtabBody::Sens(datums) => {
+            for d in datums {
+                d.write(&mut w);
+            }
+        }
+        _ => panic!("SYM_LEVELS body must be fully parsed"),
+    }
+    let cat = &p.symtabs[SYM_CATS];
+    w.u32(cat.nprim.expect("cat nprim parsed"));
+    w.u32(cat.nel.expect("cat nel parsed"));
+    match &cat.body {
+        SymtabBody::Cat(datums) => {
+            for d in datums {
+                d.write(&mut w);
+            }
+        }
+        _ => panic!("SYM_CATS body must be fully parsed"),
+    }
     w.into_vec()
 }
 
@@ -1067,8 +1508,9 @@ mod tests {
         std::fs::read(path).expect("stock precompiled_sepolicy must be readable")
     }
 
-    /// The oracle: the parsed prefix (now through the end of
-    /// SYM_TYPES) re-serializes to the original file's bytes, exactly.
+    /// The oracle: the parsed prefix (now all eight symbol tables,
+    /// through the end of SYM_CATS) re-serializes to the original
+    /// file's bytes, exactly.
     #[test]
     fn roundtrip_prefix_matches_stock_bytes() {
         let data = stock_policy();
@@ -1081,22 +1523,17 @@ mod tests {
             data[..prefix.parsed_end],
             "reserialized prefix differs from the stock bytes"
         );
-        // The class table header sits at the end of the session-1 span,
-        // and the roles header at the end of the class table.
-        assert_eq!(
-            prefix.symtabs[SYM_CLASSES].header_offset,
-            Some(1698)
-        );
-        assert_eq!(
-            prefix.symtabs[SYM_ROLES].header_offset,
-            Some(50142)
-        );
-        // The users header sits exactly at the end of the parsed span.
-        assert_eq!(
-            prefix.symtabs[SYM_USERS].header_offset,
-            Some(prefix.parsed_end)
-        );
-        assert_eq!(prefix.tail_offset, prefix.parsed_end + 8);
+        // Table headers chain end to end: each table starts where the
+        // previous one finished, and SYM_CATS completes the symtab
+        // region at offset 181969.
+        assert_eq!(prefix.symtabs[SYM_CLASSES].header_offset, Some(1698));
+        assert_eq!(prefix.symtabs[SYM_ROLES].header_offset, Some(50142));
+        assert_eq!(prefix.symtabs[SYM_USERS].header_offset, Some(165140));
+        assert_eq!(prefix.symtabs[SYM_BOOLEANS].header_offset, Some(165429));
+        assert_eq!(prefix.symtabs[SYM_LEVELS].header_offset, Some(165437));
+        assert_eq!(prefix.symtabs[SYM_CATS].header_offset, Some(165663));
+        assert_eq!(prefix.parsed_end, 181_969);
+        assert_eq!(prefix.tail_offset, prefix.parsed_end);
     }
 
     #[test]
@@ -1279,20 +1716,103 @@ mod tests {
     }
 
     #[test]
-    fn later_tables_are_placeholders() {
+    fn user_table_matches_known_stock_values() {
         let data = stock_policy();
         let prefix = parse_prefix(&data).expect("parse_prefix failed");
-        // SYM_USERS: header located, datums a raw span.
-        let user = &prefix.symtabs[SYM_USERS];
-        assert_eq!(user.body, SymtabBody::RawSpan);
-        assert!(user.nprim.is_some() && user.nel.is_some());
-        assert_eq!(user.nprim, user.nel);
-        // SYM_BOOLEANS..SYM_CATS cannot be located until user datums
-        // are walked; they must be honest unlocated placeholders.
-        for e in &prefix.symtabs[SYM_USERS + 1..] {
-            assert_eq!(e.body, SymtabBody::Unlocated, "table {}", e.name);
-            assert_eq!(e.header_offset, None);
+        let entry = &prefix.symtabs[SYM_USERS];
+        assert_eq!(entry.header_offset, Some(165140));
+        assert_eq!(entry.nprim, Some(1));
+        assert_eq!(entry.nel, Some(1));
+        assert_eq!(entry.data_offset, Some(165148));
+        let users = match &entry.body {
+            SymtabBody::User(u) => u,
+            other => panic!("SYM_USERS not fully parsed: {:?}", other),
+        };
+        assert_eq!(users.len(), 1);
+        // The stock Android policy carries exactly one user: u.
+        let u = &users[0];
+        assert_eq!(u.name_str(), "u");
+        assert_eq!(u.value, 1);
+        assert_eq!(u.bounds, 0);
+        // u's roles ebitmap holds exactly bit 1 — role value 2, "r".
+        assert_eq!(u.roles.bits(), vec![1]);
+        // The range is stored as two levels even though both sens
+        // values are 1: the category sets differ (empty low, full
+        // high), so the writer could not collapse them.
+        assert_eq!(u.range.low.sens, 1);
+        assert!(u.range.low.cat.is_empty());
+        let high = u.range.high.as_ref().expect("stock range has a high level");
+        assert_eq!(high.sens, 1);
+        assert_eq!(high.cat.bits(), (0..1024).collect::<Vec<u32>>());
+        // Default level: s0 with no categories.
+        assert_eq!(u.dflt_level.sens, 1);
+        assert!(u.dflt_level.cat.is_empty());
+    }
+
+    #[test]
+    fn bool_table_matches_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        let entry = &prefix.symtabs[SYM_BOOLEANS];
+        assert_eq!(entry.header_offset, Some(165429));
+        // The stock precompiled policy defines no booleans at all;
+        // the table is a bare header.
+        assert_eq!(entry.nprim, Some(0));
+        assert_eq!(entry.nel, Some(0));
+        assert_eq!(entry.data_offset, Some(165437));
+        match &entry.body {
+            SymtabBody::Bool(b) => assert!(b.is_empty()),
+            other => panic!("SYM_BOOLEANS not fully parsed: {:?}", other),
         }
+    }
+
+    #[test]
+    fn sens_table_matches_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        let entry = &prefix.symtabs[SYM_LEVELS];
+        assert_eq!(entry.header_offset, Some(165437));
+        assert_eq!(entry.nprim, Some(1));
+        assert_eq!(entry.nel, Some(1));
+        assert_eq!(entry.data_offset, Some(165445));
+        let sens = match &entry.body {
+            SymtabBody::Sens(s) => s,
+            other => panic!("SYM_LEVELS not fully parsed: {:?}", other),
+        };
+        assert_eq!(sens.len(), 1);
+        // Exactly one sensitivity: s0, spanning every category.
+        let s0 = &sens[0];
+        assert_eq!(s0.name_str(), "s0");
+        assert_eq!(s0.isalias, 0);
+        assert_eq!(s0.level.sens, 1);
+        assert_eq!(s0.level.cat.bits(), (0..1024).collect::<Vec<u32>>());
+    }
+
+    #[test]
+    fn cat_table_matches_known_stock_values() {
+        let data = stock_policy();
+        let prefix = parse_prefix(&data).expect("parse_prefix failed");
+        let entry = &prefix.symtabs[SYM_CATS];
+        assert_eq!(entry.header_offset, Some(165663));
+        assert_eq!(entry.nprim, Some(1024));
+        assert_eq!(entry.nel, Some(1024));
+        assert_eq!(entry.data_offset, Some(165671));
+        let cats = match &entry.body {
+            SymtabBody::Cat(c) => c,
+            other => panic!("SYM_CATS not fully parsed: {:?}", other),
+        };
+        assert_eq!(cats.len(), 1024);
+        // Every category is a plain (non-alias) datum named after its
+        // zero-based index, with value = index + 1, and the values
+        // cover 1..=1024 exactly.
+        let mut seen = vec![false; 1025];
+        for c in cats {
+            assert_eq!(c.isalias, 0, "cat {}", c.name_str());
+            assert_eq!(c.name_str(), format!("c{}", c.value - 1));
+            assert!(!seen[c.value as usize], "dup cat value {}", c.value);
+            seen[c.value as usize] = true;
+        }
+        assert!(seen[1..].iter().all(|s| *s));
     }
 
     #[test]
@@ -1494,5 +2014,130 @@ mod tests {
             assert_eq!(back, t);
             assert_eq!(r.pos(), bytes.len());
         }
+    }
+
+    #[test]
+    fn synthetic_user_roundtrip() {
+        let empty_cat = Ebitmap {
+            mapsize: EBITMAP_MAPSIZE,
+            highbit: 0,
+            nodes: vec![],
+        };
+        let some_cat = Ebitmap {
+            mapsize: EBITMAP_MAPSIZE,
+            highbit: 128,
+            nodes: vec![
+                EbitmapNode {
+                    startbit: 0,
+                    map: 0b101,
+                },
+                EbitmapNode {
+                    startbit: 64,
+                    map: 0b1,
+                },
+            ],
+        };
+        // Both on-disk range shapes: collapsed (high == None) and
+        // expanded (high present), mirroring the stock u's framing.
+        for range in [
+            MlsRange {
+                low: MlsLevel {
+                    sens: 1,
+                    cat: empty_cat.clone(),
+                },
+                high: None,
+            },
+            MlsRange {
+                low: MlsLevel {
+                    sens: 1,
+                    cat: empty_cat.clone(),
+                },
+                high: Some(MlsLevel {
+                    sens: 1,
+                    cat: some_cat.clone(),
+                }),
+            },
+        ] {
+            let u = UserDatum {
+                value: 1,
+                bounds: 0,
+                name: b"u".to_vec(),
+                roles: Ebitmap {
+                    mapsize: EBITMAP_MAPSIZE,
+                    highbit: 64,
+                    nodes: vec![EbitmapNode {
+                        startbit: 0,
+                        map: 0b10,
+                    }],
+                },
+                range,
+                dflt_level: MlsLevel {
+                    sens: 1,
+                    cat: empty_cat.clone(),
+                },
+            };
+            let mut w = Writer::new();
+            u.write(&mut w);
+            let bytes = w.into_vec();
+            let mut r = Reader::new(&bytes);
+            let back = UserDatum::parse(&mut r).expect("user parse failed");
+            assert_eq!(back, u);
+            assert_eq!(r.pos(), bytes.len());
+        }
+    }
+
+    #[test]
+    fn synthetic_bool_roundtrip() {
+        let b = BoolDatum {
+            value: 7,
+            state: 1,
+            name: b"audit_enforce".to_vec(),
+        };
+        let mut w = Writer::new();
+        b.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = BoolDatum::parse(&mut r).expect("bool parse failed");
+        assert_eq!(back, b);
+        assert_eq!(r.pos(), bytes.len());
+    }
+
+    #[test]
+    fn synthetic_sens_cat_roundtrip() {
+        let s = SensDatum {
+            isalias: 0,
+            name: b"s0".to_vec(),
+            level: MlsLevel {
+                sens: 1,
+                cat: Ebitmap {
+                    mapsize: EBITMAP_MAPSIZE,
+                    highbit: 64,
+                    nodes: vec![EbitmapNode {
+                        startbit: 0,
+                        map: 0b11,
+                    }],
+                },
+            },
+        };
+        let mut w = Writer::new();
+        s.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = SensDatum::parse(&mut r).expect("sens parse failed");
+        assert_eq!(back, s);
+        assert_eq!(r.pos(), bytes.len());
+
+        let c = CatDatum {
+            value: 1024,
+            isalias: 0,
+            name: b"c1023".to_vec(),
+        };
+        let mut w = Writer::new();
+        c.write(&mut w);
+        let bytes = w.into_vec();
+        let mut r = Reader::new(&bytes);
+        let back = CatDatum::parse(&mut r).expect("cat parse failed");
+        assert_eq!(back, c);
+        assert_eq!(r.pos(), bytes.len());
     }
 }

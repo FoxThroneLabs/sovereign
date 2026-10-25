@@ -1,13 +1,13 @@
 //! policypatch self-check: parse the stock precompiled_sepolicy, print
 //! what was found for a human eyeball pass, and verify the byte-exact
 //! round-trip of the parsed prefix (header + policycaps + permissive +
-//! SYM_COMMON + SYM_CLASSES + SYM_ROLES + SYM_TYPES).
+//! all eight symbol tables, through the end of SYM_CATS).
 //!
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
 use policypatch::{
-    parse_prefix, serialize_prefix, SymtabBody, OBJECT_R_VAL, SYM_CLASSES, SYM_COMMON,
-    SYM_ROLES, SYM_TYPES,
+    parse_prefix, serialize_prefix, SymtabBody, OBJECT_R_VAL, SYM_BOOLEANS, SYM_CATS,
+    SYM_CLASSES, SYM_COMMON, SYM_LEVELS, SYM_ROLES, SYM_TYPES, SYM_USERS,
 };
 
 fn main() {
@@ -71,7 +71,10 @@ fn main() {
             SymtabBody::Class(_) => "parsed",
             SymtabBody::Role(_) => "parsed",
             SymtabBody::Type(_) => "parsed",
-            SymtabBody::RawSpan => "raw-span (header only)",
+            SymtabBody::User(_) => "parsed",
+            SymtabBody::Bool(_) => "parsed",
+            SymtabBody::Sens(_) => "parsed",
+            SymtabBody::Cat(_) => "parsed",
             SymtabBody::Unlocated => "unlocated",
         };
         println!(
@@ -202,6 +205,97 @@ fn main() {
         }
     }
 
+    if let SymtabBody::User(users) = &prefix.symtabs[SYM_USERS].body {
+        println!("\n== SYM_USERS contents (file order) ==");
+        for u in users {
+            // Role names come from the roles table: ebitmap bit b is
+            // the role whose value is b + 1.
+            let role_names: Vec<String> = u
+                .roles
+                .bits()
+                .iter()
+                .map(|b| {
+                    let want = b + 1;
+                    match &prefix.symtabs[SYM_ROLES].body {
+                        SymtabBody::Role(roles) => roles
+                            .iter()
+                            .find(|r| r.value == want)
+                            .map(|r| r.name_str())
+                            .unwrap_or_else(|| format!("<value {}>", want)),
+                        _ => format!("<value {}>", want),
+                    }
+                })
+                .collect();
+            println!(
+                "user {:?} value={} bounds={} roles={:?}",
+                u.name_str(),
+                u.value,
+                u.bounds,
+                role_names
+            );
+            println!(
+                "    range: low s{} ({} cats), high {}",
+                u.range.low.sens,
+                u.range.low.cat.bits().len(),
+                match &u.range.high {
+                    Some(h) => format!("s{} ({} cats)", h.sens, h.cat.bits().len()),
+                    None => "(same as low)".to_string(),
+                }
+            );
+            println!(
+                "    default level: s{} ({} cats)",
+                u.dflt_level.sens,
+                u.dflt_level.cat.bits().len()
+            );
+        }
+    }
+
+    if let SymtabBody::Bool(bools) = &prefix.symtabs[SYM_BOOLEANS].body {
+        println!("\n== SYM_BOOLEANS summary ==");
+        println!("bools parsed : {}", bools.len());
+        for b in bools.iter().take(5) {
+            println!(
+                "    bool {:<24} value={} state={}",
+                b.name_str(),
+                b.value,
+                b.state
+            );
+        }
+        if bools.is_empty() {
+            println!("    (the stock policy defines no booleans)");
+        }
+    }
+
+    if let SymtabBody::Sens(sens) = &prefix.symtabs[SYM_LEVELS].body {
+        println!("\n== SYM_LEVELS summary ==");
+        println!("sens parsed : {}", sens.len());
+        for s in sens {
+            println!(
+                "    level {:<8} isalias={} sens={} cats={} bits",
+                s.name_str(),
+                s.isalias,
+                s.level.sens,
+                s.level.cat.bits().len()
+            );
+        }
+    }
+
+    if let SymtabBody::Cat(cats) = &prefix.symtabs[SYM_CATS].body {
+        println!("\n== SYM_CATS summary ==");
+        println!("cats parsed : {}", cats.len());
+        let n_alias = cats.iter().filter(|c| c.isalias != 0).count();
+        println!("aliases     : {}", n_alias);
+        if let (Some(first), Some(last)) = (cats.first(), cats.last()) {
+            println!(
+                "file order  : first {:?} (value {}), last {:?} (value {})",
+                first.name_str(),
+                first.value,
+                last.name_str(),
+                last.value
+            );
+        }
+    }
+
     println!("\n== round-trip ==");
     let out = serialize_prefix(&prefix);
     let span = &data[..prefix.parsed_end];
@@ -212,7 +306,7 @@ fn main() {
             prefix.parsed_end
         );
         println!(
-            "unparsed tail: {} bytes starting at offset {} (SYM_USERS datums onward)",
+            "unparsed tail: {} bytes starting at offset {} (post-symtab regions: avtab onward)",
             data.len() - prefix.tail_offset,
             prefix.tail_offset
         );
