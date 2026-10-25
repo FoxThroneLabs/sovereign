@@ -38,6 +38,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod patch;
+
 /// POLICYDB_MAGIC from the reference implementation.
 pub const POLICYDB_MAGIC: u32 = 0xf97c_ff8c;
 /// POLICYDB_CONFIG_MLS bit in the header config word.
