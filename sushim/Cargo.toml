@@ -1,6 +1,6 @@
 [package]
 name = "sovereign-su"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "LicenseRef-Proprietary"
 description = "Sovereign su shim — original-code `su` client for sovereignd's exec verb (Stage 3). Presents the classic su command surface; the daemon does the work."

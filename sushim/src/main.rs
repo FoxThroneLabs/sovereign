@@ -27,7 +27,7 @@ mod sha256;
 use sha256::{hex_decode, hex_encode, hmac_sha256};
 use std::env;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::os::linux::net::SocketAddrExt as _;
 use std::os::unix::net::{SocketAddr, UnixStream};
 
@@ -200,8 +200,13 @@ fn real_main() -> i32 {
 
     // stdin is delivered to the daemon as one payload, read to EOF
     // first (the wire protocol's shape). Capped at the daemon's cap.
+    // The read runs only when stdin is NOT a terminal: on a real
+    // terminal EOF never arrives, so an interactive `su` would wait
+    // forever before even connecting (the attempt-21 hang). A
+    // terminal caller gets an empty payload; pipes and files keep
+    // the preload exactly as before.
     let mut stdin_payload = Vec::new();
-    {
+    if !io::stdin().is_terminal() {
         let stdin = io::stdin();
         let mut lock = stdin.lock();
         let _ = lock
