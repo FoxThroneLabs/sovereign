@@ -8,8 +8,9 @@
 //!   check before trusting it), stale-socket discipline, own log file.
 //! - §3: filesystem Unix socket in a 0700 root-owned directory (never
 //!   /dev/socket, never abstract), socket file 0660, SO_PEERCRED on every
-//!   connection (peer uid must be 0 or 2000 — root, or the adb shell),
-//!   then a per-install token handshake: daemon sends a fresh nonce,
+//!   connection (peer uid must be 0 or 2000 — root, or the adb shell —
+//!   or, since Stage 3.3, the Sovereign app's own uid), then a
+//!   per-install token handshake: daemon sends a fresh nonce,
 //!   client answers HMAC-SHA256(token, nonce) so the token itself never
 //!   crosses the socket in reusable form.
 //! - §5: allow-list protocol only — a fixed set of versioned verbs, length-
@@ -56,6 +57,17 @@
 //!   existed only in the daemon's log file — on attempt 14 the
 //!   install was refused by policy and the refusal was invisible
 //!   to anything that can be queried on-device.
+//! - Stage 3.3 (v0.5.3): the app door (ladder step 4). The peer gate
+//!   additionally admits the Sovereign app's own uid — resolved
+//!   FRESH from /data/system/packages.xml on every non-root,
+//!   non-shell connection (never cached: an app reinstall changes
+//!   the uid, and a stale cached value would lock the legitimate
+//!   app out or, worse, admit a different app that inherited the
+//!   number). The app peer lands in the same non-root two-verb
+//!   world as the shell (ping + exec only); root and shell
+//!   handling is unchanged. This is what lets the Sovereign app
+//!   itself drive su through the daemon. Policy side: Stage A.10
+//!   grants the daemon's read of packages.xml.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -86,10 +98,18 @@ const MAX_CMD_FRAME: usize = 65536;
 const MAX_STDIN_FRAME: usize = 1024 * 1024;
 const EXEC_TIMEOUT: Duration = Duration::from_secs(120);
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
-/// The adb shell's uid — the only non-root peer allowed through the door
-/// (Stage 3). It holds the token and speaks for the device's owner at a
-/// physical/debug console; app uids stay locked out entirely.
+/// The adb shell's uid — the first non-root peer allowed through the
+/// door (Stage 3). It holds the token and speaks for the device's
+/// owner at a physical/debug console; other app uids stay locked
+/// out entirely — the single exception since Stage 3.3 is the
+/// Sovereign app's own uid, resolved per connection (below).
 const SHELL_UID: u32 = 2000;
+/// The Sovereign app's package name (Stage 3.3): its uid — and only
+/// its uid — is the third peer admitted through the door.
+const SOVEREIGN_APP_PACKAGE: &str = "com.sovereign.app";
+/// Android's package registry, the resolver's source (Stage 3.3).
+/// Read fresh on every app-peer connection; never cached.
+const PACKAGES_XML: &str = "/data/system/packages.xml";
 /// Where the su shim binary ships in the vendor image (Stage 3.1).
 const SHIM_SRC: &str = "/vendor/bin/su";
 /// Where the adb shell can actually execute it (Stage 3.1): stock
@@ -219,6 +239,78 @@ fn peer_cred(stream: &UnixStream) -> io::Result<PeerCred> {
         return Err(io::Error::last_os_error());
     }
     Ok(PeerCred { pid: cred.pid, uid: cred.uid })
+}
+
+// ---------------------------------------------------------------------------
+// The app door (Stage 3.3): resolve the Sovereign app's uid from
+// /data/system/packages.xml
+// ---------------------------------------------------------------------------
+
+/// The value of attribute `attr` inside one XML tag's text, or None.
+/// The attribute name must stand alone (preceded by whitespace or
+/// the start of the tag), be followed by `=` (whitespace tolerated
+/// on both sides), and carry a single- or double-quoted value.
+fn xml_attr_value<'a>(tag: &'a str, attr: &str) -> Option<&'a str> {
+    let mut search = tag;
+    loop {
+        let pos = search.find(attr)?;
+        let before_ok =
+            pos == 0 || search[..pos].chars().next_back().map_or(false, |c| c.is_whitespace());
+        let after_eq = search[pos + attr.len()..].trim_start();
+        if before_ok && after_eq.starts_with('=') {
+            let v = after_eq[1..].trim_start();
+            let q = v.chars().next()?;
+            if q != '"' && q != '\'' {
+                return None;
+            }
+            let inner = &v[1..];
+            let end = inner.find(q)?;
+            return Some(&inner[..end]);
+        }
+        search = &search[pos + attr.len()..];
+    }
+}
+
+/// Extract the uid Android assigned to `package` from the text of
+/// packages.xml: find the `<package` element whose `name` attribute
+/// equals `package` exactly, then read that same element's `userId`
+/// attribute (attribute order inside the tag does not matter).
+/// Returns None when the package is absent, its element carries no
+/// parseable userId, or the document is malformed. Pure function of
+/// its inputs — the resolver below feeds it the live file; the
+/// tests feed it snippets. A different package's uid is never
+/// returned: the name match is exact and the userId is read from
+/// the matched element only.
+pub fn parse_package_uid(xml: &str, package: &str) -> Option<u32> {
+    let mut rest = xml;
+    loop {
+        let tag_start = rest.find("<package")?;
+        let after = &rest[tag_start + "<package".len()..];
+        // "<packages>", "<package-restricted" and friends share the
+        // "<package" prefix; the element itself has whitespace
+        // right after its name, before its first attribute.
+        match after.chars().next() {
+            Some(c) if c.is_whitespace() => {}
+            _ => {
+                rest = after;
+                continue;
+            }
+        }
+        let tag_end = after.find('>')?;
+        let tag = &after[..tag_end];
+        if xml_attr_value(tag, "name") == Some(package) {
+            return xml_attr_value(tag, "userId").and_then(|v| v.parse::<u32>().ok());
+        }
+        rest = &after[tag_end + 1..];
+    }
+}
+
+/// The Sovereign app's uid, resolved FRESH from PACKAGES_XML on
+/// every call (no caching — see the Stage 3.3 note in the header).
+/// None when the file cannot be read or the app is not installed.
+fn sovereign_app_uid() -> Option<u32> {
+    let xml = fs::read_to_string(PACKAGES_XML).ok()?;
+    parse_package_uid(&xml, SOVEREIGN_APP_PACKAGE)
 }
 
 // ---------------------------------------------------------------------------
@@ -629,12 +721,25 @@ impl Daemon {
             }
         };
         if cred.uid != 0 && cred.uid != SHELL_UID {
-            self.log.log(&format!(
-                "connection denied: uid={} pid={} (root-or-shell-only)",
-                cred.uid, cred.pid
-            ));
-            let _ = write_frame(&mut stream, b"err root-or-shell-only");
-            return;
+            // Stage 3.3: the Sovereign app's own uid is admitted
+            // too — resolved fresh from packages.xml for THIS
+            // connection (never cached). The app peer then lives
+            // under the same non-root restriction as the shell
+            // below (ping + exec only). Root and shell peers never
+            // reach this resolver: their path is unchanged.
+            let resolved = sovereign_app_uid();
+            match resolved {
+                Some(u) => self.log.log(&format!("app-uid resolved={}", u)),
+                None => self.log.log("app-uid unresolved"),
+            }
+            if resolved != Some(cred.uid) {
+                self.log.log(&format!(
+                    "connection denied: uid={} pid={} (root-or-shell-only)",
+                    cred.uid, cred.pid
+                ));
+                let _ = write_frame(&mut stream, b"err root-or-shell-only");
+                return;
+            }
         }
 
         // Challenge–response: nonce out, HMAC(token, nonce) back (§3 layer 3).
@@ -1675,5 +1780,77 @@ mod tests {
         assert!(!dst.exists());
         assert!(!shim_temp_path(&dst).exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ---- Stage 3.3: the packages.xml uid resolver (pure half) ----
+
+    #[test]
+    fn parse_package_uid_typical_snippet() {
+        // Realistic packages.xml shape: attributes in the stock
+        // order, the target package between two others.
+        let xml = r#"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<packages>
+<package name="com.android.settings" codePath="/system/priv-app/Settings" userId="1000" version="35" />
+<package name="com.sovereign.app" codePath="/data/app/~~x==/com.sovereign.app-y==/base.apk" nativeLibraryPath="/data/app/~~x==/com.sovereign.app-y==/lib" userId="10184" version="1" installer="com.android.vending" />
+<package name="com.example.other" codePath="/data/app/~~z==/com.example.other-w==/base.apk" userId="10185" version="3" />
+</packages>"#;
+        assert_eq!(parse_package_uid(xml, "com.sovereign.app"), Some(10184));
+    }
+
+    #[test]
+    fn parse_package_uid_attribute_order_independent() {
+        // userId BEFORE name, extra attributes around both.
+        let xml = r#"<packages><package userId="10201" version="7" name="com.sovereign.app" codePath="/data/app/q/base.apk" /></packages>"#;
+        assert_eq!(parse_package_uid(xml, "com.sovereign.app"), Some(10201));
+    }
+
+    #[test]
+    fn parse_package_uid_absent_package_is_none() {
+        let xml = r#"<packages><package name="com.example.other" userId="10185" /></packages>"#;
+        assert_eq!(parse_package_uid(xml, "com.sovereign.app"), None);
+        assert_eq!(parse_package_uid("", "com.sovereign.app"), None);
+        assert_eq!(parse_package_uid("<packages></packages>", "com.sovereign.app"), None);
+    }
+
+    #[test]
+    fn parse_package_uid_malformed_is_none() {
+        // Unterminated tag, missing userId, unquoted userId,
+        // non-numeric userId, truncated quote — all must fail
+        // closed with None, never a guessed uid.
+        assert_eq!(
+            parse_package_uid(r#"<package name="com.sovereign.app" userId="10184""#, "com.sovereign.app"),
+            None
+        );
+        assert_eq!(
+            parse_package_uid(r#"<package name="com.sovereign.app" />"#, "com.sovereign.app"),
+            None
+        );
+        assert_eq!(
+            parse_package_uid(r#"<package name="com.sovereign.app" userId=10184 />"#, "com.sovereign.app"),
+            None
+        );
+        assert_eq!(
+            parse_package_uid(r#"<package name="com.sovereign.app" userId="abc" />"#, "com.sovereign.app"),
+            None
+        );
+        assert_eq!(parse_package_uid("not xml at all", "com.sovereign.app"), None);
+    }
+
+    #[test]
+    fn parse_package_uid_never_returns_another_packages_uid() {
+        // Two packages: the WRONG one first, carrying a uid the
+        // resolver must not hand back for the Sovereign app; a
+        // near-name package (com.sovereign.app2) must not match
+        // either — the name comparison is exact.
+        let xml = r#"<packages>
+<package name="com.sovereign.app2" userId="10999" />
+<package name="com.example.first" userId="10101" />
+<package name="com.sovereign.app" userId="10184" />
+</packages>"#;
+        assert_eq!(parse_package_uid(xml, "com.sovereign.app"), Some(10184));
+        assert_eq!(parse_package_uid(xml, "com.sovereign.app2"), Some(10999));
+        // And when only the near-name exists, the app is absent.
+        let xml2 = r#"<packages><package name="com.sovereign.app2" userId="10999" /></packages>"#;
+        assert_eq!(parse_package_uid(xml2, "com.sovereign.app"), None);
     }
 }

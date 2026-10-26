@@ -49,7 +49,10 @@ fn main() {
     // (A.7 + the two toolbox exec entries and the fifo_file
     // ioctl merge); `patch-a9` applies Stage A.9
     // (A.8 + the execute/map bit-merges into the two
-    // toolbox entries).
+    // toolbox entries); `patch-a10` applies Stage A.10
+    // (A.9 + the fifo_file getattr merge, the sovereignd
+    // self file entry, and the two FEATURE-REQUIRED
+    // system_data_file entries for daemon v0.5.3).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -82,6 +85,9 @@ fn main() {
         }
         Some("patch-a9") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A9))
+        }
+        Some("patch-a10") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A10))
         }
         _ => {}
     }
