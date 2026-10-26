@@ -32,6 +32,162 @@ fn class_name(classes: &[ClassDatum], value: u16) -> String {
         .unwrap_or_else(|| format!("<class {}>", value))
 }
 
+/// `policypatch query <policy> <src-type> <tgt-type> <class>` —
+/// attribute-aware allow-rule lookup. The binary avtab keys rules by
+/// type values AND by attribute values; a rule keyed by attribute A
+/// applies to every type whose type_attr_map entry contains A. This
+/// resolves both sides through that closure before answering, which
+/// is the question the kernel actually answers at runtime. Prints
+/// every matching ALLOW rule with the names it was keyed by, plus
+/// the union of granted permissions; prints NO ALLOW when none do.
+fn query_cli(args: &[String]) -> i32 {
+    if args.len() != 4 {
+        eprintln!("usage: policypatch query <policy> <src-type> <tgt-type> <class>");
+        return 2;
+    }
+    let (path, src_want, tgt_want, class_want) =
+        (&args[0], &args[1], &args[2], &args[3]);
+    let data = match std::fs::read(path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cannot read {}: {}", path, e);
+            return 1;
+        }
+    };
+    let prefix = match parse_prefix(&data) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("parse failed: {}", e);
+            return 1;
+        }
+    };
+    let types: &Vec<TypeDatum> = match &prefix.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(v) => v,
+        _ => {
+            eprintln!("no type table");
+            return 1;
+        }
+    };
+    let classes: &Vec<ClassDatum> = match &prefix.symtabs[SYM_CLASSES].body {
+        SymtabBody::Class(v) => v,
+        _ => {
+            eprintln!("no class table");
+            return 1;
+        }
+    };
+    let commons = match &prefix.symtabs[SYM_COMMON].body {
+        SymtabBody::Common(v) => v,
+        _ => {
+            eprintln!("no common table");
+            return 1;
+        }
+    };
+    let find_type = |want: &str| -> Option<&TypeDatum> {
+        types
+            .iter()
+            .filter(|t| t.name_str() == want)
+            .min_by_key(|t| !t.is_primary())
+    };
+    let (src, tgt) = match (find_type(src_want), find_type(tgt_want)) {
+        (Some(s), Some(t)) => (s, t),
+        _ => {
+            eprintln!("type not found: {} or {}", src_want, tgt_want);
+            return 1;
+        }
+    };
+    let class = match classes.iter().find(|c| c.name_str() == *class_want) {
+        Some(c) => c,
+        None => {
+            eprintln!("class not found: {}", class_want);
+            return 1;
+        }
+    };
+    // The closure of a type: itself plus every attribute value in
+    // its type_attr_map entry. An attribute queried directly closes
+    // over itself alone (its map entry lists its own membership).
+    let closure = |t: &TypeDatum| -> Vec<u32> {
+        let mut out = vec![t.value];
+        if let Some(m) = prefix.type_attr_map.maps.get((t.value - 1) as usize) {
+            for b in m.bits() {
+                let v = b + 1;
+                if v != t.value && !out.contains(&v) {
+                    out.push(v);
+                }
+            }
+        }
+        out
+    };
+    let src_keys = closure(src);
+    let tgt_keys = closure(tgt);
+    // Permission names for the class: common table first, class wins.
+    let perm_name = |bit: u32| -> String {
+        let value = bit + 1;
+        if let Some(p) = class.perms.iter().find(|p| p.value == value) {
+            return p.name_str();
+        }
+        if !class.comkey.is_empty() {
+            if let Some(common) = commons
+                .iter()
+                .find(|c| c.name_str() == class.comkey_str())
+            {
+                if let Some(p) = common.perms.iter().find(|p| p.value == value) {
+                    return p.name_str();
+                }
+            }
+        }
+        format!("bit{}", bit)
+    };
+    let mut union: u32 = 0;
+    let mut found = 0usize;
+    for e in &prefix.avtab.entries {
+        if e.specified & AVTAB_ALLOWED == 0 {
+            continue;
+        }
+        if !src_keys.contains(&(e.source_type as u32))
+            || !tgt_keys.contains(&(e.target_type as u32))
+            || e.target_class as u32 != class.value
+        {
+            continue;
+        }
+        if let AvtabDatum::Data(mask) = e.datum {
+            found += 1;
+            union |= mask;
+            let names: Vec<String> = (0..32)
+                .filter(|b| (mask >> b) & 1 == 1)
+                .map(|b| perm_name(b))
+                .collect();
+            println!(
+                "ALLOW {} -> {} : {} {{ {} }} (keyed src={} tgt={}, datum {:#010x})",
+                src_want,
+                tgt_want,
+                class_want,
+                names.join(" "),
+                type_name(types, e.source_type),
+                type_name(types, e.target_type),
+                mask
+            );
+        }
+    }
+    if found == 0 {
+        println!("NO ALLOW  {} -> {} : {}", src_want, tgt_want, class_want);
+    } else {
+        let names: Vec<String> = (0..32)
+            .filter(|b| (union >> b) & 1 == 1)
+            .map(|b| perm_name(b))
+            .collect();
+        println!(
+            "UNION {} -> {} : {} {{ {} }} ({} rule{})",
+            src_want,
+            tgt_want,
+            class_want,
+            names.join(" "),
+            found,
+            if found == 1 { "" } else { "s" }
+        );
+    }
+    0
+}
+
 fn main() {
     // Subcommands: `policypatch patch [stock_path] [out_path]`
     // applies the Stage A (§6) rule set and verifies the result;
@@ -94,6 +250,9 @@ fn main() {
         }
         Some("patch-a11") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A11))
+        }
+        Some("query") => {
+            std::process::exit(query_cli(&argv[2..]))
         }
         _ => {}
     }
