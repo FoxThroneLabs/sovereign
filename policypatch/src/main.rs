@@ -52,7 +52,10 @@ fn main() {
     // toolbox entries); `patch-a10` applies Stage A.10
     // (A.9 + the fifo_file getattr merge, the sovereignd
     // self file entry, and the two FEATURE-REQUIRED
-    // system_data_file entries for daemon v0.5.3).
+    // system_data_file entries for daemon v0.5.3);
+    // `patch-a11` applies Stage A.11 (A.10 + the
+    // mlstrustedsubject attribute-map edit for
+    // untrusted_app — no avtab changes).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -88,6 +91,9 @@ fn main() {
         }
         Some("patch-a10") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A10))
+        }
+        Some("patch-a11") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A11))
         }
         _ => {}
     }

@@ -924,7 +924,10 @@ fn a10_allow_specs() -> Vec<AllowSpec> {
 /// sovereignd self file entry bugreport-a25 named, plus
 /// the two FEATURE-REQUIRED system_data_file entries
 /// daemon v0.5.3's packages.xml resolver reads through —
-/// three new avtab entries in all).
+/// three new avtab entries in all), or Stage A.11
+/// (A.10 + the mlstrustedsubject attribute-map edit for
+/// untrusted_app bugreport-a26b named — NO avtab
+/// changes; see the A.11 section below).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
@@ -938,38 +941,42 @@ pub enum Stage {
     A8,
     A9,
     A10,
+    A11,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10)
+        matches!(self, Stage::A10 | Stage::A11)
+    }
+    fn includes_a11(self) -> bool {
+        matches!(self, Stage::A11)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -985,6 +992,7 @@ impl Stage {
             Stage::A8 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8",
             Stage::A9 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9",
             Stage::A10 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10",
+            Stage::A11 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11",
         }
     }
     /// Success banner for the patch CLI.
@@ -1001,6 +1009,7 @@ impl Stage {
             Stage::A8 => "STAGE A.8 PATCH VERIFIED",
             Stage::A9 => "STAGE A.9 PATCH VERIFIED",
             Stage::A10 => "STAGE A.10 PATCH VERIFIED",
+            Stage::A11 => "STAGE A.11 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1017,6 +1026,7 @@ impl Stage {
             Stage::A8 => "precompiled_sepolicy.stageA8",
             Stage::A9 => "precompiled_sepolicy.stageA9",
             Stage::A10 => "precompiled_sepolicy.stageA10",
+            Stage::A11 => "precompiled_sepolicy.stageA11",
         }
     }
 }
@@ -1140,6 +1150,45 @@ pub fn apply_stage_a10(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A10)
 }
 
+/// Stage A.11 (attempt 27): NO avtab changes at all — one
+/// attribute-map edit, named verbatim by bugreport-a26b
+/// (pulled 2026-10-26 ~00:01; the FULL census of the
+/// attempt-26 build holds exactly ONE sovereign denial
+/// kind, and it is the step-4 app door's first knock):
+///
+///   denied { connectto } scontext=u:r:untrusted_app:s0:
+///     c58,c257,c512,c768 tcontext=u:r:sovereignd:s0
+///     tclass=unix_stream_socket, comm="DefaultDispatch",
+///     path=00736F7665726569676E64 ("\0sovereignd") — the
+///     Sovereign app connecting to the daemon's abstract
+///     socket, refused at the kernel.
+///
+/// A direct avtab query of the shipped A.10 file (this
+/// crate) proves the TE half is already in place: the
+/// allow entry (untrusted_app -> sovereignd :
+/// unix_stream_socket, datum 0x00200000 = connectto)
+/// exists, identical in shape to shell's working grant.
+/// The refusal is MLS, not TE: the app's context carries
+/// categories (s0:c58,c257,c512,c768) while the daemon
+/// sits at plain s0, and the MLS constraint on
+/// cross-category unix_stream_socket access exempts
+/// only subjects carrying mlstrustedsubject. Stage A
+/// (§6) assigned that attribute to sovereignd alone;
+/// the original Leg C design always required it for the
+/// app side too — that half was never built.
+///
+/// The change is exactly the missing half:
+///   typeattribute untrusted_app mlstrustedsubject
+/// — the forward type-attribute map of the EXISTING
+/// type untrusted_app gains exactly the
+/// mlstrustedsubject bit. No new types, no avtab
+/// entries, no merges, no other map touched; the avtab
+/// stays at 62,398 entries and the file grows only if
+/// the gained bit's ebitmap node is new to the app map.
+pub fn apply_stage_a11(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A11)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -1151,7 +1200,10 @@ pub fn apply_stage_a10(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
 /// 3. Type-attribute map: two appended forward maps for the new
 ///    types (their attribute sets, including the self bit every
 ///    stock map carries). Existing maps are NOT touched — member
-///    sets are derived by readers at load.
+///    sets are derived by readers at load. Stage A.11 is the ONE
+///    exception: it edits the existing untrusted_app forward map
+///    in place, adding exactly the mlstrustedsubject bit (see
+///    the Stage A.11 section at `apply_stage_a11`).
 /// 4. Avtab: the stage's allow and type_transition entries,
 ///    inserted with merge-on-key-collision (see
 ///    `avtab_insert_merging`) — a spec whose key an earlier spec
@@ -1171,6 +1223,17 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     };
     let sovereignd = next_type_value(types_nprim);
     let sovereignd_exec = sovereignd + 1;
+
+    // Stage A.11's edit targets two stock types; resolve their
+    // values now, against the stock layout (appends below do not
+    // move existing values).
+    let (untrusted_app, mlstrustedsubject) = {
+        let types = sym_types(p)?;
+        (
+            type_value(types, "untrusted_app")?,
+            type_value(types, "mlstrustedsubject")?,
+        )
+    };
 
     let new_avtab: Vec<AvtabEntry> = {
         let types = sym_types(p)?;
@@ -1296,6 +1359,17 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     p.type_attr_map.maps.push(sovereignd_map);
     p.type_attr_map.maps.push(sovereignd_exec_map);
 
+    // 3b. Stage A.11: the existing untrusted_app forward map
+    // gains exactly the mlstrustedsubject bit — the MLS half
+    // of Leg C (see the Stage A.11 section). In place: no map
+    // is appended, removed, or reordered for this.
+    if stage.includes_a11() {
+        ebitmap_set_bit(
+            &mut p.type_attr_map.maps[(untrusted_app - 1) as usize],
+            mlstrustedsubject - 1,
+        );
+    }
+
     // 4. Avtab inserts (merge on key collision — see the helper).
     let avtab_before = p.avtab.entries.len();
     for e in new_avtab.iter().cloned() {
@@ -1304,7 +1378,10 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     p.avtab.nel = p.avtab.entries.len() as u32;
 
     // ---- describe ----
-    let added_rules = describe_entries(p, &new_avtab)?;
+    let mut added_rules = describe_entries(p, &new_avtab)?;
+    if stage.includes_a11() {
+        added_rules.push("typeattribute untrusted_app mlstrustedsubject".to_string());
+    }
     Ok(StageAChanges {
         sovereignd_value: sovereignd,
         sovereignd_exec_value: sovereignd_exec,
@@ -1461,6 +1538,20 @@ pub fn verify_stage_a10(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A10)
 }
 
+/// Run the full verification for a Stage A.11 patched policy:
+/// the Stage A.10 content plus exactly one attribute-map
+/// edit — the forward type-attribute map of the EXISTING
+/// type untrusted_app gains the mlstrustedsubject bit
+/// (the MLS half of Leg C, named by bugreport-a26b's
+/// connectto denial). NO avtab specs are added: the net
+/// avtab growth over stock is Stage A.10's, the avtab
+/// stays at 62,398 entries, and the file grows over
+/// A.10 only if the gained bit's ebitmap node is new to
+/// the app map.
+pub fn verify_stage_a11(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A11)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -1521,6 +1612,43 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
              type_attr_map[sovereignd] = {{domain, mlstrustedsubject, self}}, \
              type_attr_map[sovereignd_exec] = {{exec_type, file_type, vendor_file_type, self}}",
             sovereignd, sovereignd_exec
+        ));
+    }
+    if stage.includes_a11() {
+        // Stage A.11's whole content, checked against STOCK:
+        // untrusted_app's forward map in the patched policy
+        // must be the stock map's attribute set plus exactly
+        // the mlstrustedsubject bit — and the bit must be a
+        // genuine gain (absent from the stock map), or the
+        // stage would be a no-op wearing a costume.
+        let s_types = sym_types(&sp)?;
+        let ua = type_value(s_types, "untrusted_app")?;
+        let mls = type_value(s_types, "mlstrustedsubject")?;
+        let s_bits = sp.type_attr_map.maps[(ua - 1) as usize].bits();
+        if s_bits.contains(&(mls - 1)) {
+            return fail(
+                "(b) stock untrusted_app already carries mlstrustedsubject; \
+                 the Stage A.11 gain would be a no-op",
+            );
+        }
+        let mut want = s_bits.clone();
+        want.push(mls - 1);
+        want.sort_unstable();
+        let got = pp.type_attr_map.maps[(ua - 1) as usize].bits();
+        if got != want {
+            return fail(format!(
+                "(b) type_attr_map[untrusted_app] gained {:?}, expected exactly the \
+                 mlstrustedsubject bit {} on top of the stock set",
+                got.iter().filter(|b| !s_bits.contains(b)).collect::<Vec<_>>(),
+                mls - 1
+            ));
+        }
+        lines.push(format!(
+            "(b) PASS Stage A.11: type_attr_map[untrusted_app] (type {}) = stock attribute \
+             set + mlstrustedsubject (bit {}) — the MLS half of Leg C; this stage adds \
+             no avtab entries",
+            ua,
+            mls - 1
         ));
     }
     {
@@ -1709,15 +1837,49 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         {
             return fail("(c) a post-avtab region changed");
         }
-        if pp.type_attr_map.maps.len() != sp.type_attr_map.maps.len() + 2
-            || pp.type_attr_map.maps[..sp.type_attr_map.maps.len()] != sp.type_attr_map.maps[..]
-        {
+        if pp.type_attr_map.maps.len() != sp.type_attr_map.maps.len() + 2 {
             return fail("(c) type_attr_map is not the stock maps plus two appends");
+        }
+        // Prefix maps must be stock-identical — with ONE
+        // exception at Stage A.11: the untrusted_app map,
+        // whose exact patched content check (b) already
+        // pinned (stock set + the mlstrustedsubject bit).
+        let ua_idx = if stage.includes_a11() {
+            Some((type_value(sym_types(&sp)?, "untrusted_app")? - 1) as usize)
+        } else {
+            None
+        };
+        for (i, (a, b)) in sp
+            .type_attr_map
+            .maps
+            .iter()
+            .zip(pp.type_attr_map.maps.iter())
+            .enumerate()
+        {
+            if Some(i) == ua_idx {
+                continue;
+            }
+            if a != b {
+                return fail(format!(
+                    "(c) type_attr_map entry {} changed (only the two appends{} may differ)",
+                    i,
+                    if stage.includes_a11() {
+                        " and the Stage A.11 untrusted_app map"
+                    } else {
+                        ""
+                    }
+                ));
+            }
         }
         lines.push(format!(
             "(c) PASS avtab = stock + {} appends; cond/role/filename/ocon/genfs/range regions \
-             identical; type_attr_map = stock maps untouched + 2 appends",
-            added_entries
+             identical; type_attr_map = stock maps untouched + 2 appends{}",
+            added_entries,
+            if stage.includes_a11() {
+                ", plus the Stage A.11 in-place untrusted_app map edit"
+            } else {
+                ""
+            }
         ));
 
         // Byte-delta accounting: every differing region, sized.
@@ -1731,7 +1893,22 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         let mut w2 = Writer::new();
         pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 2].write(&mut w2);
         pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 1].write(&mut w2);
-        let tam_growth = w2.len();
+        let tam_growth = {
+            let mut g = w2.len();
+            if stage.includes_a11() {
+                // The in-place untrusted_app map edit can
+                // also grow the region (a gained ebitmap
+                // node serializes to 12 bytes); setting a
+                // bit never shrinks a map.
+                let idx = (type_value(sym_types(&sp)?, "untrusted_app")? - 1) as usize;
+                let mut wa = Writer::new();
+                sp.type_attr_map.maps[idx].write(&mut wa);
+                let mut wb = Writer::new();
+                pp.type_attr_map.maps[idx].write(&mut wb);
+                g += wb.len() - wa.len();
+            }
+            g
+        };
         let delta = patched.len() as i64 - stock.len() as i64;
         if delta != (types_growth + avtab_growth + tam_growth) as i64 {
             return fail(format!(
@@ -1860,6 +2037,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a8 [stock_path] [out_path]     (Stage A.8)
 //      policypatch patch-a9 [stock_path] [out_path]     (Stage A.9)
 //      policypatch patch-a10 [stock_path] [out_path]    (Stage A.10)
+//      policypatch patch-a11 [stock_path] [out_path]    (Stage A.11)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -4021,5 +4199,136 @@ mod tests {
         // A.10 output (also exercised as verify check (f)
         // above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.10 bytes");
+    }
+
+    #[test]
+    fn stage_a11_adds_mlstrustedsubject_to_untrusted_app_only() {
+        let data = stock_policy();
+        // The shipped A.10 baseline pinned: regenerating
+        // Stage A.10 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.11
+        // work must not perturb it (the A..A.9 baselines
+        // are pinned by the A.10 test above).
+        let mut p10 = parse_prefix(&data).expect("parse");
+        apply_stage_a10(&mut p10).expect("apply stage A.10");
+        let stage_a10 = serialize_prefix(&p10);
+        assert_eq!(
+            sha256_hex(&stage_a10),
+            "135de1137c4dc23d307c6333bd6788b5ccc2c75dbf943ab326ac440b719a3e7e"
+        );
+        assert_eq!(stage_a10.len(), 1_154_972);
+
+        // Gates on the STOCK policy, checked BEFORE the
+        // edit is trusted:
+        // (1) untrusted_app is the existing type value
+        //     1606, and mlstrustedsubject resolves to a
+        //     stock attribute type;
+        // (2) the stock untrusted_app map does NOT carry
+        //     the mlstrustedsubject bit — bugreport-a26b's
+        //     denial is MLS, and a bit already present
+        //     would make this stage a no-op.
+        let (ua_val, mls_bit, stock_bits) = {
+            let sp = parse_prefix(&data).expect("parse stock");
+            let types = sym_types(&sp).unwrap();
+            let ua = type_value(types, "untrusted_app").unwrap();
+            assert_eq!(ua, 1606);
+            let mls = type_value(types, "mlstrustedsubject").unwrap();
+            let bits = sp.type_attr_map.maps[(ua - 1) as usize].bits();
+            assert!(!bits.contains(&(mls - 1)), "stock map must lack the bit");
+            (ua, mls - 1, bits)
+        };
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a11(&mut p).expect("apply stage A.11");
+        // Spec level: the A.10 set's 33 described lines
+        // plus the one A.11 typeattribute line.
+        assert_eq!(changes.added_rules.len(), 34);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "typeattribute untrusted_app mlstrustedsubject"));
+        // NO avtab growth from this stage: the count is
+        // A.10's 62,398.
+        assert_eq!(changes.avtab_after, 62_398);
+        let patched = serialize_prefix(&p);
+
+        // File growth over A.10 is exactly the serialized
+        // growth of the untrusted_app ebitmap (0 when the
+        // gained bit's node already exists in the map,
+        // else 12 bytes for the one gained node).
+        let ua_growth = {
+            use crate::Writer;
+            let sp10 = parse_prefix(&stage_a10).expect("parse a10");
+            let mut wa = Writer::new();
+            sp10.type_attr_map.maps[(ua_val - 1) as usize].write(&mut wa);
+            let pp0 = parse_prefix(&patched).expect("parse a11");
+            let mut wb = Writer::new();
+            pp0.type_attr_map.maps[(ua_val - 1) as usize].write(&mut wb);
+            wb.len() - wa.len()
+        };
+        assert_eq!(patched.len(), stage_a10.len() + ua_growth);
+
+        let lines = verify_stage_a11(&data, &patched).expect("verify a11");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 10);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+        assert!(checks.iter().any(|l| l.contains("Stage A.11")));
+
+        // A.11 vs A.10, parsed: identical symtabs,
+        // identical avtab (entries AND count), identical
+        // post-avtab regions; the type-attribute map
+        // differs at exactly ONE index — untrusted_app's
+        // — and there by exactly the mlstrustedsubject
+        // bit on top of A.10's set.
+        let sp10 = parse_prefix(&stage_a10).expect("parse a10");
+        let pp = parse_prefix(&patched).expect("reparse a11");
+        assert_eq!(pp.avtab.nel, 62_398);
+        assert_eq!(sp10.avtab.nel, pp.avtab.nel);
+        assert_eq!(sp10.avtab.entries, pp.avtab.entries);
+        assert_eq!(sp10.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp10.symtabs.len() {
+            assert_eq!(sp10.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+            assert_eq!(sp10.symtabs[idx].nprim, pp.symtabs[idx].nprim);
+            assert_eq!(sp10.symtabs[idx].nel, pp.symtabs[idx].nel);
+        }
+        assert_eq!(sp10.cond_list, pp.cond_list);
+        assert_eq!(sp10.role_trans, pp.role_trans);
+        assert_eq!(sp10.role_allow, pp.role_allow);
+        assert_eq!(sp10.filename_trans, pp.filename_trans);
+        assert_eq!(sp10.ocontexts, pp.ocontexts);
+        assert_eq!(sp10.genfs, pp.genfs);
+        assert_eq!(sp10.range_trans, pp.range_trans);
+        assert_eq!(sp10.type_attr_map.maps.len(), pp.type_attr_map.maps.len());
+        let diff_idx: Vec<usize> = (0..sp10.type_attr_map.maps.len())
+            .filter(|&i| sp10.type_attr_map.maps[i] != pp.type_attr_map.maps[i])
+            .collect();
+        assert_eq!(diff_idx, vec![(ua_val - 1) as usize]);
+        let mut want = stock_bits.clone();
+        want.push(mls_bit);
+        want.sort_unstable();
+        assert_eq!(pp.type_attr_map.maps[(ua_val - 1) as usize].bits(), want);
+        // A.10's untrusted_app map is the stock map (no
+        // earlier stage touched it): the gain is measured
+        // from the same baseline on both sides.
+        assert_eq!(sp10.type_attr_map.maps[(ua_val - 1) as usize].bits(), stock_bits);
+
+        // A.11 vs A.10 at the BYTE level: the avtab
+        // regions are byte-identical (same offset in both
+        // files — everything before the avtab is laid out
+        // identically, and this stage adds no avtab
+        // entries).
+        assert_eq!(sp10.avtab_offset, pp.avtab_offset);
+        let avtab_len = 62_398usize * 12;
+        let off = sp10.avtab_offset as usize;
+        assert_eq!(
+            stage_a10[off..off + avtab_len],
+            patched[off..off + avtab_len],
+            "avtab regions must be byte-identical"
+        );
+
+        // The raw-bytes duplicate-key gate passes on the
+        // A.11 output (also exercised as verify check (f)
+        // above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.11 bytes");
     }
 }
