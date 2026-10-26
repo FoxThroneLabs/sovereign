@@ -33,9 +33,10 @@
 
 use crate::{
     parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, AvtabEntry, ClassDatum,
-    CommonDatum, Ebitmap, EbitmapNode, PolicyPrefix, SymtabBody, TypeDatum,
-    AVTAB_ALLOWED, AVTAB_AV_MASK, AVTAB_TRANSITION, EBITMAP_MAPSIZE, SYM_CLASSES,
-    SYM_COMMON, SYM_ROLES, SYM_TYPES, TYPEDATUM_PROPERTY_PRIMARY,
+    CommonDatum, ConstraintNode, Ebitmap, EbitmapNode, PolicyPrefix,
+    SymtabBody, TypeDatum, AVTAB_ALLOWED, AVTAB_AV_MASK, AVTAB_TRANSITION,
+    CEXPR_NAMES, EBITMAP_MAPSIZE, SYM_CLASSES, SYM_COMMON, SYM_ROLES, SYM_TYPES,
+    TYPEDATUM_PROPERTY_PRIMARY,
 };
 
 type PResult<T> = Result<T, String>;
@@ -60,6 +61,13 @@ fn sym_types_mut(p: &mut PolicyPrefix) -> PResult<&mut Vec<TypeDatum>> {
 
 fn sym_classes(p: &PolicyPrefix) -> PResult<&Vec<ClassDatum>> {
     match &p.symtabs[SYM_CLASSES].body {
+        SymtabBody::Class(c) => Ok(c),
+        _ => Err("SYM_CLASSES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_classes_mut(p: &mut PolicyPrefix) -> PResult<&mut Vec<ClassDatum>> {
+    match &mut p.symtabs[SYM_CLASSES].body {
         SymtabBody::Class(c) => Ok(c),
         _ => Err("SYM_CLASSES body is not fully parsed".to_string()),
     }
@@ -927,7 +935,12 @@ fn a10_allow_specs() -> Vec<AllowSpec> {
 /// three new avtab entries in all), or Stage A.11
 /// (A.10 + the mlstrustedsubject attribute-map edit for
 /// untrusted_app bugreport-a26b named — NO avtab
-/// changes; see the A.11 section below).
+/// changes; see the A.11 section below), or Stage A.12
+/// (A.11 + the sovereignd bit set into both NAMES sets
+/// of the unix_stream_socket connectto constraint the
+/// shipped A.11 policy's on-device failure named — NO
+/// avtab changes, NO further map edits; see the A.12
+/// section below).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
@@ -942,41 +955,45 @@ pub enum Stage {
     A9,
     A10,
     A11,
+    A12,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11)
+        matches!(self, Stage::A11 | Stage::A12)
+    }
+    fn includes_a12(self) -> bool {
+        matches!(self, Stage::A12)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -993,6 +1010,7 @@ impl Stage {
             Stage::A9 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9",
             Stage::A10 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10",
             Stage::A11 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11",
+            Stage::A12 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12",
         }
     }
     /// Success banner for the patch CLI.
@@ -1010,6 +1028,7 @@ impl Stage {
             Stage::A9 => "STAGE A.9 PATCH VERIFIED",
             Stage::A10 => "STAGE A.10 PATCH VERIFIED",
             Stage::A11 => "STAGE A.11 PATCH VERIFIED",
+            Stage::A12 => "STAGE A.12 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1027,6 +1046,7 @@ impl Stage {
             Stage::A9 => "precompiled_sepolicy.stageA9",
             Stage::A10 => "precompiled_sepolicy.stageA10",
             Stage::A11 => "precompiled_sepolicy.stageA11",
+            Stage::A12 => "precompiled_sepolicy.stageA12",
         }
     }
 }
@@ -1189,6 +1209,219 @@ pub fn apply_stage_a11(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A11)
 }
 
+/// The permissions mask of the one constraint node
+/// Stage A.12 edits: class unix_stream_socket, the
+/// `connectto` permission alone (value 22 in that
+/// class's effective permission space, bit 21).
+/// Resolved by name at apply time and asserted against
+/// this constant — never trusted blind.
+const A12_CONNECTTO_MASK: u32 = 0x0020_0000;
+
+/// The NAMES type sets of the unix_stream_socket
+/// connectto constraint node in a parsed policy, as bit
+/// lists in node-expression order — the exact structure
+/// Stage A.12 edits. Errs unless the class carries
+/// exactly one node with the connectto mask, the shape
+/// both the apply edit and its verification stand on.
+pub fn connectto_constraint_names_sets(p: &PolicyPrefix) -> PResult<Vec<Vec<u32>>> {
+    let classes = sym_classes(p)?;
+    let uss = classes
+        .iter()
+        .find(|c| c.name_str() == "unix_stream_socket")
+        .ok_or("class unix_stream_socket not found in SYM_CLASSES")?;
+    let nodes: Vec<&ConstraintNode> = uss
+        .constraints
+        .iter()
+        .filter(|n| n.permissions == A12_CONNECTTO_MASK)
+        .collect();
+    if nodes.len() != 1 {
+        return Err(format!(
+            "unix_stream_socket carries {} constraint nodes with the connectto \
+             mask 0x{:08x}, expected exactly 1",
+            nodes.len(),
+            A12_CONNECTTO_MASK
+        ));
+    }
+    let mut sets = Vec::new();
+    for e in &nodes[0].exprs {
+        if e.expr_type == CEXPR_NAMES {
+            let (eb, _) = e
+                .names
+                .as_ref()
+                .ok_or("CEXPR_NAMES expr without a names payload")?;
+            sets.push(eb.bits());
+        }
+    }
+    Ok(sets)
+}
+
+/// The Stage A.12 confinement predicate over one class
+/// list pair: `after` must equal `before` class for
+/// class, except unix_stream_socket — which must equal
+/// `before` everywhere except its connectto constraint
+/// node, whose CEXPR_NAMES type sets must be `before`'s
+/// sets plus exactly the sovereignd bit (TypeSet
+/// payloads, expr headers, and every other node
+/// structurally unchanged). Run against STOCK in verify
+/// check (c) and against the in-memory Stage A.11
+/// policy in check (g); A.11 never touches constraints,
+/// so the two baselines agree there.
+fn check_a12_classes_delta(
+    before: &[ClassDatum],
+    after: &[ClassDatum],
+    sovereignd: u32,
+) -> PResult<()> {
+    if before.len() != after.len() {
+        return Err("SYM_CLASSES datum count changed".to_string());
+    }
+    let bit = sovereignd - 1;
+    for (x, y) in before.iter().zip(after.iter()) {
+        if x.name_str() != "unix_stream_socket" {
+            if x != y {
+                return Err(format!("class {} changed", x.name_str()));
+            }
+            continue;
+        }
+        if x.value != y.value
+            || x.perms_nprim != y.perms_nprim
+            || x.perms_nel != y.perms_nel
+            || x.name != y.name
+            || x.comkey != y.comkey
+            || x.perms != y.perms
+            || x.validatetrans != y.validatetrans
+            || x.default_user != y.default_user
+            || x.default_role != y.default_role
+            || x.default_range != y.default_range
+            || x.default_type != y.default_type
+        {
+            return Err(
+                "class unix_stream_socket changed outside its constraints".to_string(),
+            );
+        }
+        if x.constraints.len() != y.constraints.len() {
+            return Err("class unix_stream_socket constraint count changed".to_string());
+        }
+        let mut nodes = 0usize;
+        for (nx, ny) in x.constraints.iter().zip(y.constraints.iter()) {
+            if nx.permissions != A12_CONNECTTO_MASK {
+                if nx != ny {
+                    return Err(format!(
+                        "class unix_stream_socket constraint node (mask 0x{:08x}) changed",
+                        nx.permissions
+                    ));
+                }
+                continue;
+            }
+            nodes += 1;
+            if ny.permissions != nx.permissions || nx.exprs.len() != ny.exprs.len() {
+                return Err("connectto constraint node shape changed".to_string());
+            }
+            let mut names_seen = 0usize;
+            for (ex, ey) in nx.exprs.iter().zip(ny.exprs.iter()) {
+                if ex.expr_type != CEXPR_NAMES {
+                    if ex != ey {
+                        return Err(
+                            "connectto constraint non-NAMES expr changed".to_string(),
+                        );
+                    }
+                    continue;
+                }
+                names_seen += 1;
+                if ey.expr_type != CEXPR_NAMES || ex.attr != ey.attr || ex.op != ey.op {
+                    return Err(
+                        "connectto constraint NAMES expr header changed".to_string(),
+                    );
+                }
+                let (xb, xts) = ex
+                    .names
+                    .as_ref()
+                    .ok_or("before NAMES expr without a names payload")?;
+                let (yb, yts) = ey
+                    .names
+                    .as_ref()
+                    .ok_or("after NAMES expr without a names payload")?;
+                if xts != yts {
+                    return Err("connectto constraint NAMES type set changed".to_string());
+                }
+                let xbits = xb.bits();
+                if xbits.contains(&bit) {
+                    return Err(
+                        "the before connectto NAMES set already carries the sovereignd \
+                         bit; the Stage A.12 gain would be a no-op"
+                            .to_string(),
+                    );
+                }
+                let mut want = xbits.clone();
+                want.push(bit);
+                want.sort_unstable();
+                if yb.bits() != want {
+                    return Err(
+                        "connectto constraint NAMES set is not the before set plus \
+                         exactly the sovereignd bit"
+                            .to_string(),
+                    );
+                }
+            }
+            if names_seen != 2 {
+                return Err(format!(
+                    "connectto constraint node carries {} CEXPR_NAMES exprs, \
+                     expected exactly 2",
+                    names_seen
+                ));
+            }
+        }
+        if nodes != 1 {
+            return Err(format!(
+                "expected exactly one connectto constraint node in class \
+                 unix_stream_socket, found {}",
+                nodes
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Stage A.12 (attempt 28): NO avtab changes and NO
+/// further attribute-map edits — one constraint edit,
+/// named by the on-device failure of the shipped Stage
+/// A.11 policy (2026-10-26): with the A.11 blob verified
+/// byte-exact against the A.11 builder's pinned hash
+/// (08ca2551…), the app chain rebuilt end to end and
+/// Stage A.11's map edit confirmed present in the blob,
+/// the app's knock STILL died at connect with EACCES
+/// ("io: Permission denied") and the daemon log shows
+/// the connection never arrived — the kernel refused it
+/// before the daemon could see it.
+///
+/// The remaining gate is the constraint the binary
+/// itself carries on unix_stream_socket (dumped from
+/// the shipped blob with this crate's `constraints`
+/// subcommand). Its connectto node (permissions mask
+/// 0x00200000) reads:
+///
+///   ( level-eq ) OR ( t1 in NAMES ) OR ( t2 in NAMES )
+///
+/// where both NAMES sets are the expansion of
+/// mlstrustedsubject FROZEN into the class datum at
+/// stock compile time — 65 platform types, shell among
+/// them (shell's Leg B knock passes on exactly this),
+/// untrusted_app and sovereignd not. Constraint
+/// evaluation reads those stored sets; it does NOT
+/// consult the forward type-attribute map, so Stage
+/// A.11's map edit — correct in itself, and kept — can
+/// never satisfy this node. A.12 edits the node
+/// itself: both NAMES sets gain exactly the sovereignd
+/// bit, admitting the daemon as a trusted socket peer
+/// for connectto. The avtab allow (Leg C) still decides
+/// WHO may knock; this edit only stops the constraint
+/// from refusing a peer the avtab already admitted.
+/// No other class, node, or expr is touched; the avtab
+/// stays at 62,398 entries and the file grows only if
+/// the gained bit's ebitmap node is new to a NAMES set.
+pub fn apply_stage_a12(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A12)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -1200,10 +1433,15 @@ pub fn apply_stage_a11(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
 /// 3. Type-attribute map: two appended forward maps for the new
 ///    types (their attribute sets, including the self bit every
 ///    stock map carries). Existing maps are NOT touched — member
-///    sets are derived by readers at load. Stage A.11 is the ONE
-///    exception: it edits the existing untrusted_app forward map
-///    in place, adding exactly the mlstrustedsubject bit (see
-///    the Stage A.11 section at `apply_stage_a11`).
+///    sets are derived by readers at load. Stage A.11 is the one
+///    exception inside the map: it edits the existing
+///    untrusted_app forward map in place, adding exactly the
+///    mlstrustedsubject bit (see the Stage A.11 section at
+///    `apply_stage_a11`). Stage A.12 adds a second in-place
+///    exception, outside the map: it edits the
+///    unix_stream_socket connectto constraint node's NAMES
+///    ebitmaps in place, adding exactly the sovereignd bit to
+///    each (see the Stage A.12 section at `apply_stage_a12`).
 /// 4. Avtab: the stage's allow and type_transition entries,
 ///    inserted with merge-on-key-collision (see
 ///    `avtab_insert_merging`) — a spec whose key an earlier spec
@@ -1377,10 +1615,75 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     }
     p.avtab.nel = p.avtab.entries.len() as u32;
 
+    // 4b. Stage A.12: the unix_stream_socket connectto
+    // constraint node's two NAMES type sets gain the
+    // sovereignd bit — in place inside the class datum
+    // (see the Stage A.12 section at `apply_stage_a12`).
+    // The connectto mask is resolved by name and asserted
+    // against the recorded constant, like every other
+    // value in this patcher.
+    if stage.includes_a12() {
+        let connectto_mask = {
+            let classes = sym_classes(p)?;
+            let commons = sym_commons(p)?;
+            let m = perm_mask(classes, commons, "unix_stream_socket", &["connectto"])?;
+            if m != A12_CONNECTTO_MASK {
+                return Err(format!(
+                    "unix_stream_socket connectto resolves to mask 0x{:08x}, \
+                     expected 0x{:08x}",
+                    m, A12_CONNECTTO_MASK
+                ));
+            }
+            m
+        };
+        let classes = sym_classes_mut(p)?;
+        let uss = classes
+            .iter_mut()
+            .find(|c| c.name_str() == "unix_stream_socket")
+            .ok_or("class unix_stream_socket not found in SYM_CLASSES")?;
+        let mut nodes: Vec<&mut ConstraintNode> = uss
+            .constraints
+            .iter_mut()
+            .filter(|n| n.permissions == connectto_mask)
+            .collect();
+        if nodes.len() != 1 {
+            return Err(format!(
+                "unix_stream_socket carries {} constraint nodes with the \
+                 connectto mask, expected exactly 1",
+                nodes.len()
+            ));
+        }
+        let node = nodes.pop().expect("length checked above");
+        let mut names_seen = 0usize;
+        for e in node.exprs.iter_mut() {
+            if e.expr_type == CEXPR_NAMES {
+                names_seen += 1;
+                let (eb, _ts) = e
+                    .names
+                    .as_mut()
+                    .ok_or("CEXPR_NAMES expr without a names payload")?;
+                ebitmap_set_bit(eb, sovereignd - 1);
+            }
+        }
+        if names_seen != 2 {
+            return Err(format!(
+                "connectto constraint node carries {} CEXPR_NAMES exprs, \
+                 expected exactly 2",
+                names_seen
+            ));
+        }
+    }
+
     // ---- describe ----
     let mut added_rules = describe_entries(p, &new_avtab)?;
     if stage.includes_a11() {
         added_rules.push("typeattribute untrusted_app mlstrustedsubject".to_string());
+    }
+    if stage.includes_a12() {
+        added_rules.push(
+            "constrain unix_stream_socket connectto: sovereignd joins both NAMES sets"
+                .to_string(),
+        );
     }
     Ok(StageAChanges {
         sovereignd_value: sovereignd,
@@ -1552,6 +1855,25 @@ pub fn verify_stage_a11(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A11)
 }
 
+/// Run the full verification for a Stage A.12 patched
+/// policy: the Stage A.11 content plus exactly one
+/// constraint edit — both NAMES type sets of the
+/// unix_stream_socket connectto constraint node gain
+/// the sovereignd bit, admitting the daemon as a
+/// trusted peer inside the frozen compile-time
+/// mlstrustedsubject expansion that Stage A.11's
+/// attribute-map edit could never reach. NO avtab
+/// specs and NO further attribute-map edits: the net
+/// avtab growth over stock is Stage A.10's, the avtab
+/// stays at 62,398 entries, and the file grows over
+/// A.11 only if the gained bit's ebitmap node is new
+/// to a NAMES set. Beyond the standard checks, check
+/// (g) pins the whole policy against the in-memory
+/// Stage A.11 policy structurally.
+pub fn verify_stage_a12(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A12)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -1649,6 +1971,52 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
              no avtab entries",
             ua,
             mls - 1
+        ));
+    }
+    if stage.includes_a12() {
+        // Stage A.12's whole content, checked directly:
+        // the stock connectto constraint node's two NAMES
+        // sets must lack the sovereignd bit (else the
+        // stage is a no-op wearing a costume) and the
+        // patched node's sets must both carry it. The
+        // full confinement — nothing else in any
+        // constraint tree moved — is checks (c) and (g).
+        let s_sets = connectto_constraint_names_sets(&sp)?;
+        if s_sets.len() != 2 {
+            return fail(format!(
+                "(b) stock connectto constraint node carries {} NAMES sets, \
+                 expected exactly 2",
+                s_sets.len()
+            ));
+        }
+        for s in &s_sets {
+            if s.contains(&(sovereignd - 1)) {
+                return fail(
+                    "(b) stock connectto NAMES set already carries sovereignd; \
+                     the Stage A.12 gain would be a no-op",
+                );
+            }
+        }
+        let p_sets = connectto_constraint_names_sets(&pp)?;
+        if p_sets.len() != 2 {
+            return fail(format!(
+                "(b) patched connectto constraint node carries {} NAMES sets, \
+                 expected exactly 2",
+                p_sets.len()
+            ));
+        }
+        for s in &p_sets {
+            if !s.contains(&(sovereignd - 1)) {
+                return fail("(b) patched connectto NAMES set lacks the sovereignd bit");
+            }
+        }
+        lines.push(format!(
+            "(b) PASS Stage A.12: unix_stream_socket connectto constraint NAMES sets \
+             ({} types each in stock) both gain sovereignd (bit {}) — the daemon joins \
+             the constraint's frozen trusted-peer expansion; this stage adds no avtab \
+             entries and no further attribute-map edits",
+            s_sets[0].len(),
+            sovereignd - 1
         ));
     }
     {
@@ -1805,6 +2173,24 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
                         }
                     }
                 }
+                SYM_CLASSES if stage.includes_a12() => {
+                    // Stage A.12's one in-place exception
+                    // lives inside this table: the
+                    // unix_stream_socket class datum's
+                    // connectto constraint. The predicate
+                    // pins every other class, and every
+                    // other part of that class, to stock.
+                    if a.nprim != b.nprim || a.nel != b.nel {
+                        return fail("(c) SYM_CLASSES header counts changed");
+                    }
+                    let (sc, pc) = match (&a.body, &b.body) {
+                        (SymtabBody::Class(x), SymtabBody::Class(y)) => (x, y),
+                        _ => return fail("(c) SYM_CLASSES body shape changed"),
+                    };
+                    if let Err(e) = check_a12_classes_delta(sc, pc, sovereignd) {
+                        return fail(format!("(c) {}", e));
+                    }
+                }
                 _ => {
                     if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
                         return fail(format!("(c) symbol table {} changed", a.name));
@@ -1812,11 +2198,15 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
                 }
             }
         }
-        lines.push(
+        lines.push(format!(
             "(c) PASS symbol tables: only SYM_TYPES (+2 datums, counts 3225/3226 -> 3227/3228) \
-             and role r's types ebitmap (+sovereignd bit) differ"
-                .to_string(),
-        );
+             and role r's types ebitmap (+sovereignd bit){} differ",
+            if stage.includes_a12() {
+                " and the unix_stream_socket connectto constraint (Stage A.12)"
+            } else {
+                ""
+            }
+        ));
 
         if pp.avtab.nel != sp.avtab.nel + added_entries as u32
             || pp.avtab.entries.len() != sp.avtab.entries.len() + added_entries
@@ -1873,10 +2263,15 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         lines.push(format!(
             "(c) PASS avtab = stock + {} appends; cond/role/filename/ocon/genfs/range regions \
-             identical; type_attr_map = stock maps untouched + 2 appends{}",
+             identical; type_attr_map = stock maps untouched + 2 appends{}{}",
             added_entries,
             if stage.includes_a11() {
                 ", plus the Stage A.11 in-place untrusted_app map edit"
+            } else {
+                ""
+            },
+            if stage.includes_a12() {
+                ", plus the Stage A.12 in-place connectto constraint edit"
             } else {
                 ""
             }
@@ -1909,22 +2304,55 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
             }
             g
         };
+        let cons_growth = if stage.includes_a12() {
+            // The in-place connectto constraint edit can
+            // also grow the file (a gained ebitmap node
+            // serializes to 12 bytes, per NAMES set);
+            // setting a bit never shrinks a datum.
+            let sx = sym_classes(&sp)?
+                .iter()
+                .find(|c| c.name_str() == "unix_stream_socket")
+                .ok_or("(c) stock class unix_stream_socket missing")?;
+            let px = sym_classes(&pp)?
+                .iter()
+                .find(|c| c.name_str() == "unix_stream_socket")
+                .ok_or("(c) patched class unix_stream_socket missing")?;
+            let mut wa = Writer::new();
+            sx.write(&mut wa);
+            let mut wb = Writer::new();
+            px.write(&mut wb);
+            wb.len() - wa.len()
+        } else {
+            0
+        };
         let delta = patched.len() as i64 - stock.len() as i64;
-        if delta != (types_growth + avtab_growth + tam_growth) as i64 {
+        if delta != (types_growth + avtab_growth + tam_growth + cons_growth) as i64 {
             return fail(format!(
-                "(c) size delta {} does not equal the accounted growth {} (types {} + avtab {} + type_attr_map {}; role r bit was in-place)",
+                "(c) size delta {} does not equal the accounted growth {} (types {} + avtab {} + type_attr_map {} + constraints {}; role r bit was in-place)",
                 delta,
-                types_growth + avtab_growth + tam_growth,
+                types_growth + avtab_growth + tam_growth + cons_growth,
                 types_growth,
                 avtab_growth,
-                tam_growth
+                tam_growth,
+                cons_growth
             ));
         }
         lines.push(format!(
             "(c) PASS size delta +{} bytes = SYM_TYPES +{} (datums at stock offset 50623+, \
              shifting later regions), avtab +{} (appended at stock end-of-avtab 966179), \
-             type_attr_map +{} (appended at EOF); role r bit in-place (+0)",
-            delta, types_growth, avtab_growth, tam_growth
+             type_attr_map +{} (appended at EOF){}; role r bit in-place (+0)",
+            delta,
+            types_growth,
+            avtab_growth,
+            tam_growth,
+            if stage.includes_a12() {
+                format!(
+                    ", constraints +{} (in-place unix_stream_socket datum growth)",
+                    cons_growth
+                )
+            } else {
+                String::new()
+            }
         ));
     }
 
@@ -2022,6 +2450,71 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         pp.avtab.entries.len()
     ));
 
+    // (g) Stage A.12 confinement against the in-memory
+    // Stage A.11 policy: A.12 must be A.11 plus exactly
+    // the connectto constraint edit — header, avtab,
+    // type-attribute maps, symbol tables, and every
+    // post-avtab region identical, and every constraint
+    // tree identical except the one node's two NAMES
+    // sets, each exactly the A.11 set plus the
+    // sovereignd bit.
+    if stage.includes_a12() {
+        let mut a11 = parse_prefix(stock)?;
+        apply_stage(&mut a11, Stage::A11)?;
+        if a11.header != pp.header
+            || a11.policycaps != pp.policycaps
+            || a11.permissive != pp.permissive
+        {
+            return fail("(g) header/policycaps/permissive differ from Stage A.11");
+        }
+        if a11.avtab.nel != pp.avtab.nel || a11.avtab.entries != pp.avtab.entries {
+            return fail("(g) avtab differs from Stage A.11");
+        }
+        if a11.type_attr_map != pp.type_attr_map {
+            return fail("(g) type_attr_map differs from Stage A.11");
+        }
+        for idx in 0..a11.symtabs.len() {
+            let (a, b) = (&a11.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel {
+                return fail(format!(
+                    "(g) symbol table {} header counts differ from Stage A.11",
+                    a.name
+                ));
+            }
+            if idx == SYM_CLASSES {
+                let (ac, pc) = match (&a.body, &b.body) {
+                    (SymtabBody::Class(x), SymtabBody::Class(y)) => (x, y),
+                    _ => return fail("(g) SYM_CLASSES body shape changed"),
+                };
+                if let Err(e) = check_a12_classes_delta(ac, pc, sovereignd) {
+                    return fail(format!("(g) {}", e));
+                }
+            } else if a.body != b.body {
+                return fail(format!(
+                    "(g) symbol table {} differs from Stage A.11",
+                    a.name
+                ));
+            }
+        }
+        if a11.cond_list != pp.cond_list
+            || a11.role_trans != pp.role_trans
+            || a11.role_allow != pp.role_allow
+            || a11.filename_trans != pp.filename_trans
+            || a11.ocontexts != pp.ocontexts
+            || a11.genfs != pp.genfs
+            || a11.range_trans != pp.range_trans
+        {
+            return fail("(g) a post-avtab region differs from Stage A.11");
+        }
+        lines.push(
+            "(g) PASS Stage A.12 vs Stage A.11: avtab, type_attr_map, symbol tables and \
+             post-avtab regions identical; every constraint tree identical except the \
+             unix_stream_socket connectto node's two NAMES sets, each exactly the \
+             Stage A.11 set plus the sovereignd bit"
+                .to_string(),
+        );
+    }
+
     Ok(lines)
 }
 
@@ -2038,6 +2531,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a9 [stock_path] [out_path]     (Stage A.9)
 //      policypatch patch-a10 [stock_path] [out_path]    (Stage A.10)
 //      policypatch patch-a11 [stock_path] [out_path]    (Stage A.11)
+//      policypatch patch-a12 [stock_path] [out_path]    (Stage A.12)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -4330,5 +4824,176 @@ mod tests {
         // A.11 output (also exercised as verify check (f)
         // above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.11 bytes");
+    }
+
+    #[test]
+    fn stage_a12_adds_sovereignd_to_connectto_constraint_names_sets() {
+        let data = stock_policy();
+        // The shipped A.11 baseline pinned: regenerating
+        // Stage A.11 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.12
+        // work must not perturb it (the A..A.10 baselines
+        // are pinned by the tests above).
+        let mut p11 = parse_prefix(&data).expect("parse");
+        apply_stage_a11(&mut p11).expect("apply stage A.11");
+        let stage_a11 = serialize_prefix(&p11);
+        assert_eq!(
+            sha256_hex(&stage_a11),
+            "08ca2551902eea3adf174bd2ac0b7c63f467005581f809d5fd53342dd9317720"
+        );
+        assert_eq!(stage_a11.len(), 1_154_972);
+
+        // Gates on the STOCK policy, checked BEFORE the
+        // edit is trusted:
+        // (1) the connectto mask resolves by name to
+        //     exactly 0x00200000 in unix_stream_socket's
+        //     effective permission space;
+        // (2) the class carries exactly one node with
+        //     that mask, holding exactly two CEXPR_NAMES
+        //     sets — the frozen mlstrustedsubject
+        //     expansion, 65 types each, identical;
+        // (3) neither set carries the sovereignd bit
+        //     (3225) — the on-device denial says the
+        //     daemon is not a trusted peer there yet,
+        //     and a bit already present would make this
+        //     stage a no-op.
+        let sov_bit = {
+            let sp = parse_prefix(&data).expect("parse stock");
+            let classes = sym_classes(&sp).unwrap();
+            let commons = sym_commons(&sp).unwrap();
+            let m = perm_mask(classes, commons, "unix_stream_socket", &["connectto"]).unwrap();
+            assert_eq!(m, 0x0020_0000);
+            let sets = connectto_constraint_names_sets(&sp).unwrap();
+            assert_eq!(sets.len(), 2);
+            assert_eq!(sets[0].len(), 65);
+            assert_eq!(sets[1].len(), 65);
+            assert_eq!(sets[0], sets[1]);
+            let sov = next_type_value(sp.symtabs[SYM_TYPES].nprim.unwrap());
+            assert_eq!(sov, 3226);
+            assert!(!sets[0].contains(&(sov - 1)), "stock NAMES sets must lack sovereignd");
+            assert!(!sets[1].contains(&(sov - 1)), "stock NAMES sets must lack sovereignd");
+            sov - 1
+        };
+        // The kernel-truth half of this test, on the
+        // A.11 policy: A.11 never touches constraints, so
+        // its connectto NAMES sets are the stock sets —
+        // and the sovereignd assertion the A.12 block
+        // below makes FAILS here. This is the whole
+        // reason A.12 exists: the attribute A.11 set in
+        // the type-attribute map is not what constraint
+        // evaluation reads.
+        {
+            let sp11 = parse_prefix(&stage_a11).expect("parse a11");
+            let sets11 = connectto_constraint_names_sets(&sp11).unwrap();
+            assert_eq!(sets11.len(), 2);
+            assert!(!sets11[0].contains(&sov_bit), "A.11 NAMES sets must still lack sovereignd");
+            assert!(!sets11[1].contains(&sov_bit), "A.11 NAMES sets must still lack sovereignd");
+            let sp0 = parse_prefix(&data).expect("parse stock");
+            assert_eq!(sets11, connectto_constraint_names_sets(&sp0).unwrap());
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a12(&mut p).expect("apply stage A.12");
+        // Spec level: the A.11 set's 34 described lines
+        // plus the one A.12 constrain line.
+        assert_eq!(changes.added_rules.len(), 35);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "constrain unix_stream_socket connectto: sovereignd joins both NAMES sets"));
+        // NO avtab growth from this stage either: the
+        // count stays A.10's 62,398.
+        assert_eq!(changes.avtab_after, 62_398);
+        let patched = serialize_prefix(&p);
+
+        // File growth over A.11 is exactly the serialized
+        // growth of the unix_stream_socket class datum
+        // (0 when the gained bit's ebitmap node already
+        // exists in both NAMES sets, else 12 bytes per
+        // gained node).
+        let cons_growth = {
+            use crate::Writer;
+            let sp11 = parse_prefix(&stage_a11).expect("parse a11");
+            let sx = sym_classes(&sp11)
+                .unwrap()
+                .iter()
+                .find(|c| c.name_str() == "unix_stream_socket")
+                .unwrap();
+            let mut wa = Writer::new();
+            sx.write(&mut wa);
+            let pp0 = parse_prefix(&patched).expect("parse a12");
+            let px = sym_classes(&pp0)
+                .unwrap()
+                .iter()
+                .find(|c| c.name_str() == "unix_stream_socket")
+                .unwrap();
+            let mut wb = Writer::new();
+            px.write(&mut wb);
+            wb.len() - wa.len()
+        };
+        assert_eq!(patched.len(), stage_a11.len() + cons_growth);
+
+        let lines = verify_stage_a12(&data, &patched).expect("verify a12");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 12);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+        assert!(checks.iter().any(|l| l.contains("Stage A.12")));
+        assert!(checks.iter().any(|l| l.starts_with("(g)")));
+
+        // The kernel-truth assertion: in the A.12 output
+        // BOTH connectto NAMES sets carry the sovereignd
+        // bit, and each equals the A.11 set plus exactly
+        // that bit — nothing else in either set moved.
+        let pp = parse_prefix(&patched).expect("reparse a12");
+        let sets12 = connectto_constraint_names_sets(&pp).unwrap();
+        assert_eq!(sets12.len(), 2);
+        let sp11 = parse_prefix(&stage_a11).expect("parse a11");
+        let sets11 = connectto_constraint_names_sets(&sp11).unwrap();
+        for i in 0..2 {
+            assert!(sets12[i].contains(&sov_bit), "A.12 NAMES set {} must carry sovereignd", i);
+            let mut want = sets11[i].clone();
+            want.push(sov_bit);
+            want.sort_unstable();
+            assert_eq!(sets12[i], want);
+        }
+
+        // A.12 vs A.11, parsed: identical avtab (entries
+        // AND count), identical type-attribute map,
+        // identical post-avtab regions; symtab headers
+        // identical everywhere, bodies identical except
+        // SYM_CLASSES — and there only the
+        // unix_stream_socket datum's constraints, pinned
+        // by the same predicate verify checks (c)/(g)
+        // run.
+        assert_eq!(pp.avtab.nel, 62_398);
+        assert_eq!(sp11.avtab.nel, pp.avtab.nel);
+        assert_eq!(sp11.avtab.entries, pp.avtab.entries);
+        assert_eq!(sp11.type_attr_map, pp.type_attr_map);
+        assert_eq!(sp11.cond_list, pp.cond_list);
+        assert_eq!(sp11.role_trans, pp.role_trans);
+        assert_eq!(sp11.role_allow, pp.role_allow);
+        assert_eq!(sp11.filename_trans, pp.filename_trans);
+        assert_eq!(sp11.ocontexts, pp.ocontexts);
+        assert_eq!(sp11.genfs, pp.genfs);
+        assert_eq!(sp11.range_trans, pp.range_trans);
+        assert_eq!(sp11.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp11.symtabs.len() {
+            assert_eq!(sp11.symtabs[idx].nprim, pp.symtabs[idx].nprim, "symtab {} counts differ", idx);
+            assert_eq!(sp11.symtabs[idx].nel, pp.symtabs[idx].nel);
+            if idx == SYM_CLASSES {
+                let (ac, pc) = match (&sp11.symtabs[idx].body, &pp.symtabs[idx].body) {
+                    (SymtabBody::Class(x), SymtabBody::Class(y)) => (x, y),
+                    _ => panic!("SYM_CLASSES body shape changed"),
+                };
+                check_a12_classes_delta(ac, pc, sov_bit + 1).expect("a12 class delta");
+            } else {
+                assert_eq!(sp11.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+            }
+        }
+
+        // The raw-bytes duplicate-key gate passes on the
+        // A.12 output (also exercised as verify check (f)
+        // above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.12 bytes");
     }
 }

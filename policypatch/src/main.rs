@@ -8,9 +8,10 @@
 //! Usage: policypatch [path-to-precompiled_sepolicy]
 
 use policypatch::{
-    parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, ClassDatum, SymtabBody,
-    TypeDatum, AVTAB_ALLOWED, AVTAB_XPERMS_0400, AVTAB_XPERMS_IOCTL,
-    AVTAB_XPERMS_NLMSG, OBJECT_R_VAL, OCON_NAMES, SYM_BOOLEANS, SYM_CATS,
+    parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, ClassDatum, ConsExpr,
+    ConstraintNode, SymtabBody, TypeDatum, AVTAB_ALLOWED, AVTAB_XPERMS_0400,
+    AVTAB_XPERMS_IOCTL, AVTAB_XPERMS_NLMSG, CEXPR_AND, CEXPR_ATTR, CEXPR_NAMES,
+    CEXPR_NOT, CEXPR_OR, OBJECT_R_VAL, OCON_NAMES, SYM_BOOLEANS, SYM_CATS,
     SYM_CLASSES, SYM_COMMON, SYM_LEVELS, SYM_ROLES, SYM_TYPES, SYM_USERS,
 };
 
@@ -188,6 +189,187 @@ fn query_cli(args: &[String]) -> i32 {
     0
 }
 
+/// Decode a CEXPR attr word: bit flags naming the context fields an
+/// expression reads (libsepol policydb.h CEXPR_* field bits).
+fn cexpr_attr_name(attr: u32) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if attr & 0x0001 != 0 { parts.push("user".into()); }
+    if attr & 0x0002 != 0 { parts.push("role".into()); }
+    if attr & 0x0004 != 0 { parts.push("type".into()); }
+    if attr & 0x0008 != 0 { parts.push("l1".into()); }
+    if attr & 0x0010 != 0 { parts.push("l2".into()); }
+    if attr & 0x0020 != 0 { parts.push("h1".into()); }
+    if attr & 0x0040 != 0 { parts.push("h2".into()); }
+    let known = 0x007f;
+    if attr & !known != 0 {
+        parts.push(format!("rawbits=0x{:x}", attr & !known));
+    }
+    if parts.is_empty() {
+        format!("attr=0x{:x}", attr)
+    } else {
+        parts.join("|")
+    }
+}
+
+fn cexpr_op_name(op: u32) -> String {
+    match op {
+        1 => "eq".into(),
+        2 => "neq".into(),
+        3 => "dom".into(),
+        4 => "domby".into(),
+        5 => "incomp".into(),
+        other => format!("op{}", other),
+    }
+}
+
+fn render_expr(e: &ConsExpr, types: &[TypeDatum]) -> String {
+    match e.expr_type {
+        CEXPR_NOT => "NOT".into(),
+        CEXPR_AND => "AND".into(),
+        CEXPR_OR => "OR".into(),
+        CEXPR_ATTR => format!(
+            "ATTR {} {}",
+            cexpr_attr_name(e.attr),
+            cexpr_op_name(e.op)
+        ),
+        CEXPR_NAMES => {
+            let (eb, ts) = e.names.as_ref().expect("NAMES payload");
+            let names: Vec<String> = eb
+                .bits()
+                .into_iter()
+                .map(|b| type_name(types, (b + 1) as u16))
+                .collect();
+            let negs: Vec<String> = ts
+                .negset
+                .bits()
+                .into_iter()
+                .map(|b| type_name(types, (b + 1) as u16))
+                .collect();
+            let inset: Vec<String> = ts
+                .types
+                .bits()
+                .into_iter()
+                .map(|b| type_name(types, (b + 1) as u16))
+                .collect();
+            format!(
+                "NAMES {} {} names={{{}}} typeset={{{}}} negset={{{}}} flags={}",
+                cexpr_attr_name(e.attr),
+                cexpr_op_name(e.op),
+                names.join(","),
+                inset.join(","),
+                negs.join(","),
+                ts.flags
+            )
+        }
+        other => format!("<expr {}>", other),
+    }
+}
+
+fn render_cons_list(
+    label: &str,
+    nodes: &[ConstraintNode],
+    types: &[TypeDatum],
+    perm_name: &dyn Fn(u32) -> String,
+) {
+    for (i, n) in nodes.iter().enumerate() {
+        let mut perms: Vec<String> = Vec::new();
+        for b in 0..32 {
+            if n.permissions & (1u32 << b) != 0 {
+                perms.push(perm_name(b + 1));
+            }
+        }
+        println!(
+            "  {}[{}] perms={{{}}} (mask 0x{:08x})",
+            label,
+            i,
+            perms.join(","),
+            n.permissions
+        );
+        for e in &n.exprs {
+            println!("      {}", render_expr(e, types));
+        }
+    }
+}
+
+/// `policypatch constraints <policy> <class>` — print the class's
+/// constraint and validatetrans expression trees with type names
+/// resolved. Constraints are the second gate beside the avtab: an
+/// allow rule can be present and the operation still denied when a
+/// constraint expression evaluates false (the MLS case).
+fn constraints_cli(args: &[String]) -> i32 {
+    if args.len() != 2 {
+        eprintln!("usage: policypatch constraints <policy> <class>");
+        return 2;
+    }
+    let (path, class_want) = (&args[0], &args[1]);
+    let data = match std::fs::read(path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cannot read {}: {}", path, e);
+            return 1;
+        }
+    };
+    let prefix = match parse_prefix(&data) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("parse failed: {}", e);
+            return 1;
+        }
+    };
+    let types: &Vec<TypeDatum> = match &prefix.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(v) => v,
+        _ => {
+            eprintln!("no type table");
+            return 1;
+        }
+    };
+    let classes: &Vec<ClassDatum> = match &prefix.symtabs[SYM_CLASSES].body {
+        SymtabBody::Class(v) => v,
+        _ => {
+            eprintln!("no class table");
+            return 1;
+        }
+    };
+    let commons = match &prefix.symtabs[SYM_COMMON].body {
+        SymtabBody::Common(v) => v,
+        _ => {
+            eprintln!("no common table");
+            return 1;
+        }
+    };
+    let class = match classes.iter().find(|c| c.name_str() == *class_want) {
+        Some(c) => c,
+        None => {
+            eprintln!("class not found: {}", class_want);
+            return 1;
+        }
+    };
+    let comkey = String::from_utf8_lossy(&class.comkey).into_owned();
+    let common = commons.iter().find(|c| c.name_str() == comkey);
+    let perm_name = |value: u32| -> String {
+        if let Some(p) = class.perms.iter().find(|p| p.value == value) {
+            return p.name_str();
+        }
+        if let Some(c) = common {
+            if let Some(p) = c.perms.iter().find(|p| p.value == value) {
+                return p.name_str();
+            }
+        }
+        format!("<perm {}>", value)
+    };
+    println!(
+        "class {} value={} comkey={:?} constraints={} validatetrans={}",
+        class.name_str(),
+        class.value,
+        comkey,
+        class.constraints.len(),
+        class.validatetrans.len()
+    );
+    render_cons_list("constraint", &class.constraints, types, &perm_name);
+    render_cons_list("validatetrans", &class.validatetrans, types, &perm_name);
+    0
+}
+
 fn main() {
     // Subcommands: `policypatch patch [stock_path] [out_path]`
     // applies the Stage A (§6) rule set and verifies the result;
@@ -212,6 +394,10 @@ fn main() {
     // `patch-a11` applies Stage A.11 (A.10 + the
     // mlstrustedsubject attribute-map edit for
     // untrusted_app — no avtab changes).
+    // `patch-a12` applies Stage A.12 (A.11 + the
+    // sovereignd bit in both NAMES sets of the
+    // unix_stream_socket connectto constraint — no
+    // avtab changes, no further map edits).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -251,8 +437,14 @@ fn main() {
         Some("patch-a11") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A11))
         }
+        Some("patch-a12") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A12))
+        }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
+        }
+        Some("constraints") => {
+            std::process::exit(constraints_cli(&argv[2..]))
         }
         _ => {}
     }
