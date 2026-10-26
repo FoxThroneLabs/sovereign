@@ -766,6 +766,61 @@ fn a8_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.9 (attempt 25): exactly two changes beyond Stage
+/// A.8 — both bit-merges into existing entries, both named
+/// verbatim by bugreport-a24 (pulled 2026-10-25 ~21:37; the
+/// full census holds exactly ONE sovereign denial kind,
+/// nothing else — A.8's getattr fix and fifo ioctl merge
+/// both landed, the daemon started once and runs, and there
+/// are NO install denials):
+///
+///   denied { execute } scontext=sovereignd
+///     tcontext=toolbox_exec tclass=file, name="toybox",
+///     comm="sh" — the session shell found toybox in its
+///     PATH search (A.8's getattr worked) and the execve
+///     itself was refused.
+///   denied { execute } scontext=sovereignd
+///     tcontext=vendor_toolbox_exec tclass=file,
+///     name="toybox_vendor", comm="sh" — the same execve
+///     on the /vendor/bin leg of the search.
+///
+/// Attempt 24's verdict line moved exactly as the A.8 design
+/// predicted it could: attempt 23's "id: inaccessible or
+/// not found" (died at getattr, before execve) became
+/// attempt 24's "id: can't execute: Permission denied"
+/// (reached execve, refused there). file { execute } is
+/// the bit execve requires beyond execute_no_trans.
+///
+/// The changes are exactly those two merges:
+///   toolbox_exec entry += { execute map } and
+///   vendor_toolbox_exec entry += { execute map }: both
+///   specs carry the A.8 keys, so they MERGE into those
+///   entries — each datum 0x02040012 { read getattr open
+///   execute_no_trans } gains exactly those two bits
+///   (0x00004400; absent from 0x02040012 — asserted against
+///   the A.8 policy by the regression test before the
+///   merge is trusted), becoming 0x02044412, identical in
+///   value to Leg D's (sovereignd, shell_exec, file)
+///   datum. execute is the observed denial; map is the
+///   disclosed exec sibling — execve of a dynamically
+///   linked binary requires the linker to mmap the file,
+///   and Leg D carries map for exactly that reason. A
+///   merge without map would risk moving the wall one
+///   syscall later, the failure shape A.8's own doc
+///   warned about for getattr-only grants.
+/// NO new entries and no other bits: the avtab stays at
+/// 62,395 entries and the file stays at Stage A.8's size.
+const A9_TOOLBOX_PERMS: [&str; 2] = ["execute", "map"];
+
+fn a9_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "toolbox_exec", class: "file",
+            perms: &A9_TOOLBOX_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "vendor_toolbox_exec", class: "file",
+            perms: &A9_TOOLBOX_PERMS[..] },
+    ]
+}
+
 /// Which cumulative stage a patch / verify run targets: Stage A
 /// (§6 only), Stage A.1 (§6 + the noatsecure merge), Stage A.2
 /// (A.1 + the sovereignd self-socket lifecycle entry), Stage
@@ -777,7 +832,9 @@ fn a8_allow_specs() -> Vec<AllowSpec> {
 /// Stage A.7 (A.6 + the Leg A unlink merge and the sovereignd
 /// self lnk_file read entry bugreport-a22 named), or Stage A.8
 /// (A.7 + the two toolbox exec entries and the fifo_file ioctl
-/// merge bugreport-a23 named).
+/// merge bugreport-a23 named), or Stage A.9 (A.8 + the
+/// execute/map bit-merges into the two toolbox entries
+/// bugreport-a24 named — no new avtab entries).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     A,
@@ -789,32 +846,36 @@ pub enum Stage {
     A6,
     A7,
     A8,
+    A9,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8)
+        matches!(self, Stage::A8 | Stage::A9)
+    }
+    fn includes_a9(self) -> bool {
+        matches!(self, Stage::A9)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -828,6 +889,7 @@ impl Stage {
             Stage::A6 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6",
             Stage::A7 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7",
             Stage::A8 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8",
+            Stage::A9 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9",
         }
     }
     /// Success banner for the patch CLI.
@@ -842,6 +904,7 @@ impl Stage {
             Stage::A6 => "STAGE A.6 PATCH VERIFIED",
             Stage::A7 => "STAGE A.7 PATCH VERIFIED",
             Stage::A8 => "STAGE A.8 PATCH VERIFIED",
+            Stage::A9 => "STAGE A.9 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -856,6 +919,7 @@ impl Stage {
             Stage::A6 => "precompiled_sepolicy.stageA6",
             Stage::A7 => "precompiled_sepolicy.stageA7",
             Stage::A8 => "precompiled_sepolicy.stageA8",
+            Stage::A9 => "precompiled_sepolicy.stageA9",
         }
     }
 }
@@ -958,6 +1022,15 @@ pub fn apply_stage_a8(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A8)
 }
 
+/// Apply the Stage A.9 set (Stage A.8 + the execute/map
+/// bit-merges into the two toolbox entries) to a parsed
+/// policy, in place. Both A.9 specs carry the A.8 toolbox
+/// keys, so both merge: the avtab gains no entries and the
+/// file does not grow over A.8.
+pub fn apply_stage_a9(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A9)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -1028,6 +1101,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a8() {
             specs.extend(a8_allow_specs());
+        }
+        if stage.includes_a9() {
+            specs.extend(a9_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -1251,6 +1327,16 @@ pub fn verify_stage_a8(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A8)
 }
 
+/// Run the full verification for a Stage A.9 patched policy: the
+/// Stage A.8 content plus two further specs — the toolbox_exec
+/// and vendor_toolbox_exec { execute map } specs, both of which
+/// MERGE into the A.8 entries — so the net avtab growth over
+/// stock is unchanged from Stage A.8 and the file is exactly
+/// Stage A.8's size.
+pub fn verify_stage_a9(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A9)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -1346,6 +1432,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a8() {
             all_specs.extend(a8_allow_specs());
+        }
+        if stage.includes_a9() {
+            all_specs.extend(a9_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -1642,6 +1731,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a6 [stock_path] [out_path]     (Stage A.6)
 //      policypatch patch-a7 [stock_path] [out_path]     (Stage A.7)
 //      policypatch patch-a8 [stock_path] [out_path]     (Stage A.8)
+//      policypatch patch-a9 [stock_path] [out_path]     (Stage A.9)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -3241,5 +3331,232 @@ mod tests {
         // The raw-bytes duplicate-key gate passes on the A.8
         // output (also exercised as verify check (f) above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.8 bytes");
+    }
+
+    #[test]
+    fn stage_a9_merges_execute_and_map_into_the_toolbox_entries() {
+        let data = stock_policy();
+        // All nine shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2, Stage A.3,
+        // Stage A.4, Stage A.5, Stage A.6, Stage A.7 and
+        // Stage A.8 through the stage-parameterized path must
+        // reproduce them byte-for-byte — A.9 work must not
+        // perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+        let mut p7 = parse_prefix(&data).expect("parse");
+        apply_stage_a7(&mut p7).expect("apply stage A.7");
+        let stage_a7 = serialize_prefix(&p7);
+        assert_eq!(
+            sha256_hex(&stage_a7),
+            "302c1151877f5e5dbf5c9b48ff6429f00b7554e57f71fa94ff881a3c992d9d40"
+        );
+        let mut p8 = parse_prefix(&data).expect("parse");
+        apply_stage_a8(&mut p8).expect("apply stage A.8");
+        let stage_a8 = serialize_prefix(&p8);
+        assert_eq!(
+            sha256_hex(&stage_a8),
+            "eaac03f5427dc769a835e74cb8448d489e88908225ede864671fd47bd92096ed"
+        );
+
+        // The added mask, composed from THIS file's class
+        // tables: { execute map } composes datum 0x00004400,
+        // decoding to exactly map/execute — precisely the
+        // two bits Leg D's (sovereignd, shell_exec, file)
+        // datum 0x02044412 carries beyond the A.8 toolbox
+        // datum 0x02040012 (the latter asserted in the A.8
+        // test; the disjointness is asserted below).
+        let a9_mask = {
+            let sp8 = parse_prefix(&stage_a8).expect("parse a8");
+            let classes = sym_classes(&sp8).unwrap();
+            let commons = sym_commons(&sp8).unwrap();
+            let m = perm_mask(classes, commons, "file", &A9_TOOLBOX_PERMS).unwrap();
+            assert_eq!(m, 0x0000_4400);
+            assert_eq!(
+                decode_mask(classes, commons, "file", m),
+                vec!["map", "execute"]
+            );
+            m
+        };
+        assert_eq!(0x0204_0012u32 & a9_mask, 0, "merge must be disjoint");
+        assert_eq!(0x0204_0012u32 | a9_mask, 0x0204_4412);
+
+        // Gate on the A.8 policy, checked BEFORE the merge
+        // is trusted: both toolbox keys exist in A.8 exactly
+        // once each, with the A.8 datum 0x02040012 — if a
+        // key were missing the A.9 insert would append
+        // instead of merge, and if the datum already carried
+        // either bit the merge would be a no-op; either way
+        // this stage's shape would be wrong.
+        {
+            let sp8 = parse_prefix(&stage_a8).expect("parse a8");
+            let types = sym_types(&sp8).unwrap();
+            let classes = sym_classes(&sp8).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+                let t = type_value(types, tname).unwrap();
+                let hits: Vec<&AvtabEntry> = sp8
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.source_type as u32 == sov
+                            && e.target_type as u32 == t
+                            && e.target_class as u32 == file_cls
+                            && e.specified == AVTAB_ALLOWED
+                    })
+                    .collect();
+                assert_eq!(hits.len(), 1, "exactly one {} entry in A.8", tname);
+                let d8 = match &hits[0].datum {
+                    AvtabDatum::Data(d) => *d,
+                    _ => panic!("expected a data datum"),
+                };
+                assert_eq!(d8, 0x0204_0012);
+                assert_eq!(d8 & a9_mask, 0, "execute/map bits must be absent in A.8");
+            }
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a9(&mut p).expect("apply stage A.9");
+        // Spec level: 29 described rules — the A.8 set's 27
+        // lines plus the two toolbox merge lines (each
+        // described by its own spec mask).
+        assert_eq!(changes.added_rules.len(), 29);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd toolbox_exec:file { map execute }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd vendor_toolbox_exec:file { map execute }"));
+        let patched = serialize_prefix(&p);
+        // Both A.9 specs merge: the file is exactly Stage
+        // A.8's size and the count stays 62,395.
+        assert_eq!(patched.len(), stage_a8.len());
+        assert_eq!(changes.avtab_after, 62_395);
+        let lines = verify_stage_a9(&data, &patched).expect("verify a9");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.9's two landing spots, read back from the parsed
+        // output: exactly ONE entry per toolbox key, each
+        // datum exactly old | a9_mask = 0x02044412, decoding
+        // to exactly the six names — the same value as
+        // Leg D's shell_exec datum.
+        let pp = parse_prefix(&patched).expect("reparse a9");
+        assert_eq!(pp.avtab.nel, 62_395);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let mut toolbox_hits: Vec<&AvtabEntry> = Vec::new();
+        for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+            let t = type_value(types, tname).unwrap();
+            let hits: Vec<&AvtabEntry> = pp
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == t
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(hits.len(), 1, "exactly one {} entry in A.9", tname);
+            assert_eq!(hits[0].datum, AvtabDatum::Data(0x0204_4412));
+            toolbox_hits.push(hits[0]);
+        }
+        assert_eq!(
+            decode_mask(classes, commons, "file", 0x0204_4412),
+            vec!["read", "getattr", "map", "execute", "open", "execute_no_trans"]
+        );
+
+        // A.9 vs A.8: identical symtabs and type-attr maps;
+        // the avtab has the SAME length and differs at
+        // exactly TWO positions — the two toolbox entries,
+        // each datum merged in place. Position note (same
+        // construction as every stage): the toolbox entries
+        // sit immediately before the two §6 type_transition
+        // entries that close the avtab, and the transitions
+        // are unchanged.
+        let sp8 = parse_prefix(&stage_a8).expect("parse a8");
+        assert_eq!(sp8.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp8.symtabs.len() {
+            assert_eq!(sp8.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp8.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp8.avtab.entries.len());
+        let n8 = sp8.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[n8 - 2], sp8.avtab.entries[n8 - 2]);
+        assert_eq!(pp.avtab.entries[n8 - 1], sp8.avtab.entries[n8 - 1]);
+        assert_eq!(pp.avtab.entries[n8 - 4], *toolbox_hits[0]);
+        assert_eq!(pp.avtab.entries[n8 - 3], *toolbox_hits[1]);
+        let diffs: Vec<usize> = (0..n8)
+            .filter(|&i| sp8.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs, vec![n8 - 4, n8 - 3], "exactly the two toolbox entries change");
+        for &i in &diffs {
+            let (old, new) = (&sp8.avtab.entries[i], &pp.avtab.entries[i]);
+            assert_eq!(old.source_type, new.source_type);
+            assert_eq!(old.target_type, new.target_type);
+            assert_eq!(old.target_class, new.target_class);
+            assert_eq!(old.specified, new.specified);
+        }
+
+        // The raw-bytes duplicate-key gate passes on the A.9
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.9 bytes");
     }
 }

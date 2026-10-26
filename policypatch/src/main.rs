@@ -47,7 +47,9 @@ fn main() {
     // (A.6 + the Leg A unlink merge and the sovereignd self
     // lnk_file read entry); `patch-a8` applies Stage A.8
     // (A.7 + the two toolbox exec entries and the fifo_file
-    // ioctl merge).
+    // ioctl merge); `patch-a9` applies Stage A.9
+    // (A.8 + the execute/map bit-merges into the two
+    // toolbox entries).
     // Anything else runs the self-check below.
     let argv: Vec<String> = std::env::args().collect();
     match argv.get(1).map(|s| s.as_str()) {
@@ -77,6 +79,9 @@ fn main() {
         }
         Some("patch-a8") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A8))
+        }
+        Some("patch-a9") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A9))
         }
         _ => {}
     }
