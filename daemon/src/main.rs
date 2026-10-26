@@ -68,6 +68,17 @@
 //!   handling is unchanged. This is what lets the Sovereign app
 //!   itself drive su through the daemon. Policy side: Stage A.10
 //!   grants the daemon's read of packages.xml.
+//! - Stage 3.4 (v0.5.4): the resolver learns to read the registry
+//!   as it actually exists on current Android. Since Android 12,
+//!   packages.xml is ABX — Android Binary XML, a typed binary
+//!   event stream (magic "ABX\0") — not text; v0.5.3's text read
+//!   of it could never succeed, so on-device every app connection
+//!   logged "app-uid unresolved" and was refused at the gate
+//!   (attempt 28: the app knocked, SOVEREINED lit on the strength
+//!   of the knock, but no session was admitted). The resolver now
+//!   parses the ABX stream (interned strings, typed attribute
+//!   values — userId arrives as an integer, not text) and keeps
+//!   the original text parser as a fallback for pre-ABX files.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -308,9 +319,325 @@ pub fn parse_package_uid(xml: &str, package: &str) -> Option<u32> {
 /// The Sovereign app's uid, resolved FRESH from PACKAGES_XML on
 /// every call (no caching — see the Stage 3.3 note in the header).
 /// None when the file cannot be read or the app is not installed.
+///
+/// The registry's on-disk format decides the parser: Android 12+
+/// writes ABX (binary) packages.xml — the file begins with the
+/// "ABX\0" magic — and the text parser above can never succeed on
+/// it (that was the v0.5.3 app-door failure: every app connection
+/// logged "app-uid unresolved"). ABX files go to the binary parser;
+/// anything else falls back to the text parser (pre-ABX registries,
+/// hand-written fixtures).
 fn sovereign_app_uid() -> Option<u32> {
-    let xml = fs::read_to_string(PACKAGES_XML).ok()?;
-    parse_package_uid(&xml, SOVEREIGN_APP_PACKAGE)
+    let bytes = fs::read(PACKAGES_XML).ok()?;
+    if bytes.starts_with(ABX_MAGIC) {
+        parse_package_uid_abx(&bytes, SOVEREIGN_APP_PACKAGE)
+    } else {
+        let xml = String::from_utf8_lossy(&bytes);
+        parse_package_uid(&xml, SOVEREIGN_APP_PACKAGE)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ABX (Android Binary XML) — the wire format BinaryXmlSerializer
+// writes and BinaryXmlPullParser reads (frameworks/base, now
+// frameworks/libs/modules-utils: com.android.modules.utils).
+// packages.xml has been stored in this format since Android 12.
+//
+// The stream, after the 4-byte magic ("ABX" + a version byte,
+// 0 today), is a sequence of single-byte events. Each event byte
+// is (value-type << 4) | token, where the token is an XmlPullParser
+// event type (0 START_DOCUMENT, 1 END_DOCUMENT, 2 START_TAG,
+// 3 END_TAG, 4 TEXT, ...) plus the serializer's private ATTRIBUTE
+// token (15), and the type nibble says how the event's payload is
+// encoded:
+//
+//   0x10 null          no payload
+//   0x20 string        readUTF: u16 length + modified UTF-8 bytes
+//   0x30 string interned (see below)
+//   0x40 bytes hex     u16 length + raw bytes
+//   0x50 bytes base64  u16 length + raw bytes
+//   0x60 int           i32 big-endian
+//   0x70 int hex       i32 big-endian
+//   0x80 long          i64 big-endian
+//   0x90 long hex      i64 big-endian
+//   0xA0 float         f32 big-endian
+//   0xB0 double        f64 big-endian
+//   0xC0 boolean true  no payload
+//   0xD0 boolean false no payload
+//
+// All multi-byte numbers are big-endian (the stream is Java
+// DataOutput/DataInput compatible). Element names and attribute
+// names are written as INTERNED strings (FastDataOutput.
+// writeInternedUTF): a u16 — 0xFFFF introduces a new string,
+// which follows as readUTF and joins the pool under the next
+// index; any other value is the pool index of a string written
+// earlier. There is no attribute count: ATTRIBUTE events directly
+// follow their element's START_TAG until the first non-ATTRIBUTE
+// event. An attribute's name is always interned; its value is
+// encoded per the event's own type nibble, strongly typed — the
+// registry's userId arrives as a TYPE_INT payload, never as text.
+// ---------------------------------------------------------------------------
+
+/// The ABX protocol magic: "ABX" + version byte (0).
+const ABX_MAGIC: &[u8; 4] = b"ABX\0";
+
+const ABX_TOK_END_DOCUMENT: u8 = 1;
+const ABX_TOK_START_TAG: u8 = 2;
+const ABX_TOK_END_TAG: u8 = 3;
+const ABX_TOK_ATTRIBUTE: u8 = 15;
+
+const ABX_TYPE_NULL: u8 = 0x10;
+const ABX_TYPE_STRING: u8 = 0x20;
+const ABX_TYPE_STRING_INTERNED: u8 = 0x30;
+const ABX_TYPE_BYTES_HEX: u8 = 0x40;
+const ABX_TYPE_BYTES_BASE64: u8 = 0x50;
+const ABX_TYPE_INT: u8 = 0x60;
+const ABX_TYPE_INT_HEX: u8 = 0x70;
+const ABX_TYPE_LONG: u8 = 0x80;
+const ABX_TYPE_LONG_HEX: u8 = 0x90;
+const ABX_TYPE_FLOAT: u8 = 0xA0;
+const ABX_TYPE_DOUBLE: u8 = 0xB0;
+const ABX_TYPE_BOOLEAN_TRUE: u8 = 0xC0;
+const ABX_TYPE_BOOLEAN_FALSE: u8 = 0xD0;
+
+/// A typed ABX payload. Integers of both wire widths unify to i64;
+/// byte arrays are consumed but not retained (nothing the resolver
+/// looks for is ever a byte array, and the registry's signature
+/// blobs are the largest payloads in the file).
+enum AbxValue {
+    Null,
+    Text(String),
+    Bytes,
+    Int(i64),
+    Real,
+    Bool(bool),
+}
+
+impl AbxValue {
+    /// The uid reading of a value: a non-negative integer payload,
+    /// or — belt and braces, for registries written by serializers
+    /// that stringify numbers — a decimal string. Anything else is
+    /// not a uid.
+    fn as_uid(&self) -> Option<u32> {
+        match self {
+            AbxValue::Int(v) => u32::try_from(*v).ok(),
+            AbxValue::Text(s) => s.trim().parse::<u32>().ok(),
+            _ => None,
+        }
+    }
+}
+
+/// Decode Java's modified UTF-8 (the readUTF/writeUTF encoding):
+/// 1–3 byte sequences producing UTF-16 code units (NUL is the
+/// two-byte form 0xC0 0x80; astral characters arrive as surrogate
+/// pairs). Invalid or truncated sequences degrade to U+FFFD —
+/// lossy, never a panic.
+fn decode_modified_utf8(raw: &[u8]) -> String {
+    let mut units: Vec<u16> = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let b = raw[i];
+        if b < 0x80 {
+            units.push(b as u16);
+            i += 1;
+        } else if b & 0xE0 == 0xC0 && i + 1 < raw.len() && raw[i + 1] & 0xC0 == 0x80 {
+            units.push(((b as u16 & 0x1F) << 6) | (raw[i + 1] as u16 & 0x3F));
+            i += 2;
+        } else if b & 0xF0 == 0xE0
+            && i + 2 < raw.len()
+            && raw[i + 1] & 0xC0 == 0x80
+            && raw[i + 2] & 0xC0 == 0x80
+        {
+            units.push(
+                ((b as u16 & 0x0F) << 12)
+                    | ((raw[i + 1] as u16 & 0x3F) << 6)
+                    | (raw[i + 2] as u16 & 0x3F),
+            );
+            i += 3;
+        } else {
+            units.push(0xFFFD);
+            i += 1;
+        }
+    }
+    String::from_utf16_lossy(&units)
+}
+
+/// A bounds-checked big-endian cursor over an ABX stream, holding
+/// the interned-string pool. Every read yields None on truncation
+/// or inconsistency (malformed input), never a panic: the daemon
+/// resolves uids from a registry file it does not control, and a
+/// corrupt registry must fail closed, not take the daemon down.
+struct AbxReader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+    interned: Vec<String>,
+}
+
+impl<'a> AbxReader<'a> {
+    fn new(bytes: &'a [u8]) -> Option<AbxReader<'a>> {
+        if !bytes.starts_with(ABX_MAGIC) {
+            return None;
+        }
+        Some(AbxReader {
+            bytes,
+            pos: ABX_MAGIC.len(),
+            interned: Vec::new(),
+        })
+    }
+
+    fn u8(&mut self) -> Option<u8> {
+        let b = *self.bytes.get(self.pos)?;
+        self.pos += 1;
+        Some(b)
+    }
+
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let end = self.pos.checked_add(n)?;
+        let s = self.bytes.get(self.pos..end)?;
+        self.pos = end;
+        Some(s)
+    }
+
+    fn u16(&mut self) -> Option<u16> {
+        let b = self.take(2)?;
+        Some(u16::from_be_bytes([b[0], b[1]]))
+    }
+
+    /// DataInput.readUTF: u16 length + modified UTF-8 bytes.
+    fn utf(&mut self) -> Option<String> {
+        let len = self.u16()? as usize;
+        let raw = self.take(len)?;
+        Some(decode_modified_utf8(raw))
+    }
+
+    /// FastDataInput.readInternedUTF: a u16 — 0xFFFF means a new
+    /// string follows as readUTF and joins the pool; any other
+    /// value is the pool index of a string written earlier.
+    fn interned_utf(&mut self) -> Option<String> {
+        let index = self.u16()?;
+        if index == 0xFFFF {
+            let s = self.utf()?;
+            self.interned.push(s.clone());
+            Some(s)
+        } else {
+            self.interned.get(index as usize).cloned()
+        }
+    }
+
+    /// A string payload in either of its wire forms (plain or
+    /// interned); a null payload reads as the empty string.
+    fn string_value(&mut self, ty: u8) -> Option<String> {
+        match ty {
+            ABX_TYPE_STRING => self.utf(),
+            ABX_TYPE_STRING_INTERNED => self.interned_utf(),
+            ABX_TYPE_NULL => Some(String::new()),
+            _ => None,
+        }
+    }
+
+    /// One typed payload, consumed in full. Unknown type nibbles
+    /// are malformed input: their length is unknowable, so the
+    /// stream cannot be walked past them.
+    fn value(&mut self, ty: u8) -> Option<AbxValue> {
+        match ty {
+            ABX_TYPE_NULL => Some(AbxValue::Null),
+            ABX_TYPE_STRING => Some(AbxValue::Text(self.utf()?)),
+            ABX_TYPE_STRING_INTERNED => Some(AbxValue::Text(self.interned_utf()?)),
+            ABX_TYPE_BYTES_HEX | ABX_TYPE_BYTES_BASE64 => {
+                let len = self.u16()? as usize;
+                self.take(len)?;
+                Some(AbxValue::Bytes)
+            }
+            ABX_TYPE_INT | ABX_TYPE_INT_HEX => {
+                let b = self.take(4)?;
+                Some(AbxValue::Int(i32::from_be_bytes([b[0], b[1], b[2], b[3]]) as i64))
+            }
+            ABX_TYPE_LONG | ABX_TYPE_LONG_HEX => {
+                let b = self.take(8)?;
+                Some(AbxValue::Int(i64::from_be_bytes([
+                    b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+                ])))
+            }
+            ABX_TYPE_FLOAT => {
+                self.take(4)?;
+                Some(AbxValue::Real)
+            }
+            ABX_TYPE_DOUBLE => {
+                self.take(8)?;
+                Some(AbxValue::Real)
+            }
+            ABX_TYPE_BOOLEAN_TRUE => Some(AbxValue::Bool(true)),
+            ABX_TYPE_BOOLEAN_FALSE => Some(AbxValue::Bool(false)),
+            _ => None,
+        }
+    }
+}
+
+/// Extract the uid Android assigned to `package` from an ABX
+/// (binary) packages.xml: walk the event stream to the `package`
+/// element whose `name` attribute equals `package` exactly, then
+/// read that same element's `userId` attribute (attribute order
+/// does not matter; "appId" is accepted as a fallback spelling —
+/// the registry has used both across Android versions). Returns
+/// None when the package is absent or the stream is malformed at
+/// any point before the match. Mirrors the text parser's
+/// contract: a different package's uid is never returned, and the
+/// search stops at the first matching element.
+pub fn parse_package_uid_abx(bytes: &[u8], package: &str) -> Option<u32> {
+    let mut r = AbxReader::new(bytes)?;
+    loop {
+        let event = r.u8()?;
+        let token = event & 0x0F;
+        let ty = event & 0xF0;
+        match token {
+            ABX_TOK_END_DOCUMENT => return None,
+            ABX_TOK_START_TAG => {
+                let element = r.string_value(ty)?;
+                // Attributes follow the START_TAG with no count:
+                // consume ATTRIBUTE events until the first other
+                // event, which is rewound for the main loop.
+                let mut name_attr: Option<String> = None;
+                let mut uid: Option<u32> = None;
+                loop {
+                    let save = r.pos;
+                    let next = r.u8()?;
+                    if next & 0x0F != ABX_TOK_ATTRIBUTE {
+                        r.pos = save;
+                        break;
+                    }
+                    let attr_name = r.interned_utf()?;
+                    let value = r.value(next & 0xF0)?;
+                    if element == "package" {
+                        match attr_name.as_str() {
+                            "name" => {
+                                if let AbxValue::Text(s) = &value {
+                                    name_attr = Some(s.clone());
+                                }
+                            }
+                            "userId" | "appId" => {
+                                uid = value.as_uid().or(uid);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                if element == "package" && name_attr.as_deref() == Some(package) {
+                    return uid;
+                }
+            }
+            ABX_TOK_END_TAG => {
+                r.string_value(ty)?;
+            }
+            ABX_TOK_ATTRIBUTE => return None, // attribute with no start tag
+            _ => {
+                // START_DOCUMENT, TEXT, and the remaining token
+                // kinds carry a (possibly null) string-shaped
+                // payload; consume it to keep the walk — and the
+                // intern pool — in sync.
+                r.value(ty)?;
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1852,5 +2179,201 @@ mod tests {
         // And when only the near-name exists, the app is absent.
         let xml2 = r#"<packages><package name="com.sovereign.app2" userId="10999" /></packages>"#;
         assert_eq!(parse_package_uid(xml2, "com.sovereign.app"), None);
+    }
+
+    // ---- Stage 3.4: the ABX (binary) packages.xml uid resolver ----
+
+    /// A minimal ABX writer for fixtures, mirroring
+    /// BinaryXmlSerializer / FastDataOutput for the constructs
+    /// used here: an interned string is a u16 — 0xFFFF introduces
+    /// a new string (followed by writeUTF: u16 length + bytes) and
+    /// appends it to the pool; any other value is a pool index.
+    struct AbxFixture {
+        buf: Vec<u8>,
+        pool: Vec<String>,
+    }
+
+    impl AbxFixture {
+        fn new() -> AbxFixture {
+            AbxFixture {
+                buf: Vec::from(*b"ABX\0"),
+                pool: Vec::new(),
+            }
+        }
+        fn utf(&mut self, s: &str) {
+            self.buf.extend_from_slice(&(s.len() as u16).to_be_bytes());
+            self.buf.extend_from_slice(s.as_bytes());
+        }
+        fn interned(&mut self, s: &str) {
+            if let Some(i) = self.pool.iter().position(|p| p == s) {
+                self.buf.extend_from_slice(&(i as u16).to_be_bytes());
+            } else {
+                self.buf.extend_from_slice(&0xFFFFu16.to_be_bytes());
+                self.utf(s);
+                self.pool.push(s.to_string());
+            }
+        }
+        fn start_document(&mut self) {
+            self.buf.push(0x10); // START_DOCUMENT | TYPE_NULL
+        }
+        fn end_document(&mut self) {
+            self.buf.push(0x11); // END_DOCUMENT | TYPE_NULL
+        }
+        fn start_tag(&mut self, name: &str) {
+            self.buf.push(0x32); // START_TAG | TYPE_STRING_INTERNED
+            self.interned(name);
+        }
+        fn end_tag(&mut self, name: &str) {
+            self.buf.push(0x33); // END_TAG | TYPE_STRING_INTERNED
+            self.interned(name);
+        }
+        fn attr_string(&mut self, name: &str, value: &str) {
+            self.buf.push(0x2F); // ATTRIBUTE | TYPE_STRING
+            self.interned(name);
+            self.utf(value);
+        }
+        fn attr_string_interned(&mut self, name: &str, value: &str) {
+            self.buf.push(0x3F); // ATTRIBUTE | TYPE_STRING_INTERNED
+            self.interned(name);
+            self.interned(value);
+        }
+        fn attr_int(&mut self, name: &str, value: i32) {
+            self.buf.push(0x6F); // ATTRIBUTE | TYPE_INT
+            self.interned(name);
+            self.buf.extend_from_slice(&value.to_be_bytes());
+        }
+        fn attr_bool(&mut self, name: &str, value: bool) {
+            // ATTRIBUTE | TYPE_BOOLEAN_TRUE / _FALSE (no payload)
+            self.buf.push(if value { 0xCF } else { 0xDF });
+            self.interned(name);
+        }
+        fn attr_bytes_hex(&mut self, name: &str, value: &[u8]) {
+            self.buf.push(0x4F); // ATTRIBUTE | TYPE_BYTES_HEX
+            self.interned(name);
+            self.buf.extend_from_slice(&(value.len() as u16).to_be_bytes());
+            self.buf.extend_from_slice(value);
+        }
+    }
+
+    /// A realistic ABX registry: the target package is NOT the
+    /// first element, its attributes are scrambled (userId ahead
+    /// of name), the name value is interned on the target and a
+    /// plain string on the other, and the stream carries payload
+    /// shapes the walker must step over (booleans, byte arrays,
+    /// child elements). A shared-user element carries a *name*
+    /// equal to the target package and a userId of its own — the
+    /// element name differs, so it must never match.
+    fn abx_registry_fixture() -> Vec<u8> {
+        let mut f = AbxFixture::new();
+        f.start_document();
+        f.start_tag("packages");
+        // Wrong package first.
+        f.start_tag("package");
+        f.attr_string("name", "com.example.first");
+        f.attr_int("userId", 10101);
+        f.attr_string("codePath", "/data/app/~~a==/com.example.first-b==/base.apk");
+        f.end_tag("package");
+        // A shared-user wearing the target's name.
+        f.start_tag("shared-user");
+        f.attr_string("name", "com.sovereign.app");
+        f.attr_int("userId", 1000);
+        f.end_tag("shared-user");
+        // The target: userId BEFORE name, name value interned,
+        // extra typed attributes around both.
+        f.start_tag("package");
+        f.attr_bool("enabled", true);
+        f.attr_int("userId", 10460);
+        f.attr_string_interned("name", "com.sovereign.app");
+        f.attr_bytes_hex("signature", &[0xDE, 0xAD, 0xBE, 0xEF]);
+        f.start_tag("perms");
+        f.attr_string("name", "android.permission.INTERNET");
+        f.end_tag("perms");
+        f.end_tag("package");
+        f.end_tag("packages");
+        f.end_document();
+        f.buf
+    }
+
+    #[test]
+    fn parse_package_uid_abx_extracts_uid() {
+        let buf = abx_registry_fixture();
+        assert_eq!(parse_package_uid_abx(&buf, "com.sovereign.app"), Some(10460));
+        assert_eq!(parse_package_uid_abx(&buf, "com.example.first"), Some(10101));
+    }
+
+    #[test]
+    fn parse_package_uid_abx_absent_package_is_none() {
+        let buf = abx_registry_fixture();
+        assert_eq!(parse_package_uid_abx(&buf, "com.absent.app"), None);
+        // The near-name is not a match either: comparison is exact.
+        assert_eq!(parse_package_uid_abx(&buf, "com.sovereign.app2"), None);
+        assert_eq!(parse_package_uid_abx(&buf, "com.sovereign"), None);
+    }
+
+    #[test]
+    fn parse_package_uid_abx_malformed_is_none() {
+        // Empty, magic only, and wrong magic all fail closed.
+        assert_eq!(parse_package_uid_abx(&[], "com.sovereign.app"), None);
+        assert_eq!(parse_package_uid_abx(b"ABX\0", "com.sovereign.app"), None);
+        assert_eq!(
+            parse_package_uid_abx(b"abx\0\x10\x32", "com.sovereign.app"),
+            None
+        );
+        // Truncated mid-integer: a complete registry cut two bytes
+        // into the userId payload of an otherwise minimal document.
+        let mut f = AbxFixture::new();
+        f.start_document();
+        f.start_tag("packages");
+        f.start_tag("package");
+        f.attr_string("name", "com.sovereign.app");
+        f.attr_int("userId", 10460);
+        let cut = f.buf.len() - 2;
+        assert_eq!(parse_package_uid_abx(&f.buf[..cut], "com.sovereign.app"), None);
+        // Truncated interned string: cut inside the root tag name.
+        let full = abx_registry_fixture();
+        assert_eq!(parse_package_uid_abx(&full[..10], "com.sovereign.app"), None);
+        // A pool reference past the end of the pool.
+        let mut bad = Vec::from(*b"ABX\0");
+        bad.push(0x10); // START_DOCUMENT
+        bad.push(0x32); // START_TAG | TYPE_STRING_INTERNED
+        bad.extend_from_slice(&7u16.to_be_bytes()); // pool index 7, pool empty
+        assert_eq!(parse_package_uid_abx(&bad, "com.sovereign.app"), None);
+        // An attribute with no preceding start tag.
+        let mut bad2 = Vec::from(*b"ABX\0");
+        bad2.push(0x10);
+        bad2.push(0x2F); // ATTRIBUTE | TYPE_STRING
+        assert_eq!(parse_package_uid_abx(&bad2, "com.sovereign.app"), None);
+    }
+
+    #[test]
+    fn parse_package_uid_abx_userid_may_be_a_string() {
+        // Serializers that stringify numbers: same extraction.
+        let mut f = AbxFixture::new();
+        f.start_document();
+        f.start_tag("packages");
+        f.start_tag("package");
+        f.attr_string("userId", "10314");
+        f.attr_string("name", "com.sovereign.app");
+        f.end_tag("package");
+        f.end_tag("packages");
+        f.end_document();
+        assert_eq!(parse_package_uid_abx(&f.buf, "com.sovereign.app"), Some(10314));
+    }
+
+    #[test]
+    fn decode_modified_utf8_handles_java_forms() {
+        assert_eq!(decode_modified_utf8(b"package"), "package");
+        // NUL travels as the two-byte form 0xC0 0x80.
+        assert_eq!(decode_modified_utf8(&[0x61, 0xC0, 0x80, 0x62]), "a\0b");
+        // A three-byte BMP character (€ = E2 82 AC).
+        assert_eq!(decode_modified_utf8(&[0xE2, 0x82, 0xAC]), "€");
+        // Astral characters arrive as a surrogate pair of
+        // three-byte units (U+1F600 = ED A0 BD ED B8 80).
+        assert_eq!(
+            decode_modified_utf8(&[0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80]),
+            "😀"
+        );
+        // Garbage degrades lossily, never panics.
+        assert_eq!(decode_modified_utf8(&[0xFF, 0x61]), "\u{FFFD}a");
     }
 }
