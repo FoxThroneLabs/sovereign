@@ -542,6 +542,27 @@ suspend fun checkAppUpdates(): String = withContext(Dispatchers.IO) {
     }
 }
 
+fun appSignerFingerprint(context: Context): String {
+    return try {
+        val pm = context.packageManager
+        val certBytes: ByteArray? = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val pi = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            pi.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures?.firstOrNull()?.toByteArray()
+        }
+        if (certBytes == null) {
+            "Unavailable"
+        } else {
+            java.security.MessageDigest.getInstance("SHA-256").digest(certBytes)
+                .joinToString(":") { b -> "%02X".format(b) }
+        }
+    } catch (e: Exception) {
+        "Unavailable"
+    }
+}
+
 fun formatCompactCount(count: Int): String {
     return when {
         count < 0 -> "0"
@@ -7790,8 +7811,11 @@ fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
 fun SovereignTools(onOpenVault: () -> Unit = {}) {
     var showRoadmapScreen by remember { mutableStateOf(false) }
     var showEventsScreen by remember { mutableStateOf(false) }
+    var showRootCheckScreen by remember { mutableStateOf(false) }
 
-    if (showEventsScreen) {
+    if (showRootCheckScreen) {
+        RootCheckScreen(onBack = { showRootCheckScreen = false })
+    } else if (showEventsScreen) {
         EventsScreen(onBack = { showEventsScreen = false })
     } else if (showRoadmapScreen) {
         RoadmapScreen(onBack = { showRoadmapScreen = false })
@@ -7833,6 +7857,41 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TabHeader("🔧", "TOOLS", "Power tools for power users.")
+            InfoCard("Root Check") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showRootCheckScreen = true }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "🛡️", fontSize = 24.sp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Root Check",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "What rules this phone \u2014 and how we know",
+                                color = Color.Gray,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Open \u2192",
+                        color = sovereignAccent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             InfoCard("Sovereign Roadmap") {
                 Row(
                     modifier = Modifier
@@ -9572,6 +9631,22 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             StatusRow("License", "Proprietary", true)
             StatusRow("Created", "October 19, 2026", true)
 
+            Spacer(modifier = Modifier.height(4.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Signer fingerprint (SHA-256)", color = Color.Gray, fontSize = 14.sp)
+                Text(
+                    text = remember { appSignerFingerprint(context) },
+                    color = Color(0xFF4ADE80),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Compare with the fingerprint published with each release — a copy that signs differently is not ours.",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
+            }
+
             if (isCheckingUpdates) {
                 Spacer(modifier = Modifier.height(4.dp))
                 StatusRow("App Update", "Checking...", true)
@@ -9620,6 +9695,110 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 ) {
                     Text(text = "Download Update", fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+        InfoCard("Support Bundle") {
+            Text(
+                text = "Build one zip with the evidence a bug report needs: device facts, daemon status and log, your root verdict, and app logs — redacted, nothing from the Vault but counts.",
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            var bundleBusy by remember { mutableStateOf(false) }
+            var bundleFile by remember { mutableStateOf<java.io.File?>(null) }
+            var bundleNote by remember { mutableStateOf<String?>(null) }
+            Button(
+                onClick = {
+                    bundleBusy = true
+                    bundleNote = null
+                    coroutineScope.launch {
+                        try {
+                            val zip = SupportBundle.build(
+                                context,
+                                daemonVersion = daemonVersionText.takeIf { it != "\u2014" }
+                            )
+                            bundleFile = zip
+                            bundleNote = "Bundle ready: " + zip.name
+                        } catch (e: Exception) {
+                            bundleNote = "Bundle failed: " + (e.message ?: e.javaClass.simpleName)
+                        }
+                        bundleBusy = false
+                    }
+                },
+                enabled = !bundleBusy,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2A2A35),
+                    disabledContainerColor = Color(0xFF2A2A35),
+                    contentColor = Color.White,
+                    disabledContentColor = Color.Gray
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = if (bundleBusy) "Building\u2026" else "Create support bundle",
+                    color = Color(0xFFF97316),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (bundleFile != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            val zip = bundleFile!!
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                context,
+                                context.packageName + ".fileprovider",
+                                zip
+                            )
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "application/zip"
+                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(
+                                android.content.Intent.createChooser(send, "Send support bundle")
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2A2A35),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(text = "Share", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            val zip = bundleFile!!
+                            coroutineScope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    SupportBundle.saveToDownloads(context, zip)
+                                }
+                                bundleNote = if (saved != null) {
+                                    "Saved to $saved"
+                                } else {
+                                    "Save needs Android 10+ — use Share instead"
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2A2A35),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(text = "Save to Downloads", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (bundleNote != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = bundleNote!!, color = Color.Gray, fontSize = 11.sp)
             }
         }
         InfoCard("Versions") {
