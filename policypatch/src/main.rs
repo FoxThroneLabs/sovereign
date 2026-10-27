@@ -402,6 +402,10 @@ fn main() {
     // { read open } merge into the appdomain shim
     // rule — the read half of an app spawn; no new
     // types, no new avtab entries).
+    // `patch-a15` applies Stage A.15 (A.14 + the
+    // { map } merge into the appdomain shim
+    // rule — the load half of an app spawn; no new
+    // types, no new avtab entries).
     // `patch-a12` applies Stage A.12 (A.11 + the
     // sovereignd bit in both NAMES sets of the
     // unix_stream_socket connectto constraint — no
@@ -453,6 +457,9 @@ fn main() {
         }
         Some("patch-a14") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A14))
+        }
+        Some("patch-a15") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A15))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
