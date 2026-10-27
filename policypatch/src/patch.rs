@@ -501,6 +501,20 @@ fn a13_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.14's single permission bundle: { read open } on
+/// the SAME key as A.13's app-side shim rule. It is not a
+/// second rule — the merge-on-collision append path ORs
+/// these bits into A.13's entry, widening its datum from
+/// { getattr execute execute_no_trans } to { getattr read
+/// open execute execute_no_trans }. Why read must ride
+/// along with execute is recorded at apply_stage_a14.
+const A14_APP_PERMS: [&str; 2] = ["read", "open"];
+
+fn a14_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "appdomain", target: "sovereignd_shim_exec",
+        class: "file", perms: &A14_APP_PERMS[..] }]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -979,47 +993,51 @@ pub enum Stage {
     A11,
     A12,
     A13,
+    A14,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13)
+        matches!(self, Stage::A13 | Stage::A14)
+    }
+    fn includes_a14(self) -> bool {
+        matches!(self, Stage::A14)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1038,6 +1056,7 @@ impl Stage {
             Stage::A11 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11",
             Stage::A12 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12",
             Stage::A13 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13",
+            Stage::A14 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14",
         }
     }
     /// Success banner for the patch CLI.
@@ -1057,6 +1076,7 @@ impl Stage {
             Stage::A11 => "STAGE A.11 PATCH VERIFIED",
             Stage::A12 => "STAGE A.12 PATCH VERIFIED",
             Stage::A13 => "STAGE A.13 PATCH VERIFIED",
+            Stage::A14 => "STAGE A.14 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1076,6 +1096,7 @@ impl Stage {
             Stage::A11 => "precompiled_sepolicy.stageA11",
             Stage::A12 => "precompiled_sepolicy.stageA12",
             Stage::A13 => "precompiled_sepolicy.stageA13",
+            Stage::A14 => "precompiled_sepolicy.stageA14",
         }
     }
 }
@@ -1485,6 +1506,35 @@ pub fn apply_stage_a13(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A13)
 }
 
+/// Stage A.14 (attempt 31): the read half of the shim
+/// launch, named by the attempt-30 bugreport census
+/// (bugreport-a30, 2026-10-27 ~02:36). A.13's acceptance
+/// run reproduced error=13 EXACTLY, and the census
+/// explains why: of 211 denials in the report, the only
+/// { execute } denial is unrelated shell/idmap2 noise —
+/// every denial touching the shim (ino 3189) is { read }
+/// or { read open }, two of them from the probe's own
+/// coroutine threads at its post-reboot run. On this
+/// Android build an app's process spawn OPENS the target
+/// binary for read before execve is ever attempted
+/// (the ProcessBuilder / posix_spawn path), so A.13's
+/// execute-only grant — getattr, execute,
+/// execute_no_trans, deliberately NO read — is never
+/// reached: the spawn dies at the open with EACCES.
+/// getprop and getenforce ran fine in the same probe
+/// because system binary types are app-readable. This
+/// stage widens A.13's app-side datum by exactly
+/// { read open } — a merge into the same avtab entry,
+/// not a new one. The shim binary holds no secrets
+/// (the token is a separate file), so app-readability
+/// is the same posture every system binary carries.
+/// NOTHING else changes: no new types, no new entries,
+/// the daemon's gate unchanged — A.14 only lets an
+/// app's spawn survive long enough to REACH it.
+pub fn apply_stage_a14(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A14)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -1591,6 +1641,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a13() {
             specs.extend(a13_allow_specs());
+        }
+        if stage.includes_a14() {
+            specs.extend(a14_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -1982,6 +2035,22 @@ pub fn verify_stage_a13(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A13)
 }
 
+/// Run the full verification for a Stage A.14 patched
+/// policy: the Stage A.13 content with exactly one
+/// datum widened — the (appdomain, sovereignd_shim_exec,
+/// file) entry gains { read open }, the read half of an
+/// app spawn that A.13's execute-only grant never let
+/// it reach (bugreport-a30 census: every shim denial
+/// was { read } / { read open }, none { execute }). NO
+/// new types and NO new entries: SYM_TYPES stays at
+/// A.13's three-over-stock and the avtab stays at
+/// 62,400. Beyond the standard checks, check (h) pins
+/// the whole policy against the in-memory Stage A.13
+/// policy structurally.
+pub fn verify_stage_a14(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A14)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -2078,6 +2147,64 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
              the su shim's own exec type; appdomain gains execute-only reach and \
              sovereignd keeps its boot-time read (the Grants door's policy half)",
             sovereignd_shim_exec
+        ));
+    }
+    if stage.includes_a14() {
+        // Stage A.14's whole content, checked the way the
+        // query subcommand answers it: close untrusted_app
+        // and sovereignd_shim_exec over their attribute
+        // maps, union every ALLOW datum keyed into that
+        // closure for class file, and require exactly one
+        // rule carrying exactly the five permissions —
+        // A.13's execute reach plus the { read open } the
+        // spawn opens require (bugreport-a30 census).
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let closure = |v: u32| -> Vec<u32> {
+            let mut out = vec![v];
+            if let Some(mp) = pp.type_attr_map.maps.get((v - 1) as usize) {
+                for b in mp.bits() {
+                    let x = b + 1;
+                    if x != v && !out.contains(&x) {
+                        out.push(x);
+                    }
+                }
+            }
+            out
+        };
+        let src_keys = closure(type_value(types, "untrusted_app")?);
+        let tgt_keys = closure(type_value(types, "sovereignd_shim_exec")?);
+        let file_cls = class_value(classes, "file")?;
+        let mut union: u32 = 0;
+        let mut rules = 0usize;
+        for e in &pp.avtab.entries {
+            if e.specified == AVTAB_ALLOWED
+                && src_keys.contains(&(e.source_type as u32))
+                && tgt_keys.contains(&(e.target_type as u32))
+                && e.target_class as u32 == file_cls
+            {
+                if let AvtabDatum::Data(mask) = e.datum {
+                    rules += 1;
+                    union |= mask;
+                }
+            }
+        }
+        let want = perm_mask(
+            classes,
+            commons,
+            "file",
+            &["getattr", "read", "open", "execute", "execute_no_trans"],
+        )?;
+        if rules != 1 || union != want {
+            return fail(format!(
+                "(b) Stage A.14 union for untrusted_app -> sovereignd_shim_exec:file is                  {:#010x} across {} rule(s), expected {:#010x} across exactly 1",
+                union, rules, want
+            ));
+        }
+        lines.push(format!(
+            "(b) PASS Stage A.14: untrusted_app -> sovereignd_shim_exec:file union =              {{ getattr read open execute execute_no_trans }} (datum {:#010x}, 1 rule,              keyed src=appdomain) — A.13's execute reach plus the read/open the app              spawn opens first (bugreport-a30: every shim denial was {{ read }} or              {{ read open }}; none was {{ execute }})",
+            union
         ));
     }
     if stage.includes_a11() {
@@ -2205,6 +2332,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a13() {
             all_specs.extend(a13_allow_specs());
+        }
+        if stage.includes_a14() {
+            all_specs.extend(a14_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -2679,6 +2809,105 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         );
     }
 
+    // (h) Stage A.14 confinement against the in-memory
+    // Stage A.13 policy: A.14 must be A.13 plus exactly
+    // one widened datum — the (appdomain,
+    // sovereignd_shim_exec, file) entry gaining exactly
+    // { read open } — with header, symbol tables,
+    // type-attribute maps, the avtab's length and every
+    // other entry, and every post-avtab region identical.
+    if stage == Stage::A14 {
+        let mut a13 = parse_prefix(stock)?;
+        apply_stage(&mut a13, Stage::A13)?;
+        if a13.header != pp.header
+            || a13.policycaps != pp.policycaps
+            || a13.permissive != pp.permissive
+        {
+            return fail("(h) header/policycaps/permissive differ from Stage A.13");
+        }
+        if a13.avtab.nel != pp.avtab.nel
+            || a13.avtab.entries.len() != pp.avtab.entries.len()
+        {
+            return fail(
+                "(h) avtab length differs from Stage A.13 (A.14 must merge, never append)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let appdomain = type_value(types, "appdomain")?;
+        let shim = type_value(types, "sovereignd_shim_exec")?;
+        let file_cls = class_value(classes, "file")?;
+        let widen = perm_mask(classes, commons, "file", &["read", "open"])?;
+        let mut diffs = 0usize;
+        for (x, y) in a13.avtab.entries.iter().zip(pp.avtab.entries.iter()) {
+            if x == y {
+                continue;
+            }
+            diffs += 1;
+            if avtab_identity(x) != avtab_identity(y)
+                || x.source_type as u32 != appdomain
+                || x.target_type as u32 != shim
+                || x.target_class as u32 != file_cls
+                || x.specified != AVTAB_ALLOWED
+            {
+                return fail(
+                    "(h) an avtab entry other than the appdomain shim rule differs                      from Stage A.13",
+                );
+            }
+            match (&x.datum, &y.datum) {
+                (AvtabDatum::Data(a), AvtabDatum::Data(b)) => {
+                    if a & widen != 0 {
+                        return fail(
+                            "(h) Stage A.13's shim datum already carries read/open;                              the Stage A.14 gain would be a no-op",
+                        );
+                    }
+                    if *b != (*a | widen) {
+                        return fail(format!(
+                            "(h) shim datum widened {:#010x} -> {:#010x}, expected                              exactly +{{ read open }} ({:#010x})",
+                            a, b, widen
+                        ));
+                    }
+                }
+                _ => {
+                    return fail("(h) the differing avtab entry is not a permission datum")
+                }
+            }
+        }
+        if diffs != 1 {
+            return fail(format!(
+                "(h) {} avtab entries differ from Stage A.13, expected exactly 1",
+                diffs
+            ));
+        }
+        if a13.type_attr_map != pp.type_attr_map {
+            return fail("(h) type_attr_map differs from Stage A.13");
+        }
+        for idx in 0..a13.symtabs.len() {
+            let (a, b) = (&a13.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(h) symbol table {} differs from Stage A.13",
+                    a.name
+                ));
+            }
+        }
+        if a13.cond_list != pp.cond_list
+            || a13.role_trans != pp.role_trans
+            || a13.role_allow != pp.role_allow
+            || a13.filename_trans != pp.filename_trans
+            || a13.ocontexts != pp.ocontexts
+            || a13.genfs != pp.genfs
+            || a13.range_trans != pp.range_trans
+        {
+            return fail("(h) a post-avtab region differs from Stage A.13");
+        }
+        lines.push(
+            "(h) PASS Stage A.14 vs Stage A.13: header, symbol tables, type_attr_map              and post-avtab regions identical; avtab identical except exactly one              entry — (appdomain, sovereignd_shim_exec, file) — whose datum gains              exactly { read open } and nothing else (a merge: entry count unchanged)"
+                .to_string(),
+        );
+    }
+
     Ok(lines)
 }
 
@@ -2697,6 +2926,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a11 [stock_path] [out_path]    (Stage A.11)
 //      policypatch patch-a12 [stock_path] [out_path]    (Stage A.12)
 //      policypatch patch-a13 [stock_path] [out_path]    (Stage A.13)
+//      policypatch patch-a14 [stock_path] [out_path]    (Stage A.14)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -5196,5 +5426,43 @@ mod tests {
         // The full verifier stands behind the stage.
         verify_stage_a13(&data, &patched).expect("verify stage A.13");
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.13 bytes");
+    }
+
+    #[test]
+    fn stage_a14_merges_read_open_into_the_shim_rule() {
+        let data = stock_policy();
+        // The shipped A.13 baseline pinned: regenerating
+        // Stage A.13 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.14
+        // work must not perturb it.
+        let mut p13 = parse_prefix(&data).expect("parse");
+        apply_stage_a13(&mut p13).expect("apply stage A.13");
+        let stage_a13 = serialize_prefix(&p13);
+        assert_eq!(
+            sha256_hex(&stage_a13),
+            "fc5689ebc190c2938f554037088d0e6b6c9502e84fbf7d398ae6a8177ed91347"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a14(&mut p).expect("apply stage A.14");
+        // A.13's 37 described lines plus the stage's
+        // single { read open } spec line — the merge
+        // folds it into A.13's entry, so the avtab does
+        // not grow even though the spec list does.
+        assert_eq!(changes.added_rules.len(), 38);
+        assert!(changes.added_rules.iter().any(|r| r
+            == "allow appdomain sovereignd_shim_exec:file { read open }"));
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // A merge, not an append: exactly A.13-sized.
+        assert_eq!(patched.len(), stage_a13.len());
+        let pp = parse_prefix(&patched).expect("re-parse A.14");
+        // Avtab unchanged in count: still 62,400.
+        assert_eq!(pp.avtab.nel, 62_400);
+        // The full verifier stands behind the stage,
+        // including (h): A.14 == A.13 + that one datum.
+        verify_stage_a14(&data, &patched).expect("verify stage A.14");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.14 bytes");
     }
 }
