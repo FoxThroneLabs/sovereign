@@ -14,6 +14,12 @@ Status: ADDED — rides the Beta Round One rails. User-facing name:
 - Optional second step on the same screen: **Send to Sovereign** —
   uploads the same zip to the Worker crash channel. Upload is per-tap
   and explicit; nothing is ever sent silently.
+- **Save to Downloads (added 2026-10-27, founder field report):** v1
+  shipped share-only; the founder had to share the zip to himself to
+  get the file out. After a build, the card offers BOTH Share and
+  **Save to Downloads** (MediaStore Downloads insert, API 29+; older
+  APIs fall back to Share with the reason shown). A tester must be
+  able to keep the file without sending it anywhere.
 
 ## Contents (exactly the approved list)
 
