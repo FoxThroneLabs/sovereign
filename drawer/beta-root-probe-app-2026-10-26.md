@@ -1,7 +1,16 @@
 # Beta Root Probe — standalone tester app (founder decision 2026-10-26 ~23:54)
 
-Status: DECIDED, not yet built. Sequence: after the TOTP round; the Grants
-door (also on the board, release-gating) comes after the probe.
+Status: BUILT + RUN 2026-10-27 ~01:34 (as a :probe module in the
+Sovereign project — same package com.sovereignlabs.probe / own uid;
+the standalone-project shell never landed and the module route
+serves the spec's intent). First run produced the Grants spike
+evidence the same night: daemon knock answered with a first frame
+("err root-or-shell-only" — refused fast, by uid), /vendor/bin/su
+VISIBLE and on PATH, su exec dead at execve (error=13, SELinux)
+→ Stage A.13 policy built in response (attempt 30). Fox icon +
+header added in v2 (founder ask, 2026-10-27). Sequence from here:
+the Grants door (release-gating), with this same probe build as
+its acceptance test.
 
 ## What it is
 A tiny standalone Android app shipped to beta testers so they can see, with
