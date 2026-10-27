@@ -394,6 +394,10 @@ fn main() {
     // `patch-a11` applies Stage A.11 (A.10 + the
     // mlstrustedsubject attribute-map edit for
     // untrusted_app — no avtab changes).
+    // `patch-a13` applies Stage A.13 (A.12 + the
+    // sovereignd_shim_exec type and the two shim
+    // entries: appdomain execute reach, sovereignd's
+    // preserved boot-time read).
     // `patch-a12` applies Stage A.12 (A.11 + the
     // sovereignd bit in both NAMES sets of the
     // unix_stream_socket connectto constraint — no
@@ -439,6 +443,9 @@ fn main() {
         }
         Some("patch-a12") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A12))
+        }
+        Some("patch-a13") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A13))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))

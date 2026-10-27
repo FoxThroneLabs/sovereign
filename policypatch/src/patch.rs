@@ -479,6 +479,28 @@ fn a2_allow_specs() -> Vec<AllowSpec> {
         class: "unix_stream_socket", perms: &A2_SOCKET_PERMS[..] }]
 }
 
+/// Stage A.13's permission bundles. The app side is the
+/// kernel's requirement for a transition-less exec of a
+/// static binary: getattr (stat/exists probes), execute,
+/// execute_no_trans — deliberately NO read and NO write:
+/// an app may RUN the shim, never inspect or alter it.
+/// The daemon side mirrors its existing vendor_file read
+/// ({ read getattr open }, query-pinned against the A.12
+/// policy) — sovereignd copies the shim to
+/// /data/local/tmp at boot, and that read must survive
+/// the relabel to the shim's own type.
+const A13_APP_PERMS: [&str; 3] = ["getattr", "execute", "execute_no_trans"];
+const A13_DAEMON_PERMS: [&str; 3] = ["read", "getattr", "open"];
+
+fn a13_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "appdomain", target: "sovereignd_shim_exec",
+            class: "file", perms: &A13_APP_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd_shim_exec",
+            class: "file", perms: &A13_DAEMON_PERMS[..] },
+    ]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -956,44 +978,48 @@ pub enum Stage {
     A10,
     A11,
     A12,
+    A13,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12)
+        matches!(self, Stage::A12 | Stage::A13)
+    }
+    fn includes_a13(self) -> bool {
+        matches!(self, Stage::A13)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1011,6 +1037,7 @@ impl Stage {
             Stage::A10 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10",
             Stage::A11 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11",
             Stage::A12 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12",
+            Stage::A13 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13",
         }
     }
     /// Success banner for the patch CLI.
@@ -1029,6 +1056,7 @@ impl Stage {
             Stage::A10 => "STAGE A.10 PATCH VERIFIED",
             Stage::A11 => "STAGE A.11 PATCH VERIFIED",
             Stage::A12 => "STAGE A.12 PATCH VERIFIED",
+            Stage::A13 => "STAGE A.13 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1047,6 +1075,7 @@ impl Stage {
             Stage::A10 => "precompiled_sepolicy.stageA10",
             Stage::A11 => "precompiled_sepolicy.stageA11",
             Stage::A12 => "precompiled_sepolicy.stageA12",
+            Stage::A13 => "precompiled_sepolicy.stageA13",
         }
     }
 }
@@ -1066,6 +1095,12 @@ fn trans_specs() -> Vec<TransSpec> {
 /// sovereignd_exec ∈ {exec_type, file_type, vendor_file_type}.
 const SOVEREIGND_ATTRS: [&str; 2] = ["domain", "mlstrustedsubject"];
 const SOVEREIGND_EXEC_ATTRS: [&str; 3] = ["exec_type", "file_type", "vendor_file_type"];
+
+/// Stage A.13's type joins the same attribute set as
+/// sovereignd_exec: an exec-typed vendor file. The set is
+/// the daemon binary's own — the shim is a peer executable
+/// in the vendor image, not app data.
+const SOVEREIGND_SHIM_EXEC_ATTRS: [&str; 3] = SOVEREIGND_EXEC_ATTRS;
 
 /// A human-readable description of everything apply_stage_a changed,
 /// with all names decoded.
@@ -1422,15 +1457,45 @@ pub fn apply_stage_a12(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A12)
 }
 
+/// Stage A.13 (attempt 30): the Grants door's policy
+/// half, named by the beta root probe's on-device
+/// evidence (2026-10-27 ~01:35). A stranger app can
+/// CONNECT to @sovereignd today — the daemon refuses it
+/// fast ("err root-or-shell-only") — and can SEE
+/// /vendor/bin/su, but execve dies with error=13: no app
+/// domain may execute the shim while it wears the
+/// generic vendor_file type. This stage gives the shim
+/// its own exec type, sovereignd_shim_exec (the same
+/// attribute set sovereignd_exec carries), and exactly
+/// two allow entries: appdomain may execute it without
+/// a domain transition — the caller keeps its own
+/// domain and uid, so the daemon's SO_PEERCRED gate
+/// still names the real caller — and sovereignd keeps
+/// the read it already had on vendor_file, for the
+/// boot-time shim install. The image builder relabels
+/// /bin/su to the new type. The MLS file constraint on
+/// { read, getattr, execute } needs no edit: an app's
+/// categorized level dominates the shim file's plain
+/// s0, the same route its getattr already passes by
+/// (constraint dump, this crate, 2026-10-27). NO root
+/// is granted to anyone by this stage: the daemon's
+/// uid gate stays the only membership proof; A.13 only
+/// lets an app REACH the gate.
+pub fn apply_stage_a13(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A13)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
 /// Mutations, exhaustively:
 /// 1. SYM_TYPES: two appended primary datums (sovereignd,
 ///    sovereignd_exec) with fresh end-of-table values; nprim/nel
-///    each += 2.
+///    each += 2. Stage A.13 appends a third datum
+///    (sovereignd_shim_exec) and each count += 3 instead.
 /// 2. SYM_ROLES: role `r`'s types ebitmap gains the sovereignd bit.
 /// 3. Type-attribute map: two appended forward maps for the new
+///    types (three at Stage A.13). (continued)
 ///    types (their attribute sets, including the self bit every
 ///    stock map carries). Existing maps are NOT touched — member
 ///    sets are derived by readers at load. Stage A.11 is the one
@@ -1461,6 +1526,11 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     };
     let sovereignd = next_type_value(types_nprim);
     let sovereignd_exec = sovereignd + 1;
+    let sovereignd_shim_exec = sovereignd_exec + 1;
+    // Stage A.13 allocates a third type; every earlier
+    // stage must keep allocating exactly two so its
+    // output stays byte-identical to the shipped files.
+    let n_new_types: u32 = if stage.includes_a13() { 3 } else { 2 };
 
     // Stage A.11's edit targets two stock types; resolve their
     // values now, against the stock layout (appends below do not
@@ -1483,6 +1553,7 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
             match name {
                 "sovereignd" => Ok(sovereignd),
                 "sovereignd_exec" => Ok(sovereignd_exec),
+                "sovereignd_shim_exec" => Ok(sovereignd_shim_exec),
                 other => type_value(types, other),
             }
         };
@@ -1517,6 +1588,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a10() {
             specs.extend(a10_allow_specs());
+        }
+        if stage.includes_a13() {
+            specs.extend(a13_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -1557,6 +1631,15 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         bits.push(sovereignd_exec - 1);
         ebitmap_from_bits(&bits)
     };
+    let sovereignd_shim_exec_map = {
+        let types = sym_types(p)?;
+        let mut bits: Vec<u32> = SOVEREIGND_SHIM_EXEC_ATTRS
+            .iter()
+            .map(|a| type_value(types, a).map(|v| v - 1))
+            .collect::<PResult<Vec<u32>>>()?;
+        bits.push(sovereignd_shim_exec - 1);
+        ebitmap_from_bits(&bits)
+    };
 
     // ---- mutate ----
     // 1. SYM_TYPES appends + header counts.
@@ -1574,11 +1657,19 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
             bounds: 0,
             name: b"sovereignd_exec".to_vec(),
         });
+        if stage.includes_a13() {
+            types.push(TypeDatum {
+                value: sovereignd_shim_exec,
+                properties: TYPEDATUM_PROPERTY_PRIMARY,
+                bounds: 0,
+                name: b"sovereignd_shim_exec".to_vec(),
+            });
+        }
     }
     {
         let e = &mut p.symtabs[SYM_TYPES];
-        e.nprim = Some(types_nprim + 2);
-        e.nel = Some(types_nel + 2);
+        e.nprim = Some(types_nprim + n_new_types);
+        e.nel = Some(types_nel + n_new_types);
     }
 
     // 2. Role `r` gains the sovereignd bit in its types ebitmap.
@@ -1596,6 +1687,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
     // 3. Type-attribute map: append the two forward maps.
     p.type_attr_map.maps.push(sovereignd_map);
     p.type_attr_map.maps.push(sovereignd_exec_map);
+    if stage.includes_a13() {
+        p.type_attr_map.maps.push(sovereignd_shim_exec_map);
+    }
 
     // 3b. Stage A.11: the existing untrusted_app forward map
     // gains exactly the mlstrustedsubject bit — the MLS half
@@ -1690,7 +1784,7 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         sovereignd_exec_value: sovereignd_exec,
         added_rules,
         types_before: (types_nprim, types_nel),
-        types_after: (types_nprim + 2, types_nel + 2),
+        types_after: (types_nprim + n_new_types, types_nel + n_new_types),
         avtab_before,
         avtab_after: p.avtab.entries.len(),
     })
@@ -1874,6 +1968,20 @@ pub fn verify_stage_a12(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A12)
 }
 
+/// Run the full verification for a Stage A.13 patched
+/// policy: the Stage A.12 content plus exactly one
+/// further type (sovereignd_shim_exec, the su shim's
+/// own exec type, carrying sovereignd_exec's attribute
+/// set) and exactly two further avtab entries — the
+/// appdomain execute reach and sovereignd's preserved
+/// boot-time read, both NEW keys — so the net avtab
+/// growth over stock rises by exactly two entries over
+/// Stage A.12 and SYM_TYPES grows by three datums over
+/// stock in total.
+pub fn verify_stage_a13(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A13)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -1900,6 +2008,8 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
     );
     let sovereignd = next_type_value(s_nprim);
     let sovereignd_exec = sovereignd + 1;
+    let sovereignd_shim_exec = sovereignd_exec + 1;
+    let n_new_types: u32 = if stage.includes_a13() { 3 } else { 2 };
 
     // (b) semantic presence in the patched policy.
     {
@@ -1934,6 +2044,40 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
              type_attr_map[sovereignd] = {{domain, mlstrustedsubject, self}}, \
              type_attr_map[sovereignd_exec] = {{exec_type, file_type, vendor_file_type, self}}",
             sovereignd, sovereignd_exec
+        ));
+    }
+    if stage.includes_a13() {
+        // Stage A.13's type content, checked against the
+        // patched tables: sovereignd_shim_exec must sit
+        // at the third allocated value, carrying exactly
+        // the exec-type attribute set (the same three
+        // attributes sovereignd_exec carries) plus its
+        // self bit. The stage's two allow entries are
+        // pinned by the spec-presence fold below, like
+        // every other stage's.
+        let types = sym_types(&pp)?;
+        if type_value(types, "sovereignd_shim_exec")? != sovereignd_shim_exec {
+            return fail("(b) sovereignd_shim_exec has the wrong value in the patched policy");
+        }
+        let mut want: Vec<u32> = SOVEREIGND_SHIM_EXEC_ATTRS
+            .iter()
+            .map(|a| type_value(types, a).map(|x| x - 1))
+            .collect::<PResult<Vec<u32>>>()?;
+        want.push(sovereignd_shim_exec - 1); // self bit
+        want.sort();
+        let got = pp.type_attr_map.maps[(sovereignd_shim_exec - 1) as usize].bits();
+        if got != want {
+            return fail(format!(
+                "(b) type_attr_map for sovereignd_shim_exec is {:?}, expected attribute bits {:?}",
+                got, want
+            ));
+        }
+        lines.push(format!(
+            "(b) PASS Stage A.13: sovereignd_shim_exec={} (primary datum, bounds 0); \
+             type_attr_map[sovereignd_shim_exec] = {{exec_type, file_type, vendor_file_type, self}} — \
+             the su shim's own exec type; appdomain gains execute-only reach and \
+             sovereignd keeps its boot-time read (the Grants door's policy half)",
+            sovereignd_shim_exec
         ));
     }
     if stage.includes_a11() {
@@ -2059,6 +2203,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         if stage.includes_a10() {
             all_specs.extend(a10_allow_specs());
         }
+        if stage.includes_a13() {
+            all_specs.extend(a13_allow_specs());
+        }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
                 source_type: resolve(spec.source)? as u16,
@@ -2114,12 +2261,15 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
             let (a, b) = (&sp.symtabs[idx], &pp.symtabs[idx]);
             match idx {
                 SYM_TYPES => {
-                    if b.nprim != Some(s_nprim + 2) || b.nel != Some(s_nel + 2) {
-                        return fail("(c) SYM_TYPES header counts are not stock + 2");
+                    if b.nprim != Some(s_nprim + n_new_types) || b.nel != Some(s_nel + n_new_types) {
+                        return fail(format!(
+                            "(c) SYM_TYPES header counts are not stock + {}",
+                            n_new_types
+                        ));
                     }
                     let (st, pt) = (sym_types(&sp)?, sym_types(&pp)?);
-                    if pt.len() != st.len() + 2 || pt[..st.len()] != st[..] {
-                        return fail("(c) SYM_TYPES body is not the stock body plus two appends");
+                    if pt.len() != st.len() + n_new_types as usize || pt[..st.len()] != st[..] {
+                        return fail("(c) SYM_TYPES body is not the stock body plus the stage appends");
                     }
                     let d1 = &pt[st.len()];
                     let d2 = &pt[st.len() + 1];
@@ -2133,6 +2283,16 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
                         || d2.bounds != 0
                     {
                         return fail("(c) appended type datums differ from the §6 expectation");
+                    }
+                    if stage.includes_a13() {
+                        let d3 = &pt[st.len() + 2];
+                        if d3.name_str() != "sovereignd_shim_exec"
+                            || d3.value != sovereignd_shim_exec
+                            || d3.properties != TYPEDATUM_PROPERTY_PRIMARY
+                            || d3.bounds != 0
+                        {
+                            return fail("(c) appended sovereignd_shim_exec datum differs from the Stage A.13 expectation");
+                        }
                     }
                 }
                 SYM_ROLES => {
@@ -2199,8 +2359,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
             }
         }
         lines.push(format!(
-            "(c) PASS symbol tables: only SYM_TYPES (+2 datums, counts 3225/3226 -> 3227/3228) \
+            "(c) PASS symbol tables: only SYM_TYPES (+{} datums, counts {}/{} -> {}/{}) \
              and role r's types ebitmap (+sovereignd bit){} differ",
+            n_new_types, s_nprim, s_nel, s_nprim + n_new_types, s_nel + n_new_types,
             if stage.includes_a12() {
                 " and the unix_stream_socket connectto constraint (Stage A.12)"
             } else {
@@ -2227,8 +2388,8 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         {
             return fail("(c) a post-avtab region changed");
         }
-        if pp.type_attr_map.maps.len() != sp.type_attr_map.maps.len() + 2 {
-            return fail("(c) type_attr_map is not the stock maps plus two appends");
+        if pp.type_attr_map.maps.len() != sp.type_attr_map.maps.len() + n_new_types as usize {
+            return fail("(c) type_attr_map is not the stock maps plus the stage appends");
         }
         // Prefix maps must be stock-identical — with ONE
         // exception at Stage A.11: the untrusted_app map,
@@ -2263,8 +2424,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         lines.push(format!(
             "(c) PASS avtab = stock + {} appends; cond/role/filename/ocon/genfs/range regions \
-             identical; type_attr_map = stock maps untouched + 2 appends{}{}",
+             identical; type_attr_map = stock maps untouched + {} appends{}{}",
             added_entries,
+            n_new_types,
             if stage.includes_a11() {
                 ", plus the Stage A.11 in-place untrusted_app map edit"
             } else {
@@ -2281,13 +2443,15 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         use crate::Writer;
         let mut w = Writer::new();
         let pt = sym_types(&pp)?;
-        pt[pt.len() - 2].write(&mut w);
-        pt[pt.len() - 1].write(&mut w);
+        for d in pt[pt.len() - n_new_types as usize..].iter() {
+            d.write(&mut w);
+        }
         let types_growth = w.len();
         let avtab_growth = added_entries * 12; // 4 x u16 key + u32 datum per entry
         let mut w2 = Writer::new();
-        pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 2].write(&mut w2);
-        pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 1].write(&mut w2);
+        for mp in pp.type_attr_map.maps[pp.type_attr_map.maps.len() - n_new_types as usize..].iter() {
+            mp.write(&mut w2);
+        }
         let tam_growth = {
             let mut g = w2.len();
             if stage.includes_a11() {
@@ -2458,7 +2622,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
     // tree identical except the one node's two NAMES
     // sets, each exactly the A.11 set plus the
     // sovereignd bit.
-    if stage.includes_a12() {
+    if stage == Stage::A12 {
         let mut a11 = parse_prefix(stock)?;
         apply_stage(&mut a11, Stage::A11)?;
         if a11.header != pp.header
@@ -2532,6 +2696,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a10 [stock_path] [out_path]    (Stage A.10)
 //      policypatch patch-a11 [stock_path] [out_path]    (Stage A.11)
 //      policypatch patch-a12 [stock_path] [out_path]    (Stage A.12)
+//      policypatch patch-a13 [stock_path] [out_path]    (Stage A.13)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -4995,5 +5160,41 @@ mod tests {
         // A.12 output (also exercised as verify check (f)
         // above).
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.12 bytes");
+    }
+
+    #[test]
+    fn stage_a13_adds_the_app_executable_shim_type() {
+        let data = stock_policy();
+        // The shipped A.12 baseline pinned: regenerating
+        // Stage A.12 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.13
+        // work must not perturb it.
+        let mut p12 = parse_prefix(&data).expect("parse");
+        apply_stage_a12(&mut p12).expect("apply stage A.12");
+        let stage_a12 = serialize_prefix(&p12);
+        assert_eq!(
+            sha256_hex(&stage_a12),
+            "b60055b444180639c5266cdcf989d6a7e81b7930063eafa7d6e28dec699f2f7b"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a13(&mut p).expect("apply stage A.13");
+        // A.12's 35 described lines (34 entries + the
+        // constrain line) plus the stage's two entries.
+        assert_eq!(changes.added_rules.len(), 37);
+        assert!(changes.added_rules.iter().any(|r| r
+            == "allow appdomain sovereignd_shim_exec:file { getattr execute execute_no_trans }"));
+        assert!(changes.added_rules.iter().any(|r| r
+            == "allow sovereignd sovereignd_shim_exec:file { read getattr open }"));
+        // Three types over stock in total (3225/3226 ->
+        // 3228/3229); the shim takes value 3228.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        let pp = parse_prefix(&patched).expect("re-parse A.13");
+        // Avtab: A.12's 62,398 + exactly the two new keys.
+        assert_eq!(pp.avtab.nel, 62_400);
+        // The full verifier stands behind the stage.
+        verify_stage_a13(&data, &patched).expect("verify stage A.13");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.13 bytes");
     }
 }
