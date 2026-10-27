@@ -79,12 +79,32 @@
 //!   parses the ABX stream (interned strings, typed attribute
 //!   values — userId arrives as an integer, not text) and keeps
 //!   the original text parser as a fallback for pre-ABX files.
+//! - Stage 3.5 (v0.6.0): the Grants door (daemon half; see
+//!   design/grants-door-design.md). The flat refusal for stranger
+//!   uids becomes a three-way branch: the Sovereign app
+//!   (unchanged), a uid holding a persisted grant in
+//!   `<state-dir>/grants.json` (admitted; its use counters are
+//!   stamped and persisted on admission), or a stranger — whose
+//!   exec, behind the usual auth and stdin intake, PARKS for up
+//!   to 60 s while the daemon wakes the Sovereign app (best
+//!   effort; the app's poll is the fallback) and waits for the
+//!   owner's verdict, delivered over five new verbs restricted
+//!   to root and the app peer (`grant-pending`, `grant-verdict`,
+//!   `grants-list`, `grants-revoke`, `grants-history`). "Once"
+//!   runs the parked exec; "Always" persists the grant first;
+//!   "Deny" — and silence, at the timeout — end in the same
+//!   byte-identical `err root-or-shell-only` a stranger saw in
+//!   v0.5.4. Every outcome is recorded in the store's capped
+//!   decision history. The membership proof is the
+//!   kernel-reported peer uid — never the token, which any local
+//!   app can read (0444 by design).
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
 //! `--socket` is a NAME: the socket file is <state-dir>/<name>.sock.
 
 mod b64;
+mod grants;
 mod json;
 mod policy;
 mod sha256;
@@ -98,7 +118,8 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::os::linux::net::SocketAddrExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -109,6 +130,12 @@ const MAX_CMD_FRAME: usize = 65536;
 const MAX_STDIN_FRAME: usize = 1024 * 1024;
 const EXEC_TIMEOUT: Duration = Duration::from_secs(120);
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long a stranger's exec parks awaiting the owner's grant
+/// verdict (Stage 3.5). At the deadline the request denies,
+/// byte-identical to a refusal: silence = deny is the timeout
+/// branch, not a slogan. A monotonic clock drives the wait, so
+/// wall-clock jumps can neither extend nor shorten a hold.
+const PROMPT_TIMEOUT: Duration = Duration::from_secs(60);
 /// The adb shell's uid — the first non-root peer allowed through the
 /// door (Stage 3). It holds the token and speaks for the device's
 /// owner at a physical/debug console; other app uids stay locked
@@ -164,6 +191,14 @@ fn now_stamp() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     format_utc(secs)
+}
+
+/// Epoch seconds, for grant store timestamps (Stage 3.5).
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 /// Epoch milliseconds, for Spirit Link policy timestamps.
@@ -334,6 +369,114 @@ fn sovereign_app_uid() -> Option<u32> {
     } else {
         let xml = String::from_utf8_lossy(&bytes);
         parse_package_uid(&xml, SOVEREIGN_APP_PACKAGE)
+    }
+}
+
+/// The reverse lookup (Stage 3.5): every package name Android has
+/// assigned to `uid` (a shared uid names several packages; the
+/// list is the whole principal). Reads PACKAGES_XML fresh, like
+/// the forward resolver. The Option is the trust signal: None
+/// means the registry could not be read or walked cleanly this
+/// time, and callers must treat the answer as UNKNOWN — never as
+/// "no packages", because the grant store prunes on this answer
+/// and pruning on a guess could revoke a legitimate key.
+fn packages_for_uid(uid: u32) -> Option<Vec<String>> {
+    let bytes = fs::read(PACKAGES_XML).ok()?;
+    if bytes.starts_with(ABX_MAGIC) {
+        parse_packages_for_uid_abx(&bytes, uid)
+    } else {
+        let xml = String::from_utf8_lossy(&bytes);
+        parse_packages_for_uid(&xml, uid)
+    }
+}
+
+/// Text-registry half of packages_for_uid: walk every `<package`
+/// element, collect the `name` of each whose `userId` equals
+/// `uid`. None (untrusted) when a package tag is unterminated —
+/// a torn registry read must not masquerade as a complete one.
+pub fn parse_packages_for_uid(xml: &str, uid: u32) -> Option<Vec<String>> {
+    let mut out = Vec::new();
+    let mut rest = xml;
+    loop {
+        let tag_start = match rest.find("<package") {
+            Some(p) => p,
+            None => return Some(out),
+        };
+        let after = &rest[tag_start + "<package".len()..];
+        match after.chars().next() {
+            Some(c) if c.is_whitespace() => {}
+            _ => {
+                rest = after;
+                continue;
+            }
+        }
+        let tag_end = after.find('>')?;
+        let tag = &after[..tag_end];
+        let elem_uid = xml_attr_value(tag, "userId").and_then(|v| v.parse::<u32>().ok());
+        if elem_uid == Some(uid) {
+            if let Some(name) = xml_attr_value(tag, "name") {
+                out.push(name.to_string());
+            }
+        }
+        rest = &after[tag_end + 1..];
+    }
+}
+
+/// ABX half of packages_for_uid: the same full-stream walk as
+/// parse_package_uid_abx, but collecting the name of EVERY
+/// `package` element whose userId/appId equals `uid`. Any
+/// malformed event anywhere in the stream fails the whole read
+/// (None): a partial registry is not evidence.
+pub fn parse_packages_for_uid_abx(bytes: &[u8], uid: u32) -> Option<Vec<String>> {
+    let mut r = AbxReader::new(bytes)?;
+    let mut out = Vec::new();
+    loop {
+        let event = r.u8()?;
+        let token = event & 0x0F;
+        let ty = event & 0xF0;
+        match token {
+            ABX_TOK_END_DOCUMENT => return Some(out),
+            ABX_TOK_START_TAG => {
+                let element = r.string_value(ty)?;
+                let mut name_attr: Option<String> = None;
+                let mut elem_uid: Option<u32> = None;
+                loop {
+                    let save = r.pos;
+                    let next = r.u8()?;
+                    if next & 0x0F != ABX_TOK_ATTRIBUTE {
+                        r.pos = save;
+                        break;
+                    }
+                    let attr_name = r.interned_utf()?;
+                    let value = r.value(next & 0xF0)?;
+                    if element == "package" {
+                        match attr_name.as_str() {
+                            "name" => {
+                                if let AbxValue::Text(s) = &value {
+                                    name_attr = Some(s.clone());
+                                }
+                            }
+                            "userId" | "appId" => {
+                                elem_uid = value.as_uid().or(elem_uid);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                if element == "package" && elem_uid == Some(uid) {
+                    if let Some(name) = name_attr {
+                        out.push(name);
+                    }
+                }
+            }
+            ABX_TOK_END_TAG => {
+                r.string_value(ty)?;
+            }
+            ABX_TOK_ATTRIBUTE => return None, // attribute with no start tag
+            _ => {
+                r.value(ty)?;
+            }
+        }
     }
 }
 
@@ -667,6 +810,153 @@ impl ShimInstall {
     }
 }
 
+/// Who is on the other end of a connection (Stage 3.5's
+/// three-way gate, plus the two peers that predate it). Root and
+/// shell are decided from the peer credentials alone; the other
+/// three need the per-connection app resolution and the grant
+/// store.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PeerClass {
+    Root,
+    Shell,
+    /// The Sovereign app itself: admitted, never prompts.
+    App,
+    /// A stranger uid holding a persisted grant: admitted.
+    Granted,
+    /// A stranger uid with no grant: its exec may park for a
+    /// verdict; everything else is refused, as in v0.5.4.
+    Stranger,
+}
+
+/// The owner's answer to a parked request (Stage 3.5). Delivered
+/// from the grant-verdict verb to the waiting handler thread.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum GrantVerdict {
+    Once,
+    Always,
+    Deny,
+}
+
+/// One parked stranger exec awaiting a verdict (Stage 3.5). The
+/// handler thread that owns the connection creates it, registers
+/// it in the daemon's parked map, and blocks in wait_verdict;
+/// whoever answers (the verdict verb, a revocation of the uid,
+/// or the timeout) resolves it exactly once. The request's stdin
+/// payload is NOT parked here: it never leaves the handler
+/// thread, which still owns it across the wait.
+struct ParkedRequest {
+    id: u64,
+    uid: u32,
+    pid: i32,
+    packages: Vec<String>,
+    argv: Vec<String>,
+    cwd: Option<String>,
+    parked_at: Instant,
+    verdict: std::sync::Mutex<Option<GrantVerdict>>,
+    verdict_cv: std::sync::Condvar,
+}
+
+impl ParkedRequest {
+    /// Block until a verdict lands or `timeout` elapses (None).
+    /// The loop re-checks the slot after every wakeup, so a
+    /// spurious wakeup or a notify that raced the wait can
+    /// neither lose nor fabricate a verdict.
+    fn wait_verdict(&self, timeout: Duration) -> Option<GrantVerdict> {
+        let deadline = Instant::now() + timeout;
+        let mut slot = self.verdict.lock().unwrap();
+        loop {
+            if let Some(v) = *slot {
+                return Some(v);
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return None;
+            }
+            let (guard, _timeout) = self
+                .verdict_cv
+                .wait_timeout(slot, deadline - now)
+                .unwrap();
+            slot = guard;
+        }
+    }
+
+    /// Resolve the request. The first verdict wins; later
+    /// deliveries (a double-tap, a racing revoke) are no-ops.
+    fn deliver(&self, v: GrantVerdict) {
+        {
+            let mut slot = self.verdict.lock().unwrap();
+            if slot.is_none() {
+                *slot = Some(v);
+            }
+        }
+        self.verdict_cv.notify_all();
+    }
+
+    /// The grant-pending rendering: exactly the fields the
+    /// owner's prompt needs — who, what command, from where,
+    /// and how long it has been waiting.
+    fn summary_json(&self) -> json::Json {
+        json::Json::Object(vec![
+            ("id".to_string(), json::Json::Int(self.id as i64)),
+            ("uid".to_string(), json::Json::Int(self.uid as i64)),
+            (
+                "packages".to_string(),
+                json::Json::Array(self.packages.iter().cloned().map(json::Json::Str).collect()),
+            ),
+            (
+                "argv".to_string(),
+                json::Json::Array(self.argv.iter().cloned().map(json::Json::Str).collect()),
+            ),
+            (
+                "cwd".to_string(),
+                match &self.cwd {
+                    Some(c) => json::Json::Str(c.clone()),
+                    None => json::Json::Null,
+                },
+            ),
+            (
+                "age_secs".to_string(),
+                json::Json::Int(self.parked_at.elapsed().as_secs() as i64),
+            ),
+        ])
+    }
+}
+
+/// The five Grants door verbs (Stage 3.5, design §4). Dispatched
+/// in handle_client, reachable only by root and the app peer.
+fn is_grant_verb(verb: &str) -> bool {
+    matches!(
+        verb,
+        "grant-pending" | "grant-verdict" | "grants-list" | "grants-revoke" | "grants-history"
+    )
+}
+
+/// Best-effort wake of the Sovereign app's grant prompt
+/// (design §3 step 4): argv form, no shell, on a side thread so
+/// a slow `am` can never stall the parked handler. The Activity
+/// does not exist until the app half of the Grants door ships,
+/// so failure — spawn error or `am` refusing the component — is
+/// the EXPECTED outcome today and is deliberately silent; the
+/// app's grant-pending poll is the fallback path, and the 60 s
+/// timeout bounds the hold regardless.
+fn wake_grant_app(id: u64) {
+    std::thread::spawn(move || {
+        let _ = Command::new("/system/bin/am")
+            .args([
+                "start",
+                "-n",
+                "com.sovereign.app/.GrantPromptActivity",
+                "--es",
+                "sovereign_grant_id",
+                &id.to_string(),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    });
+}
+
 struct Daemon {
     state_dir: PathBuf,
     socket_path: PathBuf,
@@ -677,6 +967,12 @@ struct Daemon {
     degraded: bool,
     started: Instant,
     shim_install: std::sync::Mutex<ShimInstall>,
+    /// The Grants door (Stage 3.5): persisted grants + decision
+    /// history, loaded at startup by init_grants.
+    grants: std::sync::Mutex<grants::GrantStore>,
+    /// Parked stranger execs awaiting a verdict, by request id.
+    parked: std::sync::Mutex<HashMap<u64, std::sync::Arc<ParkedRequest>>>,
+    next_grant_request: AtomicU64,
 }
 
 impl Daemon {
@@ -825,7 +1121,7 @@ impl Daemon {
     /// more frame follows it on the wire — the stdin payload — and we
     /// read it before anything else, so an error reply never races
     /// unread client bytes on a closing socket.
-    fn handle_exec(&self, stream: &mut UnixStream, cmd: &str, cred: &PeerCred) {
+    fn handle_exec(&self, stream: &mut UnixStream, cmd: &str, cred: &PeerCred, class: PeerClass) {
         // From here the 120 s exec budget governs, not the 5 s verb
         // timeout: the stdin read gets that budget, and streaming runs
         // against the deadline in run_exec.
@@ -869,7 +1165,102 @@ impl Daemon {
                 return;
             }
         };
+        // Stage 3.5: only a well-formed stranger request reaches
+        // the prompt — a malformed one was answered above and
+        // never parks (the owner is never asked to judge garbage).
+        if class == PeerClass::Stranger {
+            self.exec_via_prompt(stream, &req, &stdin_payload, cred);
+            return;
+        }
         self.run_exec(stream, &req, &stdin_payload, cred);
+    }
+
+    /// The Grants door prompt path (Stage 3.5, design §3): park
+    /// a stranger's well-formed exec and hold its connection —
+    /// no frame owed in either direction — until the owner's
+    /// verdict arrives or PROMPT_TIMEOUT elapses. Every outcome
+    /// is written to the decision history before it takes effect,
+    /// and a denial (given or timed out) is byte-identical to
+    /// the refusal a stranger saw before the door existed.
+    fn exec_via_prompt(
+        &self,
+        stream: &mut UnixStream,
+        req: &ExecRequest,
+        stdin_payload: &[u8],
+        cred: &PeerCred,
+    ) {
+        let packages = packages_for_uid(cred.uid).unwrap_or_default();
+        let parked = match self.park_request(cred, req, packages) {
+            Ok(p) => p,
+            Err(()) => {
+                // One parked request per uid (design §3 step 8):
+                // no queue, no stacked prompts, no shared verdicts.
+                let _ = write_frame(stream, b"err prompt-pending");
+                self.log.log(&format!(
+                    "grant prompt refused (already pending): uid={} pid={}",
+                    cred.uid, cred.pid
+                ));
+                return;
+            }
+        };
+        let argv_joined: String = req.argv.join(" ").chars().take(200).collect();
+        self.log.log(&format!(
+            "grant prompt parked: id={} uid={} pid={} packages={} argv=\"{}\"",
+            parked.id,
+            cred.uid,
+            cred.pid,
+            if parked.packages.is_empty() {
+                "-".to_string()
+            } else {
+                parked.packages.join(",")
+            },
+            argv_joined
+        ));
+        wake_grant_app(parked.id);
+        // The hold (design §3 step 3): with no frame owed in
+        // either direction until the verdict, the connection's
+        // timeouts come off entirely; run_exec manages its own
+        // deadline if the request is allowed through.
+        let _ = stream.set_read_timeout(None);
+        let _ = stream.set_write_timeout(None);
+        let verdict = parked.wait_verdict(PROMPT_TIMEOUT);
+        self.unpark(parked.id);
+        let package = parked.packages.first().cloned().unwrap_or_default();
+        match verdict {
+            Some(GrantVerdict::Once) => {
+                self.record_decision(cred.uid, &package, &req.argv, grants::VERDICT_ALLOW_ONCE);
+                self.log.log(&format!(
+                    "grant verdict: id={} uid={} verdict=allow-once",
+                    parked.id, cred.uid
+                ));
+                self.run_exec(stream, req, stdin_payload, cred);
+            }
+            Some(GrantVerdict::Always) => {
+                self.add_grant(cred.uid, parked.packages.clone());
+                self.record_decision(cred.uid, &package, &req.argv, grants::VERDICT_ALWAYS);
+                self.log.log(&format!(
+                    "grant verdict: id={} uid={} verdict=always",
+                    parked.id, cred.uid
+                ));
+                self.run_exec(stream, req, stdin_payload, cred);
+            }
+            Some(GrantVerdict::Deny) => {
+                self.record_decision(cred.uid, &package, &req.argv, grants::VERDICT_DENY);
+                self.log.log(&format!(
+                    "grant verdict: id={} uid={} verdict=deny",
+                    parked.id, cred.uid
+                ));
+                let _ = write_frame(stream, b"err root-or-shell-only");
+            }
+            None => {
+                self.record_decision(cred.uid, &package, &req.argv, grants::VERDICT_TIMEOUT);
+                self.log.log(&format!(
+                    "grant verdict: id={} uid={} verdict=timeout (silence = deny)",
+                    parked.id, cred.uid
+                ));
+                let _ = write_frame(stream, b"err root-or-shell-only");
+            }
+        }
     }
 
     /// Spawn the requested command as root and stream its stdio back:
@@ -1035,6 +1426,255 @@ impl Daemon {
         ));
     }
 
+    /// Classify a connection's peer (Stage 3.5's three-way
+    /// gate). Root and shell pass on credentials alone. Any
+    /// other uid triggers the fresh app resolution (Stage 3.3 —
+    /// per connection, never cached, logged as it always was);
+    /// failing that match, the grant store decides between a
+    /// granted admission — which stamps the grant's use counters
+    /// and persists them on the spot — and stranger.
+    fn classify_peer(&self, cred: &PeerCred) -> PeerClass {
+        if cred.uid == 0 {
+            return PeerClass::Root;
+        }
+        if cred.uid == SHELL_UID {
+            return PeerClass::Shell;
+        }
+        let resolved = sovereign_app_uid();
+        match resolved {
+            Some(u) => self.log.log(&format!("app-uid resolved={}", u)),
+            None => self.log.log("app-uid unresolved"),
+        }
+        if resolved == Some(cred.uid) {
+            return PeerClass::App;
+        }
+        let granted = {
+            let mut store = self.grants.lock().unwrap();
+            if store.touch(cred.uid, now_secs()) {
+                if let Err(e) = grants::save_store(&self.state_dir, &store) {
+                    self.log
+                        .log(&format!("grants save after admission touch failed: {}", e));
+                }
+                true
+            } else {
+                false
+            }
+        };
+        if granted {
+            self.log.log(&format!(
+                "grant admission: uid={} pid={}",
+                cred.uid, cred.pid
+            ));
+            PeerClass::Granted
+        } else {
+            PeerClass::Stranger
+        }
+    }
+
+    /// Startup grant store load (Stage 3.5): read grants.json,
+    /// fail closed on corruption (load_store already renamed the
+    /// bad file aside), then prune grants whose app is gone.
+    /// Called once from main; tests seed the store field
+    /// directly instead.
+    fn init_grants(&self) {
+        match grants::load_store(&self.state_dir, now_secs()) {
+            grants::LoadResult::Missing(store) => {
+                *self.grants.lock().unwrap() = store;
+            }
+            grants::LoadResult::Loaded(store) => {
+                self.log.log(&format!(
+                    "grants loaded: {} grants, {} history entries",
+                    store.grants.len(),
+                    store.history.len()
+                ));
+                *self.grants.lock().unwrap() = store;
+            }
+            grants::LoadResult::CorruptRenamed(name) => {
+                self.log.log(&format!(
+                    "grants store corrupt; renamed to {}; starting with an empty grant list",
+                    name
+                ));
+            }
+        }
+        let pruned = {
+            let mut store = self.grants.lock().unwrap();
+            grants::prune_unresolvable(&mut store, &packages_for_uid)
+        };
+        if !pruned.is_empty() {
+            for uid in &pruned {
+                self.log.log(&format!(
+                    "grant pruned: uid={} (no package resolves to it)",
+                    uid
+                ));
+            }
+            let store = self.grants.lock().unwrap();
+            if let Err(e) = grants::save_store(&self.state_dir, &store) {
+                self.log.log(&format!("grants save after prune failed: {}", e));
+            }
+        }
+    }
+
+    /// Register a stranger's exec as parked. At most one parked
+    /// request per uid: Err(()) when this uid already has one.
+    fn park_request(
+        &self,
+        cred: &PeerCred,
+        req: &ExecRequest,
+        packages: Vec<String>,
+    ) -> Result<std::sync::Arc<ParkedRequest>, ()> {
+        let mut map = self.parked.lock().unwrap();
+        if map.values().any(|p| p.uid == cred.uid) {
+            return Err(());
+        }
+        let id = self.next_grant_request.fetch_add(1, Ordering::SeqCst);
+        let parked = std::sync::Arc::new(ParkedRequest {
+            id,
+            uid: cred.uid,
+            pid: cred.pid,
+            packages,
+            argv: req.argv.clone(),
+            cwd: req.cwd.clone(),
+            parked_at: Instant::now(),
+            verdict: std::sync::Mutex::new(None),
+            verdict_cv: std::sync::Condvar::new(),
+        });
+        map.insert(id, parked.clone());
+        Ok(parked)
+    }
+
+    fn unpark(&self, id: u64) {
+        self.parked.lock().unwrap().remove(&id);
+    }
+
+    fn find_parked(&self, id: u64) -> Option<std::sync::Arc<ParkedRequest>> {
+        self.parked.lock().unwrap().get(&id).cloned()
+    }
+
+    fn parked_for_uid(&self, uid: u32) -> Option<std::sync::Arc<ParkedRequest>> {
+        self.parked
+            .lock()
+            .unwrap()
+            .values()
+            .find(|p| p.uid == uid)
+            .cloned()
+    }
+
+    /// Persist (or refresh) a standing grant from an "Always"
+    /// verdict.
+    fn add_grant(&self, uid: u32, packages: Vec<String>) {
+        let mut store = self.grants.lock().unwrap();
+        store.add_grant(uid, packages, now_secs());
+        if let Err(e) = grants::save_store(&self.state_dir, &store) {
+            self.log.log(&format!("grants save after add failed: {}", e));
+        }
+    }
+
+    /// Append one prompt outcome to the decision history and
+    /// persist it — the audit trail is a feature, so a decision
+    /// that cannot be recorded is at least logged loudly.
+    fn record_decision(&self, uid: u32, package: &str, argv: &[String], verdict: &str) {
+        let mut store = self.grants.lock().unwrap();
+        store.push_history(grants::HistoryEntry {
+            ts: now_secs(),
+            uid,
+            package: package.to_string(),
+            argv: argv.to_vec(),
+            verdict: verdict.to_string(),
+        });
+        if let Err(e) = grants::save_store(&self.state_dir, &store) {
+            self.log
+                .log(&format!("grants save after decision failed: {}", e));
+        }
+    }
+
+    /// The five Grants door verbs (Stage 3.5, design §4). The
+    /// caller (handle_client) has already established that the
+    /// peer is root or the Sovereign app — the only two peers
+    /// that may see parked requests, deliver verdicts, or read
+    /// and revoke grants. Replies follow the wire conventions:
+    /// `ok ...` on success, `err <token>` otherwise; an unknown
+    /// or expired verdict id is `err no-such-request`.
+    fn handle_grant_command(&self, cmd: &str) -> String {
+        let mut parts = cmd.splitn(2, char::is_whitespace);
+        let verb = parts.next().unwrap_or("");
+        let arg = parts.next().unwrap_or("").trim();
+        match verb {
+            "grant-pending" => {
+                let mut list: Vec<std::sync::Arc<ParkedRequest>> =
+                    self.parked.lock().unwrap().values().cloned().collect();
+                list.sort_by_key(|p| p.id); // oldest first
+                let summaries: Vec<json::Json> = list.iter().map(|p| p.summary_json()).collect();
+                format!("ok {}", json::Json::Array(summaries).to_compact_string())
+            }
+            "grant-verdict" => {
+                let toks: Vec<&str> = arg.split_whitespace().collect();
+                if toks.len() != 2 {
+                    return "err invalid-args".to_string();
+                }
+                let id: u64 = match toks[0].parse() {
+                    Ok(v) => v,
+                    Err(_) => return "err invalid-args".to_string(),
+                };
+                let verdict = match toks[1] {
+                    "once" => GrantVerdict::Once,
+                    "always" => GrantVerdict::Always,
+                    "deny" => GrantVerdict::Deny,
+                    _ => return "err invalid-args".to_string(),
+                };
+                match self.find_parked(id) {
+                    Some(p) => {
+                        p.deliver(verdict);
+                        self.log.log(&format!(
+                            "grant verdict received: id={} uid={} verdict={}",
+                            id, p.uid, toks[1]
+                        ));
+                        format!("ok verdict={} id={}", toks[1], id)
+                    }
+                    None => "err no-such-request".to_string(),
+                }
+            }
+            "grants-list" => {
+                let store = self.grants.lock().unwrap();
+                format!("ok {}", grants::grants_to_json(&store).to_compact_string())
+            }
+            "grants-history" => {
+                let store = self.grants.lock().unwrap();
+                format!(
+                    "ok {}",
+                    grants::history_array_to_json(&store).to_compact_string()
+                )
+            }
+            "grants-revoke" => {
+                let uid: u32 = match arg.parse() {
+                    Ok(v) => v,
+                    Err(_) => return "err invalid-args".to_string(),
+                };
+                let existed = {
+                    let mut store = self.grants.lock().unwrap();
+                    let had = store.revoke(uid);
+                    if had {
+                        if let Err(e) = grants::save_store(&self.state_dir, &store) {
+                            self.log
+                                .log(&format!("grants save after revoke failed: {}", e));
+                        }
+                    }
+                    had
+                };
+                // A parked request from this uid denies with the
+                // revocation: no standing key, no pending question.
+                if let Some(p) = self.parked_for_uid(uid) {
+                    p.deliver(GrantVerdict::Deny);
+                }
+                self.log.log(&format!(
+                    "grants revoke: uid={} existed={}",
+                    uid, existed as u8
+                ));
+                format!("ok revoked={}", existed as u8)
+            }
+            _ => "err unknown-command".to_string(),
+        }
+    }
+
     fn handle_client(&self, mut stream: UnixStream) {
         let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
         let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
@@ -1047,27 +1687,12 @@ impl Daemon {
                 return;
             }
         };
-        if cred.uid != 0 && cred.uid != SHELL_UID {
-            // Stage 3.3: the Sovereign app's own uid is admitted
-            // too — resolved fresh from packages.xml for THIS
-            // connection (never cached). The app peer then lives
-            // under the same non-root restriction as the shell
-            // below (ping + exec only). Root and shell peers never
-            // reach this resolver: their path is unchanged.
-            let resolved = sovereign_app_uid();
-            match resolved {
-                Some(u) => self.log.log(&format!("app-uid resolved={}", u)),
-                None => self.log.log("app-uid unresolved"),
-            }
-            if resolved != Some(cred.uid) {
-                self.log.log(&format!(
-                    "connection denied: uid={} pid={} (root-or-shell-only)",
-                    cred.uid, cred.pid
-                ));
-                let _ = write_frame(&mut stream, b"err root-or-shell-only");
-                return;
-            }
-        }
+        // Stage 3.5: classification no longer refuses strangers
+        // on the spot — a stranger proceeds through the same
+        // auth as everyone else, and only its exec (dispatched
+        // below) parks for a verdict; every other verb keeps the
+        // v0.5.4 refusal, byte-identical.
+        let class = self.classify_peer(&cred);
 
         // Challenge–response: nonce out, HMAC(token, nonce) back (§3 layer 3).
         let nonce = match random_bytes(16) {
@@ -1104,18 +1729,46 @@ impl Daemon {
         let cmd = String::from_utf8_lossy(&cmd_frame).trim().to_string();
         let verb = cmd.split_whitespace().next().unwrap_or("").to_string();
         self.log.log(&format!("cmd verb={} pid={}", verb, cred.pid));
+        if verb == "exec" {
+            self.handle_exec(&mut stream, &cmd, &cred, class);
+            return;
+        }
+        // A stranger's one door is exec; every other verb is the
+        // refusal it has always seen, and it never reaches the
+        // grant dispatch below.
+        if class == PeerClass::Stranger {
+            self.log.log(&format!(
+                "connection denied: uid={} pid={} (root-or-shell-only)",
+                cred.uid, cred.pid
+            ));
+            let _ = write_frame(&mut stream, b"err root-or-shell-only");
+            return;
+        }
+        // The Grants door verbs (Stage 3.5): root and the app
+        // peer only. Shell and granted peers are admitted for
+        // ping/exec and nothing more — for them these verbs are
+        // forbidden like any other non-root verb.
+        if is_grant_verb(&verb) {
+            if class == PeerClass::Root || class == PeerClass::App {
+                let response = self.handle_grant_command(&cmd);
+                let _ = write_frame(&mut stream, response.as_bytes());
+            } else {
+                self.log.log(&format!(
+                    "forbidden verb={} uid={} pid={}",
+                    verb, cred.uid, cred.pid
+                ));
+                let _ = write_frame(&mut stream, b"err forbidden");
+            }
+            return;
+        }
         // Non-root peers live in a two-verb world: ping (proof of life)
         // and exec (the su server). Root keeps the full verb set.
-        if cred.uid != 0 && verb != "ping" && verb != "exec" {
+        if cred.uid != 0 && verb != "ping" {
             self.log.log(&format!(
                 "forbidden verb={} uid={} pid={}",
                 verb, cred.uid, cred.pid
             ));
             let _ = write_frame(&mut stream, b"err forbidden");
-            return;
-        }
-        if verb == "exec" {
-            self.handle_exec(&mut stream, &cmd, &cred);
             return;
         }
         let (response, keep_running) = self.handle_command(&cmd);
@@ -1462,6 +2115,9 @@ fn main() {
         degraded,
         started: Instant::now(),
         shim_install: std::sync::Mutex::new(ShimInstall::Pending),
+        grants: std::sync::Mutex::new(grants::GrantStore::default()),
+        parked: std::sync::Mutex::new(HashMap::new()),
+        next_grant_request: AtomicU64::new(1),
     });
     daemon.log.log(&format!(
         "sovereignd {} starting (protocol {}, mode={})",
@@ -1469,6 +2125,9 @@ fn main() {
         PROTOCOL_VERSION,
         if degraded { "degraded" } else { "full" }
     ));
+    // Stage 3.5: load the grant store (fail-closed on corruption)
+    // and prune grants whose app has been uninstalled.
+    daemon.init_grants();
 
     // Stage 3.1: install the su shim where the adb shell can execute
     // it. A side thread, so a slow or absent /data never delays the
@@ -1549,6 +2208,9 @@ mod tests {
             degraded,
             started: Instant::now(),
             shim_install: std::sync::Mutex::new(ShimInstall::Pending),
+            grants: std::sync::Mutex::new(grants::GrantStore::default()),
+            parked: std::sync::Mutex::new(HashMap::new()),
+            next_grant_request: AtomicU64::new(1),
         }
     }
 
@@ -2375,5 +3037,224 @@ mod tests {
         );
         // Garbage degrades lossily, never panics.
         assert_eq!(decode_modified_utf8(&[0xFF, 0x61]), "\u{FFFD}a");
+    }
+
+    // ---- Stage 3.5: the Grants door (daemon half) ----
+
+    fn cred_of(uid: u32) -> PeerCred {
+        PeerCred { pid: 4242, uid }
+    }
+
+    fn id_request() -> ExecRequest {
+        parse_exec_request("{\"argv\":[\"id\"]}").unwrap()
+    }
+
+    #[test]
+    fn classify_root_and_shell_short_circuit() {
+        let dir = temp_state_dir("classify-basic");
+        let d = make_daemon(&dir, false);
+        // Root and shell are decided on credentials alone and
+        // never reach the app resolver or the grant store.
+        assert_eq!(d.classify_peer(&cred_of(0)), PeerClass::Root);
+        assert_eq!(d.classify_peer(&cred_of(SHELL_UID)), PeerClass::Shell);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn classify_granted_admission_stamps_counters() {
+        let dir = temp_state_dir("classify-granted");
+        let d = make_daemon(&dir, false);
+        d.add_grant(10314, vec!["com.sovereignlabs.probe".to_string()]);
+        assert_eq!(d.classify_peer(&cred_of(10314)), PeerClass::Granted);
+        {
+            let store = d.grants.lock().unwrap();
+            assert_eq!(store.grants[0].uses, 1, "admission is a use");
+            assert!(store.grants[0].last_used > 0);
+        }
+        // The stamp persisted into the daemon's state dir.
+        match grants::load_store(&dir, now_secs()) {
+            grants::LoadResult::Loaded(s) => assert_eq!(s.grants[0].uses, 1),
+            _ => panic!("grant store must persist"),
+        }
+        // An unknown uid is a stranger. (The test environment has
+        // no /data/system/packages.xml, so the app resolution
+        // cannot claim it either.)
+        assert_eq!(d.classify_peer(&cred_of(10999)), PeerClass::Stranger);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn park_refuses_second_request_per_uid() {
+        let dir = temp_state_dir("park-one");
+        let d = make_daemon(&dir, false);
+        let req = id_request();
+        let cred = cred_of(10314);
+        let pkgs = vec!["com.sovereignlabs.probe".to_string()];
+        assert!(d.park_request(&cred, &req, pkgs.clone()).is_ok());
+        // Same uid again: one parked request per uid, no queue.
+        assert!(d.park_request(&cred, &req, pkgs).is_err());
+        // A different uid parks independently.
+        assert!(d.park_request(&cred_of(10400), &req, Vec::new()).is_ok());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verdict_delivery_and_no_such_request() {
+        let dir = temp_state_dir("verdict");
+        let d = make_daemon(&dir, false);
+        let req = id_request();
+        let parked = d
+            .park_request(
+                &cred_of(10314),
+                &req,
+                vec!["com.sovereignlabs.probe".to_string()],
+            )
+            .unwrap();
+        // grant-pending lists it with the fields the prompt needs.
+        let pending = d.handle_grant_command("grant-pending");
+        assert!(pending.starts_with("ok ["), "pending: {}", pending);
+        assert!(pending.contains("\"id\":1"), "pending: {}", pending);
+        assert!(pending.contains("\"uid\":10314"), "pending: {}", pending);
+        assert!(pending.contains("\"argv\":[\"id\"]"), "pending: {}", pending);
+        // Malformed verdicts are invalid-args, never a verdict.
+        assert_eq!(d.handle_grant_command("grant-verdict 1 maybe"), "err invalid-args");
+        assert_eq!(d.handle_grant_command("grant-verdict x deny"), "err invalid-args");
+        assert_eq!(d.handle_grant_command("grant-verdict 1"), "err invalid-args");
+        // An unknown (or expired) id is its own answer.
+        assert_eq!(
+            d.handle_grant_command("grant-verdict 99 deny"),
+            "err no-such-request"
+        );
+        // A real verdict lands in the waiting slot...
+        assert_eq!(
+            d.handle_grant_command("grant-verdict 1 deny"),
+            "ok verdict=deny id=1"
+        );
+        assert_eq!(
+            parked.wait_verdict(Duration::from_secs(1)),
+            Some(GrantVerdict::Deny)
+        );
+        // ...and the first verdict wins: a late second answer
+        // cannot flip it.
+        parked.deliver(GrantVerdict::Always);
+        assert_eq!(
+            parked.wait_verdict(Duration::from_secs(1)),
+            Some(GrantVerdict::Deny)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verdict_once_and_always_tokens() {
+        let dir = temp_state_dir("verdict-tokens");
+        let d = make_daemon(&dir, false);
+        let req = id_request();
+        let p1 = d.park_request(&cred_of(10314), &req, Vec::new()).unwrap();
+        assert_eq!(
+            d.handle_grant_command("grant-verdict 1 once"),
+            "ok verdict=once id=1"
+        );
+        assert_eq!(
+            p1.wait_verdict(Duration::from_secs(1)),
+            Some(GrantVerdict::Once)
+        );
+        d.unpark(1);
+        let p2 = d.park_request(&cred_of(10314), &req, Vec::new()).unwrap();
+        assert_eq!(
+            d.handle_grant_command("grant-verdict 2 always"),
+            "ok verdict=always id=2"
+        );
+        assert_eq!(
+            p2.wait_verdict(Duration::from_secs(1)),
+            Some(GrantVerdict::Always)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn revoke_removes_grant_and_denies_parked() {
+        let dir = temp_state_dir("revoke");
+        let d = make_daemon(&dir, false);
+        d.add_grant(10314, vec!["com.sovereignlabs.probe".to_string()]);
+        assert_eq!(d.handle_grant_command("grants-revoke nope"), "err invalid-args");
+        assert_eq!(d.handle_grant_command("grants-revoke 10314"), "ok revoked=1");
+        assert!(!d.grants.lock().unwrap().has_grant(10314));
+        assert_eq!(d.handle_grant_command("grants-revoke 10314"), "ok revoked=0");
+        // A parked request from a uid revoked mid-question denies
+        // with the revocation instead of waiting out the timeout.
+        let req = id_request();
+        let parked = d.park_request(&cred_of(10400), &req, Vec::new()).unwrap();
+        d.add_grant(10400, vec!["com.late".to_string()]);
+        assert_eq!(d.handle_grant_command("grants-revoke 10400"), "ok revoked=1");
+        assert_eq!(
+            parked.wait_verdict(Duration::from_secs(1)),
+            Some(GrantVerdict::Deny)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn grants_list_and_history_verbs_render_the_store() {
+        let dir = temp_state_dir("list-history");
+        let d = make_daemon(&dir, false);
+        assert_eq!(d.handle_grant_command("grants-list"), "ok []");
+        assert_eq!(d.handle_grant_command("grants-history"), "ok []");
+        d.add_grant(10314, vec!["com.sovereignlabs.probe".to_string()]);
+        d.record_decision(
+            10314,
+            "com.sovereignlabs.probe",
+            &["id".to_string()],
+            grants::VERDICT_ALWAYS,
+        );
+        let list = d.handle_grant_command("grants-list");
+        assert!(list.contains("\"uid\":10314"), "list: {}", list);
+        assert!(list.contains("com.sovereignlabs.probe"), "list: {}", list);
+        let hist = d.handle_grant_command("grants-history");
+        assert!(hist.contains("\"verdict\":\"always\""), "history: {}", hist);
+        assert!(hist.contains("\"argv\":[\"id\"]"), "history: {}", hist);
+        assert!(dir.join(grants::GRANTS_FILE).exists(), "decisions persist");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reverse_resolver_text_collects_all_packages_for_uid() {
+        // Two packages share the target uid (the shared-uid
+        // principal); both names come back, in registry order.
+        let xml = r#"<packages>
+<package name="com.example.first" userId="10101" />
+<package name="com.sovereign.app" userId="10460" />
+<package name="com.sovereign.helper" userId="10460" />
+<package name="com.example.last" userId="10102" />
+</packages>"#;
+        assert_eq!(
+            parse_packages_for_uid(xml, 10460),
+            Some(vec![
+                "com.sovereign.app".to_string(),
+                "com.sovereign.helper".to_string()
+            ])
+        );
+        assert_eq!(parse_packages_for_uid(xml, 10999), Some(Vec::new()));
+        // An unterminated package tag makes the read untrusted.
+        assert_eq!(
+            parse_packages_for_uid("<packages><package name=\"x\" userId=\"1\"", 1),
+            None
+        );
+    }
+
+    #[test]
+    fn reverse_resolver_abx_collects_shared_uid_packages() {
+        let buf = abx_registry_fixture();
+        assert_eq!(
+            parse_packages_for_uid_abx(&buf, 10460),
+            Some(vec!["com.sovereign.app".to_string()])
+        );
+        assert_eq!(
+            parse_packages_for_uid_abx(&buf, 10101),
+            Some(vec!["com.example.first".to_string()])
+        );
+        assert_eq!(parse_packages_for_uid_abx(&buf, 10999), Some(Vec::new()));
+        // A truncated stream is untrusted, never a partial answer.
+        let cut = buf.len() - 3;
+        assert_eq!(parse_packages_for_uid_abx(&buf[..cut], 10460), None);
     }
 }
