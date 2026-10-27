@@ -107,17 +107,138 @@ object SovereignSu {
 
     /** Proof of life: returns the daemon's raw reply to `ping`. */
     fun ping(): String? {
+        return daemonCommand("ping")
+    }
+
+    /** Sends a non-exec command to the daemon and returns the single response frame. */
+    fun daemonCommand(command: String): String? {
         return try {
             openAuthedSocket().use { socket ->
                 val out = socket.outputStream
                 val input = DataInputStream(socket.inputStream)
-                writeFrame(out, "ping".toByteArray(Charsets.UTF_8))
+                writeFrame(out, command.toByteArray(Charsets.UTF_8))
                 readFrame(input)?.toString(Charsets.UTF_8)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "ping failed: ${e.message ?: e.javaClass.simpleName}")
+            Log.e(TAG, "daemonCommand '$command' failed: ${e.message ?: e.javaClass.simpleName}")
             null
         }
+    }
+
+    data class PendingGrant(
+        val id: Long,
+        val uid: Int,
+        val packages: List<String>,
+        val argv: List<String>,
+        val cwd: String,
+        val ageSecs: Long
+    )
+
+    fun pendingGrants(): List<PendingGrant> {
+        val resp = daemonCommand("grant-pending") ?: return emptyList()
+        if (!resp.startsWith("ok ")) return emptyList()
+        val jsonStr = resp.removePrefix("ok ").trim()
+        val list = mutableListOf<PendingGrant>()
+        try {
+            val array = JSONArray(jsonStr)
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val id = obj.getLong("id")
+                val uid = obj.getInt("uid")
+                
+                val pkgsArr = obj.getJSONArray("packages")
+                val pkgs = List(pkgsArr.length()) { pkgsArr.getString(it) }
+                
+                val argvArr = obj.getJSONArray("argv")
+                val argv = List(argvArr.length()) { argvArr.getString(it) }
+                
+                val cwd = obj.optString("cwd", "")
+                val ageSecs = obj.getLong("age_secs")
+                
+                list.add(PendingGrant(id, uid, pkgs, argv, cwd, ageSecs))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse pendingGrants: ${e.message}")
+        }
+        return list
+    }
+
+    fun sendVerdict(id: Long, verdict: String): Boolean {
+        val resp = daemonCommand("grant-verdict $id $verdict")
+        return resp?.startsWith("ok") == true
+    }
+
+    data class Grant(
+        val uid: Int,
+        val packages: List<String>,
+        val grantedAt: Long,
+        val lastUsed: Long,
+        val uses: Int
+    )
+
+    fun listGrants(): List<Grant> {
+        val resp = daemonCommand("grants-list") ?: return emptyList()
+        if (!resp.startsWith("ok ")) return emptyList()
+        val jsonStr = resp.removePrefix("ok ").trim()
+        val list = mutableListOf<Grant>()
+        try {
+            val array = JSONArray(jsonStr)
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val uid = obj.getInt("uid")
+                
+                val pkgsArr = obj.getJSONArray("packages")
+                val pkgs = List(pkgsArr.length()) { pkgsArr.getString(it) }
+                
+                val grantedAt = obj.getLong("granted_at")
+                val lastUsed = obj.getLong("last_used")
+                val uses = obj.getInt("uses")
+                
+                list.add(Grant(uid, pkgs, grantedAt, lastUsed, uses))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse listGrants: ${e.message}")
+        }
+        return list
+    }
+
+    fun revokeGrant(uid: Int): Boolean {
+        val resp = daemonCommand("grants-revoke $uid")
+        return resp?.startsWith("ok") == true
+    }
+
+    data class GrantEvent(
+        val ts: Long,
+        val uid: Int,
+        val packageName: String,
+        val argv: List<String>,
+        val verdict: String
+    )
+
+    fun grantHistory(): List<GrantEvent> {
+        val resp = daemonCommand("grants-history") ?: return emptyList()
+        if (!resp.startsWith("ok ")) return emptyList()
+        val jsonStr = resp.removePrefix("ok ").trim()
+        val list = mutableListOf<GrantEvent>()
+        try {
+            val array = JSONArray(jsonStr)
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val ts = obj.getLong("ts")
+                val uid = obj.getInt("uid")
+                val packageName = obj.getString("package")
+                
+                val argvArr = obj.getJSONArray("argv")
+                val argv = List(argvArr.length()) { argvArr.getString(it) }
+                
+                val verdict = obj.getString("verdict")
+                
+                list.add(GrantEvent(ts, uid, packageName, argv, verdict))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse grantHistory: ${e.message}")
+        }
+        return list
     }
 
     /** True only when the daemon itself proves root: `id` answers uid=0. */

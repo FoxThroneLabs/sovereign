@@ -1,6 +1,7 @@
 package com.sovereign.app
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -43,6 +44,34 @@ object SupportBundle {
 
     private fun redact(text: String): String =
         text.replace(EMAIL_RE, "[email]").replace(IPV4_RE, "[ip]")
+
+    /**
+     * SHA-256 of this app's signing certificate, colon-separated —
+     * the anti-clone check. Self-contained copy (the same code also
+     * lives as a top-level helper for the About card) so this file
+     * compiles regardless of which MainActivity is in the project.
+     * Returns "Unavailable" on any failure, never a guess.
+     */
+    private fun appSignerFingerprint(context: Context): String {
+        return try {
+            val pm = context.packageManager
+            val certBytes: ByteArray? = if (Build.VERSION.SDK_INT >= 28) {
+                val pi = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                pi.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures?.firstOrNull()?.toByteArray()
+            }
+            if (certBytes == null) {
+                "Unavailable"
+            } else {
+                java.security.MessageDigest.getInstance("SHA-256").digest(certBytes)
+                    .joinToString(":") { b -> "%02X".format(b) }
+            }
+        } catch (e: Exception) {
+            "Unavailable"
+        }
+    }
 
     private fun runLocal(argv: List<String>, timeoutSec: Long = 5): String? {
         return try {
@@ -158,7 +187,7 @@ object SupportBundle {
         } else {
             unavailable.add("sovereignd pid — pidof failed via sovereignd")
         }
-        ds.appendLine("superuser grants: 0 (the Grants system is not built yet — honest zero)")
+        ds.appendLine("superuser grants: not counted in this bundle — see the Superuser tab for the live list")
         sections["daemon-status.txt"] = ds.toString()
 
         // ---- daemon-log.txt ------------------------------------------

@@ -16,6 +16,8 @@ import android.os.BatteryManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.activity.ComponentActivity
@@ -859,6 +861,29 @@ class MainActivity : ComponentActivity() {
             uiVisible = true
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    private var grantPollJob: kotlinx.coroutines.Job? = null
+
+    override fun onResume() {
+        super.onResume()
+        grantPollJob?.cancel()
+        grantPollJob = lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val pending = SovereignSu.pendingGrants()
+                if (pending.isNotEmpty()) {
+                    val oldest = pending.maxByOrNull { it.ageSecs }!!
+                    withContext(Dispatchers.Main) {
+                        val intent = Intent(this@MainActivity, GrantPromptActivity::class.java).apply {
+                            putExtra("sovereign_grant_id", oldest.id)
+                        }
+                        startActivity(intent)
+                    }
+                }
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -5959,126 +5984,44 @@ fun SovereignSuperuser() {
     var patchedBackupGood by remember { mutableStateOf(false) }
     var restoreStatusMessage by remember { mutableStateOf<String?>(null) }
     var restoreGood by remember { mutableStateOf(true) }
-    var allRootApps by remember { mutableStateOf<List<RootAppEntry>>(emptyList()) }
-    var policyUids by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var refreshKey by remember { mutableStateOf(0) }
-    var appSearchQuery by remember { mutableStateOf("") }
+
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
 
-    var isExpanded by remember {
-        mutableStateOf(prefs.getBoolean("superuser_list_expanded", true))
-    }
-    var showAll by remember {
-        mutableStateOf(prefs.getBoolean("superuser_show_all", false))
-    }
+    var liveGrants by remember { mutableStateOf<List<SovereignSu.Grant>?>(null) }
+    var liveHistory by remember { mutableStateOf<List<SovereignSu.GrantEvent>?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(appSearchQuery) {
-        if (appSearchQuery.isNotBlank() && !isExpanded) {
-            isExpanded = true
-            prefs.edit().putBoolean("superuser_list_expanded", true).apply()
-        }
-    }
-
-    fun setPolicy(entry: RootAppEntry, policy: Int) {
-        coroutineScope.launch {
-            if (policy == 2 || policy == 1) {
-                RootShell.execute("magisk --sqlite \"REPLACE INTO policies (uid, policy, until, logging, notification) VALUES (${entry.uid}, $policy, 0, 1, 1)\"")
-            } else {
-                RootShell.execute("magisk --sqlite \"DELETE FROM policies WHERE uid=${entry.uid}\"")
-            }
-            val check = RootShell.execute("magisk --sqlite \"SELECT policy FROM policies WHERE uid=${entry.uid}\"")
-            val success = if (policy == 2 || policy == 1) {
-                check.contains(policy.toString())
-            } else {
-                check.isBlank() || check.startsWith("Error")
-            }
-            if (success) {
-                android.widget.Toast.makeText(context, "Saved: ${entry.name}", android.widget.Toast.LENGTH_SHORT).show()
-            } else {
-                android.widget.Toast.makeText(context, "Failed: ${entry.name}", android.widget.Toast.LENGTH_SHORT).show()
-            }
-            refreshKey++
-        }
-    }
-
-    LaunchedEffect(refreshKey) {
-        if (!RootShell.isRooted()) {
-            allRootApps = emptyList()
-            policyUids = emptySet()
-        } else {
-            val sqliteOut = RootShell.execute("magisk --sqlite \"SELECT uid || ':' || policy FROM policies\"")
-            val policyMap = mutableMapOf<Int, Int>()
-            sqliteOut.lineSequence().forEach { line ->
-                val trimmed = line.trim()
-                if (trimmed.contains(":")) {
-                    val parts = trimmed.split(":")
-                    val u = parts.getOrNull(0)?.toIntOrNull()
-                    val p = parts.getOrNull(1)?.toIntOrNull()
-                    if (u != null && p != null) {
-                        policyMap[u] = p
+    val refreshData = {
+        isLoading = true
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val ping = SovereignSu.ping()
+                if (ping == null || ping.startsWith("err ")) {
+                    withContext(Dispatchers.Main) {
+                        liveGrants = null
+                        liveHistory = null
+                        isLoading = false
+                    }
+                } else {
+                    val g = SovereignSu.listGrants()
+                    val h = SovereignSu.grantHistory()
+                    withContext(Dispatchers.Main) {
+                        liveGrants = g
+                        liveHistory = h
+                        isLoading = false
                     }
                 }
-            }
-            policyUids = policyMap.keys.toSet()
-
-            val pm = context.packageManager
-            val pmOutput = RootShell.execute("pm list packages --user 0 -3")
-            val packageNames = mutableListOf<String>()
-            if (pmOutput.isNotBlank() && !pmOutput.startsWith("Error")) {
-                pmOutput.lineSequence().forEach { line ->
-                    val trimmed = line.trim()
-                    if (trimmed.startsWith("package:")) {
-                        packageNames.add(trimmed.removePrefix("package:"))
-                    }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    liveGrants = null
+                    liveHistory = null
+                    isLoading = false
                 }
             }
-            val entries = if (packageNames.isNotEmpty()) {
-                packageNames.mapNotNull { pkg ->
-                    try {
-                        val appInfo = pm.getApplicationInfo(pkg, 0)
-                        val name = try {
-                            pm.getApplicationLabel(appInfo).toString()
-                        } catch (e: Exception) {
-                            pkg
-                        }
-                        RootAppEntry(
-                            name = name,
-                            packageName = pkg,
-                            uid = appInfo.uid,
-                            policy = policyMap[appInfo.uid] ?: 0
-                        )
-                    } catch (e: Exception) {
-                        null
-                    }
-                }.sortedBy { it.name.lowercase() }
-            } else {
-                val installed = pm.getInstalledApplications(0)
-                installed.filter { (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 && (it.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0 }
-                    .map { app ->
-                        RootAppEntry(
-                            name = try { pm.getApplicationLabel(app).toString() } catch (e: Exception) { app.packageName },
-                            packageName = app.packageName,
-                            uid = app.uid,
-                            policy = policyMap[app.uid] ?: 0
-                        )
-                    }.sortedBy { it.name.lowercase() }
-            }
-            allRootApps = entries.filter { it.packageName !in POLICY_EXCLUDED_PACKAGES }
         }
     }
-
-    val visibleRootApps = remember(allRootApps, policyUids, showAll) {
-        if (showAll) {
-            allRootApps
-        } else {
-            allRootApps.filter { entry ->
-                entry.uid in policyUids || entry.packageName == context.packageName
-            }
-        }
-    }
-    val rootAppsNote = if (allRootApps.isEmpty()) "Loading..." else "${visibleRootApps.size} apps"
 
     LaunchedEffect(Unit) {
         val res = RootShell.execute("ls -d /data/magisk_backup_*")
@@ -6099,6 +6042,8 @@ fun SovereignSuperuser() {
             patchedBackupStatus = "Not Found"
             patchedBackupGood = false
         }
+
+        refreshData()
     }
 
     Column(
@@ -6110,113 +6055,92 @@ fun SovereignSuperuser() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("👑", "SUPERUSER", "Rule your phone.")
-        InfoCard("App Root Access") {
-            OutlinedTextField(
-                value = appSearchQuery,
-                onValueChange = { appSearchQuery = it },
-                singleLine = true,
-                placeholder = { Text("Search apps…", color = Color.Gray) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFFF97316),
-                    unfocusedBorderColor = Color.Gray,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                )
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.clickable {
-                        val newExpanded = !isExpanded
-                        isExpanded = newExpanded
-                        prefs.edit().putBoolean("superuser_list_expanded", newExpanded).apply()
-                    },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "App List",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isExpanded) "▲" else "▼",
-                        color = Color(0xFFF97316),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = rootAppsNote,
-                        color = Color.Gray,
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Row(
-                        modifier = Modifier.clickable {
-                            val newShowAll = !showAll
-                            showAll = newShowAll
-                            prefs.edit().putBoolean("superuser_show_all", newShowAll).apply()
-                        },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = showAll,
-                            onCheckedChange = { checked ->
-                                showAll = checked
-                                prefs.edit().putBoolean("superuser_show_all", checked).apply()
+
+        val grants = liveGrants
+        val history = liveHistory
+
+        InfoCard(if (grants != null) "Superuser: ${grants.size} granted" else "Superuser") {
+            if (isLoading && grants == null) {
+                Text("Loading...", color = Color.Gray, fontSize = 14.sp)
+            } else if (grants == null) {
+                Text("Daemon unreachable", color = Color.Red, fontSize = 14.sp)
+            } else if (grants.isEmpty()) {
+                Text("No apps have been granted root.", color = Color.Gray, fontSize = 14.sp)
+            } else {
+                val pm = context.packageManager
+                grants.forEach { grant ->
+                    val pkg = grant.packages.firstOrNull() ?: "unknown"
+                    val label = try {
+                        val ai = pm.getApplicationInfo(pkg, 0)
+                        pm.getApplicationLabel(ai).toString()
+                    } catch(e: Exception) { pkg }
+
+                    val sdf = java.text.SimpleDateFormat("MMM dd, yyyy HH:mm", java.util.Locale.getDefault())
+                    val dateStr = sdf.format(java.util.Date(grant.grantedAt * 1000))
+                    
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(text = pkg, color = Color.Gray, fontSize = 12.sp)
+                            Text(text = "Granted $dateStr", color = Color.Gray, fontSize = 12.sp)
+                            Text(text = "Used ${grant.uses} times", color = Color.Gray, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = {
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    SovereignSu.revokeGrant(grant.uid)
+                                    withContext(Dispatchers.Main) {
+                                        refreshData()
+                                    }
+                                }
                             },
-                            colors = CheckboxDefaults.colors(checkedColor = Color(0xFFF97316))
-                        )
-                        Text(
-                            text = "Show all",
-                            color = Color.Gray,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(visible = isExpanded) {
-                Column {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    if (visibleRootApps.isEmpty()) {
-                        StatusRow("Apps", if (allRootApps.isEmpty()) rootAppsNote else "No matching apps", false)
-                    } else {
-                        val shownEntries = if (appSearchQuery.isBlank()) visibleRootApps
-                        else visibleRootApps.filter { it.name.contains(appSearchQuery, ignoreCase = true) || it.packageName.contains(appSearchQuery, ignoreCase = true) }
-                        if (shownEntries.isEmpty()) {
-                            StatusRow("Apps", "No matches", false)
-                        } else {
-                            shownEntries.forEach { entry ->
-                                val locked = entry.packageName == context.packageName
-                                PolicyRow(
-                                    name = entry.name + if (locked) " (locked)" else "",
-                                    stateText = "${when (entry.policy) { 2 -> "Allowed"; 1 -> "Denied"; else -> "Ask" }} · ${entry.packageName}",
-                                    stateColor = when (entry.policy) { 2 -> Color(0xFF22C55E); 1 -> Color(0xFFEF4444); else -> Color(0xFFF97316) },
-                                    locked = locked,
-                                    onAllow = { setPolicy(entry, 2) },
-                                    onAsk = { setPolicy(entry, 0) },
-                                    onDeny = { setPolicy(entry, 1) }
-                                )
-                            }
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                        ) {
+                            Text("Revoke", fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
             }
         }
-        InfoCard("Superuser Log") {
-            StatusRow("Today", "14 requests", true)
-            StatusRow("Granted", "12", true)
-            StatusRow("Denied", "2", false)
+
+        InfoCard("Recent requests") {
+            if (isLoading && history == null) {
+                Text("Loading...", color = Color.Gray, fontSize = 14.sp)
+            } else if (history == null) {
+                Text("Daemon unreachable", color = Color.Red, fontSize = 14.sp)
+            } else if (history.isEmpty()) {
+                Text("No recent requests.", color = Color.Gray, fontSize = 14.sp)
+            } else {
+                val pm = context.packageManager
+                history.take(20).forEach { evt ->
+                    val label = try {
+                        val ai = pm.getApplicationInfo(evt.packageName, 0)
+                        pm.getApplicationLabel(ai).toString()
+                    } catch(e: Exception) { evt.packageName }
+                    
+                    val now = System.currentTimeMillis() / 1000
+                    val diff = now - evt.ts
+                    val relTime = when {
+                        diff < 60 -> "${diff}s ago"
+                        diff < 3600 -> "${diff/60}m ago"
+                        diff < 86400 -> "${diff/3600}h ago"
+                        else -> "${diff/86400}d ago"
+                    }
+
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text(text = label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            val vColor = when(evt.verdict) {
+                                "once", "always" -> Color(0xFF4ADE80)
+                                else -> Color(0xFFEF4444)
+                            }
+                            Text(text = evt.verdict, color = vColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(text = evt.argv.joinToString(" "), color = Color.Gray, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = relTime, color = Color.Gray, fontSize = 10.sp)
+                    }
+                }
+            }
         }
         InfoCard("Root Settings") {
             StatusRow("Auto-response", "Ask", true)
