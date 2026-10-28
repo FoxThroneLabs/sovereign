@@ -319,33 +319,16 @@ fun isCharging(context: Context): Boolean {
     return batteryManager.isCharging
 }
 
-suspend fun getSelinuxMode(): String = withContext(Dispatchers.IO) {
-    // Read SELinux in the app process, never through sovereignd:
-    // getenforce run in the daemon domain cannot read selinuxfs and
-    // answers "Permission denied", which the old reader surfaced as
-    // "Unknown" on an Enforcing phone. This mirrors the proven local
-    // readers in RootCheckUI and SupportBundle: accept only the two
-    // exact mode words, and say "Unknown" about anything else.
-    val raw = try {
-        val proc = ProcessBuilder("getenforce").redirectErrorStream(true).start()
-        try {
-            proc.outputStream.close()
-        } catch (ignored: Exception) {
-            // best effort: the probe needs no stdin
-        }
-        val out = proc.inputStream.bufferedReader().readText()
-        if (!proc.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)) {
-            proc.destroyForcibly()
-            null
-        } else {
-            out.trim()
-        }
-    } catch (e: Exception) {
-        null
-    }
-    when (raw) {
-        "Enforcing", "Permissive" -> raw
-        else -> "Unknown"
+// Round 6: ask the daemon. The app domain is refused the selinuxfs status
+// read outright (proven on-device 2026-10-28: "getenforce: Couldn't get
+// enforcing status: Permission denied"); sovereignd holds the Stage A.17
+// grant, so getenforce goes through RootShell like every other status read.
+suspend fun getSelinuxMode(): String {
+    val res = RootShell.execute("getenforce")
+    return if (res.isNotBlank() && !res.startsWith("Error")) {
+        res.replaceFirstChar { it.uppercase() }
+    } else {
+        "Unknown"
     }
 }
 

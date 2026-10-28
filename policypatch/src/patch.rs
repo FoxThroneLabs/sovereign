@@ -531,6 +531,30 @@ fn a15_allow_specs() -> Vec<AllowSpec> {
         class: "file", perms: &A15_APP_PERMS[..] }]
 }
 
+/// Stage A.17's single permission bundle: { getattr
+/// read open } for sovereignd on selinuxfs files —
+/// the SELinux status read (the enforce node under
+/// /sys/fs/selinux that toybox getenforce opens).
+/// It is a NEW entry, not a merge: no sovereignd-keyed
+/// selinuxfs:file entry exists in the A.15 policy —
+/// the daemon today reaches the file with only the
+/// domain-wide { getattr } every domain carries
+/// (query-pinned against the A.15 policy), which is
+/// exactly the posture untrusted_app is refused in.
+/// Path traversal needs NO new grant: rootfs, sysfs
+/// and selinuxfs dir { search } already reach the
+/// daemon through the same domain-keyed baselines
+/// (query-pinned), and shell — whose getenforce
+/// works — succeeds on its own keyed { read open }
+/// over the identical path. Why this grant must
+/// exist at all is recorded at apply_stage_a17.
+const A17_FILE_PERMS: [&str; 3] = ["getattr", "read", "open"];
+
+fn a17_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "selinuxfs",
+        class: "file", perms: &A17_FILE_PERMS[..] }]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -1011,53 +1035,61 @@ pub enum Stage {
     A13,
     A14,
     A15,
+    // Stage A.16 is NOT a policypatch stage: the
+    // number belongs to the OTA slot-write stage
+    // (daemon-side, no policy content). The policy
+    // ladder steps from A.15 straight to A.17.
+    A17,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13 | Stage::A14 | Stage::A15)
+        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a14(self) -> bool {
-        matches!(self, Stage::A14 | Stage::A15)
+        matches!(self, Stage::A14 | Stage::A15 | Stage::A17)
     }
     fn includes_a15(self) -> bool {
-        matches!(self, Stage::A15)
+        matches!(self, Stage::A15 | Stage::A17)
+    }
+    fn includes_a17(self) -> bool {
+        matches!(self, Stage::A17)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1078,6 +1110,7 @@ impl Stage {
             Stage::A13 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13",
             Stage::A14 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14",
             Stage::A15 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15",
+            Stage::A17 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17",
         }
     }
     /// Success banner for the patch CLI.
@@ -1099,6 +1132,7 @@ impl Stage {
             Stage::A13 => "STAGE A.13 PATCH VERIFIED",
             Stage::A14 => "STAGE A.14 PATCH VERIFIED",
             Stage::A15 => "STAGE A.15 PATCH VERIFIED",
+            Stage::A17 => "STAGE A.17 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1120,6 +1154,7 @@ impl Stage {
             Stage::A13 => "precompiled_sepolicy.stageA13",
             Stage::A14 => "precompiled_sepolicy.stageA14",
             Stage::A15 => "precompiled_sepolicy.stageA15",
+            Stage::A17 => "precompiled_sepolicy.stageA17",
         }
     }
 }
@@ -1587,6 +1622,42 @@ pub fn apply_stage_a15(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A15)
 }
 
+/// Stage A.17 (attempt 34): the SELinux status read
+/// for the daemon, named by the app's Root Check
+/// evidence on the attempt-33 phone (2026-10-28
+/// 11:48 EDT). Sovereign's Home SELinux row has read
+/// "Unknown" since the daemon graduated: the
+/// app-side reader (toybox getenforce in the
+/// untrusted_app domain) RUNS but the kernel refuses
+/// it the status — the Root Check screen's own basis
+/// line quotes it verbatim: "getenforce: Couldn't
+/// get enforcing status: Permission denied". Asking
+/// the daemon instead fails identically today,
+/// because sovereignd reaches selinuxfs files with
+/// only the domain-wide { getattr } baseline — the
+/// same refused posture (both query-pinned against
+/// the shipped A.15 policy). The path itself needs
+/// nothing: rootfs, sysfs and selinuxfs dir
+/// { search } already reach every domain, sovereignd
+/// included. What is missing is exactly the file
+/// half shell's own keyed rule carries for its
+/// working getenforce: { read open } (its datum also
+/// carries write-side perms the daemon has no
+/// business holding). This stage adds ONE entry —
+/// allow sovereignd selinuxfs:file { getattr read
+/// open } — so the daemon can open and read the
+/// enforce node and the app can ask it, over the
+/// channel everything else already proves. NO new
+/// types, NO other entries, the daemon binary and
+/// its uid gate unchanged; the app grants NOTHING
+/// new — untrusted_app's posture is untouched.
+/// (Stage A.16 is the OTA slot-write stage:
+/// daemon-side, no policy content, hence the step
+/// from A.15 to A.17 in this ladder.)
+pub fn apply_stage_a17(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A17)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -1699,6 +1770,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a15() {
             specs.extend(a15_allow_specs());
+        }
+        if stage.includes_a17() {
+            specs.extend(a17_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -2124,6 +2198,22 @@ pub fn verify_stage_a15(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A15)
 }
 
+/// Run the full verification for a Stage A.17 patched
+/// policy: the Stage A.15 content plus exactly one
+/// inserted entry — (sovereignd, selinuxfs, file)
+/// carrying { getattr read open }, the SELinux status
+/// read the app-domain reader is refused on-device
+/// ("getenforce: Couldn't get enforcing status:
+/// Permission denied", Root Check basis line,
+/// 2026-10-28). NO new types: SYM_TYPES stays at
+/// A.13's three-over-stock; the avtab grows by
+/// exactly one entry, to 62,401. Beyond the standard
+/// checks, check (j) pins the whole policy against
+/// the in-memory Stage A.15 policy structurally.
+pub fn verify_stage_a17(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A17)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -2338,6 +2428,93 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
             union
         ));
     }
+    if stage.includes_a17() {
+        // Stage A.17's whole content, checked two ways.
+        // Exact-key: exactly one entry keyed
+        // (sovereignd, selinuxfs, file) — the stage's
+        // new rule — carrying exactly { getattr read
+        // open }. Kernel's-eye: the closure union for
+        // sovereignd -> selinuxfs on class file (the
+        // domain-keyed { getattr } baseline resolves
+        // into sovereignd's closure) must equal the
+        // same three permissions, no more — the read
+        // the app domain is refused ("Couldn't get
+        // enforcing status: Permission denied") and
+        // nothing beyond it.
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let sov = type_value(types, "sovereignd")?;
+        let sfs = type_value(types, "selinuxfs")?;
+        let file_cls = class_value(classes, "file")?;
+        let want = perm_mask(classes, commons, "file", &["getattr", "read", "open"])?;
+        let mut exact = 0usize;
+        for e in &pp.avtab.entries {
+            if e.specified == AVTAB_ALLOWED
+                && e.source_type as u32 == sov
+                && e.target_type as u32 == sfs
+                && e.target_class as u32 == file_cls
+            {
+                exact += 1;
+                match e.datum {
+                    AvtabDatum::Data(mask) if mask == want => {}
+                    _ => {
+                        return fail(format!(
+                            "(b) Stage A.17 entry (sovereignd, selinuxfs, file) carries a datum other than {{ getattr read open }} ({:#010x})",
+                            want
+                        ))
+                    }
+                }
+            }
+        }
+        if exact != 1 {
+            return fail(format!(
+                "(b) Stage A.17 exact-key entries (sovereignd, selinuxfs, file): found {}, expected exactly 1",
+                exact
+            ));
+        }
+        let closure = |v: u32| -> Vec<u32> {
+            let mut out = vec![v];
+            if let Some(mp) = pp.type_attr_map.maps.get((v - 1) as usize) {
+                for b in mp.bits() {
+                    let x = b + 1;
+                    if x != v && !out.contains(&x) {
+                        out.push(x);
+                    }
+                }
+            }
+            out
+        };
+        let src_keys = closure(sov);
+        let tgt_keys = closure(sfs);
+        let mut union: u32 = 0;
+        for e in &pp.avtab.entries {
+            if e.specified == AVTAB_ALLOWED
+                && src_keys.contains(&(e.source_type as u32))
+                && tgt_keys.contains(&(e.target_type as u32))
+                && e.target_class as u32 == file_cls
+            {
+                if let AvtabDatum::Data(mask) = e.datum {
+                    union |= mask;
+                }
+            }
+        }
+        if union != want {
+            return fail(format!(
+                "(b) Stage A.17 closure union for sovereignd -> selinuxfs:file is {:#010x}, expected exactly {:#010x} ({{ getattr read open }})",
+                union, want
+            ));
+        }
+        lines.push(format!(
+            "(b) PASS Stage A.17: sovereignd -> selinuxfs:file = {{ getattr read open }} \
+             (1 entry keyed src=sovereignd, datum {:#010x}; closure union identical — \
+             the domain-wide {{ getattr }} baseline plus exactly the status read; \
+             path traversal already rides the domain-keyed dir {{ search }} baselines) — \
+             the read the app domain is refused on-device (Root Check, 2026-10-28: \
+             \"Couldn't get enforcing status: Permission denied\")",
+            want
+        ));
+    }
     if stage.includes_a11() {
         // Stage A.11's whole content, checked against STOCK:
         // untrusted_app's forward map in the patched policy
@@ -2469,6 +2646,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a15() {
             all_specs.extend(a15_allow_specs());
+        }
+        if stage.includes_a17() {
+            all_specs.extend(a17_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -3141,6 +3321,93 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         );
     }
 
+    // (j) Stage A.17 confinement against the in-memory
+    // Stage A.15 policy: A.17 must be A.15 plus exactly
+    // one INSERTED avtab entry — (sovereignd,
+    // selinuxfs, file) carrying { getattr read open }
+    // — with header, symbol tables, type-attribute
+    // maps, every earlier avtab entry, and every
+    // post-avtab region identical.
+    if stage == Stage::A17 {
+        let mut a15 = parse_prefix(stock)?;
+        apply_stage(&mut a15, Stage::A15)?;
+        if a15.header != pp.header
+            || a15.policycaps != pp.policycaps
+            || a15.permissive != pp.permissive
+        {
+            return fail("(j) header/policycaps/permissive differ from Stage A.15");
+        }
+        if pp.avtab.entries.len() != a15.avtab.entries.len() + 1
+            || pp.avtab.nel != a15.avtab.nel + 1
+        {
+            return fail(
+                "(j) avtab length differs from Stage A.15 (A.17 must add exactly one entry)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let want_entry = AvtabEntry {
+            source_type: type_value(types, "sovereignd")? as u16,
+            target_type: type_value(types, "selinuxfs")? as u16,
+            target_class: class_value(classes, "file")? as u16,
+            specified: AVTAB_ALLOWED,
+            datum: AvtabDatum::Data(perm_mask(
+                classes,
+                commons,
+                "file",
+                &["getattr", "read", "open"],
+            )?),
+        };
+        // The avtab's appended block is key-ordered, so
+        // the new entry lands among A.15's tail entries
+        // rather than strictly last: pin A.17 as A.15
+        // with exactly this one entry inserted, every
+        // other entry identical and in identical order.
+        let mut stripped: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        match stripped.iter().position(|e| *e == want_entry) {
+            Some(pos) => {
+                stripped.remove(pos);
+            }
+            None => {
+                return fail(
+                    "(j) the (sovereignd, selinuxfs, file) { getattr read open } entry is missing",
+                )
+            }
+        }
+        if stripped != a15.avtab.entries {
+            return fail(
+                "(j) removing the A.17 entry does not reproduce the Stage A.15 avtab exactly",
+            );
+        }
+        if a15.type_attr_map != pp.type_attr_map {
+            return fail("(j) type_attr_map differs from Stage A.15");
+        }
+        for idx in 0..a15.symtabs.len() {
+            let (a, b) = (&a15.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(j) symbol table {} differs from Stage A.15",
+                    a.name
+                ));
+            }
+        }
+        if a15.cond_list != pp.cond_list
+            || a15.role_trans != pp.role_trans
+            || a15.role_allow != pp.role_allow
+            || a15.filename_trans != pp.filename_trans
+            || a15.ocontexts != pp.ocontexts
+            || a15.genfs != pp.genfs
+            || a15.range_trans != pp.range_trans
+        {
+            return fail("(j) a post-avtab region differs from Stage A.15");
+        }
+        lines.push(
+            "(j) PASS Stage A.17 vs Stage A.15: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical plus exactly one inserted entry — (sovereignd, selinuxfs, file) { getattr read open } — and nothing else"
+                .to_string(),
+        );
+    }
+
     Ok(lines)
 }
 
@@ -3161,6 +3428,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a13 [stock_path] [out_path]    (Stage A.13)
 //      policypatch patch-a14 [stock_path] [out_path]    (Stage A.14)
 //      policypatch patch-a15 [stock_path] [out_path]    (Stage A.15)
+//      policypatch patch-a17 [stock_path] [out_path]    (Stage A.17)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -5748,5 +6016,41 @@ mod tests {
         // including (i): A.15 == A.14 + that one datum.
         verify_stage_a15(&data, &patched).expect("verify stage A.15");
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.15 bytes");
+    }
+    #[test]
+    fn stage_a17_appends_the_selinuxfs_status_read() {
+        let data = stock_policy();
+        // The shipped A.15 baseline pinned: regenerating
+        // Stage A.15 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.17
+        // work must not perturb the golden state.
+        let mut p15 = parse_prefix(&data).expect("parse");
+        apply_stage_a15(&mut p15).expect("apply stage A.15");
+        let stage_a15 = serialize_prefix(&p15);
+        assert_eq!(
+            sha256_hex(&stage_a15),
+            "9fcc2a95002086dea6d2a6d197b8c2d90647ca1745ce1463947dad606a979a76"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a17(&mut p).expect("apply stage A.17");
+        // A.15's 39 described lines plus the stage's
+        // single new-entry spec line.
+        assert_eq!(changes.added_rules.len(), 40);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd selinuxfs:file { read getattr open }"));
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // An append, not a merge: exactly one avtab
+        // entry (12 bytes) over A.15.
+        assert_eq!(patched.len(), stage_a15.len() + 12);
+        let pp = parse_prefix(&patched).expect("re-parse A.17");
+        // Avtab grows by exactly one entry: 62,401.
+        assert_eq!(pp.avtab.nel, 62_401);
+        // The full verifier stands behind the stage,
+        // including (j): A.17 == A.15 + that one entry.
+        verify_stage_a17(&data, &patched).expect("verify stage A.17");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.17 bytes");
     }
 }
