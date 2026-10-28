@@ -319,12 +319,33 @@ fun isCharging(context: Context): Boolean {
     return batteryManager.isCharging
 }
 
-suspend fun getSelinuxMode(): String {
-    val res = RootShell.execute("getenforce")
-    return if (res.isNotBlank() && !res.startsWith("Error")) {
-        res.replaceFirstChar { it.uppercase() }
-    } else {
-        "Unknown"
+suspend fun getSelinuxMode(): String = withContext(Dispatchers.IO) {
+    // Read SELinux in the app process, never through sovereignd:
+    // getenforce run in the daemon domain cannot read selinuxfs and
+    // answers "Permission denied", which the old reader surfaced as
+    // "Unknown" on an Enforcing phone. This mirrors the proven local
+    // readers in RootCheckUI and SupportBundle: accept only the two
+    // exact mode words, and say "Unknown" about anything else.
+    val raw = try {
+        val proc = ProcessBuilder("getenforce").redirectErrorStream(true).start()
+        try {
+            proc.outputStream.close()
+        } catch (ignored: Exception) {
+            // best effort: the probe needs no stdin
+        }
+        val out = proc.inputStream.bufferedReader().readText()
+        if (!proc.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)) {
+            proc.destroyForcibly()
+            null
+        } else {
+            out.trim()
+        }
+    } catch (e: Exception) {
+        null
+    }
+    when (raw) {
+        "Enforcing", "Permissive" -> raw
+        else -> "Unknown"
     }
 }
 
@@ -1845,7 +1866,11 @@ fun StandardHomeContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = rootStatus,
-                        color = if (rootGood) Color(0xFFFF7A1A) else Color(0xFFF87171),
+                        color = when {
+                            rootStatus.equals("SOVEREINED", ignoreCase = true) -> Color(0xFF4ADE80)
+                            rootGood -> Color(0xFFFF7A1A)
+                            else -> Color(0xFFF87171)
+                        },
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -3475,7 +3500,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                         )
                         M3Text(
                             text = rootStatus,
-                            color = Color.White,
+                            color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color.White,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 3.sp
@@ -3994,7 +4019,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             InfoCard("System Status") {
-                StatusRow("Root Access", if (rootDetail.isNotEmpty()) "$rootStatus · $rootDetail" else rootStatus, rootGood)
+                StatusRow("Root Access", if (rootDetail.isNotEmpty()) "$rootStatus · $rootDetail" else rootStatus, rootGood || rootStatus.equals("SOVEREINED", ignoreCase = true))
                 StatusRow("Foxlink", when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
                     WirelessStatus.Paired -> "Paired"
@@ -4284,7 +4309,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     M3Text(
                         text = rootStatus,
-                        color = SecureCodeAccent,
+                        color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else SecureCodeAccent,
                         fontSize = 17.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                         letterSpacing = 2.sp,
@@ -4574,7 +4599,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     M3Text(
                         text = rootStatus,
-                        color = Color(0xFFE9CF87),
+                        color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFFE9CF87),
                         fontSize = 17.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
                         letterSpacing = 2.sp,
@@ -6244,7 +6269,7 @@ fun SovereignSuperuser() {
         }
         InfoCard("Root Settings") {
             StatusRow("Auto-response", "Ask", true)
-            StatusRow("Request Timeout", "10s", true)
+            StatusRow("Request Timeout", "60s", true)
             StatusRow("Biometric Auth", "ON", true)
         }
         InfoCard("Unroot") {
