@@ -6154,7 +6154,7 @@ fun SovereignSuperuser() {
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("👑", "SUPERUSER", "Rule your phone.")
+        TabHeader("👑", "THRONE", "Rule your phone.")
 
         val grants = liveGrants
         val history = liveHistory
@@ -6342,6 +6342,9 @@ fun SovereignSuperuser() {
             Spacer(modifier = Modifier.height(4.dp))
             Text(text = "Removes root completely. Backup saved for re-rooting later.", color = Color.Gray, fontSize = 12.sp)
         }
+        // Round 3: bottom clearance so the last rows scroll clear of the
+        // floating tab-jumper button instead of hiding underneath it.
+        Spacer(modifier = Modifier.height(96.dp))
     }
 
     if (showUnrootDialog) {
