@@ -49,6 +49,10 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
     var actioning by remember { mutableStateOf(false) }
     var showTimeout by remember { mutableStateOf(false) }
     var shownId by remember { mutableStateOf<Long?>(null) }
+    // Round 5: visible countdown. The daemon holds a parked request for
+    // 60 s and reports its age (ageSecs) on every poll; the display ticks
+    // locally each second and re-syncs from the daemon on each 2 s poll.
+    var remainingSecs by remember { mutableStateOf<Long?>(null) }
 
     // Re-check while the prompt is open (round 3 fix). The first version
     // fetched once at open, so when the daemon's 60 s timeout resolved the
@@ -60,6 +64,14 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
         while (!showTimeout) {
             val grants = withContext(Dispatchers.IO) { SovereignSu.pendingGrants() }
             pendingGrants = grants
+            // Re-sync the countdown from the daemon's own age report,
+            // selecting the request the same way the card below does.
+            val current = grants.find { it.id == hintId }
+                ?: grants.find { it.id == shownId }
+                ?: grants.maxByOrNull { it.ageSecs }
+            if (current != null) {
+                remainingSecs = (60L - current.ageSecs).coerceIn(0L, 60L)
+            }
             val shown = shownId
             if (grants.isEmpty() || (shown != null && grants.none { it.id == shown })) {
                 showTimeout = true
@@ -67,6 +79,15 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
             }
             if (actioning) break
             delay(2000)
+        }
+    }
+
+    // Local 1 s ticker so the countdown moves smoothly between polls.
+    LaunchedEffect(Unit) {
+        while (!showTimeout) {
+            delay(1000)
+            val r = remainingSecs
+            if (r != null && r > 0) remainingSecs = r - 1
         }
     }
 
@@ -200,7 +221,17 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    
+
+                    val remaining = remainingSecs
+                    if (remaining != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "⏱ Expires in ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')} — no answer is a denial",
+                            color = if (remaining <= 10) Color(0xFFEF4444) else theme.mutedText,
+                            fontSize = 12.sp
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(24.dp))
                     
                     val onVerdict = { verdictStr: String ->
