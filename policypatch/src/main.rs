@@ -406,6 +406,12 @@ fn main() {
     // { map } merge into the appdomain shim
     // rule — the load half of an app spawn; no new
     // types, no new avtab entries).
+    // `patch-a17` applies Stage A.17 (A.15 + one
+    // appended entry: sovereignd { getattr read
+    // open } on selinuxfs files — the SELinux
+    // status read the app domain is refused; no
+    // new types. Stage A.16 is the OTA slot-write
+    // stage and has no policy content).
     // `patch-a12` applies Stage A.12 (A.11 + the
     // sovereignd bit in both NAMES sets of the
     // unix_stream_socket connectto constraint — no
@@ -460,6 +466,9 @@ fn main() {
         }
         Some("patch-a15") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A15))
+        }
+        Some("patch-a17") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A17))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
