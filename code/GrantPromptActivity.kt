@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,21 +48,26 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
     var pendingGrants by remember { mutableStateOf<List<SovereignSu.PendingGrant>?>(null) }
     var actioning by remember { mutableStateOf(false) }
     var showTimeout by remember { mutableStateOf(false) }
+    var shownId by remember { mutableStateOf<Long?>(null) }
 
-    val fetchGrants = {
-        coroutineScope.launch(Dispatchers.IO) {
-            val grants = SovereignSu.pendingGrants()
-            withContext(Dispatchers.Main) {
-                pendingGrants = grants
-                if (grants.isEmpty()) {
-                    showTimeout = true
-                }
-            }
-        }
-    }
-
+    // Re-check while the prompt is open (round 3 fix). The first version
+    // fetched once at open, so when the daemon's 60 s timeout resolved the
+    // parked request underneath an open prompt, the prompt sat there as a
+    // zombie offering buttons for a dead request. Now: poll every 2 s, and
+    // if the request being shown is gone from the pending list (or the
+    // list is empty), fall through to the timed-out card.
     LaunchedEffect(Unit) {
-        fetchGrants()
+        while (!showTimeout) {
+            val grants = withContext(Dispatchers.IO) { SovereignSu.pendingGrants() }
+            pendingGrants = grants
+            val shown = shownId
+            if (grants.isEmpty() || (shown != null && grants.none { it.id == shown })) {
+                showTimeout = true
+                break
+            }
+            if (actioning) break
+            delay(2000)
+        }
     }
 
     val theme = currentTheme()
@@ -109,11 +115,11 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                 }
             }
         } else if (grants != null) {
-            // Find matched or oldest
+            // Find matched or oldest (ageSecs = seconds since the request
+            // parked, so the largest age is the oldest request).
             val match = grants.find { it.id == hintId }
-            val oldest = grants.minByOrNull { it.ageSecs } // Assuming higher ageSecs = older, wait... "age_secs" is how old it is. So maxByOrNull?
-            // Actually ageSecs is how long ago it was created, so max is oldest. But usually "oldest" means oldest in queue (smallest ID or largest age). Let's use maxByOrNull.
             val target = match ?: grants.maxByOrNull { it.ageSecs }!!
+            LaunchedEffect(target.id) { shownId = target.id }
             
             val pm = context.packageManager
             val firstPkg = target.packages.firstOrNull() ?: "unknown"
@@ -147,11 +153,18 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "$appLabel ($firstPkg) • UID ${target.uid}",
+                                text = "$appLabel ($firstPkg)",
                                 color = theme.mutedText,
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "UID ${target.uid}",
+                                color = theme.mutedText,
+                                fontSize = 12.sp,
+                                maxLines = 1
                             )
                         }
                     }
