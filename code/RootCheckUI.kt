@@ -36,9 +36,9 @@ import kotlinx.coroutines.withContext
  * The verdict words follow the house rule: SOVEREINED renders green
  * in every style; "Ruled by Others" keeps the theme coloring.
  *
- * The third-party line is stated plainly: until the Grants update
- * lands, Sovereign's root serves Sovereign alone, and this screen
- * says so instead of implying otherwise.
+ * The third-party line is stated plainly: third-party root runs
+ * through the Grants door - no app gets root without the owner's
+ * verdict - and this screen says so instead of implying otherwise.
  */
 private data class RootFact(
     val label: String,
@@ -154,15 +154,26 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 )
             }
 
+            // Round 7: ask the daemon first. The kernel refuses the
+            // selinuxfs status read to the app process (proven on-device
+            // 2026-10-28); sovereignd holds the Stage A.17 grant and
+            // answers for itself. The app-side reader remains as the
+            // fallback for foreign roots, where no sovereignd exists.
+            val daemonEnforce = SovereignSu.execShell("getenforce").stdoutText.trim()
+                .lineSequence().firstOrNull()?.trim()
+                ?.takeIf { it == "Enforcing" || it == "Permissive" }
             val enforceRaw = localGetenforce()
-            val enforce = enforceRaw?.takeIf { it == "Enforcing" || it == "Permissive" }
+            val localEnforce = enforceRaw?.takeIf { it == "Enforcing" || it == "Permissive" }
+            val enforce = daemonEnforce ?: localEnforce
             rows.add(
                 RootFact(
                     "SELinux",
                     enforce ?: "Unknown",
                     enforce == "Enforcing",
-                    "INFERRED",
-                    if (enforce != null) {
+                    if (daemonEnforce != null) "PROVEN" else "INFERRED",
+                    if (daemonEnforce != null) {
+                        "sovereignd ran `getenforce` for this screen and this is its verbatim answer; the app-side reader is refused this status by the kernel"
+                    } else if (localEnforce != null) {
                         "as reported by the app-side reader; system props can be spoofed"
                     } else {
                         "the app-side reader could not read the status" +
@@ -212,7 +223,7 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 Spacer(modifier = Modifier.height(6.dp))
                 val line = when (det.provider) {
                     RootProvider.SOVEREIGN ->
-                        "Third-party root access: not active yet — it arrives with the Grants update. Today this root serves Sovereign alone, and that is correct for now."
+                        "Third-party root access: live through the Grants door — no app gets root without your verdict, and silence is a denial."
                     RootProvider.MAGISK, RootProvider.KERNELSU, RootProvider.APATCH, RootProvider.UNKNOWN_SU ->
                         "Third-party root access: provided by the foreign root above — apps go through that provider's own grant prompts, not Sovereign's."
                     RootProvider.NONE ->
