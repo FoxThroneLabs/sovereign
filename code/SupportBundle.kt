@@ -143,14 +143,14 @@ object SupportBundle {
         } else {
             unavailable.add(
                 "SELinux mode via the app reader — reader could not read the status" +
-                    (if (enforceRaw != null) " (reader said: $enforceRaw)" else "")
+                        (if (enforceRaw != null) " (reader said: $enforceRaw)" else "")
             )
         }
         val props = SovereignSu.execShell(
             "echo SLOT=$(getprop ro.boot.slot_suffix); " +
-                "echo FLASH_LOCKED=$(getprop ro.boot.flash.locked); " +
-                "echo SECURITY_PATCH=$(getprop ro.build.version.security_patch); " +
-                "echo UPTIME_SEC=$(cut -d. -f1 /proc/uptime)"
+                    "echo FLASH_LOCKED=$(getprop ro.boot.flash.locked); " +
+                    "echo SECURITY_PATCH=$(getprop ro.build.version.security_patch); " +
+                    "echo UPTIME_SEC=$(cut -d. -f1 /proc/uptime)"
         )
         if (props.ok) {
             dev.appendLine("--- device properties (via sovereignd, root) ---")
@@ -187,7 +187,7 @@ object SupportBundle {
         } else {
             unavailable.add("sovereignd pid — pidof failed via sovereignd")
         }
-        ds.appendLine("superuser grants: not counted in this bundle — see the Superuser tab for the live list")
+        ds.appendLine("superuser grants: not counted in this bundle — see the Throne tab for the live list")
         sections["daemon-status.txt"] = ds.toString()
 
         // ---- daemon-log.txt ------------------------------------------

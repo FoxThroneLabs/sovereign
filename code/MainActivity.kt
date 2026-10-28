@@ -971,7 +971,7 @@ fun SovereignApp() {
         "Home" to "🏠",
         "Boost" to "⚡",
         "Modules" to "📦",
-        "Superuser" to "👑",
+        "Throne" to "👑",
         "Spirit" to "✨",
         "Tools" to "🔧",
         "Settings" to "⚙️"
@@ -1246,122 +1246,41 @@ fun SovereignApp() {
                     styleIsSecureCode = currentInterfaceStyle == "citadel_secure_code",
                     oledProtect = isOledProtect
                 ) {
-                if (currentInterfaceStyle == "citadel") {
-                    Scaffold(containerColor = Color.Transparent) { innerPadding ->
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            Column(
-                                modifier = Modifier
-                                    .width(58.dp)
-                                    .fillMaxHeight()
-                                    .background(Color(0xFF12100C)),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                M3Text(text = "🦊", fontSize = 24.sp)
-                                Spacer(modifier = Modifier.weight(1f))
-                                tabs.forEachIndexed { index, (_, iconEmoji) ->
-                                    val isSelected = selectedTab == index
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isSelected) Color(0xFFC9A227) else Color.Transparent)
-                                            .clickable { selectedTab = index },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        M3Text(
-                                            text = iconEmoji,
-                                            fontSize = 18.sp,
-                                            color = if (isSelected) Color(0xFF14100A) else Color(0xFF8A7A52)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                            Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF2A2417)))
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding)) {
-                                when (selectedTab) {
-                                    0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
-                                    1 -> SovereignBoost()
-                                    2 -> SovereignModules()
-                                    3 -> SovereignSuperuser()
-                                    4 -> SovereignSpiritLink()
-                                    5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
-                                    6 -> SovereignSettings(onWallpaperChanged = {
-                                        wallpaperUriStr = getStyleWallpaperUri()
-                                        bgColorHex = prefs.getString("app_bg_color_hex", null)
-                                    })
-                                }
-                            }
-                        }
-                    }
-                } else if (currentInterfaceStyle == "awakened") {
-                    Scaffold(containerColor = Color.Transparent) { innerPadding ->
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            Column(
-                                modifier = Modifier
-                                    .width(56.dp)
-                                    .fillMaxHeight()
-                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF101B3D), Color(0xFF050816))))
-                                    .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f)),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Box(
+                    if (currentInterfaceStyle == "citadel") {
+                        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                Column(
                                     modifier = Modifier
-                                        .size(38.dp)
-                                        .border(2.dp, Color(0xFF38BDF8), CircleShape),
-                                    contentAlignment = Alignment.Center
+                                        .width(58.dp)
+                                        .fillMaxHeight()
+                                        .background(Color(0xFF12100C)),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    M3Text(text = "🦊", fontSize = 19.sp)
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                                tabs.forEachIndexed { index, (_, iconEmoji) ->
-                                    val isSelected = selectedTab == index
-                                    val bgMod = if (isSelected) {
-                                        Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.28f), Color(0xFFA78BFA).copy(alpha = 0.28f))), CutCornerShape(7.dp))
-                                            .border(1.dp, Color(0xFF38BDF8), CutCornerShape(7.dp))
-                                    } else Modifier
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CutCornerShape(7.dp))
-                                            .then(bgMod)
-                                            .clickable { selectedTab = index },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                    M3Text(text = "🦊", fontSize = 24.sp)
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    tabs.forEachIndexed { index, (_, iconEmoji) ->
+                                        val isSelected = selectedTab == index
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (isSelected) Color(0xFFC9A227) else Color.Transparent)
+                                                .clickable { selectedTab = index },
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             M3Text(
                                                 text = iconEmoji,
-                                                fontSize = 20.sp,
-                                                color = if (isSelected) Color.White else Color(0xFF5F7195)
+                                                fontSize = 18.sp,
+                                                color = if (isSelected) Color(0xFF14100A) else Color(0xFF8A7A52)
                                             )
                                         }
+                                        Spacer(modifier = Modifier.height(8.dp))
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
-                                Spacer(modifier = Modifier.weight(1f))
-                                M3Text(text = if (isAwakenedRootGood) "S" else "E", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC084FC))
-                                M3Text(text = "RANK", fontSize = 10.sp, color = Color(0xFF7D8DB0))
-                                Spacer(modifier = Modifier.height(24.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding)) {
-                                val currentTitle = tabs.getOrNull(selectedTab)?.first ?: ""
-                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.5f), Color(0xFFA78BFA).copy(alpha = 0.4f), Color.Transparent))))
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    M3Text(
-                                        text = "⚠ ${currentTitle.uppercase().toList().joinToString(" ")} ⚠",
-                                        color = Color(0xFF7DD3FC),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 2.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.5f), Color(0xFFA78BFA).copy(alpha = 0.4f), Color.Transparent))))
-                                }
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF2A2417)))
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding)) {
                                     when (selectedTab) {
                                         0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
                                         1 -> SovereignBoost()
@@ -1377,211 +1296,294 @@ fun SovereignApp() {
                                 }
                             }
                         }
-                    }
-                } else if (currentInterfaceStyle == "nightwire") {
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        bottomBar = {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .background(Color(0xFF02030A))
-                                    .drawBehind {
-                                        drawLine(
-                                            color = Color(0xFF00F0FF).copy(alpha = 0.6f),
-                                            start = Offset(0f, 0f),
-                                            end = Offset(size.width, 0f),
-                                            strokeWidth = 1.dp.toPx()
-                                        )
-                                    }
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                tabs.forEachIndexed { index, (title, _) ->
-                                    val isSelected = selectedTab == index
-                                    Column(
+                    } else if (currentInterfaceStyle == "awakened") {
+                        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                Column(
+                                    modifier = Modifier
+                                        .width(56.dp)
+                                        .fillMaxHeight()
+                                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF101B3D), Color(0xFF050816))))
+                                        .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f)),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                    Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .clickable(onClickLabel = title) { selectedTab = index },
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                            .size(38.dp)
+                                            .border(2.dp, Color(0xFF38BDF8), CircleShape),
+                                        contentAlignment = Alignment.Center
                                     ) {
+                                        M3Text(text = "🦊", fontSize = 19.sp)
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    tabs.forEachIndexed { index, (_, iconEmoji) ->
+                                        val isSelected = selectedTab == index
+                                        val bgMod = if (isSelected) {
+                                            Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.28f), Color(0xFFA78BFA).copy(alpha = 0.28f))), CutCornerShape(7.dp))
+                                                .border(1.dp, Color(0xFF38BDF8), CutCornerShape(7.dp))
+                                        } else Modifier
                                         Box(
                                             modifier = Modifier
-                                                .size(10.dp)
-                                                .background(if (isSelected) Color(0xFFFF2A6D) else Color(0xFF27333A))
-                                                .then(
-                                                    if (isSelected) Modifier.graphicsLayer {
-                                                        shadowElevation = 8.dp.toPx()
-                                                        spotShadowColor = Color(0xFFFF2A6D)
-                                                        ambientShadowColor = Color(0xFFFF2A6D)
-                                                    } else Modifier
+                                                .size(42.dp)
+                                                .clip(CutCornerShape(7.dp))
+                                                .then(bgMod)
+                                                .clickable { selectedTab = index },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                M3Text(
+                                                    text = iconEmoji,
+                                                    fontSize = 20.sp,
+                                                    color = if (isSelected) Color.White else Color(0xFF5F7195)
                                                 )
-                                        )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    M3Text(text = if (isAwakenedRootGood) "S" else "E", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC084FC))
+                                    M3Text(text = "RANK", fontSize = 10.sp, color = Color(0xFF7D8DB0))
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding)) {
+                                    val currentTitle = tabs.getOrNull(selectedTab)?.first ?: ""
+                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.5f), Color(0xFFA78BFA).copy(alpha = 0.4f), Color.Transparent))))
                                         Spacer(modifier = Modifier.height(4.dp))
                                         M3Text(
-                                            text = title,
-                                            fontSize = 9.sp,
-                                            color = if (isSelected) Color(0xFFE8F6FF) else Color(0xFF8FB8C4),
-                                            maxLines = 1,
-                                            softWrap = false
+                                            text = "⚠ ${currentTitle.uppercase().toList().joinToString(" ")} ⚠",
+                                            color = Color(0xFF7DD3FC),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 2.sp
                                         )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.5f), Color(0xFFA78BFA).copy(alpha = 0.4f), Color.Transparent))))
+                                    }
+                                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                        when (selectedTab) {
+                                            0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
+                                            1 -> SovereignBoost()
+                                            2 -> SovereignModules()
+                                            3 -> SovereignSuperuser()
+                                            4 -> SovereignSpiritLink()
+                                            5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
+                                            6 -> SovereignSettings(onWallpaperChanged = {
+                                                wallpaperUriStr = getStyleWallpaperUri()
+                                                bgColorHex = prefs.getString("app_bg_color_hex", null)
+                                            })
+                                        }
                                     }
                                 }
                             }
                         }
-                    ) { innerPadding ->
-                        Box(modifier = Modifier.padding(innerPadding)) {
-                            when (selectedTab) {
-                                0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
-                                1 -> SovereignBoost()
-                                2 -> SovereignModules()
-                                3 -> SovereignSuperuser()
-                                4 -> SovereignSpiritLink()
-                                5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
-                                6 -> SovereignSettings(onWallpaperChanged = {
-                                    wallpaperUriStr = getStyleWallpaperUri()
-                                    bgColorHex = prefs.getString("app_bg_color_hex", null)
-                                })
-                            }
-                        }
-                    }
-                } else if (currentInterfaceStyle == "standard") {
-                    val standardTabs = listOf(
-                        "Home" to "🏠",
-                        "Superuser" to "👑",
-                        "Modules" to "📦",
-                        "Spirit" to "✨",
-                        "Settings" to "⚙️"
-                    )
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        bottomBar = {
-                            androidx.compose.material3.NavigationBar(
-                                containerColor = Color(0xFF121216),
-                                modifier = Modifier.height(80.dp)
-                            ) {
-                                standardTabs.forEachIndexed { index, (title, iconEmoji) ->
-                                    val isSelected = standardSelectedTab == index
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = { standardSelectedTab = index },
-                                        label = {
+                    } else if (currentInterfaceStyle == "nightwire") {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            bottomBar = {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .background(Color(0xFF02030A))
+                                        .drawBehind {
+                                            drawLine(
+                                                color = Color(0xFF00F0FF).copy(alpha = 0.6f),
+                                                start = Offset(0f, 0f),
+                                                end = Offset(size.width, 0f),
+                                                strokeWidth = 1.dp.toPx()
+                                            )
+                                        }
+                                        .padding(horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    tabs.forEachIndexed { index, (title, _) ->
+                                        val isSelected = selectedTab == index
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .clickable(onClickLabel = title) { selectedTab = index },
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .background(if (isSelected) Color(0xFFFF2A6D) else Color(0xFF27333A))
+                                                    .then(
+                                                        if (isSelected) Modifier.graphicsLayer {
+                                                            shadowElevation = 8.dp.toPx()
+                                                            spotShadowColor = Color(0xFFFF2A6D)
+                                                            ambientShadowColor = Color(0xFFFF2A6D)
+                                                        } else Modifier
+                                                    )
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
                                             M3Text(
                                                 text = title,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 9.sp,
+                                                color = if (isSelected) Color(0xFFE8F6FF) else Color(0xFF8FB8C4),
                                                 maxLines = 1,
-                                                color = if (isSelected) Color(0xFFFF7A1A) else Color(0xFF9A97A3)
+                                                softWrap = false
                                             )
-                                        },
-                                        icon = {
-                                            M3Text(
-                                                text = iconEmoji,
-                                                fontSize = 20.sp
-                                            )
-                                        },
-                                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                            selectedIconColor = Color(0xFFFF7A1A),
-                                            selectedTextColor = Color(0xFFFF7A1A),
-                                            unselectedIconColor = Color(0xFF9A97A3),
-                                            unselectedTextColor = Color(0xFF9A97A3),
-                                            indicatorColor = Color(0xFF1D1D23)
-                                        )
-                                    )
+                                        }
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Box(modifier = Modifier.padding(innerPadding)) {
+                                when (selectedTab) {
+                                    0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
+                                    1 -> SovereignBoost()
+                                    2 -> SovereignModules()
+                                    3 -> SovereignSuperuser()
+                                    4 -> SovereignSpiritLink()
+                                    5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
+                                    6 -> SovereignSettings(onWallpaperChanged = {
+                                        wallpaperUriStr = getStyleWallpaperUri()
+                                        bgColorHex = prefs.getString("app_bg_color_hex", null)
+                                    })
                                 }
                             }
                         }
-                    ) { innerPadding ->
-                        Box(modifier = Modifier.padding(innerPadding)) {
-                            when (standardSelectedTab) {
-                                0 -> StandardHome(onNavigateToTab = { standardSelectedTab = it }, onOpenVault = { isVaultOpen = true })
-                                1 -> SovereignSuperuser()
-                                2 -> StandardModules()
-                                3 -> SovereignSpiritLink()
-                                4 -> SovereignSettings(onWallpaperChanged = {
-                                    wallpaperUriStr = getStyleWallpaperUri()
-                                    bgColorHex = prefs.getString("app_bg_color_hex", null)
-                                })
-                            }
-                        }
-                    }
-                } else {
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        bottomBar = {
-                            val theme = currentTheme()
-                            val isPill = theme.navPill
-                            androidx.compose.material3.NavigationBar(
-                                containerColor = if (isPill) Color(0xFF0A0D20).copy(alpha = 0.75f) else Color(0xFF1A1A24),
-                                modifier = Modifier
-                                    .height(80.dp)
-                                    .then(
-                                        if (isPill) Modifier
-                                            .padding(horizontal = 14.dp).padding(bottom = 14.dp)
-                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
-                                            .border(1.dp, Color.White.copy(alpha = 0.1f), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
-                                        else Modifier
-                                    )
-                            ) {
-                                tabs.forEachIndexed { index, (title, iconEmoji) ->
-                                    val isSelected = selectedTab == index
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = { selectedTab = index },
-                                        label = {
-                                            M3Text(
-                                                text = title,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                color = if (isSelected) (if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent) else theme.mutedText
-                                            )
-                                        },
-                                        icon = {
-                                            androidx.compose.foundation.layout.Box(
-                                                modifier = if (isSelected && theme.primaryButtonGradient != null) {
-                                                    Modifier.background(theme.primaryButtonGradient, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 16.dp, vertical = 4.dp)
-                                                } else Modifier,
-                                                contentAlignment = Alignment.Center
-                                            ) {
+                    } else if (currentInterfaceStyle == "standard") {
+                        val standardTabs = listOf(
+                            "Home" to "🏠",
+                            "Throne" to "👑",
+                            "Modules" to "📦",
+                            "Spirit" to "✨",
+                            "Settings" to "⚙️"
+                        )
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            bottomBar = {
+                                androidx.compose.material3.NavigationBar(
+                                    containerColor = Color(0xFF121216),
+                                    modifier = Modifier.height(80.dp)
+                                ) {
+                                    standardTabs.forEachIndexed { index, (title, iconEmoji) ->
+                                        val isSelected = standardSelectedTab == index
+                                        NavigationBarItem(
+                                            selected = isSelected,
+                                            onClick = { standardSelectedTab = index },
+                                            label = {
+                                                M3Text(
+                                                    text = title,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    color = if (isSelected) Color(0xFFFF7A1A) else Color(0xFF9A97A3)
+                                                )
+                                            },
+                                            icon = {
                                                 M3Text(
                                                     text = iconEmoji,
                                                     fontSize = 20.sp
                                                 )
-                                            }
-                                        },
-                                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                            selectedIconColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
-                                            selectedTextColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
-                                            unselectedIconColor = theme.mutedText,
-                                            unselectedTextColor = theme.mutedText,
-                                            indicatorColor = if (theme.primaryButtonGradient != null) Color.Transparent else Color(0xFF2A2A35)
+                                            },
+                                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                                selectedIconColor = Color(0xFFFF7A1A),
+                                                selectedTextColor = Color(0xFFFF7A1A),
+                                                unselectedIconColor = Color(0xFF9A97A3),
+                                                unselectedTextColor = Color(0xFF9A97A3),
+                                                indicatorColor = Color(0xFF1D1D23)
+                                            )
                                         )
-                                    )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Box(modifier = Modifier.padding(innerPadding)) {
+                                when (standardSelectedTab) {
+                                    0 -> StandardHome(onNavigateToTab = { standardSelectedTab = it }, onOpenVault = { isVaultOpen = true })
+                                    1 -> SovereignSuperuser()
+                                    2 -> StandardModules()
+                                    3 -> SovereignSpiritLink()
+                                    4 -> SovereignSettings(onWallpaperChanged = {
+                                        wallpaperUriStr = getStyleWallpaperUri()
+                                        bgColorHex = prefs.getString("app_bg_color_hex", null)
+                                    })
                                 }
                             }
                         }
-                    ) { innerPadding ->
-                        Box(modifier = Modifier.padding(innerPadding)) {
-                            when (selectedTab) {
-                                0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
-                                1 -> SovereignBoost()
-                                2 -> SovereignModules()
-                                3 -> SovereignSuperuser()
-                                4 -> SovereignSpiritLink()
-                                5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
-                                6 -> SovereignSettings(onWallpaperChanged = {
-                                    wallpaperUriStr = getStyleWallpaperUri()
-                                    bgColorHex = prefs.getString("app_bg_color_hex", null)
-                                })
+                    } else {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            bottomBar = {
+                                val theme = currentTheme()
+                                val isPill = theme.navPill
+                                androidx.compose.material3.NavigationBar(
+                                    containerColor = if (isPill) Color(0xFF0A0D20).copy(alpha = 0.75f) else Color(0xFF1A1A24),
+                                    modifier = Modifier
+                                        .height(80.dp)
+                                        .then(
+                                            if (isPill) Modifier
+                                                .padding(horizontal = 14.dp).padding(bottom = 14.dp)
+                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                                .border(1.dp, Color.White.copy(alpha = 0.1f), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                            else Modifier
+                                        )
+                                ) {
+                                    tabs.forEachIndexed { index, (title, iconEmoji) ->
+                                        val isSelected = selectedTab == index
+                                        NavigationBarItem(
+                                            selected = isSelected,
+                                            onClick = { selectedTab = index },
+                                            label = {
+                                                M3Text(
+                                                    text = title,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    color = if (isSelected) (if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent) else theme.mutedText
+                                                )
+                                            },
+                                            icon = {
+                                                androidx.compose.foundation.layout.Box(
+                                                    modifier = if (isSelected && theme.primaryButtonGradient != null) {
+                                                        Modifier.background(theme.primaryButtonGradient, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 16.dp, vertical = 4.dp)
+                                                    } else Modifier,
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    M3Text(
+                                                        text = iconEmoji,
+                                                        fontSize = 20.sp
+                                                    )
+                                                }
+                                            },
+                                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                                selectedIconColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
+                                                selectedTextColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
+                                                unselectedIconColor = theme.mutedText,
+                                                unselectedTextColor = theme.mutedText,
+                                                indicatorColor = if (theme.primaryButtonGradient != null) Color.Transparent else Color(0xFF2A2A35)
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Box(modifier = Modifier.padding(innerPadding)) {
+                                when (selectedTab) {
+                                    0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
+                                    1 -> SovereignBoost()
+                                    2 -> SovereignModules()
+                                    3 -> SovereignSuperuser()
+                                    4 -> SovereignSpiritLink()
+                                    5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
+                                    6 -> SovereignSettings(onWallpaperChanged = {
+                                        wallpaperUriStr = getStyleWallpaperUri()
+                                        bgColorHex = prefs.getString("app_bg_color_hex", null)
+                                    })
+                                }
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -3448,7 +3450,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
 
         // STANDARD HOME CARDS
-        InfoCard("Sovereign Superuser") {
+        InfoCard("Sovereign Throne") {
             Text(
                 text = "Manage root permissions, logging, and settings for apps requiring superuser access.",
                 color = currentTheme().mutedText,
@@ -3459,7 +3461,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                 onClick = { onNavigateToTab(3) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open Superuser", fontWeight = FontWeight.Bold)
+                Text("Open Throne", fontWeight = FontWeight.Bold)
             }
         }
         InfoCard("Spirit Link") {
@@ -3913,7 +3915,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             InfoCard("Alpha Core") {
                 StatusRow("Zygisk", zygiskText, zygiskText.startsWith("ON"))
                 StatusRow("DenyList", if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
-                StatusRow("Superuser", if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
+                StatusRow("Throne", if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
                 StatusRow("Boot Parser", "Ready", true)
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
@@ -4334,7 +4336,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
         val sections = listOf(
             Triple(1, "⚡" to "Boost", "Tune your phone to the max"),
             Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Superuser", "Root access controls"),
+            Triple(3, "👑" to "Throne", "Root access controls"),
             Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
             Triple(5, "🔧" to "Tools", "Device utilities"),
             Triple(6, "⚙️" to "Settings", "App preferences")
@@ -4623,7 +4625,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
         val sections = listOf(
             Triple(1, "⚡" to "Boost", "Tune your phone to the max"),
             Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Superuser", "Root access controls"),
+            Triple(3, "👑" to "Throne", "Root access controls"),
             Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
             Triple(5, "🔧" to "Tools", "Device utilities"),
             Triple(6, "⚙️" to "Settings", "App preferences")
@@ -6059,7 +6061,7 @@ fun SovereignSuperuser() {
         val grants = liveGrants
         val history = liveHistory
 
-        InfoCard(if (grants != null) "Superuser: ${grants.size} granted" else "Superuser") {
+        InfoCard(if (grants != null) "Throne: ${grants.size} granted" else "Throne") {
             if (isLoading && grants == null) {
                 Text("Loading...", color = Color.Gray, fontSize = 14.sp)
             } else if (grants == null) {
@@ -6077,7 +6079,7 @@ fun SovereignSuperuser() {
 
                     val sdf = java.text.SimpleDateFormat("MMM dd, yyyy HH:mm", java.util.Locale.getDefault())
                     val dateStr = sdf.format(java.util.Date(grant.grantedAt * 1000))
-                    
+
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -6117,7 +6119,7 @@ fun SovereignSuperuser() {
                         val ai = pm.getApplicationInfo(evt.packageName, 0)
                         pm.getApplicationLabel(ai).toString()
                     } catch(e: Exception) { evt.packageName }
-                    
+
                     val now = System.currentTimeMillis() / 1000
                     val diff = now - evt.ts
                     val relTime = when {
@@ -8433,16 +8435,6 @@ val eventItems = listOf(
         expandedText = "Launch follows Beta Round One if the gates hold. When it lands, this page becomes the community's calendar in earnest — hunts, coronations, and Court Nights, every month."
     ),
     EventItem(
-        id = "ask_the_court",
-        title = "Ask the Court",
-        dateLabel = "Weekly · in the Discord",
-        bulletPoints = listOf(
-            "A standing petition thread in the Sovereign Discord.",
-            "The best questions are answered in character — by the Court, or by the Founder out of it."
-        ),
-        expandedText = "Lore questions, app questions, honest questions about how Sovereign is built — the Court takes petitions weekly. Ask well and your question may be answered in the next devlog."
-    ),
-    EventItem(
         id = "spot_the_fake",
         title = "Spot the Fake",
         dateLabel = "Weekly · in the Discord",
@@ -9515,7 +9507,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 fxTails = newState
                 prefs.edit().putBoolean("foxgate_fx_tails", newState).apply()
             }
-            SwitchRow("Danger Colours", fxDanger) { newState ->
+            SwitchRow("Danger Colors", fxDanger) { newState ->
                 fxDanger = newState
                 prefs.edit().putBoolean("foxgate_fx_danger", newState).apply()
             }
