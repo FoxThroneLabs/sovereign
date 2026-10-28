@@ -26,6 +26,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -924,6 +925,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+object TabJumperGate {
+    var hidden by mutableStateOf(false)
+}
+
 @Composable
 fun SovereignApp() {
     val context = LocalContext.current
@@ -1585,6 +1590,99 @@ fun SovereignApp() {
                         }
                     }
                 }
+            }
+            if (uiVisible && !TabJumperGate.hidden) {
+                val jumperTabs = if (currentInterfaceStyle == "standard") {
+                    listOf(tabs[0], tabs[3], tabs[2], tabs[4], tabs[6])
+                } else {
+                    tabs
+                }
+                TabJumper(
+                    tabs = jumperTabs,
+                    currentTab = if (currentInterfaceStyle == "standard") standardSelectedTab else selectedTab,
+                    accent = theme.accent,
+                    onJump = { index ->
+                        if (currentInterfaceStyle == "standard") {
+                            standardSelectedTab = index
+                        } else {
+                            selectedTab = index
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TabJumper(
+    tabs: List<Pair<String, String>>,
+    currentTab: Int,
+    accent: Color,
+    onJump: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (expanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { expanded = false }
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 96.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            if (expanded) {
+                Card(modifier = Modifier) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        tabs.forEachIndexed { index, (label, icon) ->
+                            val isCurrent = index == currentTab
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isCurrent) accent.copy(alpha = 0.18f) else Color.Transparent)
+                                    .clickable {
+                                        expanded = false
+                                        onJump(index)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                M3Text(text = icon, fontSize = 16.sp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                M3Text(
+                                    text = label,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isCurrent) accent else Color(0xFFE8E8EC),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+                    .clickable { expanded = !expanded },
+                contentAlignment = Alignment.Center
+            ) {
+                M3Text(
+                    text = if (expanded) "✕" else "🦊",
+                    fontSize = if (expanded) 18.sp else 24.sp
+                )
             }
         }
     }
@@ -7738,6 +7836,13 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
     var showRoadmapScreen by remember { mutableStateOf(false) }
     var showEventsScreen by remember { mutableStateOf(false) }
     var showRootCheckScreen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showRootCheckScreen, showEventsScreen, showRoadmapScreen) {
+        TabJumperGate.hidden = showRootCheckScreen || showEventsScreen || showRoadmapScreen
+    }
+    DisposableEffect(Unit) {
+        onDispose { TabJumperGate.hidden = false }
+    }
 
     if (showRootCheckScreen) {
         RootCheckScreen(onBack = { showRootCheckScreen = false })
