@@ -106,6 +106,7 @@
 mod b64;
 mod grants;
 mod json;
+mod modules;
 mod policy;
 mod sha256;
 
@@ -933,15 +934,17 @@ fn is_grant_verb(verb: &str) -> bool {
 
 /// Best-effort wake of the Sovereign app's grant prompt
 /// (design §3 step 4): argv form, no shell, on a side thread so
-/// a slow `am` can never stall the parked handler. The Activity
-/// does not exist until the app half of the Grants door ships,
-/// so failure — spawn error or `am` refusing the component — is
-/// the EXPECTED outcome today and is deliberately silent; the
-/// app's grant-pending poll is the fallback path, and the 60 s
+/// a slow `am` can never stall the parked handler. The app half
+/// of the Grants door has shipped, so a failed wake is no longer
+/// an expected outcome: since v0.6.1 the attempt's exit status
+/// and output are captured into the daemon log, so a refusal
+/// says its name instead of failing silently. The app's
+/// grant-pending poll remains the fallback path, and the 60 s
 /// timeout bounds the hold regardless.
-fn wake_grant_app(id: u64) {
+fn wake_grant_app(id: u64, log_path: PathBuf) {
     std::thread::spawn(move || {
-        let _ = Command::new("/system/bin/am")
+        let log = Logger { path: log_path };
+        match Command::new("/system/bin/am")
             .args([
                 "start",
                 "-n",
@@ -951,9 +954,29 @@ fn wake_grant_app(id: u64) {
                 &id.to_string(),
             ])
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+            .output()
+        {
+            Ok(out) => {
+                let flat = |b: &[u8]| -> String {
+                    String::from_utf8_lossy(b)
+                        .replace('\n', " ")
+                        .trim()
+                        .chars()
+                        .take(200)
+                        .collect()
+                };
+                log.log(&format!(
+                    "grant wake: id={} am status={} stdout=\"{}\" stderr=\"{}\"",
+                    id,
+                    out.status,
+                    flat(&out.stdout),
+                    flat(&out.stderr)
+                ));
+            }
+            Err(e) => {
+                log.log(&format!("grant wake: id={} am spawn failed: {}", id, e));
+            }
+        }
     });
 }
 
@@ -970,6 +993,9 @@ struct Daemon {
     /// The Grants door (Stage 3.5): persisted grants + decision
     /// history, loaded at startup by init_grants.
     grants: std::sync::Mutex<grants::GrantStore>,
+    /// The Module Engine ledger (v0.7.0), loaded at startup by
+    /// init_modules; the boot run and the module-* verbs share it.
+    modules: std::sync::Mutex<modules::Ledger>,
     /// Parked stranger execs awaiting a verdict, by request id.
     parked: std::sync::Mutex<HashMap<u64, std::sync::Arc<ParkedRequest>>>,
     next_grant_request: AtomicU64,
@@ -1021,6 +1047,11 @@ impl Daemon {
                 let start = lines.len().saturating_sub(n);
                 (format!("ok {}", lines[start..].join("\n")), true)
             }
+            "module-list" => (self.cmd_module_list(), true),
+            "module-install" => (self.cmd_module_install(arg), true),
+            "module-set-enabled" => (self.cmd_module_set_enabled(arg), true),
+            "module-remove" => (self.cmd_module_remove(arg), true),
+            "module-unremove" => (self.cmd_module_unremove(arg), true),
             "spirit-policy-read" => (self.cmd_spirit_policy_read(), true),
             "spirit-policy-write" => (self.cmd_spirit_policy_write(arg), true),
             "spirit-authorize" => (self.cmd_spirit_authorize(arg), true),
@@ -1110,6 +1141,172 @@ impl Daemon {
             }
             _ => "err invalid-args".to_string(),
         }
+    }
+
+    // -------------------------------------------------------------------
+    // Module Engine verbs (v0.7.0) — see modules.rs. Mutating verbs
+    // refuse in degraded mode, same as the Spirit Link writers: a
+    // degraded boot changes nothing until the owner sorts it out.
+    // -------------------------------------------------------------------
+
+    fn cmd_module_list(&self) -> String {
+        let ledger = self.modules.lock().unwrap();
+        format!(
+            "ok {}",
+            modules::list_json(&self.state_dir, &ledger).to_compact_string()
+        )
+    }
+
+    fn cmd_module_install(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let staging = arg.trim();
+        let mut ledger = self.modules.lock().unwrap();
+        match modules::install_from_incoming(&self.state_dir, staging, &mut ledger, now_secs()) {
+            Ok(prop) => {
+                if let Err(e) = modules::save_ledger(&self.state_dir, &ledger) {
+                    self.log
+                        .log(&format!("modules: ledger save after install failed: {}", e));
+                    return "err ledger-save-failed".to_string();
+                }
+                self.log.log(&format!(
+                    "modules: installed {} ({}) from staging {}",
+                    prop.id, prop.version, staging
+                ));
+                format!("ok installed {}", prop.id)
+            }
+            Err(e) => {
+                self.log
+                    .log(&format!("modules: install from {} refused: {}", staging, e));
+                format!("err {}", e)
+            }
+        }
+    }
+
+    fn cmd_module_set_enabled(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let mut parts = arg.split_whitespace();
+        let (id, flag) = match (parts.next(), parts.next()) {
+            (Some(i), Some(f)) => (i, f),
+            _ => return "err invalid-args".to_string(),
+        };
+        let enabled = match flag {
+            "1" => true,
+            "0" => false,
+            _ => return "err invalid-args".to_string(),
+        };
+        match modules::set_enabled(&self.state_dir, id, enabled) {
+            Ok(()) => {
+                self.log.log(&format!(
+                    "modules: {} {}",
+                    id,
+                    if enabled { "enabled" } else { "disabled" }
+                ));
+                format!("ok {} enabled={}", id, if enabled { 1 } else { 0 })
+            }
+            Err(e) => format!("err {}", e),
+        }
+    }
+
+    fn cmd_module_remove(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let id = arg.trim();
+        match modules::mark_remove(&self.state_dir, id) {
+            Ok(()) => {
+                self.log
+                    .log(&format!("modules: {} marked for removal at next boot", id));
+                format!("ok {} remove=pending", id)
+            }
+            Err(e) => format!("err {}", e),
+        }
+    }
+
+    fn cmd_module_unremove(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let id = arg.trim();
+        match modules::unmark_remove(&self.state_dir, id) {
+            Ok(()) => format!("ok {} remove=cleared", id),
+            Err(e) => format!("err {}", e),
+        }
+    }
+
+    /// Startup module ledger load (v0.7.0): fail closed on
+    /// corruption exactly like grants, then adopt any on-disk
+    /// module tree the ledger does not know (a tree installed
+    /// while the ledger was lost still deserves its boot run —
+    /// the DISK is the source of truth for what exists; the
+    /// ledger only remembers metadata).
+    fn init_modules(&self) {
+        match modules::load_ledger(&self.state_dir, now_secs()) {
+            modules::LedgerLoad::Missing(l) | modules::LedgerLoad::Loaded(l) => {
+                *self.modules.lock().unwrap() = l;
+            }
+            modules::LedgerLoad::CorruptRenamed(name) => {
+                self.log.log(&format!(
+                    "modules ledger corrupt; renamed to {}; starting with an empty ledger (disk trees are adopted below)",
+                    name
+                ));
+            }
+        }
+        let mut adopted = 0usize;
+        {
+            let mut ledger = self.modules.lock().unwrap();
+            for id in modules::installed_ids(&self.state_dir) {
+                if ledger.get(&id).is_none() {
+                    if let Some(state) = modules::read_module_state(&self.state_dir, &id) {
+                        ledger.upsert(&state.prop, now_secs());
+                        adopted += 1;
+                    }
+                }
+            }
+            if adopted > 0 {
+                if let Err(e) = modules::save_ledger(&self.state_dir, &ledger) {
+                    self.log
+                        .log(&format!("modules: ledger save after adopt failed: {}", e));
+                }
+            }
+        }
+        let count = self.modules.lock().unwrap().modules.len();
+        self.log.log(&format!(
+            "modules: ledger ready: {} module(s), {} adopted from disk",
+            count, adopted
+        ));
+    }
+
+    /// The engine's boot run, on its own thread: overlay mounts,
+    /// property merges and lifecycle scripts for every enabled
+    /// module. Failures are logged per module and never fatal.
+    fn run_module_boot(&self) {
+        let mut ledger = self.modules.lock().unwrap().clone();
+        let report = modules::run_boot(
+            &self.state_dir,
+            self.degraded,
+            &mut ledger,
+            &|m| self.log.log(m),
+            &modules::SystemBootExec,
+        );
+        *self.modules.lock().unwrap() = ledger;
+        self.log.log(&format!(
+            "modules: boot run done: activated={} removed={} disabled_skip={} degraded_skip={} mounts_ok={} mounts_failed={} mounts_new_skip={} props_set={} props_failed={} scripts={} scripts_failed={}",
+            report.activated,
+            report.removed,
+            report.skipped_disabled,
+            report.skipped_degraded,
+            report.mounts_ok,
+            report.mounts_failed,
+            report.mounts_skipped_new,
+            report.props_set,
+            report.props_failed,
+            report.scripts_run,
+            report.scripts_failed
+        ));
     }
 
     // -------------------------------------------------------------------
@@ -1216,7 +1413,7 @@ impl Daemon {
             },
             argv_joined
         ));
-        wake_grant_app(parked.id);
+        wake_grant_app(parked.id, self.log.path.clone());
         // The hold (design §3 step 3): with no frame owed in
         // either direction until the verdict, the connection's
         // timeouts come off entirely; run_exec manages its own
@@ -2116,6 +2313,7 @@ fn main() {
         started: Instant::now(),
         shim_install: std::sync::Mutex::new(ShimInstall::Pending),
         grants: std::sync::Mutex::new(grants::GrantStore::default()),
+        modules: std::sync::Mutex::new(modules::Ledger::default()),
         parked: std::sync::Mutex::new(HashMap::new()),
         next_grant_request: AtomicU64::new(1),
     });
@@ -2128,6 +2326,14 @@ fn main() {
     // Stage 3.5: load the grant store (fail-closed on corruption)
     // and prune grants whose app has been uninstalled.
     daemon.init_grants();
+    // Module Engine (v0.7.0): load the module ledger, then run the
+    // engine's boot sequence on a side thread — mounts and module
+    // scripts must never delay the accept loop.
+    daemon.init_modules();
+    {
+        let d = daemon.clone();
+        std::thread::spawn(move || d.run_module_boot());
+    }
 
     // Stage 3.1: install the su shim where the adb shell can execute
     // it. A side thread, so a slow or absent /data never delays the
@@ -2209,6 +2415,7 @@ mod tests {
             started: Instant::now(),
             shim_install: std::sync::Mutex::new(ShimInstall::Pending),
             grants: std::sync::Mutex::new(grants::GrantStore::default()),
+            modules: std::sync::Mutex::new(modules::Ledger::default()),
             parked: std::sync::Mutex::new(HashMap::new()),
             next_grant_request: AtomicU64::new(1),
         }
@@ -3096,6 +3303,36 @@ mod tests {
         // A different uid parks independently.
         assert!(d.park_request(&cred_of(10400), &req, Vec::new()).is_ok());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn module_engine_verbs_end_to_end() {
+        let dir = temp_state_dir("module-verbs");
+        // Stage a module tree the way the app does (incoming/<name>).
+        let staging = dir.join(modules::INCOMING_DIR).join("stage1");
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(
+            staging.join("module.prop"),
+            "id=verb.mod\nname=Verb Mod\nversion=1\nversionCode=1\n",
+        )
+        .unwrap();
+        let d = make_daemon(&dir, false);
+        d.init_modules();
+        let (resp, _) = d.handle_command("module-install stage1");
+        assert_eq!(resp, "ok installed verb.mod");
+        let (resp, _) = d.handle_command("module-list");
+        assert!(resp.contains("verb.mod"), "list: {}", resp);
+        let (resp, _) = d.handle_command("module-set-enabled verb.mod 0");
+        assert_eq!(resp, "ok verb.mod enabled=0");
+        assert!(dir.join("modules/verb.mod/disable").exists());
+        let (resp, _) = d.handle_command("module-remove verb.mod");
+        assert_eq!(resp, "ok verb.mod remove=pending");
+        // Degraded mode refuses mutation but still lists.
+        let d2 = make_daemon(&dir, true);
+        let (resp, _) = d2.handle_command("module-install stage1");
+        assert_eq!(resp, "err degraded-mode");
+        let (resp, _) = d2.handle_command("module-list");
+        assert!(resp.starts_with("ok "));
     }
 
     #[test]
