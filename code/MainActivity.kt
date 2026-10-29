@@ -2538,7 +2538,7 @@ fun StandardModules() {
         }
 
         InfoCard("Module Store") {
-            StatusRow("Source", "Sovereign Repo", true)
+            StatusRow("Source", "Sovereign Repo + GitHub", true)
             StatusRow("WebUI Support", "Yes", true)
             Spacer(modifier = Modifier.height(8.dp))
             ModuleStoreContent()
@@ -6190,7 +6190,7 @@ fun SovereignModules() {
             Text(text = "Changes take effect after reboot", color = Color.Gray, fontSize = 12.sp)
         }
         InfoCard("Module Store") {
-            StatusRow("Source", "Sovereign Repo", true)
+            StatusRow("Source", "Sovereign Repo + GitHub", true)
             StatusRow("WebUI Support", "Yes", true)
             Spacer(modifier = Modifier.height(8.dp))
             ModuleStoreContent()
