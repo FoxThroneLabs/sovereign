@@ -7248,6 +7248,8 @@ fun FoxlinkGuidedStartCard(
     // pairing service is never found and nothing says why. Ask as
     // part of arming, and surface a denial honestly (below).
     var nearbyDenied by remember { mutableStateOf(false) }
+    var notifDenied by remember { mutableStateOf(false) }
+    var searchingLong by remember { mutableStateOf(false) }
     val nearbyPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -7262,6 +7264,7 @@ fun FoxlinkGuidedStartCard(
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
+        notifDenied = !isGranted
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -7274,6 +7277,20 @@ fun FoxlinkGuidedStartCard(
     LaunchedEffect(isPaired) {
         if (isPaired) {
             WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope, onRefreshState)
+        }
+    }
+
+    // Round 12 (founder, Oct 29: a silent spinner makes people give
+    // up on the app): a search still empty after 30 seconds gets an
+    // honest explanation under the status line instead of spinning
+    // forever. Almost never a dead listener - it is a target whose
+    // wireless debugging is off, whose pairing screen is not open,
+    // or that sits on a different Wi-Fi network.
+    LaunchedEffect(wirelessStatus) {
+        searchingLong = false
+        if (wirelessStatus is WirelessStatus.Searching) {
+            kotlinx.coroutines.delay(30000)
+            searchingLong = true
         }
     }
 
@@ -7344,7 +7361,7 @@ fun FoxlinkGuidedStartCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Arm pairing and tap 'Pair device with pairing code' in system settings. Submit the code via notification.",
+                    text = "Arm pairing first, then open 'Pair device with pairing code' on the phone you are pairing and leave that screen open. Foxlink finds it by itself and asks for the code in a notification.",
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
@@ -7366,6 +7383,8 @@ fun FoxlinkGuidedStartCard(
                             ) {
                                 notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                             } else {
+                                nearbyDenied = false
+                                notifDenied = false
                                 WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
                             }
                         },
@@ -7416,10 +7435,34 @@ fun FoxlinkGuidedStartCard(
                     },
                     fontSize = 12.sp
                 )
+                if (wirelessStatus is WirelessStatus.Searching) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Listening on this Wi-Fi. Foxlink only hears a phone whose Wireless debugging is ON with its pairing screen open. Pairing this phone? Foxlink keeps listening in the background \u2014 use Step 1 to turn Wireless debugging ON and tap 'Pair device with pairing code', and the code goes in the notification Foxlink sends you.",
+                        color = Color.Gray,
+                        fontSize = 11.sp
+                    )
+                }
+                if (searchingLong) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Still nothing after 30 seconds. Usual causes: Wireless debugging is OFF on the phone you are pairing, its pairing screen is not open, or it is on a different Wi-Fi network. Fix any of those and Foxlink will find it on its own \u2014 or use Manual Fallback below.",
+                        color = Color(0xFFFBBF24),
+                        fontSize = 11.sp
+                    )
+                }
                 if (nearbyDenied) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Nearby devices permission is off \u2014 Android hides pairing services from Foxlink without it, so searching would find nothing. Tap Arm Pairing to ask again, or allow it in App info \u2192 Permissions.",
+                        color = Color(0xFFF87171),
+                        fontSize = 11.sp
+                    )
+                }
+                if (notifDenied) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Notifications are off \u2014 the pairing code prompt is a notification with a code box, like Shizuku's, and Android will not show it while notifications are denied. Allow notifications for Sovereign in App info \u2192 Permissions, or use Manual Fallback below.",
                         color = Color(0xFFF87171),
                         fontSize = 11.sp
                     )
@@ -7487,6 +7530,14 @@ fun FoxlinkGuidedStartCard(
                     },
                     fontSize = 12.sp
                 )
+                if (wirelessStatus is WirelessStatus.Searching) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Looking for the paired phone's connect service. It appears when that phone's Wireless debugging is ON and it is on this Wi-Fi \u2014 for this phone, that is the Step 1 switch.",
+                        color = Color.Gray,
+                        fontSize = 11.sp
+                    )
+                }
 
                 TextButton(onClick = { showManualFallback = !showManualFallback }) {
                     Text(
@@ -9724,7 +9775,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.AWAKENED to ("Awakened" to "A hunter's System window."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
-                InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. Community reward style.")
+                InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
             )
             styles.forEach { (style, pair) ->
                 val (name, desc) = pair
