@@ -555,6 +555,107 @@ fn a17_allow_specs() -> Vec<AllowSpec> {
         class: "file", perms: &A17_FILE_PERMS[..] }]
 }
 
+/// Stage A.18's two permission bundles: the exec
+/// chain for /system/bin/am, named verbatim by the
+/// daemon's own log on the attempt-35 phone
+/// (2026-10-29 01:11 EDT, sovereignd v0.6.1):
+/// "grant wake: id=1 am spawn failed: Permission
+/// denied (os error 13)". The wake's Command::new
+/// ("/system/bin/am") died at spawn — the daemon
+/// could not exec am at all. Query-pinned against
+/// the shipped A.17 policy, sovereignd holds NO
+/// file rule on system_file (am's type, via the
+/// /system(/.*)? catch-all in plat_file_contexts)
+/// and NO file rule on zygote_exec (app_process64's
+/// type) — while its shell_exec rule already
+/// carries the full exec set { read getattr map
+/// execute open execute_no_trans } keyed directly
+/// on sovereignd, which is why /system/bin/sh runs
+/// under the daemon today and the interpreter link
+/// needs nothing. Path traversal needs nothing
+/// either: system_file dir { search } reaches the
+/// daemon through the domain baseline (query-
+/// pinned). What is missing is exactly the two
+/// file halves of the chain:
+/// - system_file { getattr read open execute
+///   execute_no_trans }: bprm's checks on the
+///   script itself (execute + execute_no_trans,
+///   no transition being defined) and the
+///   interpreter's read of the script (read open).
+///   NO map: a script is read, never mapped.
+/// - zygote_exec { getattr read open execute
+///   execute_no_trans map }: sh — running in
+///   sovereignd — execs app_process64; the set is
+///   the exec bundle this ladder has proven three
+///   times on the shim (A.13 execute + A.14 read/
+///   open + A.15 map), carried on a stock type.
+/// Both are NEW entries keyed on sovereignd; the
+/// reasoning for the stage as a whole is recorded
+/// at apply_stage_a18.
+const A18_SYSTEM_FILE_PERMS: [&str; 5] =
+    ["getattr", "read", "open", "execute", "execute_no_trans"];
+const A18_ZYGOTE_EXEC_PERMS: [&str; 6] =
+    ["getattr", "read", "open", "execute", "execute_no_trans", "map"];
+
+fn a18_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "system_file",
+            class: "file", perms: &A18_SYSTEM_FILE_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "zygote_exec",
+            class: "file", perms: &A18_ZYGOTE_EXEC_PERMS[..] },
+    ]
+}
+
+/// Stage A.19's permission bundles: the runtime
+/// half of the am wake — what app_process needs
+/// once it can be exec'd at all. Built AHEAD of
+/// the attempt-36 verdict, from the one working
+/// template the stock policy carries: shell runs
+/// `am start` every day, and its posture is
+/// query-pinned against the shipped A.18 policy:
+/// - shell's system_file UNION carries { map }
+///   (sovereignd post-A.18 does not): the runtime
+///   mmaps the jars it loads (am.jar above all) —
+///   a merge of one bit into A.18's entry, the
+///   A.14/A.15 pattern.
+/// - shell's binder reach is attribute-keyed
+///   (appdomain -> binderservicedomain /
+///   servicemanager, and back); sovereignd is in
+///   neither attribute and holds NO binder or fd
+///   rule toward system_server or servicemanager
+///   at all (query-pinned: NO ALLOW on all four
+///   pairs). The daemon gets the binder_call
+///   shape keyed on itself, exactly as shell's
+///   union resolves: { call transfer } both
+///   directions to both peers, plus fd { use }
+///   toward both (a transaction's reply can
+///   carry fds the caller must be able to use).
+/// If the attempt-36 park names a different wall
+/// first, this stage is re-scoped before it ever
+/// ships — a pre-build is not a commitment.
+const A19_SYSTEM_FILE_PERMS: [&str; 1] = ["map"];
+const A19_BINDER_PERMS: [&str; 2] = ["call", "transfer"];
+const A19_FD_PERMS: [&str; 1] = ["use"];
+
+fn a19_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "system_file",
+            class: "file", perms: &A19_SYSTEM_FILE_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "system_server",
+            class: "binder", perms: &A19_BINDER_PERMS[..] },
+        AllowSpec { source: "system_server", target: "sovereignd",
+            class: "binder", perms: &A19_BINDER_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "servicemanager",
+            class: "binder", perms: &A19_BINDER_PERMS[..] },
+        AllowSpec { source: "servicemanager", target: "sovereignd",
+            class: "binder", perms: &A19_BINDER_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "system_server",
+            class: "fd", perms: &A19_FD_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "servicemanager",
+            class: "fd", perms: &A19_FD_PERMS[..] },
+    ]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -1040,56 +1141,64 @@ pub enum Stage {
     // (daemon-side, no policy content). The policy
     // ladder steps from A.15 straight to A.17.
     A17,
+    A18,
+    A19,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a14(self) -> bool {
-        matches!(self, Stage::A14 | Stage::A15 | Stage::A17)
+        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a15(self) -> bool {
-        matches!(self, Stage::A15 | Stage::A17)
+        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19)
     }
     fn includes_a17(self) -> bool {
-        matches!(self, Stage::A17)
+        matches!(self, Stage::A17 | Stage::A18 | Stage::A19)
+    }
+    fn includes_a18(self) -> bool {
+        matches!(self, Stage::A18 | Stage::A19)
+    }
+    fn includes_a19(self) -> bool {
+        matches!(self, Stage::A19)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1111,6 +1220,8 @@ impl Stage {
             Stage::A14 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14",
             Stage::A15 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15",
             Stage::A17 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17",
+            Stage::A18 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18",
+            Stage::A19 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19",
         }
     }
     /// Success banner for the patch CLI.
@@ -1133,6 +1244,8 @@ impl Stage {
             Stage::A14 => "STAGE A.14 PATCH VERIFIED",
             Stage::A15 => "STAGE A.15 PATCH VERIFIED",
             Stage::A17 => "STAGE A.17 PATCH VERIFIED",
+            Stage::A18 => "STAGE A.18 PATCH VERIFIED",
+            Stage::A19 => "STAGE A.19 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1155,6 +1268,8 @@ impl Stage {
             Stage::A14 => "precompiled_sepolicy.stageA14",
             Stage::A15 => "precompiled_sepolicy.stageA15",
             Stage::A17 => "precompiled_sepolicy.stageA17",
+            Stage::A18 => "precompiled_sepolicy.stageA18",
+            Stage::A19 => "precompiled_sepolicy.stageA19",
         }
     }
 }
@@ -1658,6 +1773,70 @@ pub fn apply_stage_a17(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A17)
 }
 
+/// Stage A.18 (attempt 36): the grant-prompt wake's
+/// exec chain. sovereignd v0.6.1's captured logging
+/// ended a month of guessing in one line on the
+/// attempt-35 phone (2026-10-29 01:11 EDT): a probe
+/// grant parked cleanly, then "grant wake: id=1 am
+/// spawn failed: Permission denied (os error 13)" —
+/// and the request rode out its 60 s to the honest
+/// timeout-deny. The failure is at the spawn itself:
+/// the daemon's Command::new("/system/bin/am") is
+/// refused by the bprm checks before am exists.
+/// Query-pinned against the shipped A.17 policy:
+/// sovereignd holds NO system_file:file rule at all
+/// (am is a script typed system_file by the plat
+/// catch-all) and NO zygote_exec:file rule
+/// (app_process64's type, the binary am's script
+/// execs next) — while the middle link, the
+/// /system/bin/sh interpreter (shell_exec), already
+/// carries a sovereignd-keyed full exec set, proven
+/// in production by every daemon exec that runs sh.
+/// This stage adds exactly TWO entries, both keyed
+/// on sovereignd: system_file { getattr read open
+/// execute execute_no_trans } (the script: bprm's
+/// execute checks plus the interpreter's read) and
+/// zygote_exec { getattr read open execute
+/// execute_no_trans map } (app_process64, in the
+/// shim's proven exec-bundle shape). NO new types,
+/// NO other entries; nothing here speaks to what
+/// app_process does after it loads — if the binder
+/// call into system_server is refused, v0.6.1's
+/// captured stdout/stderr will say so on the next
+/// park, and that refusal names the next stage.
+pub fn apply_stage_a18(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A18)
+}
+
+/// Stage A.19 (attempt 37): the runtime half of
+/// the grant-prompt wake — app_process's jar maps
+/// and its binder call into the system. Built
+/// AHEAD of the attempt-36 verdict under the
+/// founder's pipeline order (2026-10-29): while
+/// attempt 36 flashes, the next rung is already
+/// on the bench. The shape is not guessed: shell
+/// performs this exact operation daily, and its
+/// working posture is query-pinned against the
+/// A.18 policy — system_file UNION with { map }
+/// (the runtime mmaps am.jar; sovereignd's A.18
+/// entry lacks the bit), binder { call transfer }
+/// to system_server and servicemanager in both
+/// directions (shell's are attribute-keyed
+/// through appdomain/binderservicedomain, which
+/// sovereignd is not a member of; the daemon's
+/// own pairs are NO ALLOW across the board), and
+/// fd { use } toward both peers. A.19 therefore
+/// merges exactly { map } into A.18's system_file
+/// entry (the A.14/A.15 merge pattern) and adds
+/// six sovereignd-keyed binder/fd entries. NO new
+/// types, NO other entries. If the attempt-36
+/// park names a different wall first, this stage
+/// is re-scoped before it ships: a pre-build is
+/// a bench artifact, not a commitment.
+pub fn apply_stage_a19(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A19)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -1773,6 +1952,12 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a17() {
             specs.extend(a17_allow_specs());
+        }
+        if stage.includes_a18() {
+            specs.extend(a18_allow_specs());
+        }
+        if stage.includes_a19() {
+            specs.extend(a19_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -2214,6 +2399,43 @@ pub fn verify_stage_a17(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A17)
 }
 
+/// Run the full verification for a Stage A.18 patched
+/// policy: the Stage A.17 content plus exactly two
+/// inserted entries — (sovereignd, system_file, file)
+/// carrying { getattr read open execute
+/// execute_no_trans } and (sovereignd, zygote_exec,
+/// file) carrying { getattr read open execute
+/// execute_no_trans map } — the am exec chain the
+/// daemon's captured wake failure named ("am spawn
+/// failed: Permission denied (os error 13)",
+/// 2026-10-29). NO new types: SYM_TYPES stays at
+/// A.13's three-over-stock; the avtab grows by
+/// exactly two entries, to 62,403. Beyond the
+/// standard checks, check (k) pins the whole policy
+/// against the in-memory Stage A.17 policy
+/// structurally.
+pub fn verify_stage_a18(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A18)
+}
+
+/// Run the full verification for a Stage A.19 patched
+/// policy: the Stage A.18 content with exactly one
+/// datum widened — (sovereignd, system_file, file)
+/// gains { map }, the jar-mapping bit shell's
+/// working am posture carries — plus exactly six
+/// inserted entries: the binder_call shape between
+/// sovereignd and system_server / servicemanager
+/// ({ call transfer } in both directions to both
+/// peers, fd { use } toward both). NO new types:
+/// SYM_TYPES stays at A.13's three-over-stock; the
+/// avtab grows by exactly six entries, to 62,409.
+/// Beyond the standard checks, check (l) pins the
+/// whole policy against the in-memory Stage A.18
+/// policy structurally.
+pub fn verify_stage_a19(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A19)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -2649,6 +2871,12 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a17() {
             all_specs.extend(a17_allow_specs());
+        }
+        if stage.includes_a18() {
+            all_specs.extend(a18_allow_specs());
+        }
+        if stage.includes_a19() {
+            all_specs.extend(a19_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -3408,6 +3636,224 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         );
     }
 
+    // (k) Stage A.18 confinement against the in-memory
+    // Stage A.17 policy: A.18 must be A.17 plus exactly
+    // two INSERTED avtab entries — (sovereignd,
+    // system_file, file) carrying { getattr read open
+    // execute execute_no_trans } and (sovereignd,
+    // zygote_exec, file) carrying { getattr read open
+    // execute execute_no_trans map } — with header,
+    // symbol tables, type-attribute maps, every
+    // earlier avtab entry, and every post-avtab region
+    // identical.
+    if stage == Stage::A18 {
+        let mut a17 = parse_prefix(stock)?;
+        apply_stage(&mut a17, Stage::A17)?;
+        if a17.header != pp.header
+            || a17.policycaps != pp.policycaps
+            || a17.permissive != pp.permissive
+        {
+            return fail("(k) header/policycaps/permissive differ from Stage A.17");
+        }
+        if pp.avtab.entries.len() != a17.avtab.entries.len() + 2
+            || pp.avtab.nel != a17.avtab.nel + 2
+        {
+            return fail(
+                "(k) avtab length differs from Stage A.17 (A.18 must add exactly two entries)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let want_entries = [
+            AvtabEntry {
+                source_type: type_value(types, "sovereignd")? as u16,
+                target_type: type_value(types, "system_file")? as u16,
+                target_class: class_value(classes, "file")? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(
+                    classes,
+                    commons,
+                    "file",
+                    &["getattr", "read", "open", "execute", "execute_no_trans"],
+                )?),
+            },
+            AvtabEntry {
+                source_type: type_value(types, "sovereignd")? as u16,
+                target_type: type_value(types, "zygote_exec")? as u16,
+                target_class: class_value(classes, "file")? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(
+                    classes,
+                    commons,
+                    "file",
+                    &["getattr", "read", "open", "execute", "execute_no_trans", "map"],
+                )?),
+            },
+        ];
+        // The avtab's appended block is key-ordered, so
+        // the new entries land among A.17's tail entries
+        // rather than strictly last: pin A.18 as A.17
+        // with exactly these two entries inserted,
+        // every other entry identical and in identical
+        // order.
+        let mut stripped: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for want in want_entries.iter() {
+            match stripped.iter().position(|e| e == want) {
+                Some(pos) => {
+                    stripped.remove(pos);
+                }
+                None => {
+                    return fail(
+                        "(k) an A.18 entry — (sovereignd, system_file, file) { getattr read open execute execute_no_trans } or (sovereignd, zygote_exec, file) { getattr read open execute execute_no_trans map } — is missing",
+                    )
+                }
+            }
+        }
+        if stripped != a17.avtab.entries {
+            return fail(
+                "(k) removing the A.18 entries does not reproduce the Stage A.17 avtab exactly",
+            );
+        }
+        if a17.type_attr_map != pp.type_attr_map {
+            return fail("(k) type_attr_map differs from Stage A.17");
+        }
+        for idx in 0..a17.symtabs.len() {
+            let (a, b) = (&a17.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(k) symbol table {} differs from Stage A.17",
+                    a.name
+                ));
+            }
+        }
+        if a17.cond_list != pp.cond_list
+            || a17.role_trans != pp.role_trans
+            || a17.role_allow != pp.role_allow
+            || a17.filename_trans != pp.filename_trans
+            || a17.ocontexts != pp.ocontexts
+            || a17.genfs != pp.genfs
+            || a17.range_trans != pp.range_trans
+        {
+            return fail("(k) a post-avtab region differs from Stage A.17");
+        }
+        lines.push(
+            "(k) PASS Stage A.18 vs Stage A.17: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical plus exactly two inserted entries — (sovereignd, system_file, file) { getattr read open execute execute_no_trans } and (sovereignd, zygote_exec, file) { getattr read open execute execute_no_trans map } — and nothing else"
+                .to_string(),
+        );
+    }
+
+    // (l) Stage A.19 confinement against the in-memory
+    // Stage A.18 policy: A.19 must be A.18 with exactly
+    // one datum widened — (sovereignd, system_file,
+    // file) gains { map } — plus exactly six INSERTED
+    // avtab entries (binder { call transfer } in both
+    // directions to system_server and servicemanager,
+    // fd { use } on both peers), with header, symbol
+    // tables, type-attribute maps, every other avtab
+    // entry, and every post-avtab region identical.
+    if stage == Stage::A19 {
+        let mut a18 = parse_prefix(stock)?;
+        apply_stage(&mut a18, Stage::A18)?;
+        if a18.header != pp.header
+            || a18.policycaps != pp.policycaps
+            || a18.permissive != pp.permissive
+        {
+            return fail("(l) header/policycaps/permissive differ from Stage A.18");
+        }
+        if pp.avtab.entries.len() != a18.avtab.entries.len() + 6
+            || pp.avtab.nel != a18.avtab.nel + 6
+        {
+            return fail(
+                "(l) avtab length differs from Stage A.18 (A.19 must add exactly six entries)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let entry = |src: &str, tgt: &str, cls: &str, perms: &[&str]| -> PResult<AvtabEntry> {
+            Ok(AvtabEntry {
+                source_type: type_value(types, src)? as u16,
+                target_type: type_value(types, tgt)? as u16,
+                target_class: class_value(classes, cls)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, cls, perms)?),
+            })
+        };
+        let new_entries = [
+            entry("sovereignd", "system_server", "binder", &["call", "transfer"])?,
+            entry("system_server", "sovereignd", "binder", &["call", "transfer"])?,
+            entry("sovereignd", "servicemanager", "binder", &["call", "transfer"])?,
+            entry("servicemanager", "sovereignd", "binder", &["call", "transfer"])?,
+            entry("sovereignd", "system_server", "fd", &["use"])?,
+            entry("sovereignd", "servicemanager", "fd", &["use"])?,
+        ];
+        let orig_sf = entry(
+            "sovereignd",
+            "system_file",
+            "file",
+            &["getattr", "read", "open", "execute", "execute_no_trans"],
+        )?;
+        let wide_sf = entry(
+            "sovereignd",
+            "system_file",
+            "file",
+            &["getattr", "read", "open", "execute", "execute_no_trans", "map"],
+        )?;
+        let mut stripped: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for want in new_entries.iter() {
+            match stripped.iter().position(|e| e == want) {
+                Some(pos) => {
+                    stripped.remove(pos);
+                }
+                None => {
+                    return fail("(l) an A.19 binder/fd entry is missing")
+                }
+            }
+        }
+        match stripped.iter().position(|e| *e == wide_sf) {
+            Some(pos) => {
+                stripped[pos] = orig_sf;
+            }
+            None => {
+                return fail(
+                    "(l) the widened (sovereignd, system_file, file) entry is missing",
+                )
+            }
+        }
+        if stripped != a18.avtab.entries {
+            return fail(
+                "(l) undoing the A.19 delta does not reproduce the Stage A.18 avtab exactly",
+            );
+        }
+        if a18.type_attr_map != pp.type_attr_map {
+            return fail("(l) type_attr_map differs from Stage A.18");
+        }
+        for idx in 0..a18.symtabs.len() {
+            let (a, b) = (&a18.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(l) symbol table {} differs from Stage A.18",
+                    a.name
+                ));
+            }
+        }
+        if a18.cond_list != pp.cond_list
+            || a18.role_trans != pp.role_trans
+            || a18.role_allow != pp.role_allow
+            || a18.filename_trans != pp.filename_trans
+            || a18.ocontexts != pp.ocontexts
+            || a18.genfs != pp.genfs
+            || a18.range_trans != pp.range_trans
+        {
+            return fail("(l) a post-avtab region differs from Stage A.18");
+        }
+        lines.push(
+            "(l) PASS Stage A.19 vs Stage A.18: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical except exactly one widened entry — (sovereignd, system_file, file) gains { map } — plus exactly six inserted entries — binder { call transfer } both directions to system_server and servicemanager, fd { use } on both peers — and nothing else"
+                .to_string(),
+        );
+    }
+
     Ok(lines)
 }
 
@@ -3429,6 +3875,8 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a14 [stock_path] [out_path]    (Stage A.14)
 //      policypatch patch-a15 [stock_path] [out_path]    (Stage A.15)
 //      policypatch patch-a17 [stock_path] [out_path]    (Stage A.17)
+//      policypatch patch-a18 [stock_path] [out_path]    (Stage A.18)
+//      policypatch patch-a19 [stock_path] [out_path]    (Stage A.19)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -6052,5 +6500,90 @@ mod tests {
         // including (j): A.17 == A.15 + that one entry.
         verify_stage_a17(&data, &patched).expect("verify stage A.17");
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.17 bytes");
+    }
+    #[test]
+    fn stage_a18_appends_the_am_exec_chain() {
+        let data = stock_policy();
+        // The shipped A.17 baseline pinned: regenerating
+        // Stage A.17 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.18
+        // work must not perturb the running build.
+        let mut p17 = parse_prefix(&data).expect("parse");
+        apply_stage_a17(&mut p17).expect("apply stage A.17");
+        let stage_a17 = serialize_prefix(&p17);
+        assert_eq!(
+            sha256_hex(&stage_a17),
+            "e5ed907d7794f8b3e177488ee1663f64b285c316812496064a159c75623c752a"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a18(&mut p).expect("apply stage A.18");
+        // A.17's 40 described lines plus the stage's two
+        // new-entry spec lines.
+        assert_eq!(changes.added_rules.len(), 42, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd system_file:file { read getattr execute open execute_no_trans }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd zygote_exec:file { read getattr map execute open execute_no_trans }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // Two appends, not merges: exactly two avtab
+        // entries (24 bytes) over A.17.
+        assert_eq!(patched.len(), stage_a17.len() + 24);
+        let pp = parse_prefix(&patched).expect("re-parse A.18");
+        // Avtab grows by exactly two entries: 62,403.
+        assert_eq!(pp.avtab.nel, 62_403);
+        // The full verifier stands behind the stage,
+        // including (k): A.18 == A.17 + those two entries.
+        verify_stage_a18(&data, &patched).expect("verify stage A.18");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.18 bytes");
+    }
+    #[test]
+    fn stage_a19_widens_system_file_and_adds_the_binder_call() {
+        let data = stock_policy();
+        // The shipped A.18 baseline pinned: regenerating
+        // Stage A.18 must still reproduce it byte-for-byte.
+        let mut p18 = parse_prefix(&data).expect("parse");
+        apply_stage_a18(&mut p18).expect("apply stage A.18");
+        let stage_a18 = serialize_prefix(&p18);
+        assert_eq!(
+            sha256_hex(&stage_a18),
+            "f6d43a7cb693b2e8c4d2e5d51e4b397343cd64639e9d5cb99208b2cd959519df"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a19(&mut p).expect("apply stage A.19");
+        // A.18's 42 described lines plus the stage's
+        // seven spec lines (one merge, six new entries).
+        assert_eq!(changes.added_rules.len(), 49, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd system_file:file { map }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd system_server:binder { call transfer }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd servicemanager:binder { call transfer }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd system_server:fd { use }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // Six appends (72 bytes) over A.18; the map
+        // widening is a merge and does not grow the file.
+        assert_eq!(patched.len(), stage_a18.len() + 72);
+        let pp = parse_prefix(&patched).expect("re-parse A.19");
+        // Avtab grows by exactly six entries: 62,409.
+        assert_eq!(pp.avtab.nel, 62_409);
+        // The full verifier stands behind the stage,
+        // including (l): A.19 == A.18 + the widening
+        // and the six entries.
+        verify_stage_a19(&data, &patched).expect("verify stage A.19");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.19 bytes");
     }
 }
