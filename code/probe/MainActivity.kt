@@ -228,9 +228,9 @@ private fun runChecks(context: android.content.Context): ProbeResults {
         sovereignVersion == null ->
             "Sovereign not found on this device."
         daemonAnswered ->
-            "Sovereign's own root is live. Root for other apps is NOT ACTIVE YET — it arrives with the Grants update. This app is not granted, and that is correct for now."
+            "Sovereign's own root is live. Root for other apps runs through the Grants door — this app holds no grant, and nothing gets root without the owner's verdict."
         else ->
-            "Sovereign is installed, but its root daemon did not answer. Root for other apps is NOT ACTIVE YET — it arrives with the Grants update."
+            "Sovereign is installed, but its root daemon did not answer."
     }
     return ProbeResults(banner, granted, rows, details.toString())
 }
