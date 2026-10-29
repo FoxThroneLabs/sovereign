@@ -470,6 +470,12 @@ fn main() {
         Some("patch-a17") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A17))
         }
+        Some("patch-a18") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A18))
+        }
+        Some("patch-a19") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A19))
+        }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
         }
