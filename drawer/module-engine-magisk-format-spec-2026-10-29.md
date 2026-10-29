@@ -1,6 +1,16 @@
-# Module Engine — Magisk-format support spec (DRAWER — placement undecided)
+# Module Engine — Magisk-format support spec
 
-Filed 2026-10-29. Status: SPEC ONLY. No code is authorized by this document.
+Filed 2026-10-29. Status: BUILT (founder decision 2026-10-29 ~19:30
+EDT: "Do the module engine too" — placement option 2, build BEFORE
+beta). Engine v1 shipped as sovereignd v0.7.0 (daemon/src/modules.rs,
+74/74 daemon tests) + app Round 14 (ModuleEngine.kt + MainActivity
+wiring). Delivery: attempt 39 vendor image (A.20 policy + v0.7.0
+daemon) and sovereign-round14.zip, both handed over 2026-10-29.
+Device verification is still owed: the boot run's mount/setprop
+legs may name the next SELinux rung (A.21) — the daemon log's
+"modules: boot run done" line is the evidence. v1 logged
+limitations: .replace dirs not honored; overlay files whose target
+does not exist on a read-only partition are skipped and logged.
 
 ## Doctrine (founder, 2026-10-29)
 

@@ -334,16 +334,35 @@ suspend fun getSelinuxMode(): String {
     }
 }
 
+// Round 14: ids owned by sovereignd's Module Engine on this device.
+// Populated by getInstalledModules(); the Modules screens route
+// toggles for these ids through the engine, never the flag files
+// of a foreign tree.
+val sovereignEngineModuleIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
 suspend fun getInstalledModules(): List<Pair<String, Boolean>> {
     try {
         if (!RootShell.isRooted()) return emptyList()
+        val modules = mutableListOf<Pair<String, Boolean>>()
+        // Module Engine first (SOVEREINED): the daemon ledger is the
+        // truth for Sovereign's own modules. Foreign modules are
+        // merged in below it — they keep working under their own
+        // root and the engine never claims them.
+        val engineModules = withContext(Dispatchers.IO) { ModuleEngine.list() }
+        if (engineModules != null) {
+            sovereignEngineModuleIds.clear()
+            sovereignEngineModuleIds.addAll(engineModules.map { it.id })
+            for (em in engineModules) {
+                if (em.onDisk) modules.add(em.id to em.enabled)
+            }
+        }
         val listOutput = RootShell.execute("ls /data/adb/modules")
         if (listOutput.isBlank() || listOutput.startsWith("Error")) {
-            return emptyList()
+            return modules
         }
         val names = listOutput.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val modules = mutableListOf<Pair<String, Boolean>>()
         for (name in names) {
+            if (name in sovereignEngineModuleIds) continue
             val checkOutput = RootShell.execute("test ! -f /data/adb/modules/$name/disable && echo enabled || echo disabled")
             val isEnabled = checkOutput.trim() == "enabled"
             modules.add(name to isEnabled)
@@ -2197,7 +2216,10 @@ fun StandardModules() {
                     var author = "—"
                     var description = "System module"
                     try {
-                        val propText = RootShell.execute("cat /data/adb/modules/$id/module.prop")
+                        var propText = RootShell.execute("cat /data/misc/vold/sovereign/modules/$id/module.prop")
+                        if (propText.isBlank() || propText.startsWith("Error")) {
+                            propText = RootShell.execute("cat /data/adb/modules/$id/module.prop")
+                        }
                         if (propText.isNotBlank() && !propText.startsWith("Error")) {
                             propText.lines().forEach { line ->
                                 val eqIndex = line.indexOf('=')
@@ -2315,7 +2337,10 @@ fun StandardModules() {
                                     checked = mod.isEnabled,
                                     onCheckedChange = { checked ->
                                         coroutineScope.launch {
-                                            if (!checked) {
+                                            if (mod.id in sovereignEngineModuleIds) {
+                                                withContext(Dispatchers.IO) { ModuleEngine.setEnabled(mod.id, checked) }
+                                                Toast.makeText(context, "${mod.name} ${if (checked) "enabled" else "disabled"} — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            } else if (!checked) {
                                                 RootShell.execute("touch /data/adb/modules/${mod.id}/disable")
                                                 Toast.makeText(context, "${mod.name} disabled — reboot to apply", Toast.LENGTH_SHORT).show()
                                             } else {
@@ -2349,8 +2374,13 @@ fun StandardModules() {
                                                     Toast.makeText(context, "Updating ${mod.name}...", Toast.LENGTH_SHORT).show()
                                                     val res = RomDownloader.download(rm.zipUrl, rm.id + ".zip") { _, _, _ -> }
                                                     if (res.success && res.file != null) {
-                                                        RootShell.execute("magisk --install-module ${res.file.absolutePath}")
-                                                        Toast.makeText(context, "${mod.name} updated — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                        if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
+                                                            val installRes = ModuleEngine.installZip(context, res.file)
+                                                            Toast.makeText(context, if (installRes == mod.id) "${mod.name} updated — reboot to activate" else installRes, Toast.LENGTH_LONG).show()
+                                                        } else {
+                                                            RootShell.execute("magisk --install-module ${res.file.absolutePath}")
+                                                            Toast.makeText(context, "${mod.name} updated — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                        }
                                                         reloadModules()
                                                     }
                                                 }
@@ -2363,7 +2393,11 @@ fun StandardModules() {
                                 TextButton(
                                     onClick = {
                                         coroutineScope.launch {
-                                            RootShell.execute("touch /data/adb/modules/${mod.id}/remove")
+                                            if (mod.id in sovereignEngineModuleIds) {
+                                                withContext(Dispatchers.IO) { ModuleEngine.markRemove(mod.id) }
+                                            } else {
+                                                RootShell.execute("touch /data/adb/modules/${mod.id}/remove")
+                                            }
                                             Toast.makeText(context, "${mod.name} marked for removal — reboot to apply", Toast.LENGTH_SHORT).show()
                                             reloadModules()
                                         }
@@ -6171,7 +6205,10 @@ fun SovereignModules() {
                             .fillMaxWidth()
                             .clickable {
                                 coroutineScope.launch {
-                                    if (isEnabled) {
+                                    if (name in sovereignEngineModuleIds) {
+                                        withContext(Dispatchers.IO) { ModuleEngine.setEnabled(name, !isEnabled) }
+                                        android.widget.Toast.makeText(context, "$name ${if (isEnabled) "disabled" else "enabled"} — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else if (isEnabled) {
                                         RootShell.execute("touch /data/adb/modules/$name/disable")
                                         android.widget.Toast.makeText(context, "$name disabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
                                     } else {
