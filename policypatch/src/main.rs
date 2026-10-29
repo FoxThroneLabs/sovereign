@@ -412,6 +412,17 @@ fn main() {
     // status read the app domain is refused; no
     // new types. Stage A.16 is the OTA slot-write
     // stage and has no policy content).
+    // `patch-a20` applies Stage A.20 (A.19 + one
+    // appended entry: sovereignd { ioctl read write
+    // open map } on binder_device chr_files - opening
+    // /dev/binder, named by the attempt-37 wake
+    // verdict; no new types).
+    // `patch-a19` applies Stage A.19 (A.18 + the
+    // system_file { map } merge and the six binder/fd
+    // entries toward system_server/servicemanager).
+    // `patch-a18` applies Stage A.18 (A.17 + the two
+    // am exec-chain entries: system_file and
+    // zygote_exec).
     // `patch-a12` applies Stage A.12 (A.11 + the
     // sovereignd bit in both NAMES sets of the
     // unix_stream_socket connectto constraint — no
@@ -475,6 +486,9 @@ fn main() {
         }
         Some("patch-a19") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A19))
+        }
+        Some("patch-a20") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A20))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
