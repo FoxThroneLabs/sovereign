@@ -133,7 +133,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 
 var sovereignAccent by mutableStateOf(Color(0xFFF97316))
 
-enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire") }
+enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal") }
 data class SovereignThemeTokens(
     val id: String, val backgroundFill: Color?, val isGradientBackground: Boolean, val backgroundGradientColors: List<Color>,
     val cardFill: Color, val cardBorder: Color?, val cardRadius: androidx.compose.ui.unit.Dp, val accent: Color,
@@ -149,6 +149,7 @@ val SecureCodeOledTheme = SovereignThemeTokens("citadel_secure_code", Color(0xFF
 val AwakenedTheme = SovereignThemeTokens("awakened", null, true, listOf(Color(0xFF101B3D), Color(0xFF03040A)), Color(0xFF131E3D).copy(alpha = 0.85f), Color(0xFF60A5FA).copy(alpha = 0.35f), 14.dp, Color(0xFF38BDF8), Color(0xFFA78BFA), androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFFA78BFA))), Color.White, Color(0xFF7DD3FC), Color(0xFFE0F2FE), Color(0xFF7D8DB0), false, true, true)
 val StandardTheme = SovereignThemeTokens("standard", Color(0xFF121216), false, emptyList(), Color(0xFF1D1D23), Color(0xFF26262E), 16.dp, Color(0xFFFF7A1A), Color(0xFFFF7A1A), null, Color.White, Color(0xFFE8E6E3), Color(0xFFE8E6E3), Color(0xFF9A97A3), false, true, false)
 val NightwireTheme = SovereignThemeTokens("nightwire", Color(0xFF05060A), false, emptyList(), Color(0xFF0B0E14).copy(alpha = 0.92f), Color(0xFF00F0FF).copy(alpha = 0.40f), 0.dp, Color(0xFFFF2A6D), Color(0xFF00F0FF), null, Color.White, Color(0xFFE8F6FF), Color(0xFFE8F6FF), Color(0xFF8FB8C4), false, true, false, true)
+val GreenTerminalTheme = SovereignThemeTokens("greenterminal", Color(0xFF000000), false, emptyList(), Color(0xFF102217), Color(0xFF39714D), 0.dp, Color(0xFF14FB6D), Color(0xFF50DA8D), null, Color.Black, Color(0xFF14FB6D), Color(0xFFE8FFF2), Color(0xFF7FA88C), false, true, false, false)
 
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
@@ -159,6 +160,7 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "awakened" -> AwakenedTheme
     "standard" -> StandardTheme
     "nightwire" -> NightwireTheme
+    "greenterminal" -> GreenTerminalTheme
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
@@ -1458,6 +1460,80 @@ fun SovereignApp() {
                                 }
                             }
                         }
+                    } else if (currentInterfaceStyle == "greenterminal") {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            bottomBar = {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(60.dp)
+                                        .background(Color(0xFF000000))
+                                        .drawBehind {
+                                            drawLine(
+                                                color = Color(0xFF14FB6D).copy(alpha = 0.6f),
+                                                start = Offset(0f, 0f),
+                                                end = Offset(size.width, 0f),
+                                                strokeWidth = 1.dp.toPx()
+                                            )
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    tabs.forEachIndexed { index, (title, _) ->
+                                        val isSelected = selectedTab == index
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .padding(horizontal = 2.dp)
+                                                .background(if (isSelected) Color(0xFF106232) else Color.Transparent)
+                                                .drawBehind {
+                                                    val len = 7.dp.toPx()
+                                                    val sw = 2.dp.toPx()
+                                                    val c = if (isSelected) Color(0xFF14FB6D) else Color(0xFF39714D)
+                                                    drawLine(c, Offset(0f, 0f), Offset(len, 0f), sw)
+                                                    drawLine(c, Offset(0f, 0f), Offset(0f, len), sw)
+                                                    drawLine(c, Offset(size.width - len, 0f), Offset(size.width, 0f), sw)
+                                                    drawLine(c, Offset(size.width, 0f), Offset(size.width, len), sw)
+                                                    drawLine(c, Offset(0f, size.height - len), Offset(0f, size.height), sw)
+                                                    drawLine(c, Offset(0f, size.height), Offset(len, size.height), sw)
+                                                    drawLine(c, Offset(size.width, size.height - len), Offset(size.width, size.height), sw)
+                                                    drawLine(c, Offset(size.width - len, size.height), Offset(size.width, size.height), sw)
+                                                }
+                                                .clickable(onClickLabel = title) { selectedTab = index },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            M3Text(
+                                                text = title,
+                                                fontSize = 9.sp,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSelected) Color(0xFFE8FFF2) else Color(0xFF7FA88C),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Box(modifier = Modifier.padding(innerPadding)) {
+                                when (selectedTab) {
+                                    0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
+                                    1 -> SovereignBoost()
+                                    2 -> SovereignModules()
+                                    3 -> SovereignSuperuser()
+                                    4 -> SovereignSpiritLink()
+                                    5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
+                                    6 -> SovereignSettings(onWallpaperChanged = {
+                                        wallpaperUriStr = getStyleWallpaperUri()
+                                        bgColorHex = prefs.getString("app_bg_color_hex", null)
+                                    })
+                                }
+                            }
+                        }
                     } else if (currentInterfaceStyle == "standard") {
                         val standardTabs = listOf(
                             "Home" to "🏠",
@@ -2537,6 +2613,8 @@ fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
             StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
         } else if (currentInterfaceStyle == "nightwire") {
             SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "greenterminal") {
+            SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
         } else {
             SovereignHomeContent(onNavigateToPatch = { isPatchScreen = true })
         }
@@ -3416,6 +3494,356 @@ private fun PortalRings(
     }
 }
 
+// ==== Green Terminal style (Round 11) ====
+// Mono-green terminal face. Nightwire scope: theme tokens, a bracket
+// bottom-nav branch, and this dedicated Home. Every readout is live:
+// detection via RootProviders, SELinux via getSelinuxMode() (daemon
+// channel), CPU via getCpuInfo(), Spirit via SovereignBridge - the
+// same sources the Classic Home reads. Nothing here carries numbers
+// from the concept image.
+val GT_ACCENT = Color(0xFF14FB6D)
+val GT_CARD_FILL = Color(0xFF102217)
+val GT_CARD_BORDER = Color(0xFF39714D)
+val GT_NAV_SELECTED = Color(0xFF106232)
+val GT_BODY = Color(0xFFE8FFF2)
+val GT_MUTED = Color(0xFF7FA88C)
+val GT_VERDICT_GREEN = Color(0xFF4ADE80)
+
+@Composable
+fun GreenTerminalBracketPanel(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .background(GT_CARD_FILL)
+            .border(1.dp, GT_CARD_BORDER)
+            .drawBehind {
+                val len = 10.dp.toPx()
+                val sw = 2.dp.toPx()
+                drawLine(GT_ACCENT, Offset(0f, 0f), Offset(len, 0f), sw)
+                drawLine(GT_ACCENT, Offset(0f, 0f), Offset(0f, len), sw)
+                drawLine(GT_ACCENT, Offset(size.width - len, 0f), Offset(size.width, 0f), sw)
+                drawLine(GT_ACCENT, Offset(size.width, 0f), Offset(size.width, len), sw)
+                drawLine(GT_ACCENT, Offset(0f, size.height - len), Offset(0f, size.height), sw)
+                drawLine(GT_ACCENT, Offset(0f, size.height), Offset(len, size.height), sw)
+                drawLine(GT_ACCENT, Offset(size.width, size.height - len), Offset(size.width, size.height), sw)
+                drawLine(GT_ACCENT, Offset(size.width - len, size.height), Offset(size.width, size.height), sw)
+            }
+            .padding(12.dp),
+        content = content
+    )
+}
+
+@Composable
+fun GreenTerminalStatRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        M3Text(text = label, color = GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+        Spacer(modifier = Modifier.width(8.dp))
+        M3Text(text = value, color = GT_BODY, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun GreenTerminalStatusCard(title: String, value: String, valueColor: Color, subs: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    GreenTerminalBracketPanel(modifier = modifier) {
+        M3Text(text = title, color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Spacer(modifier = Modifier.height(4.dp))
+        M3Text(text = value, color = valueColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        if (subs.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(GT_CARD_BORDER))
+            Spacer(modifier = Modifier.height(8.dp))
+            subs.forEach { (l, v) ->
+                GreenTerminalStatRow(l, v)
+                Spacer(modifier = Modifier.height(2.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun GreenTerminalQuickToggle(icon: String, label: String, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit = {}) {
+    var isOn by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .background(GT_CARD_FILL)
+            .border(1.dp, if (isOn) GT_ACCENT else GT_CARD_BORDER)
+            .drawBehind {
+                val len = 7.dp.toPx()
+                val sw = 2.dp.toPx()
+                val c = if (isOn) GT_ACCENT else GT_CARD_BORDER
+                drawLine(c, Offset(0f, 0f), Offset(len, 0f), sw)
+                drawLine(c, Offset(0f, 0f), Offset(0f, len), sw)
+                drawLine(c, Offset(size.width - len, 0f), Offset(size.width, 0f), sw)
+                drawLine(c, Offset(size.width, 0f), Offset(size.width, len), sw)
+                drawLine(c, Offset(0f, size.height - len), Offset(0f, size.height), sw)
+                drawLine(c, Offset(0f, size.height), Offset(len, size.height), sw)
+                drawLine(c, Offset(size.width, size.height - len), Offset(size.width, size.height), sw)
+                drawLine(c, Offset(size.width - len, size.height), Offset(size.width, size.height), sw)
+            }
+            .clickable {
+                isOn = !isOn
+                onToggle(isOn)
+            }
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            M3Text(text = icon, fontSize = 18.sp)
+            Spacer(modifier = Modifier.height(2.dp))
+            M3Text(text = label, color = if (isOn) GT_ACCENT else GT_MUTED, fontSize = 8.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(modifier = Modifier.size(7.dp).background(if (isOn) GT_ACCENT else GT_CARD_BORDER))
+        }
+    }
+}
+
+@Composable
+fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    val shizukuPaired = remember { prefs.getBoolean("shizuku_wireless_paired", false) }
+    var rootStatus by remember { mutableStateOf("Checking...") }
+    var rootDetail by remember { mutableStateOf("") }
+    var rootGood by remember { mutableStateOf(false) }
+    var selinuxText by remember { mutableStateOf("—") }
+    var governorText by remember { mutableStateOf("—") }
+    var bigMaxText by remember { mutableStateOf("—") }
+    var littleMaxText by remember { mutableStateOf("—") }
+    var batteryText by remember { mutableStateOf("—") }
+    var spiritConnected by remember { mutableStateOf(false) }
+    var spiritAuthorizedText by remember { mutableStateOf("—") }
+    var uptimeText by remember { mutableStateOf("T+ 00:00:00") }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val totalSec = android.os.SystemClock.elapsedRealtime() / 1000
+            uptimeText = String.format(java.util.Locale.US, "T+ %02d:%02d:%02d", totalSec / 3600, (totalSec % 3600) / 60, totalSec % 60)
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val rooted = RootShell.isRooted()
+        val detection = RootProviders.detect(context)
+        rootStatus = detection.label
+        rootDetail = detection.detail
+        rootGood = rooted
+        selinuxText = getSelinuxMode()
+        val cpu = getCpuInfo()
+        governorText = cpu["governor"] ?: "—"
+        bigMaxText = cpu["bigMax"] ?: "—"
+        littleMaxText = cpu["littleMax"] ?: "—"
+        batteryText = "${getBatteryLevel(context)}%"
+        if (rooted) {
+            val st = SovereignBridge.state(context)
+            spiritConnected = (st == SovereignBridge.State.READY)
+            spiritAuthorizedText = if (spiritConnected) {
+                parseDaemonStoreToMap(SovereignBridge.policyRead(context)).size.toString()
+            } else "—"
+        }
+    }
+
+    val systemWord = if (rootStatus.equals("SOVEREINED", ignoreCase = true) && selinuxText.equals("Enforcing", ignoreCase = true)) "SYSTEM NOMINAL" else rootStatus.uppercase()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        // HEADER
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                M3Text(text = "SOVEREIGN", color = GT_ACCENT, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, maxLines = 1, softWrap = false)
+                Spacer(modifier = Modifier.height(2.dp))
+                M3Text(text = "$uptimeText | $systemWord", color = if (systemWord == "SYSTEM NOMINAL") GT_ACCENT else GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
+            Spacer(modifier = Modifier.width(8.dp))
+            HomePowerButton(accentColor = GT_ACCENT)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // CPU BAND - live readouts only, no waveform (no live load series exists)
+        GreenTerminalBracketPanel(modifier = Modifier.fillMaxWidth()) {
+            M3Text(text = "CPU — LIVE READ", color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Spacer(modifier = Modifier.height(4.dp))
+            M3Text(text = "BIG $bigMaxText · LITTLE $littleMaxText · GOV ${governorText.uppercase()} · BAT $batteryText", color = GT_ACCENT, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 2x2 STATUS CARDS
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GreenTerminalStatusCard(
+                title = "ROOT STATUS",
+                value = rootStatus.uppercase(),
+                valueColor = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) GT_VERDICT_GREEN else GT_BODY,
+                subs = if (rootDetail.isNotEmpty()) listOf("DETAIL" to rootDetail) else emptyList(),
+                modifier = Modifier.weight(1f)
+            )
+            GreenTerminalStatusCard(
+                title = "SHIZUKU LINK",
+                value = if (shizukuPaired) "ONLINE" else "NOT PAIRED",
+                valueColor = if (shizukuPaired) GT_ACCENT else GT_MUTED,
+                subs = listOf("MODE" to "WIRELESS"),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GreenTerminalStatusCard(
+                title = "CPU GOVERNOR",
+                value = governorText.uppercase(),
+                valueColor = GT_ACCENT,
+                subs = listOf("BIG MAX" to bigMaxText, "LITTLE MAX" to littleMaxText),
+                modifier = Modifier.weight(1f)
+            )
+            GreenTerminalStatusCard(
+                title = "SELINUX",
+                value = selinuxText.uppercase(),
+                valueColor = if (selinuxText.equals("Enforcing", ignoreCase = true)) GT_ACCENT else GT_BODY,
+                subs = if (selinuxText.equals("Enforcing", ignoreCase = true) || selinuxText.equals("Permissive", ignoreCase = true)) listOf("VIA" to "SOVEREIGND") else emptyList(),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // SYSTEM CONTROLS - the app's real toggle set, handlers verbatim
+        M3Text(text = "SYSTEM CONTROLS", color = GT_BODY, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+        Spacer(modifier = Modifier.height(8.dp))
+        val gtToggles = listOf(
+            "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
+            "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver"
+        )
+        gtToggles.chunked(4).forEach { rowItems ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowItems.forEach { (icon, label) ->
+                    GreenTerminalQuickToggle(icon, label, Modifier.weight(1f)) { isOn ->
+                        coroutineScope.launch {
+when (label) {
+                            "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
+                            "AdBlock" -> {
+                                val moduleExists = withContext(Dispatchers.IO) {
+                                    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                }
+                                if (!moduleExists) {
+                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    if (isOn) {
+                                        val success = withContext(Dispatchers.IO) {
+                                            try {
+                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
+                                                val dir = java.io.File("/data/media/0/Sovereign")
+                                                if (!dir.exists()) dir.mkdirs()
+                                                val targetFile = java.io.File(dir, "adblock-hosts")
+                                                val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
+                                                val connection = url.openConnection() as java.net.HttpURLConnection
+                                                connection.connectTimeout = 15000
+                                                connection.readTimeout = 15000
+                                                connection.inputStream.use { input ->
+                                                    targetFile.outputStream().use { output ->
+                                                        input.copyTo(output)
+                                                    }
+                                                }
+                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
+                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+                                                true
+                                            } catch (e: Exception) {
+                                                e.printStackTrace()
+                                                false
+                                            }
+                                        }
+                                        if (success) {
+                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        withContext(Dispatchers.IO) {
+                                            try {
+                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
+                                                val dir = java.io.File("/data/media/0/Sovereign")
+                                                if (!dir.exists()) dir.mkdirs()
+                                                val targetFile = java.io.File(dir, "adblock-hosts")
+                                                targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
+                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
+                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+                                            } catch (e: Exception) {
+                                                e.printStackTrace()
+                                            }
+                                        }
+                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            "Perf" -> RootShell.execute(
+                                if (isOn) "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > \$p/scaling_governor; done"
+                                else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
+                            )
+                            "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
+                            "Hide Root" -> RootShell.execute(
+                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
+                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                            )
+                            "Freeze" -> {
+                                val action = if (isOn) "disable" else "enable"
+                                SAFE_BLOATWARE_LIST.forEach { pkg ->
+                                    RootShell.execute("pm $action $pkg")
+                                }
+                            }
+                            "Saver" -> RootShell.execute(if (isOn) "settings put global low_power 1" else "settings put global low_power 0")
+                            "Cooling" -> RootShell.execute(
+                                if (isOn) "am kill-all; for p in /sys/devices/system/cpu/cpufreq/policy*; do echo powersave > \$p/scaling_governor; done"
+                                else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
+                            )
+                            "DND" -> RootShell.execute(if (isOn) "settings put global zen_mode 2" else "settings put global zen_mode 0")
+                            "Sync" -> RootShell.execute(if (isOn) "settings put global auto_sync 1" else "settings put global auto_sync 0")
+                            "Location" -> RootShell.execute(if (isOn) "settings put secure location_mode 3" else "settings put secure location_mode 0")
+                            "Spaces" -> {
+                                if (!isOn) {
+                                    val spaces = loadVirtualSpaces(context)
+                                    val updated = spaces.map { it.copy(isActive = false) }
+                                    saveVirtualSpaces(context, updated)
+                                } else {
+                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
+                            "Charge" -> {
+                                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+                                val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
+                                RootShell.execute("settings put global battery_charge_limit $limit")
+                            }
+                            "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            else -> { /* 5G visual-only */ }
+                        }
+                        }
+                    }
+                }
+                repeat(4 - rowItems.size) { Spacer(modifier = Modifier.weight(1f)) }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // SPIRIT LINK - readout panel (no graph; no live series exists)
+        GreenTerminalBracketPanel(modifier = Modifier.fillMaxWidth()) {
+            M3Text(text = "SPIRIT LINK", color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Spacer(modifier = Modifier.height(8.dp))
+            GreenTerminalStatRow("STATUS", if (spiritConnected) "RUNNING" else "NOT RUNNING")
+            Spacer(modifier = Modifier.height(2.dp))
+            GreenTerminalStatRow("AUTHORIZED", if (spiritAuthorizedText == "—") "—" else "$spiritAuthorizedText APPS")
+            Spacer(modifier = Modifier.height(2.dp))
+            GreenTerminalStatRow("SHIZUKU", if (shizukuPaired) "PAIRED" else "NOT PAIRED")
+        }
+
+        Spacer(modifier = Modifier.height(96.dp))
+    }
+}
+
 @Composable
 fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
     var rootGood by remember { mutableStateOf(false) }
@@ -3897,7 +4325,15 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
         rootDetail = detection.detail
         rootGood = rooted
 
-        if (rooted) {
+        // Round 10 (honesty pass): the Zygisk / DenyList / Throne-count
+        // probes below ask Magisk's own database. Under Sovereign's root
+        // there is no Magisk to ask: the probes can only print silence,
+        // a fabricated "0", or a stale leftover from a previous Magisk
+        // install. Gate them to foreign roots, where they describe the
+        // ecosystem that actually owns those parts; under SOVEREINED
+        // the rows make no claim ("\u2014"), and Sovereign's real grants
+        // ledger is read from sovereignd in the Throne tab.
+        if (rooted && detection.provider != RootProvider.SOVEREIGN) {
             val zy = RootShell.execute("magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk'\"")
             val zn = RootShell.execute("test -d /data/adb/modules/zygisknext && test ! -f /data/adb/modules/zygisknext/disable && echo yes")
             zygiskText = when {
@@ -6807,10 +7243,32 @@ fun FoxlinkGuidedStartCard(
     var manualPairingStatus by remember { mutableStateOf<String?>(null) }
     var manualConnectStatus by remember { mutableStateOf<String?>(null) }
 
+    // Round 9 (Foxlink root-cause fix): on Android 13+, NSD discovery
+    // silently returns nothing without NEARBY_WIFI_DEVICES - the
+    // pairing service is never found and nothing says why. Ask as
+    // part of arming, and surface a denial honestly (below).
+    var nearbyDenied by remember { mutableStateOf(false) }
+    val nearbyPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            nearbyDenied = false
+            WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
+        } else {
+            nearbyDenied = true
+        }
+    }
+
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
-        WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            nearbyPermissionLauncher.launch(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        } else {
+            WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
+        }
     }
 
     LaunchedEffect(isPaired) {
@@ -6900,6 +7358,10 @@ fun FoxlinkGuidedStartCard(
                     Button(
                         onClick = {
                             if (Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                nearbyPermissionLauncher.launch(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+                            } else if (Build.VERSION.SDK_INT >= 33 &&
                                 context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                             ) {
                                 notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -6954,6 +7416,14 @@ fun FoxlinkGuidedStartCard(
                     },
                     fontSize = 12.sp
                 )
+                if (nearbyDenied) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Nearby devices permission is off \u2014 Android hides pairing services from Foxlink without it, so searching would find nothing. Tap Arm Pairing to ask again, or allow it in App info \u2192 Permissions.",
+                        color = Color(0xFFF87171),
+                        fontSize = 11.sp
+                    )
+                }
             }
         } else {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -8536,7 +9006,7 @@ val eventItems = listOf(
         dateLabel = "December 2026",
         bulletPoints = listOf(
             "The first outside testers get Sovereign, by invite through the Discord.",
-            "Per-tester codes and a one-week testing window."
+            "Per-tester codes and a one-month testing window."
         ),
         expandedText = "Beta Round One is capped and gated on purpose: a proven build first, a public date second. The exact day is announced in the Discord when the build has earned it — not before."
     ),
@@ -9253,7 +9723,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.CITADEL_SECURE_CODE to ("Citadel Secure Code" to "Crimson secure core."),
                 InterfaceStyle.AWAKENED to ("Awakened" to "A hunter's System window."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
-                InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics.")
+                InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
+                InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. Community reward style.")
             )
             styles.forEach { (style, pair) ->
                 val (name, desc) = pair
