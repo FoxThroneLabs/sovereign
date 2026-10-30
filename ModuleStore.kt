@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,6 +49,47 @@ fun ModuleStoreContent() {
     var progress by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    // Round 14c: install a module zip the user already has on the
+    // phone (outside the catalog). Same two routes as the catalog
+    // Install button: the Module Engine on SOVEREINED devices,
+    // magisk under a foreign root.
+    val storageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                status = "Reading module zip..."
+                val picked = withContext(Dispatchers.IO) {
+                    ModuleEngine.copyPickedZip(context, uri)
+                }
+                if (picked == null) {
+                    status = "Error: could not read the picked file"
+                } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
+                    status = "Installing via the Module Engine..."
+                    val installRes = ModuleEngine.installZip(context, picked)
+                    status = if (installRes.startsWith("Error")) {
+                        installRes
+                    } else {
+                        "Module $installRes installed — reboot to activate!"
+                    }
+                } else {
+                    status = "Flashing..."
+                    val out = RootShell.execute(
+                        "magisk --install-module " + picked.absolutePath
+                    )
+                    status = if (
+                        out.contains("Success", ignoreCase = true) ||
+                        out.contains("Done", ignoreCase = true)
+                    ) {
+                        "Module installed — reboot to activate!"
+                    } else {
+                        "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
+                    }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         modules = ModuleRepositoryClient.fetchAvailableModules()
@@ -117,6 +160,15 @@ fun ModuleStoreContent() {
                     Spacer(modifier = Modifier.height(10.dp))
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = { storageLauncher.launch("application/zip") },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
+        ) {
+            Text("Install from storage", color = Color(0xFFF97316), fontSize = 13.sp)
         }
 
         status?.let {

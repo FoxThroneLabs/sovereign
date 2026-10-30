@@ -1,6 +1,7 @@
 package com.sovereign.app
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
@@ -161,6 +162,24 @@ object ModuleEngine {
         }
         stage.deleteRecursively()
         return null
+    }
+
+    /**
+     * Copy a user-picked zip (content URI from the system picker)
+     * into the app cache so the rest of the install flow can treat
+     * it like any downloaded module file. Null when the URI cannot
+     * be read. BLOCKS — call off the main thread.
+     */
+    fun copyPickedZip(context: Context, uri: Uri): File? {
+        return try {
+            val out = File(context.cacheDir, "module-picked-${System.currentTimeMillis()}.zip")
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { ins -> FileOutputStream(out).use { o -> ins.copyTo(o) } }
+            if (out.length() > 0) out else null
+        } catch (e: Exception) {
+            Log.e(TAG, "copyPickedZip failed: ${e.message}")
+            null
+        }
     }
 
     /**
