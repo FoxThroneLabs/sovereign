@@ -185,6 +185,18 @@ object RootAppInstaller {
         }
     }
 
+    /** Round 15: the /data/media/0 twin of a shared-storage path —
+     * the same file reached through the media path sovereignd can
+     * read, instead of the FUSE /sdcard mount it cannot. Paths that
+     * are not shared storage pass through unchanged. */
+    private fun mediaTwinPath(path: String): String = when {
+        path.startsWith("/sdcard/") ->
+            "/data/media/0/" + path.removePrefix("/sdcard/")
+        path.startsWith("/storage/emulated/0/") ->
+            "/data/media/0/" + path.removePrefix("/storage/emulated/0/")
+        else -> path
+    }
+
     /** SHA-256 (lowercase hex) of a finished file on disk. */
     fun sha256OfFile(file: File): String? = try {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -272,13 +284,50 @@ object RootAppInstaller {
             )
         }
 
-        // Stage under /data/local/tmp first: SELinux denies system_server
-        // reads from /sdcard (FUSE context) — pm itself suggests this path
-        // ("Consider using a file under /data/local/tmp/"). Verified live
-        // 2026-10-22: direct pm install from Download/Sovereign failed
-        // with avc denied { read } for u:r:system_server:s0.
+        // Round 15: stage under /data/local/tmp, but copy from the
+        // /data/media/0 twin of the download path — never from /sdcard.
+        // sovereignd's SELinux domain cannot read the FUSE /sdcard
+        // mount: the 2026-10-30 AppManager attempt died exactly there
+        // (cp from /sdcard/Download/... exited 1, invisibly, because
+        // the old code used stdout-only execute and never checked the
+        // result), and pm then ran against a missing stage and was
+        // killed (signal 9). /data/media/0 is the daemon-readable
+        // route the module engine stages from. The copy is also
+        // VERIFIED before pm ever runs: the staged file's SHA-256
+        // must equal the catalog hash the download already matched,
+        // or the install stops with the real copy error in the
+        // message. pm never sees an unverified stage again.
         val stagedPath = "/data/local/tmp/sovereign-install.apk"
-        RootShell.execute("cp \"${apkFile.absolutePath}\" $stagedPath")
+        var stageError: String? = null
+        var stagedOk = false
+        for (sourcePath in listOf(
+            mediaTwinPath(apkFile.absolutePath),
+            apkFile.absolutePath
+        ).distinct()) {
+            val cpOut = RootShell.executeWithErr(
+                "cp \"$sourcePath\" $stagedPath && sha256sum $stagedPath"
+            )
+            val stagedHash = cpOut.lineSequence().firstOrNull()?.trim()
+                ?.split(Regex("\\s+"))?.firstOrNull()
+            if (stagedHash != null &&
+                stagedHash.equals(app.sha256, ignoreCase = true)
+            ) {
+                stagedOk = true
+                break
+            }
+            stageError = cpOut
+            RootShell.execute("rm -f $stagedPath")
+        }
+        if (!stagedOk) {
+            return RootAppInstallResult(
+                false,
+                "Could not stage ${app.name} for install: " +
+                    (stageError?.lineSequence()?.firstOrNull()?.trim()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: "copy failed") +
+                    " Install stopped before pm ran."
+            )
+        }
         val output = RootShell.executeWithErr("pm install -r $stagedPath")
         RootShell.execute("rm -f $stagedPath")
         val pmSaysSuccess = output.contains("Success", ignoreCase = true)
