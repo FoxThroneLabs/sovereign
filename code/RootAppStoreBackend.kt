@@ -1,0 +1,297 @@
+package com.sovereign.app
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sovereign Root App Store — backend (catalog client + verified installer).
+//
+// STATUS: built and saved 2026-10-21. NOT integrated. The companion UI
+// lives in RootAppStoreUI.kt; integration (planned Friday 2026-10-23,
+// possibly tonight) wires the UI callbacks to the functions below and
+// replaces the preview entries with RootAppRepositoryClient.fetchApps().
+//
+// The trust rules from root-app-store-design.md are enforced here, not
+// just displayed:
+// - Catalog entries come only from biohazard12/sovereign-apps/apps.json.
+// - An entry is installable ONLY when it carries a direct official
+//   apk_url AND a sha256 AND a cert_sha256 recorded after Sovereign
+//   downloaded that exact APK from the developer's official source and
+//   hashed it. Anything less stays locked (VERIFICATION_PENDING).
+// - Paid entries are never downloaded or installed by Sovereign.
+// - Install flow: download (RomDownloader computes SHA-256 while
+//   streaming) → hash must match the catalog or the file is deleted and
+//   the install stops → signing-certificate hash must match the
+//   catalog or the file is deleted and the install stops →
+//   `pm install -r` via RootShell → success is claimed only after the
+//   package manager confirms the package is installed.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.pm.Signature
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** One entry of the sovereign-apps catalog (apps.json). */
+data class RemoteRootApp(
+    val name: String,
+    val packageName: String,
+    val developer: String,
+    val license: String,
+    val version: String?,
+    val sourceUrl: String,
+    val apkUrl: String?,
+    val sha256: String?,
+    val certSha256: String?,
+    val rootNote: String,
+    val paid: Boolean
+) {
+    /** True only when the entry passed the catalog verification pass:
+     * direct official APK + recorded file hash + recorded cert hash. */
+    val isVerified: Boolean
+        get() = !paid && !apkUrl.isNullOrBlank() &&
+            !sha256.isNullOrBlank() && !certSha256.isNullOrBlank()
+
+    /** Map a live catalog entry onto the UI model from RootAppStoreUI.kt. */
+    fun toUiEntry(installedVersionName: String?): RootAppStoreEntryUi {
+        val availability = when {
+            paid -> RootAppStoreAvailability.PLAY_LINK
+            isVerified -> RootAppStoreAvailability.VERIFIED_INSTALL
+            else -> RootAppStoreAvailability.VERIFICATION_PENDING
+        }
+        val installState = when {
+            installedVersionName == null -> RootAppInstallState.NOT_INSTALLED
+            version != null && installedVersionName == version ->
+                RootAppInstallState.INSTALLED_CURRENT
+            else -> RootAppInstallState.UPDATE_AVAILABLE
+        }
+        return RootAppStoreEntryUi(
+            name = name,
+            packageName = packageName,
+            developer = developer,
+            license = license,
+            versionLabel = when {
+                paid -> "Available from Google Play"
+                version != null -> "v$version"
+                else -> "Version pending verification"
+            },
+            rootNote = rootNote,
+            sourceLabel = if (paid) "Google Play" else "Official release page",
+            availability = availability,
+            installState = installState,
+            sha256Label = sha256 ?: "Awaiting official APK verification",
+            certificateLabel = certSha256 ?: "Awaiting official APK verification"
+        )
+    }
+}
+
+object RootAppRepositoryClient {
+    private const val APPS_API_URL =
+        "https://raw.githubusercontent.com/biohazard12/sovereign-apps/main/apps.json"
+
+    /** Fetch the curated root-app catalog. Empty list on any failure —
+     * the UI shows its empty state rather than partial, untrusted data. */
+    suspend fun fetchApps(): List<RemoteRootApp> = withContext(Dispatchers.IO) {
+        try {
+            val connection = (java.net.URL(APPS_API_URL)
+                .openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "SovereignApp")
+                connectTimeout = 10000
+                readTimeout = 10000
+            }
+            if (connection.responseCode != 200) {
+                connection.disconnect()
+                return@withContext emptyList()
+            }
+            val response = connection.inputStream.bufferedReader().readText()
+            connection.disconnect()
+
+            val array = JSONObject(response).optJSONArray("apps")
+                ?: return@withContext emptyList()
+
+            val apps = mutableListOf<RemoteRootApp>()
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                fun nullable(key: String): String? =
+                    if (item.isNull(key)) null
+                    else item.optString(key).takeIf { it.isNotBlank() }
+                apps.add(
+                    RemoteRootApp(
+                        name = item.optString("name", "Unknown"),
+                        packageName = item.optString("package", ""),
+                        developer = item.optString("developer", "Unknown"),
+                        license = item.optString("license", ""),
+                        version = nullable("version"),
+                        sourceUrl = item.optString("source_url", ""),
+                        apkUrl = nullable("apk_url"),
+                        sha256 = nullable("sha256"),
+                        certSha256 = nullable("cert_sha256"),
+                        rootNote = item.optString("root_note", ""),
+                        paid = item.optBoolean("paid", false)
+                    )
+                )
+            }
+            apps
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+}
+
+/** Outcome of one verified-install attempt. `message` is user-facing and
+ * always states plainly which check passed or stopped the install. */
+data class RootAppInstallResult(
+    val success: Boolean,
+    val message: String
+)
+
+object RootAppInstaller {
+
+    /** Installed versionName for a package, or null when not installed. */
+    fun installedVersionName(context: Context, packageName: String): String? {
+        return try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** SHA-256 (lowercase hex, no separators) of an APK file's first
+     * signing certificate, read through the package manager — the same
+     * value recorded in the catalog during the verification pass. */
+    fun apkCertificateSha256(context: Context, apkFile: File): String? {
+        return try {
+            @Suppress("DEPRECATION")
+            val info = context.packageManager.getPackageArchiveInfo(
+                apkFile.absolutePath,
+                PackageManager.GET_SIGNING_CERTIFICATES
+            ) ?: return null
+            val signingInfo = info.signingInfo ?: return null
+            val signatures: Array<Signature> =
+                if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    @Suppress("DEPRECATION")
+                    signingInfo.signingCertificateHistory
+                }
+            val cert = signatures.firstOrNull()?.toByteArray() ?: return null
+            MessageDigest.getInstance("SHA-256").digest(cert)
+                .joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** SHA-256 (lowercase hex) of a finished file on disk. */
+    fun sha256OfFile(file: File): String? = try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            var read: Int
+            while (input.read(buffer).also { read = it } != -1) {
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Download, verify, and install one catalog app. Verification failures
+     * delete the downloaded file and stop — a mismatched APK is never
+     * left on the device and never reaches `pm install`.
+     */
+    suspend fun installVerified(
+        context: Context,
+        app: RemoteRootApp,
+        onProgress: (percent: Int) -> Unit = {}
+    ): RootAppInstallResult {
+        if (app.paid) {
+            return RootAppInstallResult(
+                false,
+                "${app.name} is a paid app — Sovereign links out to its official store page instead of supplying it."
+            )
+        }
+        if (!app.isVerified) {
+            return RootAppInstallResult(
+                false,
+                "${app.name} has not finished verification yet, so it stays locked."
+            )
+        }
+
+        val download = RomDownloader.download(
+            url = app.apkUrl!!,
+            fileName = app.packageName + ".apk",
+            onProgress = { percent, _, _ ->
+                if (percent >= 0) onProgress(percent)
+            }
+        )
+        if (!download.success || download.file == null) {
+            return RootAppInstallResult(
+                false,
+                "Download failed: " + (download.error ?: "unknown error")
+            )
+        }
+        val apkFile = download.file
+
+        // Round 16: hash the finished file on disk, not the
+        // download stream. The file is what pm install would
+        // run and what the catalog was recorded against; a
+        // stream hash can disagree with it across resume seams.
+        val downloadedHash = sha256OfFile(apkFile)
+        if (downloadedHash == null ||
+            !downloadedHash.equals(app.sha256, ignoreCase = true)
+        ) {
+            apkFile.delete()
+            return RootAppInstallResult(
+                false,
+                "Hash mismatch — the downloaded file is not the verified ${app.name} release. Install stopped and the file was deleted."
+            )
+        }
+
+        val certHash = apkCertificateSha256(context, apkFile)
+        if (certHash == null) {
+            // Round 16: a read failure is not a mismatch. The old
+            // message reported both the same way, which hid which
+            // failure actually happened.
+            apkFile.delete()
+            return RootAppInstallResult(
+                false,
+                "Could not read the signing certificate of the downloaded ${app.name} APK. Install stopped and the file was deleted."
+            )
+        }
+        if (!certHash.equals(app.certSha256, ignoreCase = true)) {
+            apkFile.delete()
+            return RootAppInstallResult(
+                false,
+                "Signing certificate mismatch — this APK was not signed by the verified ${app.name} developer key. Install stopped and the file was deleted."
+            )
+        }
+
+        // Stage under /data/local/tmp first: SELinux denies system_server
+        // reads from /sdcard (FUSE context) — pm itself suggests this path
+        // ("Consider using a file under /data/local/tmp/"). Verified live
+        // 2026-10-22: direct pm install from Download/Sovereign failed
+        // with avc denied { read } for u:r:system_server:s0.
+        val stagedPath = "/data/local/tmp/sovereign-install.apk"
+        RootShell.execute("cp \"${apkFile.absolutePath}\" $stagedPath")
+        val output = RootShell.executeWithErr("pm install -r $stagedPath")
+        RootShell.execute("rm -f $stagedPath")
+        val pmSaysSuccess = output.contains("Success", ignoreCase = true)
+        val confirmed = installedVersionName(context, app.packageName) != null
+        return if (pmSaysSuccess && confirmed) {
+            apkFile.delete()
+            RootAppInstallResult(true, "${app.name} installed and confirmed.")
+        } else {
+            RootAppInstallResult(
+                false,
+                "Install did not confirm: " +
+                    output.lineSequence().firstOrNull().orEmpty()
+            )
+        }
+    }
+}
