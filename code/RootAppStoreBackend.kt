@@ -284,7 +284,16 @@ object RootAppInstaller {
             )
         }
 
-        // Round 19: staging diagnostics. After the failed
+        // Round 19/20: staging diagnostics. Round 20
+        // retargets the ladder at the staging COPY:
+        // Stage A.23 opened the shared-storage read
+        // (the source hash passes, bundle 20261031-0156),
+        // and the step that now dies is the copy into
+        // /data/local/tmp - whose stderr has never
+        // survived the truncating result toast. The
+        // ladder bisects it: a bare create, a copy
+        // from a world-readable source, the real copy,
+        // and the labels of what got created. After the failed
         // verdicts of Rounds 15-18 and attempts 41/42, the
         // daemon's own view of the staging paths has never
         // been captured in full - the result toast
@@ -300,13 +309,10 @@ object RootAppInstaller {
             val diagTwin = mediaTwinPath(apkFile.absolutePath)
             val ladder = listOf(
                 "id",
-                "grep CapEff /proc/self/status",
-                "grep CapBnd /proc/self/status",
-                "grep ' /data ' /proc/self/mounts",
-                "grep ' /data/media ' /proc/self/mounts",
-                "ls -ld /data/media /data/media/0 /data/media/0/Download /data/media/0/Download/Sovereign",
-                "ls -la /data/media/0/Download/Sovereign",
-                "sha256sum \"$diagTwin\""
+                "touch /data/local/tmp/sov-probe.txt && echo TOUCH_OK",
+                "cp /vendor/etc/selinux/precompiled_sepolicy /data/local/tmp/sov-probe.bin && echo CP_VENDOR_OK",
+                "cp \"$diagTwin\" /data/local/tmp/sovereign-install.apk && echo CP_TWIN_OK",
+                "ls -lZ /data/local/tmp/sov-probe.txt /data/local/tmp/sov-probe.bin"
             )
             for (cmd in ladder) {
                 val out = RootShell.executeWithErr(cmd)
