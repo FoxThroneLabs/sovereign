@@ -1,0 +1,145 @@
+object RomDownloader {
+
+    const val DOWNLOAD_SUBDIR = "Sovereign"
+
+    /**
+     * Downloads [url] to the Sovereign downloads folder.
+     * [onProgress] receives percent complete (0..100) and bytes so far.
+     * Resumes automatically if a partial file from an earlier attempt exists.
+     *
+     * Round 23 (2026-10-31): two seam fixes, both proven by the
+     * Neo Backup hash-mismatch failure the same night.
+     * 1. A server that ignores the Range header answers 200 with
+     *    the FULL body. The old code keyed the append flag on the
+     *    pre-request state (a .part existed), so the full file was
+     *    appended to the stale partial: prefix + whole file, a
+     *    hash mismatch on every later check. Append now requires
+     *    an actual 206; a 200 restarts the partial cleanly.
+     * 2. renameTo's result went unchecked. On shared storage it
+     *    can fail silently, leaving no target file at all - which
+     *    the caller then reported as a hash mismatch. A failed
+     *    rename now falls back to a stream copy.
+     * 3. A stored partial longer than the file on the server
+     *    (stale, or the asset shrank under the same name) draws a
+     *    416 and could never resume. It is deleted and the
+     *    download restarts fresh, once.
+     */
+    suspend fun download(
+        url: String,
+        fileName: String,
+        onProgress: (percent: Int, bytesDone: Long, bytesTotal: Long) -> Unit = { _, _, _ -> }
+    ): DownloadResult = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            // Use public Downloads/Sovereign; fall back to a plain file path if restricted
+            val dir = File("/sdcard/Download/$DOWNLOAD_SUBDIR")
+            if (!dir.exists()) dir.mkdirs()
+            val target = File(dir, fileName)
+            val partial = File(dir, "$fileName.part")
+
+            val resumeFrom = if (partial.exists()) partial.length() else 0L
+
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "SovereignApp")
+                if (resumeFrom > 0) {
+                    setRequestProperty("Range", "bytes=$resumeFrom-")
+                }
+                connectTimeout = 15000
+                readTimeout = 30000
+                connect()
+            }
+
+            val code = connection.responseCode
+            if (code == 416 && resumeFrom > 0) {
+                // Round 23: the stored partial is longer than the
+                // file the server has now - it can never resume.
+                // Drop it and start over, once.
+                connection.disconnect()
+                partial.delete()
+                return@withContext download(url, fileName, onProgress)
+            }
+            // 206 = resumed partial content, 200 = fresh download
+            if (code != 200 && code != 206) {
+                return@withContext DownloadResult(false, null, null, 0, "HTTP $code")
+            }
+
+            // Round 23: append ONLY when the server actually honored
+            // the Range request (206). A 200 means the full body is
+            // coming, whatever we asked for.
+            val appendToPartial = resumeFrom > 0 && code == 206
+            val effectiveResume = if (appendToPartial) resumeFrom else 0L
+
+            val totalSize = when {
+                code == 206 -> resumeFrom + connection.contentLengthLong
+                connection.contentLengthLong > 0 -> connection.contentLengthLong
+                else -> -1L
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = effectiveResume
+
+            connection.inputStream.use { input ->
+                FileOutputStream(partial, /* append = */ appendToPartial).use { output ->
+                    val buffer = ByteArray(256 * 1024)
+                    var read: Int
+                    var lastPercent = -1
+                    while (input.read(buffer).also { read = it } != -1) {
+                        output.write(buffer, 0, read)
+                        if (effectiveResume == 0L) {
+                            // only hash a complete fresh stream (resumed hashes are computed after)
+                            digest.update(buffer, 0, read)
+                        }
+                        downloaded += read
+                        val percent = if (totalSize > 0) ((downloaded * 100) / totalSize).toInt() else -1
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            onProgress(percent.coerceIn(0, 100), downloaded, totalSize)
+                        }
+                    }
+                    output.flush()
+                }
+            }
+
+            // Finalize: partial -> real filename. Round 23: check the
+            // rename - a silent failure here used to surface later as
+            // a phantom hash mismatch on a file that never landed.
+            if (target.exists()) target.delete()
+            if (!partial.renameTo(target)) {
+                partial.inputStream().use { input ->
+                    target.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                partial.delete()
+            }
+
+            // If the hash wasn't streamed (resume case), compute it now from the finished file
+            val sha = if (effectiveResume == 0L) {
+                digest.digest().joinToString("") { "%02x".format(it) }
+            } else {
+                sha256OfFile(target)
+            }
+
+            DownloadResult(true, target, sha, downloaded)
+        } catch (e: Exception) {
+            DownloadResult(false, null, null, 0, e.message ?: "Download failed")
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun sha256OfFile(file: File): String? = try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            var read: Int
+            while (input.read(buffer).also { read = it } != -1) {
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (e: Exception) {
+        null
+    }
+}
