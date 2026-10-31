@@ -313,6 +313,16 @@ object RootAppInstaller {
         // never runs unverified: the source bytes are
         // hash-proven at install time, and pm verifies the
         // APK's signing certificate itself during install.
+        //
+        // Round 18: every step execs ALONE, and the FIRST
+        // candidate's error is the one reported. The
+        // 2026-10-31 00:45 bugreport cleared SELinux
+        // entirely (zero media/fuse/shell denials all boot,
+        // the 00:44 compound still exited 1), and Rounds
+        // 15-17 all chained the steps with && while only
+        // the LAST candidate's error surfaced - so the
+        // failing step stayed invisible through three
+        // verdict tests. Split steps name the culprit.
         val stagedPath = "/data/local/tmp/sovereign-install.apk"
         var stageError: String? = null
         var stagedOk = false
@@ -320,21 +330,31 @@ object RootAppInstaller {
             mediaTwinPath(apkFile.absolutePath),
             apkFile.absolutePath
         ).distinct()) {
-            val stageOut = RootShell.executeWithErr(
-                "sha256sum \"$sourcePath\" && " +
-                    "cp \"$sourcePath\" $stagedPath && " +
-                    "echo SOVEREIGN_STAGE_OK"
+            val hashOut = RootShell.executeWithErr(
+                "sha256sum \"$sourcePath\""
             )
-            val sourceHash = stageOut.lineSequence().firstOrNull()?.trim()
+            val sourceHash = hashOut.lineSequence().firstOrNull()?.trim()
                 ?.split(Regex("\\s+"))?.firstOrNull()
-            if (sourceHash != null &&
-                sourceHash.equals(app.sha256, ignoreCase = true) &&
-                stageOut.contains("SOVEREIGN_STAGE_OK")
+            if (sourceHash == null ||
+                !sourceHash.equals(app.sha256, ignoreCase = true)
             ) {
+                if (stageError == null) {
+                    stageError = "source hash check: " +
+                        (hashOut.lineSequence().firstOrNull()?.trim()
+                            ?.takeIf { it.isNotEmpty() } ?: "no output")
+                }
+                continue
+            }
+            val cpOut = RootShell.executeWithErr(
+                "cp \"$sourcePath\" $stagedPath && echo SOVEREIGN_CP_OK"
+            )
+            if (cpOut.contains("SOVEREIGN_CP_OK")) {
                 stagedOk = true
                 break
             }
-            stageError = stageOut
+            if (stageError == null) {
+                stageError = cpOut
+            }
             RootShell.execute("rm -f $stagedPath")
         }
         if (!stagedOk) {
