@@ -217,6 +217,39 @@ object RootAppInstaller {
      * delete the downloaded file and stop — a mismatched APK is never
      * left on the device and never reaches `pm install`.
      */
+    /** Round 22: fallback for apkCertificateSha256.
+     * PackageManager's archive parse of a file on
+     * shared storage is intermittent: on 2026-10-31
+     * it returned null for a byte-identical,
+     * hash-verified APK while the app's own read of
+     * the same file (the hash check in
+     * installVerified) succeeded - and the same
+     * parse had succeeded on earlier nights, which
+     * is what intermittent means. Parsing a copy in
+     * the app's private cache is deterministic:
+     * same bytes, a path the parser never flakes
+     * on. The copy is deleted afterwards. */
+    private fun certificateViaPrivateCopy(
+        context: Context,
+        apkFile: File
+    ): String? {
+        val dir = File(context.cacheDir, "cert-check")
+        val copy = File(dir, apkFile.name)
+        return try {
+            dir.mkdirs()
+            apkFile.inputStream().use { input ->
+                copy.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            apkCertificateSha256(context, copy)
+        } catch (e: Exception) {
+            null
+        } finally {
+            copy.delete()
+        }
+    }
+
     suspend fun installVerified(
         context: Context,
         app: RemoteRootApp,
@@ -266,6 +299,7 @@ object RootAppInstaller {
         }
 
         val certHash = apkCertificateSha256(context, apkFile)
+            ?: certificateViaPrivateCopy(context, apkFile)
         if (certHash == null) {
             // Round 16: a read failure is not a mismatch. The old
             // message reported both the same way, which hid which
