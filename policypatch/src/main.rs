@@ -417,6 +417,19 @@ fn main() {
     // open map } on binder_device chr_files - opening
     // /dev/binder, named by the attempt-37 wake
     // verdict; no new types).
+    // `patch-a21` applies Stage A.21 (A.20 + two
+    // appended entries: sovereignd { create } on its
+    // own unix_dgram_socket and sovereignd { getattr
+    // read open } on servicemanager_prop files - the
+    // `cmd` startup posture, named by the 2026-10-30
+    // bugreport; no new types).
+    // `patch-a22` applies Stage A.22 (A.21 + two
+    // appended entries: sovereignd { getattr read
+    // open } on media_rw_data_file files and
+    // sovereignd { search } on media_rw_data_file
+    // dirs - the shared-storage staging read, named
+    // by the 2026-10-31 Round 15 verdict test; no
+    // new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -489,6 +502,12 @@ fn main() {
         }
         Some("patch-a20") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A20))
+        }
+        Some("patch-a21") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A21))
+        }
+        Some("patch-a22") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A22))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
