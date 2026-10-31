@@ -430,6 +430,14 @@ fn main() {
     // dirs - the shared-storage staging read, named
     // by the 2026-10-31 Round 15 verdict test; no
     // new types).
+    // `patch-a23` applies Stage A.23 (A.22 + one
+    // appended entry: sovereignd { search } on
+    // media_userdir_file dirs - traversal of
+    // /data/media itself, whose label is
+    // media_userdir_file while only its contents
+    // are media_rw_data_file; named verbatim by
+    // the 2026-10-31 bugreport's audit line; no
+    // new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -508,6 +516,9 @@ fn main() {
         }
         Some("patch-a22") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A22))
+        }
+        Some("patch-a23") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A23))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
