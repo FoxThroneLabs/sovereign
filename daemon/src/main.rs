@@ -98,6 +98,18 @@
 //!   decision history. The membership proof is the
 //!   kernel-reported peer uid — never the token, which any local
 //!   app can read (0444 by design).
+//! - v0.8.0 (groundwork): OTA survival verbs (see ota.rs) —
+//!   `stage-file-begin` / `stage-file-chunk` / `stage-file-finish`
+//!   / `stage-file-abort` / `stage-file-status` stream a vendor
+//!   image into <state-dir>/ota-stage/ in 1 MiB frames and verify
+//!   its size and SHA-256 before it earns its final name, and
+//!   `write-vendor-image` writes a staged, hash-verified image to
+//!   the NON-running slot's vendor partition behind the spec's
+//!   gates (running slot refused, exact size, staged hash on
+//!   file, fsync + full readback hash; a readback mismatch
+//!   reports the slot UNPATCHED). Code only: no policy stage
+//!   ships with it, so on-device the partition open still fails
+//!   closed until the block_device grant lands as its own rung.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -107,6 +119,7 @@ mod b64;
 mod grants;
 mod json;
 mod modules;
+mod ota;
 mod policy;
 mod sha256;
 
@@ -1047,6 +1060,11 @@ impl Daemon {
                 let start = lines.len().saturating_sub(n);
                 (format!("ok {}", lines[start..].join("\n")), true)
             }
+            "stage-file-begin" => (self.cmd_stage_file_begin(arg), true),
+            "stage-file-finish" => (self.cmd_stage_file_finish(arg), true),
+            "stage-file-abort" => (self.cmd_stage_file_abort(arg), true),
+            "stage-file-status" => (self.cmd_stage_file_status(arg), true),
+            "write-vendor-image" => (self.cmd_write_vendor_image(arg), true),
             "module-list" => (self.cmd_module_list(), true),
             "module-install" => (self.cmd_module_install(arg), true),
             "module-set-enabled" => (self.cmd_module_set_enabled(arg), true),
@@ -1141,6 +1159,202 @@ impl Daemon {
             }
             _ => "err invalid-args".to_string(),
         }
+    }
+
+    // -------------------------------------------------------------------
+    // OTA survival verbs (v0.8.0 groundwork) — see ota.rs. Mutating
+    // verbs refuse in degraded mode, same as the Spirit Link and
+    // Module Engine writers. The chunk verb is NOT here: like exec
+    // it carries a binary frame, so it dispatches in handle_client
+    // (handle_stage_file_chunk, below).
+    // -------------------------------------------------------------------
+
+    fn cmd_stage_file_begin(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let toks: Vec<&str> = arg.split_whitespace().collect();
+        if toks.len() != 3 {
+            return "err invalid-args".to_string();
+        }
+        let total: u64 = match toks[1].parse() {
+            Ok(v) => v,
+            Err(_) => return "err invalid-args".to_string(),
+        };
+        match ota::begin_stage(&self.state_dir, toks[0], total, toks[2]) {
+            Ok(meta) => {
+                self.log.log(&format!(
+                    "ota: stage-file-begin name={} size={} sha256={}",
+                    toks[0], meta.total_size, meta.sha256_hex
+                ));
+                format!("ok staging {} size={}", toks[0], meta.total_size)
+            }
+            Err(e) => {
+                self.log
+                    .log(&format!("ota: stage-file-begin name={} result={}", toks[0], e));
+                e
+            }
+        }
+    }
+
+    fn cmd_stage_file_finish(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let name = arg.trim();
+        match ota::finish_stage(&self.state_dir, name) {
+            Ok((len, sha)) => {
+                self.log.log(&format!(
+                    "ota: stage-file-finish name={} size={} sha256={} result=ok",
+                    name, len, sha
+                ));
+                format!("ok staged {} size={} sha256={}", name, len, sha)
+            }
+            Err(e) => {
+                self.log
+                    .log(&format!("ota: stage-file-finish name={} result={}", name, e));
+                e
+            }
+        }
+    }
+
+    fn cmd_stage_file_abort(&self, arg: &str) -> String {
+        let name = arg.trim();
+        match ota::abort_stage(&self.state_dir, name) {
+            Ok(()) => {
+                self.log.log(&format!("ota: stage-file-abort name={}", name));
+                format!("ok aborted {}", name)
+            }
+            Err(e) => e,
+        }
+    }
+
+    fn cmd_stage_file_status(&self, arg: &str) -> String {
+        let name = arg.trim();
+        if !ota::valid_stage_name(name) {
+            return "err ota-invalid-name".to_string();
+        }
+        if let Some(sha) = ota::read_staged_hash(&self.state_dir, name) {
+            let len = fs::metadata(ota::staged_path(&self.state_dir, name))
+                .map(|m| m.len())
+                .unwrap_or(0);
+            return format!("ok staged {} size={} sha256={}", name, len, sha);
+        }
+        if let Some(meta) = ota::read_stage_meta(&self.state_dir, name) {
+            let received = fs::metadata(
+                ota::stage_dir(&self.state_dir).join(format!("{}.part", name)),
+            )
+            .map(|m| m.len())
+            .unwrap_or(0);
+            return format!(
+                "ok staging {} received={} size={} sha256={}",
+                name, received, meta.total_size, meta.sha256_hex
+            );
+        }
+        "err ota-not-found".to_string()
+    }
+
+    fn cmd_write_vendor_image(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let toks: Vec<&str> = arg.split_whitespace().collect();
+        if toks.len() != 2 {
+            return "err invalid-args".to_string();
+        }
+        let (name, slot_tok) = (toks[0], toks[1]);
+        let slot = match slot_tok {
+            "a" => 'a',
+            "b" => 'b',
+            _ => return "err invalid-args".to_string(),
+        };
+        if !ota::valid_stage_name(name) {
+            return "err ota-invalid-name".to_string();
+        }
+        let expected = match ota::read_staged_hash(&self.state_dir, name) {
+            Some(h) => h,
+            None => return "err ota-not-staged".to_string(),
+        };
+        let staged = ota::staged_path(&self.state_dir, name);
+        let target = PathBuf::from(ota::vendor_partition_path(slot));
+        let running = ota::running_slot();
+        self.log.log(&format!(
+            "ota: write-vendor-image name={} slot={} running={} target={} sha256={}",
+            name,
+            slot,
+            running.map(|c| c.to_string()).unwrap_or_else(|| "unknown".to_string()),
+            target.display(),
+            expected
+        ));
+        match ota::write_image_to_target(&staged, &target, slot, running, &expected) {
+            Ok(readback) => {
+                self.log.log(&format!(
+                    "ota: write-vendor-image slot={} result=ok readback_sha256={}",
+                    slot, readback
+                ));
+                format!("ok written slot={} sha256={}", slot, readback)
+            }
+            Err(e) => {
+                self.log
+                    .log(&format!("ota: write-vendor-image slot={} result={}", slot, e));
+                e
+            }
+        }
+    }
+
+    /// The binary half of stage-file: one connection carries the
+    /// `stage-file-chunk <name>` command frame (already read by the
+    /// caller) plus exactly one data frame of at most 1 MiB, which
+    /// is appended to the open staging session. Dispatched from
+    /// handle_client like exec, for the same reason: a text-only
+    /// command handler cannot carry image bytes. Root and the app
+    /// peer only — strangers get the standing refusal.
+    fn handle_stage_file_chunk(&self, stream: &mut UnixStream, cmd: &str, class: PeerClass) {
+        match class {
+            PeerClass::Stranger => {
+                let _ = write_frame(stream, b"err root-or-shell-only");
+                return;
+            }
+            PeerClass::Root | PeerClass::App => {}
+            _ => {
+                let _ = write_frame(stream, b"err forbidden");
+                return;
+            }
+        }
+        if self.degraded {
+            let _ = write_frame(stream, b"err degraded-mode");
+            return;
+        }
+        let name = cmd
+            .split_whitespace()
+            .nth(1)
+            .unwrap_or("")
+            .to_string();
+        let _ = stream.set_write_timeout(None);
+        let _ = stream.set_read_timeout(Some(EXEC_TIMEOUT));
+        let payload = match read_frame(stream, MAX_STDIN_FRAME) {
+            Ok(p) => p,
+            Err(_) => {
+                let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+                let _ = write_frame(stream, b"err ota-chunk-read");
+                return;
+            }
+        };
+        let response = match ota::append_chunk(&self.state_dir, &name, &payload) {
+            Ok(received) => {
+                self.log.log(&format!(
+                    "ota: stage-file-chunk name={} received={}",
+                    name, received
+                ));
+                format!("ok chunk received={}", received)
+            }
+            Err(e) => {
+                self.log
+                    .log(&format!("ota: stage-file-chunk name={} result={}", name, e));
+                e
+            }
+        };
+        let _ = write_frame(stream, response.as_bytes());
     }
 
     // -------------------------------------------------------------------
@@ -1928,6 +2142,10 @@ impl Daemon {
         self.log.log(&format!("cmd verb={} pid={}", verb, cred.pid));
         if verb == "exec" {
             self.handle_exec(&mut stream, &cmd, &cred, class);
+            return;
+        }
+        if verb == "stage-file-chunk" {
+            self.handle_stage_file_chunk(&mut stream, &cmd, class);
             return;
         }
         // A stranger's one door is exec; every other verb is the
@@ -3493,5 +3711,88 @@ mod tests {
         // A truncated stream is untrusted, never a partial answer.
         let cut = buf.len() - 3;
         assert_eq!(parse_packages_for_uid_abx(&buf[..cut], 10460), None);
+    }
+
+    // --- v0.8.0: OTA survival verbs (groundwork) ----------------------
+
+    #[test]
+    fn ota_stage_verbs_round_trip_through_handle_command() {
+        let dir = temp_state_dir("ota-verbs");
+        let d = make_daemon(&dir, false);
+        let payload: Vec<u8> = (0..50_000u32).map(|i| (i % 241) as u8).collect();
+        let sha = hex_encode(&sha256::sha256(&payload));
+        let (resp, _) = d.handle_command(&format!(
+            "stage-file-begin vendor.img {} {}",
+            payload.len(),
+            sha
+        ));
+        assert_eq!(resp, format!("ok staging vendor.img size={}", payload.len()));
+        // Chunks land through the same core the binary chunk
+        // handler calls.
+        let n = ota::append_chunk(&dir, "vendor.img", &payload[..20_000]).unwrap();
+        assert_eq!(n, 20_000);
+        let (resp, _) = d.handle_command("stage-file-status vendor.img");
+        assert_eq!(
+            resp,
+            format!(
+                "ok staging vendor.img received=20000 size={} sha256={}",
+                payload.len(),
+                sha
+            )
+        );
+        ota::append_chunk(&dir, "vendor.img", &payload[20_000..]).unwrap();
+        let (resp, _) = d.handle_command("stage-file-finish vendor.img");
+        assert_eq!(
+            resp,
+            format!(
+                "ok staged vendor.img size={} sha256={}",
+                payload.len(),
+                sha
+            )
+        );
+        let (resp, _) = d.handle_command("stage-file-status vendor.img");
+        assert_eq!(
+            resp,
+            format!(
+                "ok staged vendor.img size={} sha256={}",
+                payload.len(),
+                sha
+            )
+        );
+        // The write verb refuses cleanly on this VM: the staged
+        // name exists, but /dev/block/by-name/vendor_b does not —
+        // an honest io refusal, never a claim of success. (The
+        // guardrail chain itself is unit-tested in ota.rs against
+        // temp-file partitions.)
+        let (resp, _) = d.handle_command("write-vendor-image vendor.img b");
+        assert!(resp.starts_with("err ota-"), "write resp: {}", resp);
+        // Abort clears the staged file and its sidecar.
+        let (resp, _) = d.handle_command("stage-file-abort vendor.img");
+        assert_eq!(resp, "ok aborted vendor.img");
+        let (resp, _) = d.handle_command("stage-file-status vendor.img");
+        assert_eq!(resp, "err ota-not-found");
+    }
+
+    #[test]
+    fn ota_verbs_refuse_in_degraded_mode_and_bad_args() {
+        let dir = temp_state_dir("ota-degraded");
+        let d = make_daemon(&dir, true);
+        let sha = "a".repeat(64);
+        let (resp, _) = d.handle_command(&format!(
+            "stage-file-begin vendor.img 100 {}",
+            sha
+        ));
+        assert_eq!(resp, "err degraded-mode");
+        let (resp, _) = d.handle_command("write-vendor-image vendor.img b");
+        assert_eq!(resp, "err degraded-mode");
+        let d = make_daemon(&dir, false);
+        let (resp, _) = d.handle_command("stage-file-begin vendor.img notanumber x");
+        assert_eq!(resp, "err invalid-args");
+        let (resp, _) = d.handle_command("stage-file-begin ../escape 100 x");
+        assert_eq!(resp, "err ota-invalid-name");
+        let (resp, _) = d.handle_command("write-vendor-image vendor.img c");
+        assert_eq!(resp, "err invalid-args");
+        let (resp, _) = d.handle_command("write-vendor-image never-staged.img b");
+        assert_eq!(resp, "err ota-not-staged");
     }
 }

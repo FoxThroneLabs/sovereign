@@ -2122,10 +2122,10 @@ fun StandardHomeContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "🔐 Password Vault", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
             Row(
                 modifier = Modifier
@@ -2135,10 +2135,10 @@ fun StandardHomeContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "🩹 Boot Image Patcher", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
             Row(
                 modifier = Modifier
@@ -2148,10 +2148,10 @@ fun StandardHomeContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "🔧 Debloat & Rescue Tools", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = "All Tools →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(text = "All Tools →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
         }
 
@@ -8466,7 +8466,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(text = "🛡️", fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
@@ -8488,7 +8488,9 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                         text = "Open \u2192",
                         color = sovereignAccent,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1
                     )
                 }
             }
@@ -8501,7 +8503,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(text = "🗺️", fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
@@ -8527,7 +8529,9 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                         text = "View →",
                         color = sovereignAccent,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1
                     )
                 }
             }
@@ -8540,7 +8544,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(text = "🎉", fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
@@ -8562,7 +8566,9 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                         text = "View →",
                         color = sovereignAccent,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1
                     )
                 }
             }
@@ -8575,7 +8581,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(text = "🔐", fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
@@ -8596,7 +8602,9 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                         text = "Open →",
                         color = sovereignAccent,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1
                     )
                 }
             }
@@ -8614,7 +8622,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = name, color = Color.White, fontSize = 14.sp)
+                            Text(text = name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Button(
                                 onClick = {
                                     appToRemoval = pkg to name
