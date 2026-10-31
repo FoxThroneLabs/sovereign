@@ -438,6 +438,20 @@ fn main() {
     // are media_rw_data_file; named verbatim by
     // the 2026-10-31 bugreport's audit line; no
     // new types).
+    // `patch-a24` applies Stage A.24 (A.23 + three
+    // bit-merges, no new entries: sovereignd
+    // { read } on shell_data_file files - the Pm
+    // client streaming the staged APK out of
+    // /data/local/tmp; sovereignd { write connect }
+    // on its own unix_dgram_socket and sovereignd
+    // { map } on servicemanager_prop files - the
+    // A.21 completion named by the cmd AVCs in the
+    // 2026-10-31 00:45 bugreport; no new types).
+    // `patch-a25` applies Stage A.25 (A.24 + two
+    // bit-merges, no new entries: the media_rw_data_file
+    // dir/file write family the module staging
+    // rm -rf / mkdir -p / cp -r sequence names -
+    // CANDIDATE ONLY, no attempt image; no new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -519,6 +533,12 @@ fn main() {
         }
         Some("patch-a23") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A23))
+        }
+        Some("patch-a24") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A24))
+        }
+        Some("patch-a25") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A25))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))

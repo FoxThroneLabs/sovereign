@@ -816,6 +816,123 @@ fn a23_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.24's three permission bundles: ALL bit-merges
+/// into existing entries, NO new avtab entries - the
+/// Root App Store pm fix plus the A.21 completion.
+///
+/// Delta (a) - the pm hang fix. The Pm app_process
+/// client runs in the sovereignd domain and streams the
+/// staged APK out of /data/local/tmp into the install
+/// session; that read is checked against the
+/// (sovereignd, shell_data_file, file) entry the ladder
+/// built for the Leg A shim install (section 6 { write
+/// create getattr open } + A.5 { setattr rename } +
+/// A.7 { unlink } - datum 0x0004283C, query-pinned
+/// against the shipped A.23 policy), which carries NO
+/// read. The denial for this same class was AVC-proven
+/// at 02:04 on 2026-10-31, and the hang mechanism was
+/// identified 2026-10-31 03:04: pm waits forever on a
+/// stream its own domain may not read. This merge adds
+/// exactly { read } to that entry.
+///
+/// Delta (b) - the A.21 completion. A.21 granted the
+/// `cmd` startup posture named by the 2026-10-30
+/// report ({ create } on the domain's own datagram
+/// socket, { getattr read open } on
+/// servicemanager_prop:file), but the 2026-10-31
+/// 00:45 bugreport (br-1031) shows the same `cmd`
+/// processes still denied on exactly the NEXT bits of
+/// those same two operations, repeated hundreds of
+/// times in its audit window - the distinct cmd AVC
+/// kinds in that report are exactly:
+///   avc: denied { write } for scontext=u:r:sovereignd:s0
+///        tcontext=u:r:sovereignd:s0
+///        tclass=unix_dgram_socket
+///   avc: denied { connect } for scontext=u:r:sovereignd:s0
+///        tcontext=u:r:sovereignd:s0
+///        tclass=unix_dgram_socket
+///   avc: denied { map } for
+///        path="/dev/__properties__/u:object_r:servicemanager_prop:s0"
+///        scontext=u:r:sovereignd:s0
+///        tcontext=u:object_r:servicemanager_prop:s0
+///        tclass=file
+/// (writing to and connecting the logging datagram
+/// socket, and mmap-ing the property file area - the
+/// property read A.21 granted cannot complete without
+/// map on this Android build.) This merge adds exactly
+/// { write connect } to A.21's datagram entry and
+/// exactly { map } to A.21's servicemanager_prop entry.
+/// No other perms are named by any cmd denial in that
+/// report and none are granted.
+///
+/// All three specs reuse existing keys, so insertion
+/// MERGES: the avtab stays at 62,415 entries and the
+/// file stays at Stage A.23's size. Reasoning for the
+/// stage as a whole is recorded at apply_stage_a24.
+const A24_SHELL_FILE_PERMS: [&str; 1] = ["read"];
+const A24_DGRAM_PERMS: [&str; 2] = ["write", "connect"];
+const A24_SERVICEMANAGER_PROP_PERMS: [&str; 1] = ["map"];
+
+fn a24_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            perms: &A24_SHELL_FILE_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd",
+            class: "unix_dgram_socket", perms: &A24_DGRAM_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "servicemanager_prop",
+            class: "file", perms: &A24_SERVICEMANAGER_PROP_PERMS[..] },
+    ]
+}
+
+/// Stage A.25's two permission bundles: the Module
+/// Store staging write wall - CANDIDATE ONLY (policy
+/// artifact, no attempt image; the module grants get
+/// their own verdict after the app-install verdict
+/// lands). Named by the daemon log in support bundle
+/// sovereign-support-20261031-0257 (2026-10-31
+/// 06:56:27): module staging runs, in the sovereignd
+/// domain,
+///   rm -rf /data/media/0/Sovereign/module-stage/sovereign-core
+///     && mkdir -p /data/media/0/Sovereign/module-stage/sovereign-core
+///     && cp -r /data/user/0/com.sovereign.app/cache/module-unpack ...
+/// and fails exit 1. Everything under /data/media/0
+/// carries media_rw_data_file, on which A.22 granted
+/// sovereignd read posture only ({ getattr read open }
+/// on files, { search } on dirs) - the staging tree
+/// cannot be created, populated or cleared under it.
+/// The perms below are exactly what those three
+/// commands exercise on that label, no more:
+///   dir += { getattr write add_name remove_name
+///     create rmdir }: stat + traversal bookkeeping
+///     (getattr), directory-content modification
+///     (write with add_name for mkdir -p / cp -r
+///     creating entries, remove_name for rm -rf
+///     clearing them), mkdir's own create, and rm's
+///     rmdir. { search } already rides A.22.
+///   file += { create write unlink }: cp -r creates
+///     and writes the staged files; rm -rf unlinks
+///     them. { getattr read open } already ride A.22.
+/// NOT granted, because no staging command names
+/// them: rename, reparent, setattr, append, lock,
+/// ioctl, watch - they stay out until a denial or a
+/// command line names one, the ladder's rule. Both
+/// specs reuse A.22's keys, so insertion MERGES: the
+/// avtab stays at 62,415 entries and the file stays
+/// at Stage A.24's size. Reasoning for the stage as
+/// a whole is recorded at apply_stage_a25.
+const A25_MEDIA_DIR_PERMS: [&str; 6] =
+    ["getattr", "write", "add_name", "remove_name", "create", "rmdir"];
+const A25_MEDIA_FILE_PERMS: [&str; 3] = ["create", "write", "unlink"];
+
+fn a25_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "media_rw_data_file",
+            class: "dir", perms: &A25_MEDIA_DIR_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "media_rw_data_file",
+            class: "file", perms: &A25_MEDIA_FILE_PERMS[..] },
+    ]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -1307,74 +1424,82 @@ pub enum Stage {
     A21,
     A22,
     A23,
+    A24,
+    A25,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a14(self) -> bool {
-        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a15(self) -> bool {
-        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a17(self) -> bool {
-        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a18(self) -> bool {
-        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a19(self) -> bool {
-        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a20(self) -> bool {
-        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a21(self) -> bool {
-        matches!(self, Stage::A21 | Stage::A22 | Stage::A23)
+        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a22(self) -> bool {
-        matches!(self, Stage::A22 | Stage::A23)
+        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25)
     }
     fn includes_a23(self) -> bool {
-        matches!(self, Stage::A23)
+        matches!(self, Stage::A23 | Stage::A24 | Stage::A25)
+    }
+    fn includes_a24(self) -> bool {
+        matches!(self, Stage::A24 | Stage::A25)
+    }
+    fn includes_a25(self) -> bool {
+        matches!(self, Stage::A25)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1402,6 +1527,8 @@ impl Stage {
             Stage::A21 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21",
             Stage::A22 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22",
             Stage::A23 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23",
+            Stage::A24 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24",
+            Stage::A25 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25",
         }
     }
     /// Success banner for the patch CLI.
@@ -1430,6 +1557,8 @@ impl Stage {
             Stage::A21 => "STAGE A.21 PATCH VERIFIED",
             Stage::A22 => "STAGE A.22 PATCH VERIFIED",
             Stage::A23 => "STAGE A.23 PATCH VERIFIED",
+            Stage::A24 => "STAGE A.24 PATCH VERIFIED",
+            Stage::A25 => "STAGE A.25 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1458,6 +1587,8 @@ impl Stage {
             Stage::A21 => "precompiled_sepolicy.stageA21",
             Stage::A22 => "precompiled_sepolicy.stageA22",
             Stage::A23 => "precompiled_sepolicy.stageA23",
+            Stage::A24 => "precompiled_sepolicy.stageA24",
+            Stage::A25 => "precompiled_sepolicy.stageA25",
         }
     }
 }
@@ -2108,6 +2239,46 @@ pub fn apply_stage_a23(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A23)
 }
 
+/// Stage A.24 (attempt 44): the Root App Store pm fix
+/// plus the A.21 completion - three bit-merges and
+/// nothing else. The Pm app_process client, running in
+/// the sovereignd domain, streams the staged APK from
+/// /data/local/tmp into the install session, and the
+/// entry that governs that file - (sovereignd,
+/// shell_data_file, file), datum 0x0004283C in the
+/// shipped A.23 policy - carries no { read }, so the
+/// install hangs. And the 2026-10-31 00:45 bugreport
+/// shows every daemon-spawned `cmd` still denied on
+/// { write } and { connect } on its own
+/// unix_dgram_socket and on { map } on
+/// servicemanager_prop:file - the exact bits A.21's
+/// { create } / { getattr read open } grants stop one
+/// syscall short of. This stage merges exactly those
+/// bits into those three existing entries: NO new
+/// types, NO new entries, the avtab stays at 62,415
+/// and the file stays at Stage A.23's size.
+pub fn apply_stage_a24(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A24)
+}
+
+/// Stage A.25 (CANDIDATE - policy artifact only, no
+/// attempt image is built on it): the Module Store
+/// staging write wall. A.22 gave sovereignd read-only
+/// posture on media_rw_data_file, and the module
+/// engine's staging sequence - rm -rf, mkdir -p,
+/// cp -r INTO /data/media/0/Sovereign/module-stage/ -
+/// is all writes on that label, so it dies exit 1
+/// (bundle sovereign-support-20261031-0257). This
+/// stage merges exactly the write family those three
+/// commands exercise into A.22's two entries: NO new
+/// types, NO new entries, the avtab stays at 62,415
+/// and the file stays at Stage A.24's size. It ships
+/// in no image until the app-install verdict lands
+/// and the module grants get their own verdict.
+pub fn apply_stage_a25(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A25)
+}
+
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
 ///
@@ -2241,6 +2412,12 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a23() {
             specs.extend(a23_allow_specs());
+        }
+        if stage.includes_a24() {
+            specs.extend(a24_allow_specs());
+        }
+        if stage.includes_a25() {
+            specs.extend(a25_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -2774,6 +2951,43 @@ pub fn verify_stage_a23(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A23)
 }
 
+/// Run the full verification for a Stage A.24 patched
+/// policy: the Stage A.23 content with exactly three
+/// datums widened - (sovereignd, shell_data_file, file)
+/// gains { read } (the Pm client's stream of the staged
+/// APK out of /data/local/tmp), (sovereignd,
+/// sovereignd, unix_dgram_socket) gains { write
+/// connect } and (sovereignd, servicemanager_prop,
+/// file) gains { map } (the A.21 completion, named
+/// verbatim by the cmd AVCs in the 2026-10-31 00:45
+/// bugreport). NO new types and NO new entries:
+/// SYM_TYPES stays at A.13's three-over-stock, the
+/// avtab stays at 62,415 and the file stays at Stage
+/// A.23's size. Beyond the standard checks, check (q)
+/// pins the whole policy against the in-memory Stage
+/// A.23 policy structurally.
+pub fn verify_stage_a24(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A24)
+}
+
+/// Run the full verification for a Stage A.25 patched
+/// policy: the Stage A.24 content with exactly two
+/// datums widened - (sovereignd, media_rw_data_file,
+/// dir) gains { getattr write add_name remove_name
+/// create rmdir } and (sovereignd, media_rw_data_file,
+/// file) gains { create write unlink }, the module
+/// staging write family the rm -rf / mkdir -p /
+/// cp -r sequence in bundle
+/// sovereign-support-20261031-0257 names. NO new types
+/// and NO new entries: the avtab stays at 62,415 and
+/// the file stays at Stage A.24's size. Beyond the
+/// standard checks, check (r) pins the whole policy
+/// against the in-memory Stage A.24 policy
+/// structurally.
+pub fn verify_stage_a25(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A25)
+}
+
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
     // Net avtab growth, set by check (b) once the expected tail is
@@ -3227,6 +3441,12 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a23() {
             all_specs.extend(a23_allow_specs());
+        }
+        if stage.includes_a24() {
+            all_specs.extend(a24_allow_specs());
+        }
+        if stage.includes_a25() {
+            all_specs.extend(a25_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -4579,6 +4799,209 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         );
     }
 
+    // (q) Stage A.24 confinement against the in-memory
+    // Stage A.23 policy: A.24 must be A.23 with exactly
+    // three datums widened and nothing else -
+    // (sovereignd, shell_data_file, file) gains { read },
+    // (sovereignd, sovereignd, unix_dgram_socket) gains
+    // { write connect }, and (sovereignd,
+    // servicemanager_prop, file) gains { map } - with
+    // header, symbol tables, type-attribute maps, the
+    // avtab LENGTH, every other avtab entry, and every
+    // post-avtab region identical.
+    if stage == Stage::A24 {
+        let mut a23 = parse_prefix(stock)?;
+        apply_stage(&mut a23, Stage::A23)?;
+        if a23.header != pp.header
+            || a23.policycaps != pp.policycaps
+            || a23.permissive != pp.permissive
+        {
+            return fail("(q) header/policycaps/permissive differ from Stage A.23");
+        }
+        if pp.avtab.entries.len() != a23.avtab.entries.len()
+            || pp.avtab.nel != a23.avtab.nel
+        {
+            return fail(
+                "(q) avtab length differs from Stage A.23 (A.24 must add exactly zero entries)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let entry = |src: &str, tgt: &str, cls: &str, perms: &[&str]| -> PResult<AvtabEntry> {
+            Ok(AvtabEntry {
+                source_type: type_value(types, src)? as u16,
+                target_type: type_value(types, tgt)? as u16,
+                target_class: class_value(classes, cls)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, cls, perms)?),
+            })
+        };
+        // (original A.23 entry, widened A.24 entry) pairs.
+        let widenings = [
+            (
+                entry("sovereignd", "shell_data_file", "file",
+                    &["write", "create", "getattr", "setattr", "unlink", "rename", "open"])?,
+                entry("sovereignd", "shell_data_file", "file",
+                    &["write", "create", "getattr", "setattr", "unlink", "rename", "open", "read"])?,
+            ),
+            (
+                entry("sovereignd", "sovereignd", "unix_dgram_socket",
+                    &["create"])?,
+                entry("sovereignd", "sovereignd", "unix_dgram_socket",
+                    &["create", "write", "connect"])?,
+            ),
+            (
+                entry("sovereignd", "servicemanager_prop", "file",
+                    &["getattr", "read", "open"])?,
+                entry("sovereignd", "servicemanager_prop", "file",
+                    &["getattr", "read", "open", "map"])?,
+            ),
+        ];
+        let mut stripped: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for (orig, wide) in widenings.iter() {
+            match stripped.iter().position(|e| e == wide) {
+                Some(pos) => {
+                    stripped[pos] = orig.clone();
+                }
+                None => {
+                    return fail(
+                        "(q) a widened Stage A.24 entry is missing ((sovereignd, shell_data_file, file) + { read }, (sovereignd, sovereignd, unix_dgram_socket) + { write connect }, or (sovereignd, servicemanager_prop, file) + { map })",
+                    )
+                }
+            }
+        }
+        if stripped != a23.avtab.entries {
+            return fail(
+                "(q) undoing the A.24 widenings does not reproduce the Stage A.23 avtab exactly",
+            );
+        }
+        if a23.type_attr_map != pp.type_attr_map {
+            return fail("(q) type_attr_map differs from Stage A.23");
+        }
+        for idx in 0..a23.symtabs.len() {
+            let (a, b) = (&a23.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(q) symbol table {} differs from Stage A.23",
+                    a.name
+                ));
+            }
+        }
+        if a23.cond_list != pp.cond_list
+            || a23.role_trans != pp.role_trans
+            || a23.role_allow != pp.role_allow
+            || a23.filename_trans != pp.filename_trans
+            || a23.ocontexts != pp.ocontexts
+            || a23.genfs != pp.genfs
+            || a23.range_trans != pp.range_trans
+        {
+            return fail("(q) a post-avtab region differs from Stage A.23");
+        }
+        lines.push(
+            "(q) PASS Stage A.24 vs Stage A.23: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical in length and order except exactly three widened entries - (sovereignd, shell_data_file, file) gains { read }, (sovereignd, sovereignd, unix_dgram_socket) gains { write connect }, (sovereignd, servicemanager_prop, file) gains { map } - and nothing else"
+                .to_string(),
+        );
+    }
+
+    // (r) Stage A.25 confinement against the in-memory
+    // Stage A.24 policy: A.25 must be A.24 with exactly
+    // two datums widened and nothing else -
+    // (sovereignd, media_rw_data_file, dir) gains
+    // { getattr write add_name remove_name create
+    // rmdir } and (sovereignd, media_rw_data_file,
+    // file) gains { create write unlink } - with
+    // header, symbol tables, type-attribute maps, the
+    // avtab LENGTH, every other avtab entry, and every
+    // post-avtab region identical.
+    if stage == Stage::A25 {
+        let mut a24 = parse_prefix(stock)?;
+        apply_stage(&mut a24, Stage::A24)?;
+        if a24.header != pp.header
+            || a24.policycaps != pp.policycaps
+            || a24.permissive != pp.permissive
+        {
+            return fail("(r) header/policycaps/permissive differ from Stage A.24");
+        }
+        if pp.avtab.entries.len() != a24.avtab.entries.len()
+            || pp.avtab.nel != a24.avtab.nel
+        {
+            return fail(
+                "(r) avtab length differs from Stage A.24 (A.25 must add exactly zero entries)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let entry = |src: &str, tgt: &str, cls: &str, perms: &[&str]| -> PResult<AvtabEntry> {
+            Ok(AvtabEntry {
+                source_type: type_value(types, src)? as u16,
+                target_type: type_value(types, tgt)? as u16,
+                target_class: class_value(classes, cls)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, cls, perms)?),
+            })
+        };
+        let widenings = [
+            (
+                entry("sovereignd", "media_rw_data_file", "dir",
+                    &["search"])?,
+                entry("sovereignd", "media_rw_data_file", "dir",
+                    &["search", "getattr", "write", "add_name", "remove_name", "create", "rmdir"])?,
+            ),
+            (
+                entry("sovereignd", "media_rw_data_file", "file",
+                    &["getattr", "read", "open"])?,
+                entry("sovereignd", "media_rw_data_file", "file",
+                    &["getattr", "read", "open", "create", "write", "unlink"])?,
+            ),
+        ];
+        let mut stripped: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for (orig, wide) in widenings.iter() {
+            match stripped.iter().position(|e| e == wide) {
+                Some(pos) => {
+                    stripped[pos] = orig.clone();
+                }
+                None => {
+                    return fail(
+                        "(r) a widened Stage A.25 entry is missing ((sovereignd, media_rw_data_file, dir) + { getattr write add_name remove_name create rmdir } or (sovereignd, media_rw_data_file, file) + { create write unlink })",
+                    )
+                }
+            }
+        }
+        if stripped != a24.avtab.entries {
+            return fail(
+                "(r) undoing the A.25 widenings does not reproduce the Stage A.24 avtab exactly",
+            );
+        }
+        if a24.type_attr_map != pp.type_attr_map {
+            return fail("(r) type_attr_map differs from Stage A.24");
+        }
+        for idx in 0..a24.symtabs.len() {
+            let (a, b) = (&a24.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(r) symbol table {} differs from Stage A.24",
+                    a.name
+                ));
+            }
+        }
+        if a24.cond_list != pp.cond_list
+            || a24.role_trans != pp.role_trans
+            || a24.role_allow != pp.role_allow
+            || a24.filename_trans != pp.filename_trans
+            || a24.ocontexts != pp.ocontexts
+            || a24.genfs != pp.genfs
+            || a24.range_trans != pp.range_trans
+        {
+            return fail("(r) a post-avtab region differs from Stage A.24");
+        }
+        lines.push(
+            "(r) PASS Stage A.25 vs Stage A.24: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical in length and order except exactly two widened entries - (sovereignd, media_rw_data_file, dir) gains { getattr write add_name remove_name create rmdir }, (sovereignd, media_rw_data_file, file) gains { create write unlink } - and nothing else"
+                .to_string(),
+        );
+    }
+
     Ok(lines)
 }
 
@@ -4606,6 +5029,8 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a21 [stock_path] [out_path]    (Stage A.21)
 //      policypatch patch-a22 [stock_path] [out_path]    (Stage A.22)
 //      policypatch patch-a23 [stock_path] [out_path]    (Stage A.23)
+//      policypatch patch-a24 [stock_path] [out_path]    (Stage A.24)
+//      policypatch patch-a25 [stock_path] [out_path]    (Stage A.25)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -7462,5 +7887,84 @@ mod tests {
         // including (p): A.23 == A.22 + that one entry.
         verify_stage_a23(&data, &patched).expect("verify stage A.23");
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.23 bytes");
+    }
+    #[test]
+    fn stage_a24_merges_the_pm_read_and_the_cmd_completion() {
+        let data = stock_policy();
+        // The shipped A.23 baseline pinned: regenerating
+        // Stage A.23 must still reproduce it byte-for-byte.
+        let mut p23 = parse_prefix(&data).expect("parse");
+        apply_stage_a23(&mut p23).expect("apply stage A.23");
+        let stage_a23 = serialize_prefix(&p23);
+        assert_eq!(
+            sha256_hex(&stage_a23),
+            "fa33c437f5fe938b67b527959e23023cac1a09245beeb39e8f6ec0b32d85ebed"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a24(&mut p).expect("apply stage A.24");
+        // A.23's 55 described lines plus the stage's three
+        // merge spec lines.
+        assert_eq!(changes.added_rules.len(), 58, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd shell_data_file:file { read }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd sovereignd:unix_dgram_socket { write connect }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd servicemanager_prop:file { map }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // Three merges, not appends: the file is exactly
+        // Stage A.23's size.
+        assert_eq!(patched.len(), stage_a23.len());
+        let pp = parse_prefix(&patched).expect("re-parse A.24");
+        // Avtab stays at 62,415 entries.
+        assert_eq!(pp.avtab.nel, 62_415);
+        // The full verifier stands behind the stage,
+        // including (q): A.24 == A.23 + the three widenings.
+        verify_stage_a24(&data, &patched).expect("verify stage A.24");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.24 bytes");
+    }
+    #[test]
+    fn stage_a25_merges_the_module_staging_write_family() {
+        let data = stock_policy();
+        // The A.24 baseline pinned: regenerating Stage
+        // A.24 must still reproduce it byte-for-byte.
+        let mut p24 = parse_prefix(&data).expect("parse");
+        apply_stage_a24(&mut p24).expect("apply stage A.24");
+        let stage_a24 = serialize_prefix(&p24);
+        assert_eq!(
+            sha256_hex(&stage_a24),
+            "1f294e21d72d5e1fb0900f2b3eb9a8ad9a4b8ec2005a1180d28a170a9cf67c7d"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a25(&mut p).expect("apply stage A.25");
+        // A.24's 58 described lines plus the stage's two
+        // merge spec lines.
+        assert_eq!(changes.added_rules.len(), 60, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd media_rw_data_file:dir { write create getattr add_name remove_name rmdir }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd media_rw_data_file:file { write create unlink }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // Two merges, not appends: the file is exactly
+        // Stage A.24's size.
+        assert_eq!(patched.len(), stage_a24.len());
+        let pp = parse_prefix(&patched).expect("re-parse A.25");
+        // Avtab stays at 62,415 entries.
+        assert_eq!(pp.avtab.nel, 62_415);
+        // The full verifier stands behind the stage,
+        // including (r): A.25 == A.24 + the two widenings.
+        verify_stage_a25(&data, &patched).expect("verify stage A.25");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.25 bytes");
     }
 }
