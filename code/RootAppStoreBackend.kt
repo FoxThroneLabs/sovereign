@@ -284,6 +284,38 @@ object RootAppInstaller {
             )
         }
 
+        // Round 19: staging diagnostics. After the failed
+        // verdicts of Rounds 15-18 and attempts 41/42, the
+        // daemon's own view of the staging paths has never
+        // been captured in full - the result toast
+        // truncates it. Run a fixed ladder of READ-ONLY
+        // daemon execs and write every result to logcat,
+        // where the support bundle collects it whole. The
+        // ladder reports the child's identity, its
+        // effective capabilities, its mount view of /data,
+        // the owner/mode chain down the staging path, the
+        // directory listing, and the failing hash command
+        // itself. Nothing here can change device state.
+        try {
+            val diagTwin = mediaTwinPath(apkFile.absolutePath)
+            val ladder = listOf(
+                "id",
+                "grep CapEff /proc/self/status",
+                "grep CapBnd /proc/self/status",
+                "grep ' /data ' /proc/self/mounts",
+                "grep ' /data/media ' /proc/self/mounts",
+                "ls -ld /data/media /data/media/0 /data/media/0/Download /data/media/0/Download/Sovereign",
+                "ls -la /data/media/0/Download/Sovereign",
+                "sha256sum \"$diagTwin\""
+            )
+            for (cmd in ladder) {
+                val out = RootShell.executeWithErr(cmd)
+                android.util.Log.d("SovStageDiag", "CMD: $cmd\nOUT: $out")
+            }
+        } catch (e: Exception) {
+            android.util.Log.d("SovStageDiag", "diagnostics failed: $e")
+        }
+
         // Round 15: stage under /data/local/tmp, but copy from the
         // /data/media/0 twin of the download path — never from /sdcard.
         // sovereignd's SELinux domain cannot read the FUSE /sdcard
