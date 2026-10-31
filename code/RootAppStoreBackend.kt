@@ -291,7 +291,19 @@ object RootAppInstaller {
         // and the step that now dies is the copy into
         // /data/local/tmp - whose stderr has never
         // survived the truncating result toast. The
-        // ladder bisects it: a bare create, a copy
+        // ladder bisects it: a bare create, a copy.
+        // Round 21: the 02:04 bugreport named the
+        // sub-step verbatim - denied { read } on
+        // shell_data_file:file for touch and cp
+        // alike. Toybox touch/cp open the destination
+        // O_RDWR; the daemon holds { write create }
+        // on that class but not { read }, so the open
+        // failed AFTER the create had landed (the
+        // 0-byte probe files). Staging and the ladder
+        // now copy by shell redirection, whose
+        // O_WRONLY open the standing grants cover.
+        // The { read } grant itself is queued for
+        // the next policy stage. Earlier text: the
         // from a world-readable source, the real copy,
         // and the labels of what got created. After the failed
         // verdicts of Rounds 15-18 and attempts 41/42, the
@@ -309,9 +321,9 @@ object RootAppInstaller {
             val diagTwin = mediaTwinPath(apkFile.absolutePath)
             val ladder = listOf(
                 "id",
-                "touch /data/local/tmp/sov-probe.txt && echo TOUCH_OK",
-                "cp /vendor/etc/selinux/precompiled_sepolicy /data/local/tmp/sov-probe.bin && echo CP_VENDOR_OK",
-                "cp \"$diagTwin\" /data/local/tmp/sovereign-install.apk && echo CP_TWIN_OK",
+                "echo x > /data/local/tmp/sov-probe.txt && echo TOUCH_OK",
+                "cat /vendor/etc/selinux/precompiled_sepolicy > /data/local/tmp/sov-probe.bin && echo CP_VENDOR_OK",
+                "cat \"$diagTwin\" > /data/local/tmp/sovereign-install.apk && echo CP_TWIN_OK",
                 "ls -lZ /data/local/tmp/sov-probe.txt /data/local/tmp/sov-probe.bin"
             )
             for (cmd in ladder) {
@@ -384,7 +396,7 @@ object RootAppInstaller {
                 continue
             }
             val cpOut = RootShell.executeWithErr(
-                "cp \"$sourcePath\" $stagedPath && echo SOVEREIGN_CP_OK"
+                "cat \"$sourcePath\" > $stagedPath && echo SOVEREIGN_CP_OK"
             )
             if (cpOut.contains("SOVEREIGN_CP_OK")) {
                 stagedOk = true
