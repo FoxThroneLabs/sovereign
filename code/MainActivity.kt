@@ -505,7 +505,7 @@ suspend fun checkForUpdates(): String = withContext(Dispatchers.IO) {
         if (latestBuild.equals(currentBuild, ignoreCase = true)) {
             "Up to date"
         } else {
-            "Update available!"
+            "Update available"
         }
     } catch (e: Exception) {
         "Check failed"
@@ -2294,7 +2294,7 @@ fun StandardModules() {
             if (currentList == null) {
                 StatusRow("Modules", "Loading...", true)
             } else if (currentList.isEmpty()) {
-                StatusRow("Modules", "None found or not rooted", false)
+                StatusRow("Modules", "No modules found or not rooted", false)
             } else if (filteredModules.isEmpty()) {
                 Text("No modules match search.", color = Color(0xFF9A97A3), fontSize = 14.sp)
             } else {
@@ -4910,7 +4910,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
 
         // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max"),
+            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
             Triple(2, "📦" to "Modules", "Manage system modifications"),
             Triple(3, "👑" to "Throne", "Root access controls"),
             Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
@@ -5199,7 +5199,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
 
         // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max"),
+            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
             Triple(2, "📦" to "Modules", "Manage system modifications"),
             Triple(3, "👑" to "Throne", "Root access controls"),
             Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
@@ -6197,7 +6197,7 @@ fun SovereignModules() {
             if (currentModules == null) {
                 StatusRow("Modules", "Loading...", true)
             } else if (currentModules.isEmpty()) {
-                StatusRow("Modules", "None found or not rooted", false)
+                StatusRow("Modules", "No modules found or not rooted", false)
             } else {
                 currentModules.forEach { (name, isEnabled) ->
                     Box(
@@ -6488,7 +6488,7 @@ fun SovereignModules() {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text("Spirit Policies (${space.spiritPolicies.size}):", color = Color.Gray, fontSize = 12.sp)
                         if (space.spiritPolicies.isEmpty()) {
-                            Text("No policies saved yet. Click Snapshot to capture.", color = Color.Gray, fontSize = 12.sp)
+                            Text("No policies saved yet. Tap Snapshot to capture.", color = Color.Gray, fontSize = 12.sp)
                         } else {
                             space.spiritPolicies.forEach { (pkg, pol) ->
                                 Row(
@@ -8915,8 +8915,7 @@ val roadmapItems = listOf(
         bulletPoints = listOf(
             "Blocks phishing and scam sites at the network layer.",
             "Malware phone-home domains — refused before they connect.",
-            "Per-app network rules for banking sessions.",
-            "Its blocklist already exists: 155,555 known scam domains, curated from public phishing feeds."
+            "Per-app network rules for banking sessions."
         ),
         expandedText = "Spy Catcher is not active yet. It arrives in v2. When it lands it will work in three layers: a scam-domain shield at the DNS layer, a system hosts backstop, and per-app network rules. It covers network scams — phishing sites and malware domains. Scam calls and texts stay with your dialer's spam filter."
     ),
@@ -10450,7 +10449,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         }
         InfoCard("Milestones") {
             StatusRow("Daemon's First Boot", "Oct 24, 2026 · 8:41 PM", true)
-            StatusRow("Fastest Solve", "2h 48m · 8 builds", true)
         }
         InfoCard("Support Sovereign") {
             StatusRow("GitHub Sponsors", "→", true)
