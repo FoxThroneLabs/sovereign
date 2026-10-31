@@ -297,6 +297,22 @@ object RootAppInstaller {
         // must equal the catalog hash the download already matched,
         // or the install stops with the real copy error in the
         // message. pm never sees an unverified stage again.
+        //
+        // Round 17: the verify moves to the SOURCE. Attempt
+        // 41's verdict test (2026-10-31) proved the staged
+        // read-back itself was the wall: Stage A.22 lets
+        // sovereignd read the /data/media/0 source (the copy
+        // succeeds), but sovereignd's shell_data_file grant
+        // is create/write-only, so sha256sum on the staged
+        // file in /data/local/tmp is denied, the compound
+        // command exits 1, and the install stopped over a
+        // copy that was actually good. Now the daemon hashes
+        // the SOURCE at install time (media path, readable
+        // under A.22) and the copy's success rides on a
+        // marker chained to cp's own exit code. pm still
+        // never runs unverified: the source bytes are
+        // hash-proven at install time, and pm verifies the
+        // APK's signing certificate itself during install.
         val stagedPath = "/data/local/tmp/sovereign-install.apk"
         var stageError: String? = null
         var stagedOk = false
@@ -304,18 +320,21 @@ object RootAppInstaller {
             mediaTwinPath(apkFile.absolutePath),
             apkFile.absolutePath
         ).distinct()) {
-            val cpOut = RootShell.executeWithErr(
-                "cp \"$sourcePath\" $stagedPath && sha256sum $stagedPath"
+            val stageOut = RootShell.executeWithErr(
+                "sha256sum \"$sourcePath\" && " +
+                    "cp \"$sourcePath\" $stagedPath && " +
+                    "echo SOVEREIGN_STAGE_OK"
             )
-            val stagedHash = cpOut.lineSequence().firstOrNull()?.trim()
+            val sourceHash = stageOut.lineSequence().firstOrNull()?.trim()
                 ?.split(Regex("\\s+"))?.firstOrNull()
-            if (stagedHash != null &&
-                stagedHash.equals(app.sha256, ignoreCase = true)
+            if (sourceHash != null &&
+                sourceHash.equals(app.sha256, ignoreCase = true) &&
+                stageOut.contains("SOVEREIGN_STAGE_OK")
             ) {
                 stagedOk = true
                 break
             }
-            stageError = cpOut
+            stageError = stageOut
             RootShell.execute("rm -f $stagedPath")
         }
         if (!stagedOk) {
