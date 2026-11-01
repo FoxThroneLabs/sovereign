@@ -1,7 +1,7 @@
 """Generate attempt49-flash.ps1 by mechanical, asserted swaps
 from gen_attempt46_flash.py - the founder-reviewed fresh-authored
 generator of 2026-11-01 - so every gate stays byte-identical to
-the script the founder reviewed and flashed for attempt 47. Only
+the script the founder reviewed and flashed for attempt 48. Only
 the attempt identity, the header text (updated to describe
 attempt 49 honestly), and the image hash (computed from the built
 image, never hand-typed) change. Emits attempt49-flash.ps1 and
@@ -16,21 +16,23 @@ IMG_SHA = hashlib.sha256(IMG.read_bytes()).hexdigest()
 print("attempt49 image sha256:", IMG_SHA)
 assert IMG.stat().st_size == 823058432
 
-PS1 = r"""# Sovereign - Attempt 48 flash script (Stage A.29 - the pipe write grant)
-# Attempt 48 = attempt 47 + exactly one policy bit: the SELinux
-# policy moves Stage A.28 -> A.29, merging exactly the one named
-# permission: the { write } bit into (system_server, sovereignd,
-# fifo_file), whose datum becomes { read write }. With A.28 live
-# the pipe READ denial was gone - system_server may read the cmd
-# process's pipes - and the install transaction then died one
-# check later, at the pipe WRITE (bugreport-attempt47, audits
-# 142/398/461: avc denied { write } for comm="cmd" on a pipe,
-# scontext=system_server tcontext=sovereignd tclass=fifo_file).
-# Reading the request and writing the result back are separate
-# checks; the shell command's output stream is that write.
-# Daemon, rc and shim are attempt 47's.
-# This supersedes attempt 47 - flash 48 instead of 47.
-# It is a full vendor image (A.29 policy + v0.7.0 daemon + the
+PS1 = r"""# Sovereign - Attempt 49 flash script (Stage A.30 - the selinuxfs grant)
+# Attempt 49 = attempt 48 + exactly two policy bits: the SELinux
+# policy moves Stage A.29 -> A.30, granting the daemon domain's
+# own access to selinuxfs - { map } on (sovereignd, selinuxfs,
+# file), merged into the entry Stage A.17 created in October,
+# and { read } on (sovereignd, selinuxfs, dir). With A.29 live
+# the whole binder/pipe layer went silent - the package service
+# find, the fd handoff and both pipe directions are granted -
+# and the install then died in the cmd process's OWN libselinux
+# machinery (bugreport-attempt48, audits 147/148: avc denied
+# { map } on /sys/fs/selinux/status and { read } on the
+# selinuxfs perms directory, scontext=sovereignd
+# tcontext=selinuxfs). Stock domains inherit this access from
+# the platform's base grants; sovereignd earns it by name.
+# Daemon, rc and shim are attempt 48's.
+# This supersedes attempt 48 - flash 49 instead of 48.
+# It is a full vendor image (A.30 policy + v0.7.0 daemon + the
 # attempt 42 rc capabilities fix).
 # Gates: image size+hash, restore image on hand by hash, device serial.
 # On boot failure: fastboot getvar log to Desktop FIRST, then
@@ -48,7 +50,7 @@ function Fail($msg) { Write-Host "STOP: $msg"; exit 1 }
 if (-not (Test-Path $img)) { Fail "image not found next to this script: $img" }
 if ((Get-Item $img).Length -ne $imgSize) { Fail "image size mismatch - do not flash" }
 if ((Get-FileHash $img -Algorithm SHA256).Hash.ToLower() -ne $imgHash) { Fail "image hash mismatch - do not flash" }
-Write-Host "Attempt 48 image verified (size + SHA-256)."
+Write-Host "Attempt 49 image verified (size + SHA-256)."
 
 # Gate 2 - the attempt 15 restore image is on hand, proven by hash,
 # before anything touches the phone. Candidates: the known SovA11
@@ -129,7 +131,7 @@ out = WS / "test-images/attempt49-flash.ps1"
 out.write_bytes(b"\xef\xbb\xbf" + PS1.encode("ascii"))
 print("wrote", out, out.stat().st_size, "bytes")
 
-CMD = """Attempt 48 - run command (paste into PowerShell):
+CMD = """Attempt 49 - run command (paste into PowerShell):
 
 Expand-Archive "$env:USERPROFILE\\Desktop\\attempt49-package.zip" -DestinationPath "$env:USERPROFILE\\Desktop\\attempt49-package" -Force; powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\\Desktop\\attempt49-package\\attempt49-flash.ps1"
 
