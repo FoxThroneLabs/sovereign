@@ -462,6 +462,11 @@ fn main() {
     // sovereignd:fd - the shell-command fd handoff
     // the install client's binder fd-translation
     // failure named; no new types).
+    // `patch-a28` applies Stage A.28 (A.27 + the
+    // { read } bit on system_server ->
+    // sovereignd:fifo_file - the pipe read the audit
+    // named once the fd handoff was granted; no new
+    // types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -555,6 +560,9 @@ fn main() {
         }
         Some("patch-a27") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A27))
+        }
+        Some("patch-a28") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A28))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))

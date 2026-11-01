@@ -1009,6 +1009,38 @@ fn a27_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.28's single permission bundle: reading
+/// the shell-command pipe. Named verbatim by the
+/// device: with Stage A.27 live (attempt 46), the
+/// fd { use } denial is GONE - system_server may
+/// hold the `cmd` process's pipe fds - and the
+/// transaction now dies one check later, at audit
+/// serial 473 (bugreport-attempt46, 2026-11-01
+/// 01:30:14): avc denied { read } for comm="cmd" on
+/// a pipe, scontext=system_server tcontext=
+/// sovereignd tclass=fifo_file. Holding an fd and
+/// reading the pipe behind it are separate checks;
+/// the shell command's output stream is exactly
+/// that read. This stage grants exactly the named
+/// permission: allow system_server
+/// sovereignd:fifo_file { read }. NOT granted,
+/// because nothing has named them: { write } on the
+/// same pipes (the stdin direction - if a later
+/// flow needs it, its denial will name it, the
+/// ladder's rule), { open } (pipes arrive already
+/// open, by fd passing), and the report's unrelated
+/// sovereignd denials (app_process prop reads, ls
+/// on adb_data_file, cut on proc_uptime), which
+/// belong to other flows.
+const A28_FIFO_PERMS: [&str; 1] = ["read"];
+
+fn a28_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "system_server", target: "sovereignd",
+            class: "fifo_file", perms: &A28_FIFO_PERMS[..] },
+    ]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -1504,86 +1536,90 @@ pub enum Stage {
     A25,
     A26,
     A27,
+    A28,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a14(self) -> bool {
-        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a15(self) -> bool {
-        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a17(self) -> bool {
-        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a18(self) -> bool {
-        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a19(self) -> bool {
-        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a20(self) -> bool {
-        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a21(self) -> bool {
-        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a22(self) -> bool {
-        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a23(self) -> bool {
-        matches!(self, Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a24(self) -> bool {
-        matches!(self, Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a25(self) -> bool {
-        matches!(self, Stage::A25 | Stage::A26 | Stage::A27)
+        matches!(self, Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a26(self) -> bool {
-        matches!(self, Stage::A26 | Stage::A27)
+        matches!(self, Stage::A26 | Stage::A27 | Stage::A28)
     }
     fn includes_a27(self) -> bool {
-        matches!(self, Stage::A27)
+        matches!(self, Stage::A27 | Stage::A28)
+    }
+    fn includes_a28(self) -> bool {
+        matches!(self, Stage::A28)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1615,6 +1651,7 @@ impl Stage {
             Stage::A25 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25",
             Stage::A26 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26",
             Stage::A27 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27",
+            Stage::A28 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28",
         }
     }
     /// Success banner for the patch CLI.
@@ -1647,6 +1684,7 @@ impl Stage {
             Stage::A25 => "STAGE A.25 PATCH VERIFIED",
             Stage::A26 => "STAGE A.26 PATCH VERIFIED",
             Stage::A27 => "STAGE A.27 PATCH VERIFIED",
+            Stage::A28 => "STAGE A.28 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -1679,6 +1717,7 @@ impl Stage {
             Stage::A25 => "precompiled_sepolicy.stageA25",
             Stage::A26 => "precompiled_sepolicy.stageA26",
             Stage::A27 => "precompiled_sepolicy.stageA27",
+            Stage::A28 => "precompiled_sepolicy.stageA28",
         }
     }
 }
@@ -2396,6 +2435,21 @@ pub fn apply_stage_a26(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
 pub fn apply_stage_a27(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A27)
 }
+/// Stage A.28 (attempt 47): reading the
+/// shell-command pipe. Exactly one permission
+/// beyond Stage A.27 - (system_server, sovereignd,
+/// fifo_file) carrying { read } - the grant the
+/// audit named when, with the fd handoff granted,
+/// system_server still could not read the cmd
+/// process's pipes (audit 473 in
+/// bugreport-attempt46, 2026-11-01). Whether this
+/// lands as an inserted entry or a merge into an
+/// existing (system_server, sovereignd, fifo_file)
+/// key is decided by the policy itself; the unit
+/// test and check (u) pin whichever shape is true.
+pub fn apply_stage_a28(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A28)
+}
 
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
@@ -2542,6 +2596,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a27() {
             specs.extend(a27_allow_specs());
+        }
+        if stage.includes_a28() {
+            specs.extend(a28_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -3141,6 +3198,21 @@ pub fn verify_stage_a26(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
 pub fn verify_stage_a27(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A27)
 }
+/// Run the full verification for a Stage A.28 patched
+/// policy: the Stage A.27 content plus exactly the
+/// one named permission - (system_server, sovereignd,
+/// fifo_file) carrying { read } - the pipe read the
+/// audit demanded once the fd handoff was granted
+/// (bugreport-attempt46). NO new types: SYM_TYPES
+/// stays at A.13's three-over-stock. Beyond the
+/// standard checks, check (u) pins the whole policy
+/// against the in-memory Stage A.27 policy
+/// structurally: identical except the avtab carries
+/// the { read } bit on that one key, whether by
+/// insertion or by merge.
+pub fn verify_stage_a28(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A28)
+}
 
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
@@ -3607,6 +3679,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a27() {
             all_specs.extend(a27_allow_specs());
+        }
+        if stage.includes_a28() {
+            all_specs.extend(a28_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -5338,6 +5413,111 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         );
     }
 
+    // (u) Stage A.28 confinement against the in-memory
+    // Stage A.27 policy: A.28 must be A.27 with exactly
+    // the one named permission added - the { read }
+    // bit on (system_server, sovereignd, fifo_file),
+    // the pipe read named by audit 473 in
+    // bugreport-attempt46 - with header, symbol
+    // tables, type-attribute maps, every other avtab
+    // entry, and every post-avtab region identical.
+    // The bit lands either as one inserted entry (the
+    // key did not exist) or merged into an existing
+    // entry's datum; both shapes are pinned here by
+    // construction: removing the key's entry and, if
+    // its datum held more than { read }, re-inserting
+    // it with { read } cleared must reproduce the
+    // A.27 avtab exactly.
+    if stage == Stage::A28 {
+        let mut a27 = parse_prefix(stock)?;
+        apply_stage(&mut a27, Stage::A27)?;
+        if a27.header != pp.header
+            || a27.policycaps != pp.policycaps
+            || a27.permissive != pp.permissive
+        {
+            return fail("(u) header/policycaps/permissive differ from Stage A.27");
+        }
+        if pp.avtab.entries.len() != a27.avtab.entries.len()
+            && pp.avtab.entries.len() != a27.avtab.entries.len() + 1
+        {
+            return fail(
+                "(u) avtab length differs from Stage A.27 by more than one entry (A.28 may only insert the one fifo_file entry or merge into it)",
+            );
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let src = type_value(types, "system_server")? as u16;
+        let tgt = type_value(types, "sovereignd")? as u16;
+        let cls = class_value(classes, "fifo_file")? as u16;
+        let read_mask = perm_mask(classes, commons, "fifo_file", &["read"])?;
+        let mut stripped: Vec<AvtabEntry> = Vec::new();
+        let mut found = false;
+        for e in pp.avtab.entries.iter() {
+            if e.source_type == src && e.target_type == tgt
+                && e.target_class == cls && e.specified == AVTAB_ALLOWED
+            {
+                if found {
+                    return fail("(u) duplicate (system_server, sovereignd, fifo_file) entries");
+                }
+                found = true;
+                if let &AvtabDatum::Data(mask) = &e.datum {
+                    if mask & read_mask == 0 {
+                        return fail(
+                            "(u) the (system_server, sovereignd, fifo_file) entry does not carry { read }",
+                        );
+                    }
+                    let rest = mask & !read_mask;
+                    if rest != 0 {
+                        let mut back = e.clone();
+                        back.datum = AvtabDatum::Data(rest);
+                        stripped.push(back);
+                    }
+                } else {
+                    return fail("(u) the fifo_file entry is not a plain allow datum");
+                }
+            } else {
+                stripped.push(e.clone());
+            }
+        }
+        if !found {
+            return fail(
+                "(u) the Stage A.28 entry is missing ((system_server, sovereignd, fifo_file) { read })",
+            );
+        }
+        if stripped != a27.avtab.entries {
+            return fail(
+                "(u) removing the A.28 permission does not reproduce the Stage A.27 avtab exactly",
+            );
+        }
+        if a27.type_attr_map != pp.type_attr_map {
+            return fail("(u) type_attr_map differs from Stage A.27");
+        }
+        for idx in 0..a27.symtabs.len() {
+            let (a, b) = (&a27.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(u) symbol table {} differs from Stage A.27",
+                    a.name
+                ));
+            }
+        }
+        if a27.cond_list != pp.cond_list
+            || a27.role_trans != pp.role_trans
+            || a27.role_allow != pp.role_allow
+            || a27.filename_trans != pp.filename_trans
+            || a27.ocontexts != pp.ocontexts
+            || a27.genfs != pp.genfs
+            || a27.range_trans != pp.range_trans
+        {
+            return fail("(u) a post-avtab region differs from Stage A.27");
+        }
+        lines.push(
+            "(u) PASS Stage A.28 vs Stage A.27: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical except the { read } bit on (system_server, sovereignd, fifo_file) - and nothing else"
+                .to_string(),
+        );
+    }
+
     Ok(lines)
 }
 
@@ -5369,6 +5549,7 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a25 [stock_path] [out_path]    (Stage A.25)
 //      policypatch patch-a26 [stock_path] [out_path]    (Stage A.26)
 //      policypatch patch-a27 [stock_path] [out_path]    (Stage A.27)
+//      policypatch patch-a28 [stock_path] [out_path]    (Stage A.28)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -8372,5 +8553,36 @@ mod tests {
         // including (t): A.27 == A.26 + the one entry.
         verify_stage_a27(&data, &patched).expect("verify stage A.27");
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.27 bytes");
+    }
+    #[test]
+    fn stage_a28_adds_the_pipe_read() {
+        let data = stock_policy();
+        // The A.27 baseline pinned: regenerating Stage
+        // A.27 must still reproduce the shipped
+        // artifact byte-for-byte.
+        let mut p27 = parse_prefix(&data).expect("parse");
+        apply_stage_a27(&mut p27).expect("apply stage A.27");
+        let stage_a27 = serialize_prefix(&p27);
+        assert_eq!(
+            sha256_hex(&stage_a27),
+            "63e68aa226dd8535edd91cfb291424cddded95539fe38d6f1f1c4596d1377cc7"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a28(&mut p).expect("apply stage A.28");
+        // A.27's 62 described lines plus the stage's one
+        // spec line.
+        assert_eq!(changes.added_rules.len(), 63, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow system_server sovereignd:fifo_file { read }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        // The full verifier stands behind the stage,
+        // including (u): A.28 == A.27 + the { read } bit
+        // on the one key, insert or merge.
+        verify_stage_a28(&data, &patched).expect("verify stage A.28");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.28 bytes");
     }
 }
