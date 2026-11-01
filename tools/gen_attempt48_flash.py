@@ -1,7 +1,7 @@
 """Generate attempt48-flash.ps1 by mechanical, asserted swaps
 from gen_attempt46_flash.py - the founder-reviewed fresh-authored
 generator of 2026-11-01 - so every gate stays byte-identical to
-the script the founder reviewed and flashed for attempt 46. Only
+the script the founder reviewed and flashed for attempt 47. Only
 the attempt identity, the header text (updated to describe
 attempt 48 honestly), and the image hash (computed from the built
 image, never hand-typed) change. Emits attempt48-flash.ps1 and
@@ -16,21 +16,21 @@ IMG_SHA = hashlib.sha256(IMG.read_bytes()).hexdigest()
 print("attempt48 image sha256:", IMG_SHA)
 assert IMG.stat().st_size == 823058432
 
-PS1 = r"""# Sovereign - Attempt 47 flash script (Stage A.28 - the pipe read grant)
-# Attempt 47 = attempt 46 + exactly one policy move: the SELinux
-# policy moves Stage A.27 -> A.28, adding exactly the one named
-# permission: the { read } bit on (system_server, sovereignd,
-# fifo_file), inserted as a new entry. With A.27 live the fd
-# { use } denial was gone - system_server may hold the cmd
-# process's pipe fds - and the install transaction then died one
-# check later, at the pipe READ (bugreport-attempt46, audit 473:
-# avc denied { read } for comm="cmd" on a pipe fd,
+PS1 = r"""# Sovereign - Attempt 48 flash script (Stage A.29 - the pipe write grant)
+# Attempt 48 = attempt 47 + exactly one policy bit: the SELinux
+# policy moves Stage A.28 -> A.29, merging exactly the one named
+# permission: the { write } bit into (system_server, sovereignd,
+# fifo_file), whose datum becomes { read write }. With A.28 live
+# the pipe READ denial was gone - system_server may read the cmd
+# process's pipes - and the install transaction then died one
+# check later, at the pipe WRITE (bugreport-attempt47, audits
+# 142/398/461: avc denied { write } for comm="cmd" on a pipe,
 # scontext=system_server tcontext=sovereignd tclass=fifo_file).
-# Holding an fd and reading the pipe behind it are separate
-# checks; the shell command's output stream is that read.
-# Daemon, rc and shim are attempt 46's.
-# This supersedes attempt 46 - flash 47 instead of 46.
-# It is a full vendor image (A.28 policy + v0.7.0 daemon + the
+# Reading the request and writing the result back are separate
+# checks; the shell command's output stream is that write.
+# Daemon, rc and shim are attempt 47's.
+# This supersedes attempt 47 - flash 48 instead of 47.
+# It is a full vendor image (A.29 policy + v0.7.0 daemon + the
 # attempt 42 rc capabilities fix).
 # Gates: image size+hash, restore image on hand by hash, device serial.
 # On boot failure: fastboot getvar log to Desktop FIRST, then
@@ -44,11 +44,11 @@ $imgSize = 823058432
 $restoreHash = "d372b3f5f40fa24709ebd7a559400a5a325381f7fbaa93a1659000c9ad0e7169"
 function Fail($msg) { Write-Host "STOP: $msg"; exit 1 }
 
-# Gate 1 - the image on disk is exactly the built attempt 46 image.
+# Gate 1 - the image on disk is exactly the built attempt 48 image.
 if (-not (Test-Path $img)) { Fail "image not found next to this script: $img" }
 if ((Get-Item $img).Length -ne $imgSize) { Fail "image size mismatch - do not flash" }
 if ((Get-FileHash $img -Algorithm SHA256).Hash.ToLower() -ne $imgHash) { Fail "image hash mismatch - do not flash" }
-Write-Host "Attempt 47 image verified (size + SHA-256)."
+Write-Host "Attempt 48 image verified (size + SHA-256)."
 
 # Gate 2 - the attempt 15 restore image is on hand, proven by hash,
 # before anything touches the phone. Candidates: the known SovA11
@@ -129,7 +129,7 @@ out = WS / "test-images/attempt48-flash.ps1"
 out.write_bytes(b"\xef\xbb\xbf" + PS1.encode("ascii"))
 print("wrote", out, out.stat().st_size, "bytes")
 
-CMD = """Attempt 47 - run command (paste into PowerShell):
+CMD = """Attempt 48 - run command (paste into PowerShell):
 
 Expand-Archive "$env:USERPROFILE\\Desktop\\attempt48-package.zip" -DestinationPath "$env:USERPROFILE\\Desktop\\attempt48-package" -Force; powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\\Desktop\\attempt48-package\\attempt48-flash.ps1"
 
