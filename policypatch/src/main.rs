@@ -467,6 +467,10 @@ fn main() {
     // sovereignd:fifo_file - the pipe read the audit
     // named once the fd handoff was granted; no new
     // types).
+    // `patch-a29` applies Stage A.29 (A.28 + the
+    // { write } bit merged into the same fifo_file
+    // entry - the pipe write the audit named once
+    // the read was granted; no new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -563,6 +567,9 @@ fn main() {
         }
         Some("patch-a28") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A28))
+        }
+        Some("patch-a29") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A29))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
