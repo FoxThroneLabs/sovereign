@@ -471,6 +471,12 @@ fn main() {
     // { write } bit merged into the same fifo_file
     // entry - the pipe write the audit named once
     // the read was granted; no new types).
+    // `patch-a30` applies Stage A.30 (A.29 + the
+    // daemon domain's selinuxfs base access:
+    // { map } on the file class, { read } on the
+    // dir class - the bits the audit named when
+    // the daemon-spawned `cmd` died in its own
+    // libselinux machinery; no new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -570,6 +576,9 @@ fn main() {
         }
         Some("patch-a29") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A29))
+        }
+        Some("patch-a30") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A30))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
