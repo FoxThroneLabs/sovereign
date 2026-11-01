@@ -477,6 +477,16 @@ fn main() {
     // dir class - the bits the audit named when
     // the daemon-spawned `cmd` died in its own
     // libselinux machinery; no new types).
+    // `patch-a31` applies Stage A.31 (A.30 + the
+    // { open } bit merged into the selinuxfs dir
+    // entry - the perms-directory open the audit
+    // named once the status page was mapped and
+    // the directory read; no new types).
+    // `patch-a32` applies Stage A.32 (A.31 + the
+    // { write } bit merged into the selinuxfs file
+    // entry A.17 created - the access-check write
+    // the audit named once the class/perm tables
+    // were readable; no new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -579,6 +589,12 @@ fn main() {
         }
         Some("patch-a30") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A30))
+        }
+        Some("patch-a31") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A31))
+        }
+        Some("patch-a32") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A32))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
