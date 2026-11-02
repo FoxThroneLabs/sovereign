@@ -487,6 +487,12 @@ fn main() {
     // entry A.17 created - the access-check write
     // the audit named once the class/perm tables
     // were readable; no new types).
+    // `patch-a33` applies Stage A.33 (A.32 +
+    // { compute_av } on (sovereignd, kernel,
+    // security) - the standing authorization to
+    // request a computed access decision, named
+    // when the access-node write reached the
+    // kernel; no new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -595,6 +601,9 @@ fn main() {
         }
         Some("patch-a32") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A32))
+        }
+        Some("patch-a33") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A33))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
