@@ -2,6 +2,7 @@ package com.sovereign.app
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
@@ -116,15 +117,42 @@ object ModuleEngine {
         return out
     }
 
+    /** The /data/media/0 twin of a shared-storage path — the same
+     *  file reached through the media path sovereignd can read,
+     *  instead of the /storage/emulated/0 view it cannot. Mirrors
+     *  RootAppStoreBackend.mediaTwinPath (Round 15). Paths that
+     *  are not shared storage pass through unchanged. */
+    private fun mediaTwinPath(path: String): String = when {
+        path.startsWith("/storage/emulated/0/") ->
+            "/data/media/0/" + path.removePrefix("/storage/emulated/0/")
+        path.startsWith("/sdcard/") ->
+            "/data/media/0/" + path.removePrefix("/sdcard/")
+        else -> path
+    }
+
     /**
-     * Unpack [zipFile] into a private staging dir under the app's
-     * cache, with a zip-slip guard on every entry. Returns the dir
-     * that directly contains module.prop (some zips wrap the module
-     * in a single top folder), or null when no valid module.prop
-     * with a valid id exists.
+     * Unpack [zipFile] into a staging dir in SHARED storage
+     * (Sovereign/module-unpack-<ts>), with a zip-slip guard on
+     * every entry. Returns the dir that directly contains
+     * module.prop (some zips wrap the module in a single top
+     * folder), or null when no valid module.prop with a valid id
+     * exists.
+     *
+     * Round 27: the unpack used to land in the app's private
+     * cache, and the root copy that stages the module died there
+     * — sovereignd's SELinux domain has no read grant on
+     * app-private data, so the staging cp exited 1 on every
+     * module (proven on-device 2026-11-03, Battery Guardian and
+     * Sovereign Core; manual downloads changed nothing because
+     * the unpack still landed in the cache). Shared storage is
+     * the route the daemon can read (Stage A.22), the same door
+     * the Root App Store installs through.
      */
     fun unpackModuleZip(context: Context, zipFile: File): File? {
-        val stage = File(context.cacheDir, "module-unpack-${System.currentTimeMillis()}")
+        val stage = File(
+            File(Environment.getExternalStorageDirectory(), "Sovereign"),
+            "module-unpack-${System.currentTimeMillis()}"
+        )
         if (!stage.mkdirs()) return null
         try {
             val stageCanon = stage.canonicalPath
@@ -197,12 +225,16 @@ object ModuleEngine {
             val id = prop["id"] ?: return "Error: module.prop has no id"
             if (!validModuleId(id)) return "Error: module id is invalid: $id"
             // Stage through shared storage: the root shell that
-            // copies into the daemon's state dir can read it there
-            // (the same route the adblock hosts file already uses).
+            // copies into the daemon's state dir reads the unpack
+            // tree through its /data/media/0 twin (the same route
+            // the adblock hosts file already uses). Round 27: the
+            // twin is load-bearing — the app path lives under
+            // /storage/emulated/0, which sovereignd cannot read.
+            val twinTree = mediaTwinPath(tree.absolutePath)
             val sharedStage = "$STAGE_PARENT/$id"
             val copyOut = RootShell.execute(
                 "rm -rf $sharedStage && mkdir -p $sharedStage && " +
-                    "cp -r ${tree.absolutePath}/. $sharedStage/ && echo staged"
+                    "cp -r $twinTree/. $sharedStage/ && echo staged"
             )
             if (!copyOut.contains("staged")) return "Error: could not stage module files"
             val incoming = "$INCOMING_DIR/$id"
@@ -218,6 +250,11 @@ object ModuleEngine {
             return "Error: ${e.message ?: "install failed"}"
         } finally {
             tree.deleteRecursively()
+            // Wrapped-zip form: tree is a subfolder — remove the
+            // now-empty unpack dir itself as well.
+            tree.parentFile
+                ?.takeIf { it.name.startsWith("module-unpack-") }
+                ?.deleteRecursively()
         }
     }
 
