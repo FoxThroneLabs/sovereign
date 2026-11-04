@@ -250,13 +250,49 @@ object ModuleEngine {
             // the adblock hosts file already uses). Round 27: the
             // twin is load-bearing — the app path lives under
             // /storage/emulated/0, which sovereignd cannot read.
-            val twinTree = mediaTwinPath(tree.absolutePath)
+            //
+            // Round 29: the copy itself is file-by-file cat, the
+            // one daemon read route proven on-device (APK installs
+            // cat single files out of Download/Sovereign at exit
+            // 0). The old cp -r of the whole unpack tree exited 1
+            // on 2026-11-04 with the failing link hidden inside
+            // the compound command; the app now enumerates its own
+            // tree, the root shell never has to list or recurse
+            // into an app-created directory, and every step fails
+            // under its own name.
             val sharedStage = "$STAGE_PARENT/$id"
-            val copyOut = RootShell.execute(
-                "rm -rf $sharedStage && mkdir -p $sharedStage && " +
-                    "cp -r $twinTree/. $sharedStage/ && echo staged"
+            val prepOut = RootShell.execute(
+                "rm -rf $sharedStage && mkdir -p $sharedStage && echo staged"
             )
-            if (!copyOut.contains("staged")) return "Error: could not stage module files"
+            if (!prepOut.contains("staged")) {
+                return "Error: could not stage module files (prepare)"
+            }
+            val base = tree.canonicalFile
+            val treeFiles = tree.walkTopDown().filter { it.isFile }.toList()
+            for (f in treeFiles) {
+                val rel = f.canonicalFile.relativeTo(base).path
+                    .replace(File.separatorChar, '/')
+                val dst = "$sharedStage/$rel"
+                val parent = dst.substringBeforeLast('/', sharedStage)
+                if (parent != sharedStage) {
+                    val mkOut = RootShell.execute("mkdir -p $parent && echo ok")
+                    if (!mkOut.contains("ok")) {
+                        return "Error: could not stage module files (mkdir $rel)"
+                    }
+                }
+                val catOut = RootShell.execute(
+                    "cat \"${mediaTwinPath(f.absolutePath)}\" > \"$dst\" && echo ok"
+                )
+                if (!catOut.contains("ok")) {
+                    return "Error: could not stage module files (copy $rel)"
+                }
+            }
+            // cat drops the zip's exec bits; scripts must stay
+            // readable/executable for the engine's boot runners.
+            val chmodOut = RootShell.execute("chmod -R a+rX $sharedStage && echo ok")
+            if (!chmodOut.contains("ok")) {
+                return "Error: could not stage module files (chmod)"
+            }
             val incoming = "$INCOMING_DIR/$id"
             val moveOut = RootShell.execute(
                 "rm -rf $incoming && mkdir -p $INCOMING_DIR && " +
