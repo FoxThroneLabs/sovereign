@@ -260,9 +260,19 @@ object ModuleEngine {
             // tree, the root shell never has to list or recurse
             // into an app-created directory, and every step fails
             // under its own name.
-            val sharedStage = "$STAGE_PARENT/$id"
+            // Round 30: no rm anywhere in shared staging. The
+            // Round 29 split proved the prepare step itself is
+            // what dies (both modules, 2026-11-04): the daemon
+            // can CREATE in its stage tree — it made the tree on
+            // 2026-11-03 — but removing the existing tree fails,
+            // a remove-grant gap on the daemon/policy side. Until
+            // that is fixed daemon-side, every install stages
+            // into a FRESH timestamped dir (mkdir only, the proven
+            // primitive) and stale stage dirs are simply left
+            // behind; they are a few KB each.
+            val sharedStage = "$STAGE_PARENT/$id-${System.currentTimeMillis()}"
             val prepOut = RootShell.execute(
-                "rm -rf $sharedStage && mkdir -p $sharedStage && echo staged"
+                "mkdir -p $sharedStage && echo staged"
             )
             if (!prepOut.contains("staged")) {
                 return "Error: could not stage module files (prepare)"
@@ -294,9 +304,11 @@ object ModuleEngine {
                 return "Error: could not stage module files (chmod)"
             }
             val incoming = "$INCOMING_DIR/$id"
+            // Round 30: no rm here either (same remove gap) —
+            // mkdir the incoming dir and copy the staged contents
+            // into it; the shared stage dir is left behind.
             val moveOut = RootShell.execute(
-                "rm -rf $incoming && mkdir -p $INCOMING_DIR && " +
-                    "cp -r $sharedStage $incoming && rm -rf $sharedStage && echo moved"
+                "mkdir -p $incoming && cp -r $sharedStage/. $incoming/ && echo moved"
             )
             if (!moveOut.contains("moved")) return "Error: could not hand module to the engine"
             val resp = SovereignSu.daemonCommand("module-install $id")
