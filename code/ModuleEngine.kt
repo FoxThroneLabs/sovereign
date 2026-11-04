@@ -297,20 +297,46 @@ object ModuleEngine {
                     return "Error: could not stage module files (copy $rel)"
                 }
             }
-            // cat drops the zip's exec bits; scripts must stay
-            // readable/executable for the engine's boot runners.
-            val chmodOut = RootShell.execute("chmod -R a+rX $sharedStage && echo ok")
-            if (!chmodOut.contains("ok")) {
-                return "Error: could not stage module files (chmod)"
-            }
+            // Round 31: no chmod. A chmod -R on the stage tree
+            // exited 1 on 2026-11-04 (both modules, after every
+            // cat landed at exit 0) — setattr is the same grant
+            // family as the remove gap, missing for the shared
+            // tree. Exec-bit normalization is owed daemon-side:
+            // the engine's installer must set script perms in its
+            // own state dir, where its grants live. Verify when
+            // module-install is first exercised.
             val incoming = "$INCOMING_DIR/$id"
             // Round 30: no rm here either (same remove gap) —
-            // mkdir the incoming dir and copy the staged contents
-            // into it; the shared stage dir is left behind.
-            val moveOut = RootShell.execute(
-                "mkdir -p $incoming && cp -r $sharedStage/. $incoming/ && echo moved"
-            )
-            if (!moveOut.contains("moved")) return "Error: could not hand module to the engine"
+            // mkdir the incoming dir; the shared stage dir is
+            // left behind.
+            // Round 31: the handoff is per-file cat too, from the
+            // stage tree into modules-incoming. cp -r needs to
+            // LIST the stage tree, and listing is unproven on a
+            // tree whose grant set has already failed remove and
+            // setattr; mkdir + cat are the primitives this flow
+            // has actually proven tonight.
+            val mkIn = RootShell.execute("mkdir -p $incoming && echo ok")
+            if (!mkIn.contains("ok")) {
+                return "Error: could not hand module to the engine (mkdir)"
+            }
+            for (f in treeFiles) {
+                val rel = f.canonicalFile.relativeTo(base).path
+                    .replace(File.separatorChar, '/')
+                val dst = "$incoming/$rel"
+                val parent = dst.substringBeforeLast('/', incoming)
+                if (parent != incoming) {
+                    val mkOut = RootShell.execute("mkdir -p $parent && echo ok")
+                    if (!mkOut.contains("ok")) {
+                        return "Error: could not hand module to the engine (mkdir $rel)"
+                    }
+                }
+                val catOut = RootShell.execute(
+                    "cat \"$sharedStage/$rel\" > \"$dst\" && echo ok"
+                )
+                if (!catOut.contains("ok")) {
+                    return "Error: could not hand module to the engine (copy $rel)"
+                }
+            }
             val resp = SovereignSu.daemonCommand("module-install $id")
                 ?: return "Error: engine did not answer"
             return if (resp.startsWith("ok")) id else "Error: ${resp.removePrefix("err ")}"
