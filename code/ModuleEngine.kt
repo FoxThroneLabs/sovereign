@@ -132,7 +132,7 @@ object ModuleEngine {
 
     /**
      * Unpack [zipFile] into a staging dir in SHARED storage
-     * (Sovereign/module-unpack-<ts>), with a zip-slip guard on
+     * (Download/Sovereign/module-unpack-<ts>), with a zip-slip guard on
      * every entry. Returns the dir that directly contains
      * module.prop (some zips wrap the module in a single top
      * folder), or null when no valid module.prop with a valid id
@@ -147,13 +147,33 @@ object ModuleEngine {
      * the unpack still landed in the cache). Shared storage is
      * the route the daemon can read (Stage A.22), the same door
      * the Root App Store installs through.
+     *
+     * Round 28: Round 27 put the unpack in /sdcard/Sovereign —
+     * but sovereignd created that folder AS ROOT (mode 2700) for
+     * its own module-stage area on 2026-11-03, so the app can
+     * never mkdir inside it; the unpack died silently on that
+     * mkdir (proven on-device 2026-11-04: stat showed uid 0 /
+     * mode 2700, and a run-as mkdir probe as the app was denied).
+     * The unpack now lands in Download/Sovereign, the app-owned
+     * folder RomDownloader already uses; its /data/media/0 twin
+     * is the same shared ground the daemon stages APKs from,
+     * and the daemon's own stage area stays under its root-owned
+     * Sovereign folder, which root writes fine.
      */
     fun unpackModuleZip(context: Context, zipFile: File): File? {
         val stage = File(
-            File(Environment.getExternalStorageDirectory(), "Sovereign"),
+            File(
+                Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS
+                ),
+                "Sovereign"
+            ),
             "module-unpack-${System.currentTimeMillis()}"
         )
-        if (!stage.mkdirs()) return null
+        if (!stage.mkdirs()) {
+            Log.e(TAG, "unpack: cannot create staging dir ${stage.path}")
+            return null
+        }
         try {
             val stageCanon = stage.canonicalPath
             ZipInputStream(FileInputStream(zipFile)).use { zis ->
