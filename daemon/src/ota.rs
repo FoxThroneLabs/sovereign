@@ -298,7 +298,9 @@ fn target_size(path: &Path) -> io::Result<u64> {
         let rc = unsafe {
             libc::ioctl(
                 f.as_raw_fd(),
-                BLKGETSIZE64,
+                // musl declares ioctl's request as c_int, glibc as
+                // c_ulong; `as _` lands the same bits on both.
+                BLKGETSIZE64 as _,
                 &mut size as *mut u64 as *mut libc::c_void,
             )
         };
