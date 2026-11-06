@@ -945,6 +945,34 @@ fn is_grant_verb(verb: &str) -> bool {
     )
 }
 
+fn is_module_verb(verb: &str) -> bool {
+    matches!(
+        verb,
+        "module-list"
+            | "module-install"
+            | "module-set-enabled"
+            | "module-remove"
+            | "module-unremove"
+    )
+}
+
+/// Whether a non-root peer of `class` may run `verb` through
+/// handle_command. exec and stage-file-chunk are dispatched before
+/// this gate and the grant verbs beside it; none of those are
+/// covered here. ping is every admitted class's proof of life; the
+/// module verbs belong to root and the app peer alone — a granted
+/// stranger or the shell reaching them would be holding root by
+/// another name.
+fn command_verb_allowed(verb: &str, class: PeerClass) -> bool {
+    if verb == "ping" {
+        return true;
+    }
+    if is_module_verb(verb) {
+        return matches!(class, PeerClass::Root | PeerClass::App);
+    }
+    false
+}
+
 /// Best-effort wake of the Sovereign app's grant prompt
 /// (design §3 step 4): argv form, no shell, on a side thread so
 /// a slow `am` can never stall the parked handler. The app half
@@ -2176,9 +2204,12 @@ impl Daemon {
             }
             return;
         }
-        // Non-root peers live in a two-verb world: ping (proof of life)
-        // and exec (the su server). Root keeps the full verb set.
-        if cred.uid != 0 && verb != "ping" {
+        // Non-root peers live in a small verb world: ping (proof of
+        // life) and exec (the su server, dispatched above) for every
+        // admitted class, plus the module verbs for the app peer —
+        // the module store is the app's own surface. Root keeps the
+        // full verb set.
+        if cred.uid != 0 && !command_verb_allowed(&verb, class) {
             self.log.log(&format!(
                 "forbidden verb={} uid={} pid={}",
                 verb, cred.uid, cred.pid
@@ -3506,6 +3537,38 @@ mod tests {
         // cannot claim it either.)
         assert_eq!(d.classify_peer(&cred_of(10999)), PeerClass::Stranger);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn module_verbs_admitted_for_app_peer_only() {
+        // The five module verbs are the app's own surface: the app
+        // peer runs them, root trivially can, and no other non-root
+        // class may.
+        for verb in [
+            "module-list",
+            "module-install",
+            "module-set-enabled",
+            "module-remove",
+            "module-unremove",
+        ] {
+            assert!(is_module_verb(verb), "{} must be a module verb", verb);
+            assert!(command_verb_allowed(verb, PeerClass::App));
+            assert!(command_verb_allowed(verb, PeerClass::Root));
+            assert!(!command_verb_allowed(verb, PeerClass::Granted));
+            assert!(!command_verb_allowed(verb, PeerClass::Shell));
+            assert!(!command_verb_allowed(verb, PeerClass::Stranger));
+        }
+        // Near-miss names are not module verbs.
+        for verb in ["module", "modules-list", "module-installx"] {
+            assert!(!is_module_verb(verb));
+        }
+        // ping stays every admitted class's proof of life, and the
+        // rest of the full verb set stays root-only.
+        for class in [PeerClass::App, PeerClass::Granted, PeerClass::Shell] {
+            assert!(command_verb_allowed("ping", class));
+            assert!(!command_verb_allowed("status", class));
+            assert!(!command_verb_allowed("shutdown", class));
+        }
     }
 
     #[test]
