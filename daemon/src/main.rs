@@ -110,6 +110,24 @@
 //!   reports the slot UNPATCHED). Code only: no policy stage
 //!   ships with it, so on-device the partition open still fails
 //!   closed until the block_device grant lands as its own rung.
+//! - v0.8.1: a second startup shim copy, planted at
+//!   /data/local/su alongside the shell's /data/local/tmp copy.
+//!   Named by three support bundles (2026-11-05, -06, -07): the
+//!   probe app reaches sovereignd and earns uid=0, while AFWall+
+//!   produces ZERO daemon arrivals and declares the device
+//!   unrooted - it never execs a su at all. Its root check is a
+//!   RootTools-style existence test over a fixed path list from
+//!   before the vendor partition era: /vendor/bin is not on it,
+//!   /data/local/tmp is not on it, but /data/local itself is.
+//!   The planted copy is the same inert shim - every privilege
+//!   decision stays in the daemon's peer gate - so the checker's
+//!   existence test passes and its real su calls still resolve
+//!   through PATH to /vendor/bin/su and the grants door. The
+//!   outcome is recorded as shim_install_local= in `status`,
+//!   beside the original shim_install=; a failed plant (a policy
+//!   refusal on the /data/local write, say) is logged, reported,
+//!   and never fatal, and names its own policy rung if the
+//!   device demands one.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -168,6 +186,11 @@ const SHIM_SRC: &str = "/vendor/bin/su";
 /// SELinux policy gives the shell domain no stat/execute on anything
 /// under /vendor/bin, but /data/local/tmp is executable for it.
 const SHIM_DST: &str = "/data/local/tmp/su";
+/// The second shim destination (v0.8.1): directly under
+/// /data/local, where RootTools-style root checkers look for a
+/// su file. Same shim bytes, same daemon-enforced grants; this
+/// copy exists so an existence test can find it.
+const SHIM_DST_LOCAL: &str = "/data/local/su";
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
 
@@ -1031,6 +1054,9 @@ struct Daemon {
     degraded: bool,
     started: Instant,
     shim_install: std::sync::Mutex<ShimInstall>,
+    /// The /data/local/su plant (v0.8.1), reported as
+    /// shim_install_local= beside shim_install=.
+    shim_install_local: std::sync::Mutex<ShimInstall>,
     /// The Grants door (Stage 3.5): persisted grants + decision
     /// history, loaded at startup by init_grants.
     grants: std::sync::Mutex<grants::GrantStore>,
@@ -1049,14 +1075,15 @@ impl Daemon {
 
     fn status_line(&self) -> String {
         format!(
-            "ok version={} protocol={} mode={} pid={} uptime_s={} boot_attempts={} shim_install={}",
+            "ok version={} protocol={} mode={} pid={} uptime_s={} boot_attempts={} shim_install={} shim_install_local={}",
             env!("CARGO_PKG_VERSION"),
             PROTOCOL_VERSION,
             if self.degraded { "degraded" } else { "full" },
             std::process::id(),
             self.started.elapsed().as_secs(),
             self.boot_attempts().unwrap_or_else(|| "unknown".to_string()),
-            self.shim_install.lock().unwrap().render()
+            self.shim_install.lock().unwrap().render(),
+            self.shim_install_local.lock().unwrap().render()
         )
     }
 
@@ -2403,29 +2430,36 @@ fn install_shim(src: &Path, dst: &Path) -> io::Result<u64> {
 /// Runs on a side thread; failure is never fatal to serving. The final
 /// outcome is recorded in daemon state (Stage 3.2) so the `status`
 /// verb can report it.
-fn install_shim_at_startup(daemon: &Daemon) {
-    let log = &daemon.log;
+fn install_shim_with_retries(log: &Logger, dst: &str) -> ShimInstall {
     for attempt in 1..=3 {
-        match install_shim(Path::new(SHIM_SRC), Path::new(SHIM_DST)) {
+        match install_shim(Path::new(SHIM_SRC), Path::new(dst)) {
             Ok(n) => {
                 log.log(&format!(
                     "shim install: {} -> {} ({} bytes, attempt {})",
-                    SHIM_SRC, SHIM_DST, n, attempt
+                    SHIM_SRC, dst, n, attempt
                 ));
-                *daemon.shim_install.lock().unwrap() = ShimInstall::Installed(n);
-                return;
+                return ShimInstall::Installed(n);
             }
             Err(e) => {
-                log.log(&format!("shim install attempt {} failed: {}", attempt, e));
+                log.log(&format!(
+                    "shim install attempt {} ({}): failed: {}",
+                    attempt, dst, e
+                ));
                 if e.kind() != io::ErrorKind::NotFound || attempt == 3 {
-                    *daemon.shim_install.lock().unwrap() =
-                        ShimInstall::Failed(e.to_string());
-                    return;
+                    return ShimInstall::Failed(e.to_string());
                 }
                 std::thread::sleep(Duration::from_secs(2));
             }
         }
     }
+    unreachable!()
+}
+
+fn install_shim_at_startup(daemon: &Daemon) {
+    let primary = install_shim_with_retries(&daemon.log, SHIM_DST);
+    *daemon.shim_install.lock().unwrap() = primary;
+    let local = install_shim_with_retries(&daemon.log, SHIM_DST_LOCAL);
+    *daemon.shim_install_local.lock().unwrap() = local;
 }
 
 fn main() {
@@ -2561,6 +2595,7 @@ fn main() {
         degraded,
         started: Instant::now(),
         shim_install: std::sync::Mutex::new(ShimInstall::Pending),
+        shim_install_local: std::sync::Mutex::new(ShimInstall::Pending),
         grants: std::sync::Mutex::new(grants::GrantStore::default()),
         modules: std::sync::Mutex::new(modules::Ledger::default()),
         parked: std::sync::Mutex::new(HashMap::new()),
@@ -2663,6 +2698,7 @@ mod tests {
             degraded,
             started: Instant::now(),
             shim_install: std::sync::Mutex::new(ShimInstall::Pending),
+            shim_install_local: std::sync::Mutex::new(ShimInstall::Pending),
             grants: std::sync::Mutex::new(grants::GrantStore::default()),
             modules: std::sync::Mutex::new(modules::Ledger::default()),
             parked: std::sync::Mutex::new(HashMap::new()),
@@ -3175,6 +3211,23 @@ mod tests {
     }
 
     #[test]
+    fn shim_local_copy_lands_where_root_checkers_look() {
+        // v0.8.1: the second plant sits directly under /data/local,
+        // the location RootTools-style existence tests check; the
+        // shell copy stays in /data/local/tmp. Distinct dirs, so
+        // the two installs' temp files can never collide.
+        assert_eq!(SHIM_DST_LOCAL, "/data/local/su");
+        assert_eq!(
+            shim_temp_path(Path::new(SHIM_DST_LOCAL)),
+            Path::new("/data/local/.su.installing")
+        );
+        assert_ne!(
+            shim_temp_path(Path::new(SHIM_DST_LOCAL)),
+            shim_temp_path(Path::new(SHIM_DST))
+        );
+    }
+
+    #[test]
     fn shim_install_overwrites_existing_destination() {
         let dir = temp_state_dir("shim-overwrite");
         let src = dir.join("vendor-su");
@@ -3204,6 +3257,10 @@ mod tests {
         );
         *d.shim_install.lock().unwrap() = ShimInstall::Installed(66347);
         assert!(d.status_line().contains("shim_install=ok:66347"));
+        // v0.8.1: the /data/local plant reports on its own field.
+        assert!(d.status_line().contains("shim_install_local=pending"));
+        *d.shim_install_local.lock().unwrap() = ShimInstall::Installed(66347);
+        assert!(d.status_line().contains("shim_install_local=ok:66347"));
         *d.shim_install.lock().unwrap() =
             ShimInstall::Failed("Permission denied (os error 13)".to_string());
         assert!(
