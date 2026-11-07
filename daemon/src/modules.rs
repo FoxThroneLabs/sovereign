@@ -382,6 +382,127 @@ pub fn install_from_incoming(
     Ok(prop)
 }
 
+
+// ---------------------------------------------------------------------------
+// Module v2 (v0.8.3, Attempt 57): daemon-side zip install.
+// The app points at a zip in shared storage; the daemon reads,
+// validates, and unpacks it root-side. This deletes the old
+// app-side unpack + staging-copy chain, whose every link broke
+// at least once (app-private cache the daemon cannot read,
+// root-owned shared folders, missing stage-tree grants).
+// ---------------------------------------------------------------------------
+
+/// Shared-storage prefixes a module zip path may live under.
+/// The app peer holds the module verbs; without this gate it
+/// could point the root daemon at ANY file on the device and
+/// learn from the error strings what exists there.
+pub const SHARED_ZIP_PREFIXES: [&str; 3] = ["/data/media/0/", "/sdcard/", "/storage/emulated/0/"];
+
+pub fn shared_zip_path_ok(path: &str) -> bool {
+    if !path.starts_with('/') || !path.to_ascii_lowercase().ends_with(".zip") {
+        return false;
+    }
+    if path.split('/').any(|c| c == ".." || c == ".") {
+        return false;
+    }
+    SHARED_ZIP_PREFIXES.iter().any(|pre| path.starts_with(pre))
+}
+
+static ZIP_STAGING_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Install a module directly from a zip file in shared
+/// storage: gate the path, read + fully validate the archive
+/// in memory (names, sizes, CRCs — see zip.rs), locate the
+/// module tree (module.prop at the root, or inside exactly
+/// one wrapping folder, mirroring the app's acceptance),
+/// extract to a fresh staging dir under modules-incoming,
+/// then hand off to install_from_incoming unchanged. Any
+/// failure after the staging dir exists removes it.
+pub fn install_zip_from_shared(
+    root: &Path,
+    path: &str,
+    ledger: &mut Ledger,
+    now: i64,
+) -> Result<ModuleProp, String> {
+    let path = path.trim();
+    if !shared_zip_path_ok(path) {
+        return Err("zip path is not in shared storage".to_string());
+    }
+    let bytes = fs::read(path).map_err(|e| format!("zip read failed: {}", e))?;
+    let entries = crate::zip::read_archive(&bytes)?;
+    // Locate the tree root inside the archive.
+    let prefix: String = if entries.iter().any(|e| e.name == "module.prop") {
+        String::new()
+    } else {
+        let mut tops: Vec<&str> = Vec::new();
+        for e in &entries {
+            if let Some((top, _)) = e.name.split_once('/') {
+                if !tops.contains(&top) {
+                    tops.push(top);
+                }
+            }
+        }
+        if tops.len() == 1 && entries.iter().any(|e| e.name == format!("{}/module.prop", tops[0])) {
+            format!("{}/", tops[0])
+        } else {
+            return Err("staging tree has no readable module.prop".to_string());
+        }
+    };
+    // Validate module.prop BEFORE writing anything to disk,
+    // so a bad zip leaves no trace at all.
+    let prop_entry = entries
+        .iter()
+        .find(|e| e.name == format!("{}module.prop", prefix.as_str()))
+        .ok_or_else(|| "staging tree has no readable module.prop".to_string())?;
+    let prop_text = String::from_utf8(prop_entry.data.clone())
+        .map_err(|_| "module.prop is not UTF-8".to_string())?;
+    let prop = parse_module_prop(&prop_text)?;
+    if !valid_module_id(&prop.id) {
+        return Err("bad module id".to_string());
+    }
+    // Stage into modules-incoming under a unique name that
+    // install_from_incoming's staging-name check accepts.
+    let n = ZIP_STAGING_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let staging = format!("zip-{}-{}-{}", std::process::id(), now, n);
+    let stage_dir = root.join(INCOMING_DIR).join(&staging);
+    let extract = (|| -> Result<(), String> {
+        fs::create_dir_all(&stage_dir).map_err(|e| format!("mkdir staging: {}", e))?;
+        for e in &entries {
+            let rel = match e.name.strip_prefix(prefix.as_str()) {
+                Some(r) => r,
+                None => continue, // outside the wrapping folder: not part of the tree
+            };
+            if rel.is_empty() {
+                continue;
+            }
+            let dest = stage_dir.join(rel);
+            if e.is_dir {
+                fs::create_dir_all(&dest).map_err(|e2| format!("mkdir {}: {}", rel, e2))?;
+                continue;
+            }
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent).map_err(|e2| format!("mkdir parent: {}", e2))?;
+            }
+            fs::write(&dest, &e.data).map_err(|e2| format!("write {}: {}", rel, e2))?;
+            if e.mode != 0 {
+                let _ = fs::set_permissions(&dest, fs::Permissions::from_mode(e.mode & 0o777));
+            }
+        }
+        Ok(())
+    })();
+    if let Err(e) = extract {
+        let _ = fs::remove_dir_all(&stage_dir);
+        return Err(e);
+    }
+    match install_from_incoming(root, &staging, ledger, now) {
+        Ok(prop) => Ok(prop),
+        Err(e) => {
+            let _ = fs::remove_dir_all(&stage_dir);
+            Err(e)
+        }
+    }
+}
+
 pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> Result<(), String> {
     if !valid_module_id(id) {
         return Err("bad module id".to_string());
@@ -873,6 +994,93 @@ mod tests {
     }
 
     const PROP: &str = "id=demo.mod\nname=Demo Mod\nversion=1.2\nversionCode=12\nauthor=Tester\ndescription=A demo\n";
+
+    fn shared_zip_file(tag: &str, bytes: &[u8]) -> (PathBuf, String) {
+        // The production gate only admits shared-storage
+        // prefixes, so the fixture zip must really live there.
+        let n = COUNTER.fetch_add(1, AtomicOrdering::SeqCst);
+        let dir = PathBuf::from(format!(
+            "/data/media/0/sovereignd-zip-test-{}-{}-{}",
+            std::process::id(),
+            tag,
+            n
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("mod.zip");
+        fs::write(&file, bytes).unwrap();
+        let path = file.to_string_lossy().to_string();
+        (dir, path)
+    }
+
+    #[test]
+    fn shared_zip_path_gate() {
+        assert!(shared_zip_path_ok("/data/media/0/Download/mod.zip"));
+        assert!(shared_zip_path_ok("/sdcard/mod.zip"));
+        assert!(shared_zip_path_ok("/storage/emulated/0/mod.ZIP"));
+        assert!(!shared_zip_path_ok("/data/local/tmp/mod.zip"));
+        assert!(!shared_zip_path_ok("/vendor/etc/mod.zip"));
+        assert!(!shared_zip_path_ok("sdcard/mod.zip"));
+        assert!(!shared_zip_path_ok("/sdcard/mod.apk"));
+        assert!(!shared_zip_path_ok("/sdcard/../vendor/mod.zip"));
+        assert!(!shared_zip_path_ok("/data/media/0/./mod.zip"));
+    }
+
+    #[test]
+    fn install_zip_with_prop_at_root() {
+        use crate::zip::testutil::{build_zip, stored};
+        let root = temp_root("zip-root");
+        let zip = build_zip(&[
+            stored("module.prop", PROP.as_bytes()),
+            stored("service.sh", b"#!/bin/sh\nexit 0\n"),
+        ]);
+        let (shared_dir, path) = shared_zip_file("root", &zip);
+        let mut ledger = Ledger::default();
+        let prop = install_zip_from_shared(&root, &path, &mut ledger, 100).unwrap();
+        assert_eq!(prop.id, "demo.mod");
+        assert!(root.join(MODULES_DIR).join("demo.mod/service.sh").exists());
+        // Staging was consumed by the install move.
+        let incoming = root.join(INCOMING_DIR);
+        assert_eq!(fs::read_dir(&incoming).map(|d| d.count()).unwrap_or(0), 0);
+        let _ = fs::remove_dir_all(&shared_dir);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn install_zip_with_wrapping_folder() {
+        use crate::zip::testutil::{build_zip, stored};
+        let root = temp_root("zip-wrap");
+        let zip = build_zip(&[
+            stored("bundle/module.prop", PROP.as_bytes()),
+            stored("bundle/system/file.bin", b"\x01\x02"),
+            stored("stray.txt", b"not part of the tree"),
+        ]);
+        let (shared_dir, path) = shared_zip_file("wrap", &zip);
+        let mut ledger = Ledger::default();
+        let prop = install_zip_from_shared(&root, &path, &mut ledger, 100).unwrap();
+        assert_eq!(prop.id, "demo.mod");
+        assert!(root.join(MODULES_DIR).join("demo.mod/system/file.bin").exists());
+        assert!(!root.join(MODULES_DIR).join("demo.mod/stray.txt").exists());
+        let _ = fs::remove_dir_all(&shared_dir);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn install_zip_slip_rejected_and_nothing_staged() {
+        use crate::zip::testutil::{build_zip, stored};
+        let root = temp_root("zip-slip");
+        let zip = build_zip(&[
+            stored("module.prop", PROP.as_bytes()),
+            stored("../evil.sh", b"echo pwned\n"),
+        ]);
+        let (shared_dir, path) = shared_zip_file("slip", &zip);
+        let mut ledger = Ledger::default();
+        assert!(install_zip_from_shared(&root, &path, &mut ledger, 100).is_err());
+        assert!(!root.join(MODULES_DIR).join("demo.mod").exists());
+        let incoming = root.join(INCOMING_DIR);
+        assert_eq!(fs::read_dir(&incoming).map(|d| d.count()).unwrap_or(0), 0);
+        let _ = fs::remove_dir_all(&shared_dir);
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[derive(Default)]
     struct FakeExec {
