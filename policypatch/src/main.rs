@@ -493,6 +493,13 @@ fn main() {
     // request a computed access decision, named
     // when the access-node write reached the
     // kernel; no new types).
+    // `patch-a34` applies Stage A.34 (A.33 +
+    // { find } on (sovereignd, activity_service,
+    // service_manager) - the lookup the grant
+    // prompt wake's `am` client needs to reach
+    // the ActivityManager, named by its own
+    // "Can't find service: activity" error; no
+    // new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -604,6 +611,9 @@ fn main() {
         }
         Some("patch-a33") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A33))
+        }
+        Some("patch-a34") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A34))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
