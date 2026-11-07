@@ -27,11 +27,15 @@ import java.util.zip.ZipInputStream
  * that tree belongs to foreign roots, and modules there keep
  * working there; this client only ever lists and drives its own.
  *
- * Install discipline (mirrors the daemon): a zip is unpacked and
- * validated HERE first (zip-slip guard, module.prop parsed in the
- * app), staged by root copy into modules-incoming/<id>, and the
- * DAEMON performs the install move after its own validation.
- * Activation happens at the next boot, never mid-session.
+ * Install discipline (Module v2, daemon v0.8.3+): the app only
+ * points at the zip in shared storage — sovereignd reads it,
+ * validates it (entry-name guard, module.prop parsed daemon-side),
+ * unpacks it root-side into modules-incoming, and performs the
+ * install. The pre-v2 flow (unpack + validate here, root-copy into
+ * modules-incoming/<id>) survives as installZipLegacy and is used
+ * only when the daemon does not know the module-install-zip verb
+ * (a pre-57 build). Activation happens at the next boot, never
+ * mid-session.
  *
  * Every function BLOCKS. Callers must be off the main thread.
  */
@@ -231,12 +235,86 @@ object ModuleEngine {
     }
 
     /**
-     * Full install: unpack + validate here, root-copy into the
+     * Module v2 install (daemon v0.8.3+): hand sovereignd the zip
+     * itself. The zip must sit in shared storage for the daemon to
+     * read it — store downloads already land in Download/Sovereign;
+     * a zip from the app cache (a user-picked file copied by
+     * copyPickedZip) is first copied there by the app, which owns
+     * that folder. The daemon validates the archive, unpacks it
+     * root-side, and installs; this function never unpacks and
+     * never stages a tree. Returns the module id on success, or an
+     * "Error: ..." string the UI can show verbatim. Falls back to
+     * the legacy unpack-and-stage flow when the running daemon
+     * predates the module-install-zip verb.
+     */
+    suspend fun installZip(context: Context, zipFile: File): String {
+        if (!isAvailable()) return "Error: module engine unavailable (not SOVEREINED)"
+        val shared = sharedZipForDaemon(zipFile)
+            ?: return "Error: could not stage module zip in shared storage"
+        // Only a copy this function made is deleted afterwards; a
+        // zip that already lived in shared storage is the caller's.
+        val madeCopy = shared !== zipFile
+        try {
+            val resp = SovereignSu.daemonCommand(
+                "module-install-zip ${mediaTwinPath(shared.absolutePath)}"
+            ) ?: return installZipLegacy(context, zipFile)
+            if (resp.startsWith("ok")) {
+                // Daemon answers "ok installed <id>".
+                val id = resp.removePrefix("ok").trim()
+                    .removePrefix("installed").trim()
+                    .ifEmpty { return "Error: engine answered without a module id" }
+                return id
+            }
+            val err = resp.removePrefix("err ").trim()
+            // A pre-v2 daemon refuses or does not know the verb —
+            // the legacy flow is the honest fallback on that build.
+            if (err.contains("unknown") || err.contains("forbidden")) {
+                return installZipLegacy(context, zipFile)
+            }
+            return "Error: $err"
+        } catch (e: Exception) {
+            return "Error: ${e.message ?: "install failed"}"
+        } finally {
+            if (madeCopy) shared.delete()
+        }
+    }
+
+    /** The zip [file] as a file in shared storage: itself when it
+     *  already lives there (either the /storage/emulated/0 or the
+     *  /sdcard view), otherwise a copy in Download/Sovereign — the
+     *  app-owned shared folder (Round 28). Null when the copy
+     *  cannot be made. */
+    private fun sharedZipForDaemon(zipFile: File): File? {
+        val path = zipFile.absolutePath
+        if (path.startsWith("/storage/emulated/0/") || path.startsWith("/sdcard/")) {
+            return zipFile
+        }
+        return try {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS
+                ),
+                "Sovereign"
+            )
+            if (!dir.exists()) dir.mkdirs()
+            val out = File(dir, "module-zip-${System.currentTimeMillis()}.zip")
+            FileInputStream(zipFile).use { ins ->
+                FileOutputStream(out).use { o -> ins.copyTo(o) }
+            }
+            if (out.length() > 0) out else null
+        } catch (e: Exception) {
+            Log.e(TAG, "sharedZipForDaemon failed: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Legacy full install (pre-v2 daemons): unpack + validate here, root-copy into the
      * daemon's incoming dir, then the daemon validates again and
      * moves it into modules/<id>. Returns the module id on success,
      * or an "Error: ..." string the UI can show verbatim.
      */
-    suspend fun installZip(context: Context, zipFile: File): String {
+    private suspend fun installZipLegacy(context: Context, zipFile: File): String {
         if (!isAvailable()) return "Error: module engine unavailable (not SOVEREINED)"
         val tree = unpackModuleZip(context, zipFile) ?: return "Error: not a valid module zip"
         try {

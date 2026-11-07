@@ -138,6 +138,17 @@
 //!   between verdict slices; a gone client reaps the request
 //!   at once and the decision history records it as
 //!   client-gone - not a timeout, because it wasn't one.
+//! - v0.8.3 (Module v2, Attempt 57): a new module verb,
+//!   `module-install-zip <path>`, installs a module straight
+//!   from a zip in shared storage. The daemon reads and
+//!   unpacks the archive root-side with its own zip reader
+//!   (src/zip.rs: stored + deflate, CRC-verified, name- and
+//!   size-capped), stages it under modules-incoming, and
+//!   hands off to the same install_from_incoming path as the
+//!   staged-tree verb. This deletes the app-side unpack +
+//!   staging-copy chain. The path is gated to shared-storage
+//!   prefixes so the app peer cannot point the root daemon
+//!   at arbitrary files.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -150,6 +161,7 @@ mod modules;
 mod ota;
 mod policy;
 mod sha256;
+mod zip;
 
 use sha256::{ct_eq, hex_decode, hex_encode, hmac_sha256};
 use std::fs::{self, File, OpenOptions};
@@ -1043,6 +1055,7 @@ fn is_module_verb(verb: &str) -> bool {
         verb,
         "module-list"
             | "module-install"
+            | "module-install-zip"
             | "module-set-enabled"
             | "module-remove"
             | "module-unremove"
@@ -1192,6 +1205,7 @@ impl Daemon {
             "write-vendor-image" => (self.cmd_write_vendor_image(arg), true),
             "module-list" => (self.cmd_module_list(), true),
             "module-install" => (self.cmd_module_install(arg), true),
+            "module-install-zip" => (self.cmd_module_install_zip(arg), true),
             "module-set-enabled" => (self.cmd_module_set_enabled(arg), true),
             "module-remove" => (self.cmd_module_remove(arg), true),
             "module-unremove" => (self.cmd_module_unremove(arg), true),
@@ -1518,6 +1532,33 @@ impl Daemon {
             Err(e) => {
                 self.log
                     .log(&format!("modules: install from {} refused: {}", staging, e));
+                format!("err {}", e)
+            }
+        }
+    }
+
+    fn cmd_module_install_zip(&self, arg: &str) -> String {
+        if self.degraded {
+            return "err degraded-mode".to_string();
+        }
+        let path = arg.trim();
+        let mut ledger = self.modules.lock().unwrap();
+        match modules::install_zip_from_shared(&self.state_dir, path, &mut ledger, now_secs()) {
+            Ok(prop) => {
+                if let Err(e) = modules::save_ledger(&self.state_dir, &ledger) {
+                    self.log
+                        .log(&format!("modules: ledger save after zip install failed: {}", e));
+                    return "err ledger-save-failed".to_string();
+                }
+                self.log.log(&format!(
+                    "modules: installed {} ({}) from zip {}",
+                    prop.id, prop.version, path
+                ));
+                format!("ok installed {}", prop.id)
+            }
+            Err(e) => {
+                self.log
+                    .log(&format!("modules: install from zip {} refused: {}", path, e));
                 format!("err {}", e)
             }
         }
@@ -3696,12 +3737,13 @@ mod tests {
 
     #[test]
     fn module_verbs_admitted_for_app_peer_only() {
-        // The five module verbs are the app's own surface: the app
+        // The module verbs are the app's own surface: the app
         // peer runs them, root trivially can, and no other non-root
         // class may.
         for verb in [
             "module-list",
             "module-install",
+            "module-install-zip",
             "module-set-enabled",
             "module-remove",
             "module-unremove",
@@ -3714,7 +3756,7 @@ mod tests {
             assert!(!command_verb_allowed(verb, PeerClass::Stranger));
         }
         // Near-miss names are not module verbs.
-        for verb in ["module", "modules-list", "module-installx"] {
+        for verb in ["module", "modules-list", "module-installx", "module-install-zipx"] {
             assert!(!is_module_verb(verb));
         }
         // ping stays every admitted class's proof of life, and the
@@ -3769,6 +3811,53 @@ mod tests {
         assert_eq!(resp, "err degraded-mode");
         let (resp, _) = d2.handle_command("module-list");
         assert!(resp.starts_with("ok "));
+    }
+
+    #[test]
+    fn module_install_zip_end_to_end() {
+        use crate::zip::testutil::{build_zip, stored};
+        let dir = temp_state_dir("module-zip-verbs");
+        // The verb only accepts shared-storage paths, so the
+        // fixture zip really lives under /data/media/0.
+        let shared = PathBuf::from(format!(
+            "/data/media/0/sovereignd-e2e-{}-{}",
+            std::process::id(),
+            "zip"
+        ));
+        let _ = fs::remove_dir_all(&shared);
+        fs::create_dir_all(&shared).unwrap();
+        let prop = "id=zip.mod\nname=Zip Mod\nversion=1\nversionCode=1\n";
+        // Wrapped-folder layout: prop inside a single folder.
+        let zip = build_zip(&[
+            stored("bundle/module.prop", prop.as_bytes()),
+            stored("bundle/service.sh", b"#!/bin/sh\n"),
+        ]);
+        let zip_path = shared.join("zip.mod.zip");
+        fs::write(&zip_path, &zip).unwrap();
+        let d = make_daemon(&dir, false);
+        d.init_modules();
+        let cmd = format!("module-install-zip {}", zip_path.to_string_lossy());
+        let (resp, _) = d.handle_command(&cmd);
+        assert_eq!(resp, "ok installed zip.mod");
+        assert!(dir.join("modules/zip.mod/service.sh").exists());
+        let (resp, _) = d.handle_command("module-list");
+        assert!(resp.contains("zip.mod"), "list: {}", resp);
+        // A zip outside shared storage is refused by the gate,
+        // even though the file exists and is well-formed.
+        let stray = dir.join("stray.zip");
+        fs::write(&stray, &zip).unwrap();
+        let (resp, _) = d.handle_command(&format!(
+            "module-install-zip {}",
+            stray.to_string_lossy()
+        ));
+        assert!(resp.starts_with("err "), "gate resp: {}", resp);
+        assert!(resp.contains("shared storage"), "gate resp: {}", resp);
+        // Degraded mode refuses the mutation.
+        let d2 = make_daemon(&dir, true);
+        let (resp, _) = d2.handle_command(&cmd);
+        assert_eq!(resp, "err degraded-mode");
+        let _ = fs::remove_dir_all(&shared);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
