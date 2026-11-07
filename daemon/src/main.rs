@@ -128,6 +128,16 @@
 //!   refusal on the /data/local write, say) is logged, reported,
 //!   and never fatal, and names its own policy rung if the
 //!   device demands one.
+//! - v0.8.2: the parked-grant wait watches the client. A
+//!   stranger's exec parks for up to 60 s awaiting the owner's
+//!   verdict, and the wait used to be deaf to the connection:
+//!   an app that gave up (the probe kills its su at 4 s) left a
+//!   dead request squatting in the per-uid slot for the full
+//!   timeout, and its own retries bounced with
+//!   err prompt-pending. The handler now peeks the socket
+//!   between verdict slices; a gone client reaps the request
+//!   at once and the decision history records it as
+//!   client-gone - not a timeout, because it wasn't one.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -874,6 +884,38 @@ enum GrantVerdict {
     Deny,
 }
 
+/// How a watched parked wait ended (v0.8.2): the owner's
+/// verdict, the silence timeout, or the client vanishing
+/// mid-question - three different history entries, because
+/// they are three different stories about what happened.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WaitOutcome {
+    Verdict(GrantVerdict),
+    Timeout,
+    ClientGone,
+}
+
+/// True when the peer end of a parked connection is gone.
+/// The probe is a one-byte nonblocking read: the parked
+/// protocol owes no bytes in either direction, so a live
+/// peer has nothing to consume - it answers WouldBlock; a
+/// closed peer answers a clean 0 (EOF); a reset peer
+/// answers with an error. Only silence means still there.
+/// The socket is left nonblocking; the caller restores
+/// blocking mode before writing frames on it again.
+fn client_gone(stream: &UnixStream) -> bool {
+    use std::io::Read;
+    let _ = stream.set_nonblocking(true);
+    let mut buf = [0u8; 1];
+    let mut reader = stream;
+    match reader.read(&mut buf) {
+        Ok(0) => true,
+        Ok(_) => false,
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
+        Err(_) => true,
+    }
+}
+
 /// One parked stranger exec awaiting a verdict (Stage 3.5). The
 /// handler thread that owns the connection creates it, registers
 /// it in the daemon's parked map, and blocks in wait_verdict;
@@ -913,6 +955,34 @@ impl ParkedRequest {
                 .verdict_cv
                 .wait_timeout(slot, deadline - now)
                 .unwrap();
+            slot = guard;
+        }
+    }
+
+    /// The watched wait (v0.8.2): like wait_verdict, but the
+    /// client connection is peeked between short slices - a
+    /// client that has already gone away (its su was killed,
+    /// its app died) reaps the request immediately instead of
+    /// squatting in the parked slot for the full timeout and
+    /// bouncing its own retries with err prompt-pending.
+    /// A verdict that lands first still wins: the slot is
+    /// checked before liveness on every pass.
+    fn wait_verdict_watching(&self, timeout: Duration, client: &UnixStream) -> WaitOutcome {
+        let deadline = Instant::now() + timeout;
+        let mut slot = self.verdict.lock().unwrap();
+        loop {
+            if let Some(v) = *slot {
+                return WaitOutcome::Verdict(v);
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return WaitOutcome::Timeout;
+            }
+            if client_gone(client) {
+                return WaitOutcome::ClientGone;
+            }
+            let slice = (deadline - now).min(Duration::from_millis(200));
+            let (guard, _timeout) = self.verdict_cv.wait_timeout(slot, slice).unwrap();
             slot = guard;
         }
     }
@@ -1644,7 +1714,10 @@ impl Daemon {
     /// The Grants door prompt path (Stage 3.5, design §3): park
     /// a stranger's well-formed exec and hold its connection —
     /// no frame owed in either direction — until the owner's
-    /// verdict arrives or PROMPT_TIMEOUT elapses. Every outcome
+    /// verdict arrives, PROMPT_TIMEOUT elapses, or the client
+    /// goes away (the v0.8.2 reap: a dead request no longer
+    /// holds the per-uid slot hostage for the full minute).
+    /// Every outcome
     /// is written to the decision history before it takes effect,
     /// and a denial (given or timed out) is byte-identical to
     /// the refusal a stranger saw before the door existed.
@@ -1689,7 +1762,32 @@ impl Daemon {
         // deadline if the request is allowed through.
         let _ = stream.set_read_timeout(None);
         let _ = stream.set_write_timeout(None);
-        let verdict = parked.wait_verdict(PROMPT_TIMEOUT);
+        // v0.8.2: watch the client while parked - if its su
+        // dies mid-question the request is reaped at once
+        // instead of holding the per-uid slot for the full
+        // timeout and bouncing the app's own retries.
+        let outcome = parked.wait_verdict_watching(PROMPT_TIMEOUT, stream);
+        // The liveness probe leaves the socket nonblocking;
+        // the frames below are written in blocking mode.
+        let _ = stream.set_nonblocking(false);
+        let verdict = match outcome {
+            WaitOutcome::Verdict(v) => Some(v),
+            WaitOutcome::Timeout => None,
+            WaitOutcome::ClientGone => {
+                self.unpark(parked.id);
+                self.record_decision(
+                    cred.uid,
+                    &parked.packages.first().cloned().unwrap_or_default(),
+                    &req.argv,
+                    grants::VERDICT_CLIENT_GONE,
+                );
+                self.log.log(&format!(
+                    "grant verdict: id={} uid={} verdict=client-gone (parked request reaped)",
+                    parked.id, cred.uid
+                ));
+                return;
+            }
+        };
         self.unpark(parked.id);
         let package = parked.packages.first().cloned().unwrap_or_default();
         match verdict {
@@ -3742,6 +3840,58 @@ mod tests {
         assert_eq!(
             p2.wait_verdict(Duration::from_secs(1)),
             Some(GrantVerdict::Always)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn client_gone_sees_a_live_peer_and_a_dead_one() {
+        let (a, b) = UnixStream::pair().unwrap();
+        assert!(!client_gone(&a), "live silent peer must read as present");
+        drop(b);
+        assert!(client_gone(&a), "closed peer must read as gone");
+    }
+
+    #[test]
+    fn watched_wait_reaps_when_the_client_leaves() {
+        let dir = temp_state_dir("watched-reap");
+        let d = make_daemon(&dir, false);
+        let req = id_request();
+        let parked = d.park_request(&cred_of(10314), &req, Vec::new()).unwrap();
+        let (daemon_side, client_side) = UnixStream::pair().unwrap();
+        let leaver = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(client_side);
+        });
+        let started = Instant::now();
+        let outcome = parked.wait_verdict_watching(Duration::from_secs(30), &daemon_side);
+        assert_eq!(outcome, WaitOutcome::ClientGone);
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "reap must be prompt, took {:?}",
+            started.elapsed()
+        );
+        leaver.join().unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn watched_wait_verdict_still_wins_and_timeout_still_fires() {
+        let dir = temp_state_dir("watched-verdict");
+        let d = make_daemon(&dir, false);
+        let req = id_request();
+        let parked = d.park_request(&cred_of(10314), &req, Vec::new()).unwrap();
+        let (daemon_side, _client_side) = UnixStream::pair().unwrap();
+        parked.deliver(GrantVerdict::Deny);
+        assert_eq!(
+            parked.wait_verdict_watching(Duration::from_secs(5), &daemon_side),
+            WaitOutcome::Verdict(GrantVerdict::Deny)
+        );
+        d.unpark(parked.id);
+        let parked2 = d.park_request(&cred_of(10314), &req, Vec::new()).unwrap();
+        assert_eq!(
+            parked2.wait_verdict_watching(Duration::from_millis(300), &daemon_side),
+            WaitOutcome::Timeout
         );
         let _ = fs::remove_dir_all(&dir);
     }
