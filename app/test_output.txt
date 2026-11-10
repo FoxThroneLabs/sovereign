@@ -1,0 +1,1 @@
+list, list, list, list, list, list, root, open, create, create, create, create, create, push, push, install, install, uninstall, execCmd, tcpForward, discover, discover, discover, discover, discover, discover, openSync, shell, openShell, pull, pull, abbExec, unroot, supportsFeature, installMultiple, close
