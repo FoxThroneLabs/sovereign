@@ -1,0 +1,4334 @@
+//! Stage A patch: appends the Sovereign rule set (POLICY_ENGINE_STUDY
+//! §6) to a parsed stock policydb, producing the patched policy.
+//!
+//! The mutation strategy is the study's sanctioned one — append-only
+//! symbol allocation and append-only rule insertion; no existing
+//! datum, entry or byte-run is modified or removed, with exactly two
+//! in-place exceptions, both bit-sets inside existing ebitmaps:
+//! role `r`'s types ebitmap gains the `sovereignd` bit (the §6
+//! "one role-membership edit"), and that is all. (The type-attribute
+//! map needs no edits to existing entries at all: this binary format
+//! stores only the forward direction — each type's own attribute set
+//! — and readers derive attribute member sets at load; the two new
+//! types simply append two new forward maps.)
+//!
+//! Rule insertion follows the kernel's avtab key semantics: a new
+//! entry whose (source, target, class, specified) key collides with
+//! an entry already inserted is MERGED into it (permission bits
+//! OR'd), never appended as a duplicate — the kernel rejects a
+//! policy carrying two entries for one key at load time. Every spec
+//! key in this rule set involves a freshly allocated type, so a
+//! merge can only ever land on an entry this same patch inserted,
+//! never on a stock entry; the verifier's confinement check treats
+//! any change to the stock prefix as fatal, keeping that honest.
+//!
+//! Leg 0 of the study (the Stage B selinuxfs / kernel:security
+//! grants) is deliberately NOT implemented here: it is Stage B
+//! territory and collides with an absolute neverallow.
+//!
+//! Everything is resolved by name against the parsed policy at run
+//! time — no type, class or permission value is hardcoded — so a
+//! policy whose layout differs from expectations fails loudly
+//! instead of producing a quietly wrong file.
+
+use crate::{
+    parse_prefix, serialize_prefix, sha256_hex, AvtabDatum, AvtabEntry, ClassDatum,
+    CommonDatum, Ebitmap, EbitmapNode, PolicyPrefix, SymtabBody, TypeDatum,
+    AVTAB_ALLOWED, AVTAB_AV_MASK, AVTAB_TRANSITION, EBITMAP_MAPSIZE, SYM_CLASSES,
+    SYM_COMMON, SYM_ROLES, SYM_TYPES, TYPEDATUM_PROPERTY_PRIMARY,
+};
+
+type PResult<T> = Result<T, String>;
+
+// ---------------------------------------------------------------------------
+// Name resolution against a parsed policy
+// ---------------------------------------------------------------------------
+
+fn sym_types(p: &PolicyPrefix) -> PResult<&Vec<TypeDatum>> {
+    match &p.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(t) => Ok(t),
+        _ => Err("SYM_TYPES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_types_mut(p: &mut PolicyPrefix) -> PResult<&mut Vec<TypeDatum>> {
+    match &mut p.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(t) => Ok(t),
+        _ => Err("SYM_TYPES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_classes(p: &PolicyPrefix) -> PResult<&Vec<ClassDatum>> {
+    match &p.symtabs[SYM_CLASSES].body {
+        SymtabBody::Class(c) => Ok(c),
+        _ => Err("SYM_CLASSES body is not fully parsed".to_string()),
+    }
+}
+
+fn sym_commons(p: &PolicyPrefix) -> PResult<&Vec<CommonDatum>> {
+    match &p.symtabs[SYM_COMMON].body {
+        SymtabBody::Common(c) => Ok(c),
+        _ => Err("SYM_COMMON body is not fully parsed".to_string()),
+    }
+}
+
+/// The primary datum owning `name` (aliases share their target's
+/// value and own no value, so resolution is by primary datum).
+pub fn type_value(types: &[TypeDatum], name: &str) -> PResult<u32> {
+    types
+        .iter()
+        .find(|t| t.is_primary() && t.name_str() == name)
+        .map(|t| t.value)
+        .ok_or_else(|| format!("type {:?} not found in SYM_TYPES", name))
+}
+
+pub fn type_name(types: &[TypeDatum], value: u32) -> String {
+    types
+        .iter()
+        .find(|t| t.is_primary() && t.value == value)
+        .map(|t| t.name_str())
+        .unwrap_or_else(|| format!("<type {}>", value))
+}
+
+pub fn class_value(classes: &[ClassDatum], name: &str) -> PResult<u32> {
+    classes
+        .iter()
+        .find(|c| c.name_str() == name)
+        .map(|c| c.value)
+        .ok_or_else(|| format!("class {:?} not found in SYM_CLASSES", name))
+}
+
+pub fn class_name(classes: &[ClassDatum], value: u32) -> String {
+    classes
+        .iter()
+        .find(|c| c.value == value)
+        .map(|c| c.name_str())
+        .unwrap_or_else(|| format!("<class {}>", value))
+}
+
+/// The value of one permission within a class's effective permission
+/// space: the common's perms (via the class's comkey) followed by the
+/// class's own perms. Stored perm values are already the combined
+/// values, so this is a plain lookup in the union.
+pub fn perm_value(
+    classes: &[ClassDatum],
+    commons: &[CommonDatum],
+    class: &str,
+    perm: &str,
+) -> PResult<u32> {
+    let c = classes
+        .iter()
+        .find(|c| c.name_str() == class)
+        .ok_or_else(|| format!("class {:?} not found", class))?;
+    if let Some(p) = c.perm(perm) {
+        return Ok(p.value);
+    }
+    if !c.comkey.is_empty() {
+        let common = commons
+            .iter()
+            .find(|k| k.name == c.comkey)
+            .ok_or_else(|| format!("class {:?}: comkey {:?} not found", class, c.comkey_str()))?;
+        if let Some(p) = common.perm(perm) {
+            return Ok(p.value);
+        }
+    }
+    Err(format!(
+        "perm {:?} not found in class {:?} (own perms + comkey {:?})",
+        perm,
+        class,
+        c.comkey_str()
+    ))
+}
+
+/// An avtab permission bitmask from permission names: bit (value-1)
+/// per permission, as the binary format encodes allow datums.
+pub fn perm_mask(
+    classes: &[ClassDatum],
+    commons: &[CommonDatum],
+    class: &str,
+    perms: &[&str],
+) -> PResult<u32> {
+    let mut mask = 0u32;
+    for perm in perms {
+        let v = perm_value(classes, commons, class, perm)?;
+        if v < 1 || v > 32 {
+            return Err(format!(
+                "perm {:?} in class {:?} has value {} — outside the u32 mask space",
+                perm, class, v
+            ));
+        }
+        mask |= 1u32 << (v - 1);
+    }
+    Ok(mask)
+}
+
+/// Decode an avtab allow datum back to permission names (ascending
+/// perm value), for reports and presence checks.
+pub fn decode_mask(
+    classes: &[ClassDatum],
+    commons: &[CommonDatum],
+    class: &str,
+    mask: u32,
+) -> Vec<String> {
+    let c = match classes.iter().find(|c| c.name_str() == class) {
+        Some(c) => c,
+        None => return vec![format!("<class {:?} missing>", class)],
+    };
+    let mut all: Vec<(u32, String)> = Vec::new();
+    if !c.comkey.is_empty() {
+        if let Some(k) = commons.iter().find(|k| k.name == c.comkey) {
+            for p in &k.perms {
+                all.push((p.value, p.name_str()));
+            }
+        }
+    }
+    for p in &c.perms {
+        all.push((p.value, p.name_str()));
+    }
+    all.sort();
+    all.iter()
+        .filter(|(v, _)| *v >= 1 && *v <= 32 && mask & (1u32 << (v - 1)) != 0)
+        .map(|(_, n)| n.clone())
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Ebitmap bit surgery (mirrors the file's stored conventions: nodes at
+// multiples of 64, highbit = last node's startbit + 64, 0 when empty)
+// ---------------------------------------------------------------------------
+
+/// Set one bit, inserting its 64-bit node in sorted position if the
+/// node does not exist yet.
+pub fn ebitmap_set_bit(eb: &mut Ebitmap, bit: u32) {
+    let startbit = bit / 64 * 64;
+    let word = bit % 64;
+    match eb.nodes.iter_mut().find(|n| n.startbit == startbit) {
+        Some(n) => {
+            n.map |= 1u64 << word;
+        }
+        None => {
+            let at = eb
+                .nodes
+                .iter()
+                .position(|n| n.startbit > startbit)
+                .unwrap_or(eb.nodes.len());
+            eb.nodes.insert(
+                at,
+                EbitmapNode {
+                    startbit,
+                    map: 1u64 << word,
+                },
+            );
+        }
+    }
+    let want_high = eb.nodes.last().map(|n| n.startbit + 64).unwrap_or(0);
+    if eb.highbit < want_high {
+        eb.highbit = want_high;
+    }
+}
+
+/// Build an ebitmap from a set of bit positions, in the file's
+/// stored shape.
+pub fn ebitmap_from_bits(bits: &[u32]) -> Ebitmap {
+    let mut eb = Ebitmap {
+        mapsize: EBITMAP_MAPSIZE,
+        highbit: 0,
+        nodes: Vec::new(),
+    };
+    for &b in bits {
+        ebitmap_set_bit(&mut eb, b);
+    }
+    eb
+}
+
+// ---------------------------------------------------------------------------
+// Avtab insertion with the kernel's key-collision semantics, and the
+// duplicate-key gate over serialized output
+// ---------------------------------------------------------------------------
+
+/// The identity under which two avtab entries collide — what
+/// avtab_insert (and with it the kernel's policydb reader) keys on:
+/// the (source, target, class, specified) tuple. For xperms entries
+/// the identity additionally includes the datum's rule-kind byte and
+/// driver byte: entries that differ only in the driver are separate
+/// legal entries (the stock policy carries hundreds of such groups),
+/// while same-subtype, same-driver xperms for one key are one entry.
+pub fn avtab_identity(e: &AvtabEntry) -> (u16, u16, u16, u16, Option<(u8, u8)>) {
+    match &e.datum {
+        AvtabDatum::Data(_) => (
+            e.source_type,
+            e.target_type,
+            e.target_class,
+            e.specified,
+            None,
+        ),
+        AvtabDatum::Xperms(x) => (
+            e.source_type,
+            e.target_type,
+            e.target_class,
+            e.specified,
+            Some((x.specified, x.driver)),
+        ),
+    }
+}
+
+/// Insert `entry` into `entries`, merging on key collision instead
+/// of appending a duplicate. The kernel rejects a policy whose avtab
+/// carries two entries for one key — avtab_insert fails and the
+/// whole policy load fails with it (the attempt-16 boot failure: the
+/// Stage A.1 noatsecure spec appended a second (init, sovereignd,
+/// process) datum beside the §6 one). Merging follows .te
+/// semantics: permission datums are OR'd together; xperms sharing a
+/// subtype and driver OR their bitmaps; a type-kind datum
+/// (transition/member/change — an opaque type value, not a mask)
+/// merges only with an identical value and errors otherwise, rather
+/// than guessing which rule should win.
+pub fn avtab_insert_merging(entries: &mut Vec<AvtabEntry>, entry: AvtabEntry) -> PResult<()> {
+    let ident = avtab_identity(&entry);
+    let existing = match entries.iter_mut().find(|e| avtab_identity(e) == ident) {
+        Some(e) => e,
+        None => {
+            entries.push(entry);
+            return Ok(());
+        }
+    };
+    match (&mut existing.datum, &entry.datum) {
+        (AvtabDatum::Data(have), AvtabDatum::Data(want)) => {
+            if entry.specified & AVTAB_AV_MASK != 0 {
+                *have |= *want;
+            } else if have != want {
+                return Err(format!(
+                    "avtab key collision (src={} tgt={} cls={} spec=0x{:04x}) between \
+                     incompatible type-rule datums {} and {} — refusing to guess",
+                    entry.source_type, entry.target_type, entry.target_class,
+                    entry.specified, have, want
+                ));
+            }
+        }
+        (AvtabDatum::Xperms(have), AvtabDatum::Xperms(want)) => {
+            for i in 0..8 {
+                have.perms[i] |= want.perms[i];
+            }
+        }
+        _ => {
+            return Err(format!(
+                "avtab key collision (src={} tgt={} cls={} spec=0x{:04x}) across \
+                 datum kinds — refusing to guess",
+                entry.source_type, entry.target_type, entry.target_class, entry.specified
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every avtab identity occurring more than once in `entries`, with
+/// its occurrence count — the duplicate-key gate's evidence.
+pub fn duplicate_avtab_keys(
+    entries: &[AvtabEntry],
+) -> Vec<((u16, u16, u16, u16, Option<(u8, u8)>), usize)> {
+    let mut counts: Vec<((u16, u16, u16, u16, Option<(u8, u8)>), usize)> = Vec::new();
+    for e in entries {
+        let id = avtab_identity(e);
+        match counts.iter_mut().find(|(k, _)| *k == id) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((id, 1)),
+        }
+    }
+    counts.retain(|(_, n)| *n > 1);
+    counts
+}
+
+/// The duplicate-key gate: re-parse a serialized policy from its raw
+/// bytes and assert its avtab holds zero duplicate keys under the
+/// kernel's criterion. (The stock policy passes: its xperms groups
+/// differ by driver and are distinct identities.)
+pub fn assert_no_duplicate_avtab_keys(bytes: &[u8]) -> PResult<()> {
+    let p = parse_prefix(bytes)?;
+    let dups = duplicate_avtab_keys(&p.avtab.entries);
+    if dups.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "duplicate avtab keys in serialized policy: {:?}",
+            dups
+        ))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The §6 rule set, as data (names only — every value is resolved)
+// ---------------------------------------------------------------------------
+
+struct AllowSpec {
+    source: &'static str,
+    target: &'static str,
+    class: &'static str,
+    perms: &'static [&'static str],
+}
+
+struct TransSpec {
+    source: &'static str,
+    target: &'static str,
+    class: &'static str,
+    /// Name of the type the transition lands on.
+    new_type: &'static str,
+}
+
+/// §6 allows, in the study's textual order (startup, housekeeping,
+/// Leg A, Leg B, Leg C, Leg D).
+fn allow_specs() -> Vec<AllowSpec> {
+    vec![
+        // ---- startup: mirror of the init->vold machinery ----
+        AllowSpec { source: "init", target: "sovereignd_exec", class: "file",
+            perms: &["read", "open", "getattr", "map", "execute"] },
+        AllowSpec { source: "init", target: "sovereignd", class: "process",
+            perms: &["transition", "siginh", "rlimitinh"] },
+        AllowSpec { source: "sovereignd", target: "sovereignd_exec", class: "file",
+            perms: &["entrypoint", "read", "open", "getattr", "map", "execute"] },
+        // ---- daemon housekeeping ----
+        AllowSpec { source: "sovereignd", target: "vendor_configs_file", class: "file",
+            perms: &["read", "open", "getattr", "map"] },
+        AllowSpec { source: "sovereignd", target: "vold_data_file", class: "dir",
+            perms: &["create", "open", "read", "write", "getattr", "setattr",
+                     "add_name", "remove_name", "search", "rename", "reparent"] },
+        AllowSpec { source: "sovereignd", target: "vold_data_file", class: "file",
+            perms: &["create", "open", "read", "write", "getattr", "setattr",
+                     "rename", "unlink", "map", "lock", "append", "ioctl",
+                     "watch", "watch_reads"] },
+        // ---- Leg A: install the shim ----
+        AllowSpec { source: "sovereignd", target: "vendor_file", class: "file",
+            perms: &["read", "open", "getattr"] },
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "dir",
+            perms: &["write", "add_name", "search", "getattr"] },
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            perms: &["create", "open", "write", "getattr"] },
+        // ---- Leg B: shell callers ----
+        AllowSpec { source: "shell", target: "sovereignd", class: "unix_stream_socket",
+            perms: &["connectto"] },
+        // ---- Leg C: the app ----
+        AllowSpec { source: "untrusted_app", target: "sovereignd", class: "unix_stream_socket",
+            perms: &["connectto"] },
+        // ---- Leg D: spawned root shells stay in-domain ----
+        // §6 carries this line for the dedicated domain (it mirrors
+        // vold's existing grant); without it the NEW type would have
+        // no shell_exec access at all.
+        AllowSpec { source: "sovereignd", target: "shell_exec", class: "file",
+            perms: &["read", "open", "getattr", "map", "execute", "execute_no_trans"] },
+    ]
+}
+
+/// Stage A.1 (attempt 16): exactly one allow beyond §6 — the
+/// noatsecure grant on the init -> sovereignd process transition.
+/// Exit-3 forensics on attempt 15 showed init logging
+/// `avc: denied { noatsecure }` on every sovereignd start (the
+/// daemon's own exit was the token-dir label, a separate fix); this
+/// clears the denial. Nothing else changes vs Stage A.
+///
+/// The spec's key (init, sovereignd, process) is the §6 process
+/// entry's key, so on insertion it MERGES into that entry's datum
+/// (0x00500002 | noatsecure 0x00080000 = 0x00580002) — it does not
+/// become a second entry. The first A.1 cut appended it as one and
+/// attempt 16 never booted: the kernel rejects duplicate avtab keys
+/// at policy load.
+fn a1_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "init", target: "sovereignd", class: "process",
+        perms: &["noatsecure"] }]
+}
+
+/// Stage A.2 (attempt 18): exactly one allow beyond Stage A.1 —
+/// the daemon's lifecycle permissions on its OWN stream socket.
+///
+/// Attempt 17 forensics (bugreport-a17): the dir-label fix carried
+/// the daemon past its token gate (init exit code changed 3 -> 1;
+/// 60 starts, 60 exits, all status 1), and the ONLY sovereignd
+/// AVC in the entire report was `denied { create }` with
+/// scontext=u:r:sovereignd, tcontext=u:r:sovereignd,
+/// tclass=unix_stream_socket — the daemon reaches socket
+/// creation and SELinux refuses it a socket of its own, so the
+/// bind never happens and the Leg A shim install (which runs on a
+/// thread started after the bind) is never even attempted. §6
+/// granted cross-domain connectto (Legs B/C) but never the
+/// mundane self-socket lifecycle; the denial stayed invisible
+/// until the daemon lived long enough to create a socket.
+///
+/// The perm set is the AOSP create_stream_socket_perms
+/// expansion, mapped onto THIS file's class table — verified
+/// against the stock binary: class unix_stream_socket (value 25)
+/// takes the `socket` common (values 1-21) plus its own
+/// connectto (22); the macro set resolves to common values
+/// 1,2,3,4,5,6,7,10,12,13,14,15,16,17,18,19,20, i.e. datum
+/// 0x000FFA7F. name_bind (value 21 — a separate, sockfs-path
+/// concern) and connectto (cross-domain client access, already
+/// the Legs B/C shape) are deliberately NOT in the set.
+const A2_SOCKET_PERMS: [&str; 17] = [
+    "ioctl", "read", "write", "create", "getattr", "setattr", "lock", "append",
+    "bind", "connect", "listen", "accept", "getopt", "setopt", "shutdown",
+    "recvfrom", "sendto",
+];
+
+fn a2_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "sovereignd",
+        class: "unix_stream_socket", perms: &A2_SOCKET_PERMS[..] }]
+}
+
+/// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
+/// the daemon's lifecycle permissions on its OWN processes.
+///
+/// Attempt 18 forensics (bugreport-a18): the A.2 self-socket grant
+/// carried sovereignd past socket creation, and the shim install
+/// (Leg A) finally ran — and the daemon then died where it spawns
+/// the command child: the ONLY sovereignd process-class denials
+/// in the report were `denied { fork }` (x158) and
+/// `denied { signal }` (x316), both scontext=tcontext=sovereignd.
+/// A first A.3 draft mirrored vold's ENTIRE self-rule closure
+/// (14 entries incl. vold's full capability set, a lockdown grant,
+/// uevent-netlink and keyring classes); the measured delta was far
+/// beyond the evidence and the run stopped at its sanity gate.
+/// This rescope follows the house method — evidence-led minimal
+/// deltas: the ONLY sovereignd self:process denial class ever
+/// observed in any bugreport (a15/a17/a18) is { fork, signal }.
+///
+/// The set is vold's measured (vold, vold, process) grant — datum
+/// 0x00277f35 in the stock file, verified against this binary's
+/// class table (class process has no comkey; values fork=1,
+/// sigchld=3, sigstop=5, signull=6, getsched=9, setsched=10,
+/// getsession=11, getpgid=12, setpgid=13, getcap=14, setcap=15,
+/// getattr=17, setexec=18, setfscreate=19, setrlimit=22) — PLUS
+/// signal (value 7; the observed denial) PLUS sigkill (value 4;
+/// a disclosed judgment addition: the daemon's core job includes
+/// killing its own session children). Nothing else: the other
+/// classes from the stopped draft (capability, lockdown,
+/// netlink_kobject_uevent, key, ...) stay out until a log names
+/// them. Composed datum 0x00277F7D. The key (sovereignd,
+/// sovereignd, process) is NEW — sovereignd's only self entry in
+/// A.2 is the unix_stream_socket one — so this appends exactly
+/// one entry; it does NOT touch the (init, sovereignd, process)
+/// entry carrying transition+siginh+rlimitinh+noatsecure.
+const A3_PROCESS_PERMS: [&str; 17] = [
+    "fork", "sigchld", "sigstop", "signull", "getsched", "setsched",
+    "getsession", "getpgid", "setpgid", "getcap", "setcap", "getattr",
+    "setexec", "setfscreate", "setrlimit", "signal", "sigkill",
+];
+
+fn a3_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "sovereignd",
+        class: "process", perms: &A3_PROCESS_PERMS[..] }]
+}
+
+/// Stage A.4 (attempt 20): exactly one allow beyond Stage A.3 —
+/// the daemon's DAC-override rights on its OWN capability set.
+///
+/// Attempt 19 forensics (bugreport-a19 + live probes): the A.3
+/// self-process grant made sovereignd STABLE for the first time
+/// in its own domain — one start, no exits, init reports the
+/// service [running], pidof returns the boot pid. The ENTIRE
+/// report then contains exactly two sovereignd AVCs, both
+/// `denied { dac_override }` with scontext=tcontext=sovereignd,
+/// tclass=capability — no file-class denials (the §6 Leg A
+/// shell_data_file grants are correct), no socket or process
+/// denials. And /data/local/tmp holds no su and no
+/// .su.installing residue: the Leg A shim install died at its
+/// first write. The install creates /data/local/tmp/.su
+/// .installing in a shell-owned directory (drwxrwx--x); the
+/// daemon runs as uid 0, but the SELinux capability class gates
+/// CAP_DAC_OVERRIDE separately from the file rules, so the
+/// create fails EACCES before a single byte lands — the file
+/// rules pass; the capability layer stops it.
+///
+/// The set is exactly the two DAC bits: dac_override (the
+/// observed denial) and dac_read_search (a disclosed judgment
+/// addition — the inseparable sibling for root file access:
+/// any file operation that needs the write-side override
+/// family reaches for the read-side twin next). Everything
+/// else in the capability class — sys_admin, sys_ptrace,
+/// net_admin, mknod, chown, fowner, kill, ... — stays OUT
+/// until a log names it; the stopped full-closure draft's
+/// vold-parity capability datum (0x08AC103F, 12 names) is
+/// deliberately NOT mirrored. Composed against this file's
+/// class table (class capability has no comkey; values
+/// dac_override=2, dac_read_search=3), datum 0x00000006. The
+/// key (sovereignd, sovereignd, capability) is NEW —
+/// sovereignd's A.3 self entries are the unix_stream_socket
+/// and process ones — so this appends exactly one entry.
+const A4_CAP_PERMS: [&str; 2] = ["dac_override", "dac_read_search"];
+
+fn a4_allow_specs() -> Vec<AllowSpec> {
+    vec![AllowSpec { source: "sovereignd", target: "sovereignd",
+        class: "capability", perms: &A4_CAP_PERMS[..] }]
+}
+
+/// Stage A.5 (attempt 21): NO new entries — two bit-merges into
+/// the §6 Leg A entries, completing the shim install's syscall
+/// sequence.
+///
+/// Attempt 20 forensics (founder's live probes, 2026-10-25
+/// 17:28): the A.4 DAC grant unblocked the install's write —
+/// the daemon stays up (one start, pidof answers) and
+/// /data/local/tmp/.su.installing EXISTS at the exact shim
+/// size (397,984 bytes, root-owned) — but it still wears mode
+/// 0600 and its temp name: the install sequence (read
+/// /vendor/bin/su -> write .su.installing -> chmod 0755 ->
+/// rename to su) died AT the chmod, before the rename.
+///
+/// Step-0 oracle dump of the shipped A.4 file (this crate,
+/// 2026-10-25) shows the state the merges start from:
+///   (sovereignd, shell_data_file, file) datum 0x0004001C
+///     = { write create getattr open } — setattr ABSENT
+///   (sovereignd, shell_data_file, dir) datum 0x12000014
+///     = { write getattr add_name search } — remove_name
+///     ABSENT (add_name already present from §6)
+/// So the chmod has no grant to land on, and the rename behind
+/// it was never audited either.
+///
+/// The merges are exactly the checks the kernel will run on
+/// OUR OWN known code sequence — nothing more:
+///   file += { setattr, rename }: chmod(2) is a file setattr
+///     check; rename(2) checks file rename on the moved inode.
+///   dir += { remove_name }: rename(2) checks dir remove_name
+///     on the source name and dir add_name on the destination
+///     name — same directory here, and add_name is already in
+///     the §6 grant, so only remove_name is missing.
+/// Both specs reuse the §6 Leg A keys, so insertion MERGES
+/// into those entries (avtab_insert_merging): the avtab count
+/// does not move (62,390) and the file does not grow. This is
+/// not parity mirroring — every added bit is named by a
+/// specific syscall in the daemon's fixed install sequence.
+const A5_FILE_PERMS: [&str; 2] = ["setattr", "rename"];
+const A5_DIR_PERMS: [&str; 1] = ["remove_name"];
+
+fn a5_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            perms: &A5_FILE_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "dir",
+            perms: &A5_DIR_PERMS[..] },
+    ]
+}
+
+/// Stage A.6 (attempt 22): exactly two allows beyond Stage A.5 —
+/// the sovereignd self-grants the first live su sessions proved
+/// the session machinery needs: its own pipes (fifo_file) and
+/// /proc traversal (dir search).
+///
+/// Attempt 21 forensics (bugreport-a21b, pulled 2026-10-25
+/// 17:59, covering the first live su sessions): the session
+/// path works structurally — the daemon accepted the shim,
+/// authed it, spawned `sh` in the sovereignd domain
+/// (exec_no_trans), and the shim faithfully relayed the
+/// daemon's terminal exit frame: EXIT=127, no output. The
+/// ENTIRE report holds exactly two sovereign denial kinds:
+///   denied { read } scontext=tcontext=sovereignd
+///     tclass=fifo_file (x18) — the daemon's pump threads
+///     reading the child's pipes (path=pipe:[...]);
+///   denied { search } scontext=tcontext=sovereignd
+///     tclass=dir (x33) — /proc/<pid> dirs (dev=proc), the
+///     session actors walking /proc.
+/// No other sovereign AVCs exist. The output never flowed
+/// because the pumps could not read the pipes, and the child
+/// died at 127 before producing any.
+///
+/// fifo_file { read write }: read is the observed denial.
+/// write is a disclosed sibling: the child runs in this same
+/// domain (exec_no_trans) and writes its output into these
+/// same pipes — zero write denials were observed only because
+/// the child died at 127 before producing output. No other
+/// fifo bits. dir { search } is exactly the observed /proc
+/// traversal; read/open/getattr are NOT added — no log names
+/// them. Both keys are NEW (sovereignd's A.5 self entries are
+/// the unix_stream_socket, process and capability ones), so
+/// both inserts APPEND: nel 62,390 -> 62,392, file +24 bytes.
+const A6_FIFO_PERMS: [&str; 2] = ["read", "write"];
+const A6_DIR_PERMS: [&str; 1] = ["search"];
+
+fn a6_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "fifo_file",
+            perms: &A6_FIFO_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "dir",
+            perms: &A6_DIR_PERMS[..] },
+    ]
+}
+
+/// Stage A.7 (attempt 23): exactly two changes beyond Stage
+/// A.6 — one bit-merge into an existing entry and one new
+/// entry, both named verbatim by bugreport-a22 (pulled
+/// 2026-10-25 18:20; the full census holds exactly TWO
+/// sovereign denial kinds, nothing else):
+///
+///   denied { read } scontext=tcontext=sovereignd
+///     tclass=lnk_file (x49), comm="sh" — targets
+///     /proc/self/fd/<n> and /proc/self/exe. The dynamic
+///     linker in session children readlinks those paths
+///     while resolving libraries (live warnings on attempt
+///     22: "unable to get realpath for the library" for
+///     libc/libdl/libm/libc++/libnetd_client), and the
+///     session's `id` died as "inaccessible or not found"
+///     with NO execute-class AVC anywhere in the report —
+///     the readlink failure is the prime suspect for the
+///     exec death.
+///   denied { unlink } scontext=sovereignd
+///     tcontext=shell_data_file tclass=file (x4),
+///     comm="sovereignd" at boot — targets "su" and
+///     ".su.installing": the daemon's shim-install REPLACE
+///     path (an older shim already installed) unlinks
+///     before rewriting and is refused. The a22 image
+///     carries sushim 0.1.1 while the phone's installed
+///     copy may still be 0.1.0 because of this.
+///
+/// The changes are exactly those two:
+///   file += { unlink }: this spec carries the §6 Leg A
+///     key, so it MERGES into that entry — its A.5/A.6
+///     datum 0x0004203C gains exactly the unlink bit
+///     (file common unlink=12 -> 0x00000800; absent from
+///     0x0004203C — asserted against the A.6 policy by the
+///     regression test before the merge is trusted).
+///   (sovereignd, sovereignd, lnk_file) { read }: a NEW
+///     entry — lnk_file takes the `file` common, so read=2
+///     composes datum 0x00000002. Read is the only
+///     observed denial; no other lnk bits are added.
+/// NO execute grants (none were denied) and no other bits:
+/// the avtab gains exactly one entry (62,392 -> 62,393)
+/// and the file grows by exactly 12 bytes over A.6.
+const A7_FILE_PERMS: [&str; 1] = ["unlink"];
+const A7_LNK_PERMS: [&str; 1] = ["read"];
+
+fn a7_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            perms: &A7_FILE_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "lnk_file",
+            perms: &A7_LNK_PERMS[..] },
+    ]
+}
+
+/// Stage A.8 (attempt 24): exactly three changes beyond Stage
+/// A.7 — two NEW entries and one bit-merge, all named verbatim
+/// by bugreport-a23 (pulled 2026-10-25 18:53; the full census
+/// holds exactly THREE sovereign denial kinds, the daemon
+/// started once and runs, and there are NO install denials —
+/// A.7's unlink merge closed the replace path):
+///
+///   denied { getattr } scontext=sovereignd
+///     tcontext=toolbox_exec tclass=file (x8),
+///     path=/system/bin/toybox, comm="sh" — the session
+///     shell stats the toybox binary during its PATH search
+///     for `id`; denied, it never reaches execve. This is
+///     the wall behind "id: inaccessible or not found", now
+///     the ONLY line in the verdict output (A.7's lnk_file
+///     grant already cleared the linker spam).
+///   denied { getattr } scontext=sovereignd
+///     tcontext=vendor_toolbox_exec tclass=file (x8),
+///     path=/vendor/bin/toybox_vendor — the same PATH search
+///     walking /vendor/bin (the daemon's session PATH is
+///     /product/bin:/apex/com.android.runtime/bin:/system/bin:
+///     /system/xbin:/vendor/bin, read from the daemon source).
+///   denied { ioctl } scontext=tcontext=sovereignd
+///     tclass=fifo_file (x16), ioctlcmd=0x5401 (TCGETS) on
+///     the session pipes, comm="sh" — the shell probes
+///     whether its stdio is a terminal.
+///
+/// The changes are exactly those three:
+///   (sovereignd, toolbox_exec, file) and
+///   (sovereignd, vendor_toolbox_exec, file), each
+///   { getattr read open execute_no_trans }: getattr is the
+///   observed denial; read/open/execute_no_trans are the
+///   disclosed exec-half of the same operation — the shell
+///   stats the binary for exactly one reason, to run it, and
+///   a getattr-only grant would move the wall one syscall
+///   later. The set mirrors the exec core of Leg D's grant
+///   on shell_exec (which additionally carries map and
+///   execute for the daemon's own direct spawn; neither is
+///   added here — no log names them on the toolbox path).
+///   Both keys are NEW (no A.7 entry targets either toolbox
+///   type from sovereignd), so both inserts APPEND.
+///   fifo_file += { ioctl }: this spec carries the A.6 self
+///   key, so it MERGES into that entry — its A.6/A.7 datum
+///   0x00000006 { read write } gains exactly the ioctl bit
+///   (fifo_file takes the `file` common, ioctl=1 ->
+///   0x00000001; absent from 0x00000006 — asserted against
+///   the A.7 policy by the regression test before the merge
+///   is trusted).
+/// NO other bits — in particular no system_file grants
+/// (nothing named them): the avtab gains exactly two
+/// entries (62,393 -> 62,395) and the file grows by exactly
+/// 24 bytes over A.7.
+const A8_TOOLBOX_PERMS: [&str; 4] = ["getattr", "read", "open", "execute_no_trans"];
+const A8_FIFO_PERMS: [&str; 1] = ["ioctl"];
+
+fn a8_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "toolbox_exec", class: "file",
+            perms: &A8_TOOLBOX_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "vendor_toolbox_exec", class: "file",
+            perms: &A8_TOOLBOX_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "fifo_file",
+            perms: &A8_FIFO_PERMS[..] },
+    ]
+}
+
+/// Stage A.9 (attempt 25): exactly two changes beyond Stage
+/// A.8 — both bit-merges into existing entries, both named
+/// verbatim by bugreport-a24 (pulled 2026-10-25 ~21:37; the
+/// full census holds exactly ONE sovereign denial kind,
+/// nothing else — A.8's getattr fix and fifo ioctl merge
+/// both landed, the daemon started once and runs, and there
+/// are NO install denials):
+///
+///   denied { execute } scontext=sovereignd
+///     tcontext=toolbox_exec tclass=file, name="toybox",
+///     comm="sh" — the session shell found toybox in its
+///     PATH search (A.8's getattr worked) and the execve
+///     itself was refused.
+///   denied { execute } scontext=sovereignd
+///     tcontext=vendor_toolbox_exec tclass=file,
+///     name="toybox_vendor", comm="sh" — the same execve
+///     on the /vendor/bin leg of the search.
+///
+/// Attempt 24's verdict line moved exactly as the A.8 design
+/// predicted it could: attempt 23's "id: inaccessible or
+/// not found" (died at getattr, before execve) became
+/// attempt 24's "id: can't execute: Permission denied"
+/// (reached execve, refused there). file { execute } is
+/// the bit execve requires beyond execute_no_trans.
+///
+/// The changes are exactly those two merges:
+///   toolbox_exec entry += { execute map } and
+///   vendor_toolbox_exec entry += { execute map }: both
+///   specs carry the A.8 keys, so they MERGE into those
+///   entries — each datum 0x02040012 { read getattr open
+///   execute_no_trans } gains exactly those two bits
+///   (0x00004400; absent from 0x02040012 — asserted against
+///   the A.8 policy by the regression test before the
+///   merge is trusted), becoming 0x02044412, identical in
+///   value to Leg D's (sovereignd, shell_exec, file)
+///   datum. execute is the observed denial; map is the
+///   disclosed exec sibling — execve of a dynamically
+///   linked binary requires the linker to mmap the file,
+///   and Leg D carries map for exactly that reason. A
+///   merge without map would risk moving the wall one
+///   syscall later, the failure shape A.8's own doc
+///   warned about for getattr-only grants.
+/// NO new entries and no other bits: the avtab stays at
+/// 62,395 entries and the file stays at Stage A.8's size.
+const A9_TOOLBOX_PERMS: [&str; 2] = ["execute", "map"];
+
+fn a9_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "toolbox_exec", class: "file",
+            perms: &A9_TOOLBOX_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "vendor_toolbox_exec", class: "file",
+            perms: &A9_TOOLBOX_PERMS[..] },
+    ]
+}
+
+/// Stage A.10 (attempt 26): exactly four changes beyond Stage
+/// A.9 — one bit-merge and three new entries. The first two
+/// are named verbatim by bugreport-a25 (pulled 2026-10-25
+/// ~22:02; the FULL census of the WINNING attempt-25 build
+/// holds exactly TWO sovereign denial kinds, nothing else —
+/// the ladder's step-3 verdict `su -c id` already answers
+/// uid=0(root), and these two denials are the only marks
+/// left on the session path):
+///
+///   denied { read } scontext=tcontext=sovereignd
+///     tclass=file, name="current", dev=proc, comm="id" —
+///     the session's `id` reading /proc/self/attr/current
+///     (a proc file labeled with the process's OWN domain
+///     type) to print its context= field; refused, toybox
+///     prints "context=?" in an otherwise perfect verdict.
+///   denied { getattr } scontext=tcontext=sovereignd
+///     tclass=fifo_file, path="pipe:[...]", comm="id" —
+///     the same `id` fstat-ing its own stdout session pipe;
+///     the A.6/A.8 fifo datum { ioctl read write } never
+///     carried getattr. Output was unaffected (read/write
+///     held), but every future session command stats its
+///     pipes and some tools are less forgiving than `id`.
+///
+/// The changes for those two:
+///   fifo_file += { getattr }: this spec carries the A.6
+///     self key, so it MERGES into that entry — its
+///     A.8/A.9 datum 0x00000007 { ioctl read write } gains
+///     exactly the getattr bit (fifo_file takes the `file`
+///     common, getattr composes 0x00000010 in this file's
+///     table; absent from 0x00000007 — asserted against
+///     the A.9 policy by the regression test before the
+///     merge is trusted), becoming 0x00000017.
+///   (sovereignd, sovereignd, file) { read getattr open }:
+///     a NEW entry (datum 0x00040012, composed) — the
+///     daemon domain's access to files labeled with its
+///     own type, /proc/self/attr/current being the named
+///     case. The key is NEW (sovereignd's A.9 self entries
+///     cover unix_stream_socket, process, capability,
+///     fifo_file, dir and lnk_file — never the plain file
+///     class), so the insert APPENDS.
+///
+/// The remaining two entries are FEATURE-REQUIRED for
+/// daemon v0.5.3 (the step-4 app door — NOT log-named;
+/// disclosed here as feature work, the same standing the
+/// A.3 sigkill / A.4 dac_read_search / A.6 write / A.8
+/// exec-half sibling additions hold): v0.5.3 resolves the
+/// Sovereign app's uid at connection time by reading
+/// /data/system/packages.xml FRESH on every app-peer
+/// connection. Step-0 inspection of the shipped A.9 file
+/// (this crate, 2026-10-25) finds ZERO sovereignd ->
+/// system_data_file entries of any class, so both halves
+/// of the read are missing and both are added, exactly:
+///   (sovereignd, system_data_file, dir) { search } —
+///     FEATURE-REQUIRED (v0.5.3 packages.xml resolver):
+///     traverse /data/system to reach the file.
+///   (sovereignd, system_data_file, file)
+///     { read getattr open } — FEATURE-REQUIRED (v0.5.3
+///     packages.xml resolver): read packages.xml itself.
+/// Nothing broader: no write, no other system_data_file
+/// access, and no other target type.
+/// Net shape: three appends and one merge — the avtab
+/// gains exactly three entries (62,395 -> 62,398) and the
+/// file grows by exactly 36 bytes over A.9.
+const A10_FIFO_PERMS: [&str; 1] = ["getattr"];
+const A10_SELF_FILE_PERMS: [&str; 3] = ["read", "getattr", "open"];
+const A10_SYSDATA_DIR_PERMS: [&str; 1] = ["search"];
+const A10_SYSDATA_FILE_PERMS: [&str; 3] = ["read", "getattr", "open"];
+
+fn a10_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "fifo_file",
+            perms: &A10_FIFO_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "sovereignd", class: "file",
+            perms: &A10_SELF_FILE_PERMS[..] },
+        // FEATURE-REQUIRED (daemon v0.5.3 packages.xml
+        // resolver — see the stage doc above).
+        AllowSpec { source: "sovereignd", target: "system_data_file", class: "dir",
+            perms: &A10_SYSDATA_DIR_PERMS[..] },
+        // FEATURE-REQUIRED (daemon v0.5.3 packages.xml
+        // resolver — see the stage doc above).
+        AllowSpec { source: "sovereignd", target: "system_data_file", class: "file",
+            perms: &A10_SYSDATA_FILE_PERMS[..] },
+    ]
+}
+
+/// Which cumulative stage a patch / verify run targets: Stage A
+/// (§6 only), Stage A.1 (§6 + the noatsecure merge), Stage A.2
+/// (A.1 + the sovereignd self-socket lifecycle entry), Stage
+/// A.3 (A.2 + the sovereignd self-process lifecycle entry),
+/// Stage A.4 (A.3 + the sovereignd self-capability DAC entry),
+/// or Stage A.5 (A.4 + the Leg A chmod/rename bit-merges — no
+/// new avtab entries), or Stage A.6 (A.5 + the fifo_file and
+/// /proc-dir self-grants the first live sessions named), or
+/// Stage A.7 (A.6 + the Leg A unlink merge and the sovereignd
+/// self lnk_file read entry bugreport-a22 named), or Stage A.8
+/// (A.7 + the two toolbox exec entries and the fifo_file ioctl
+/// merge bugreport-a23 named), or Stage A.9 (A.8 + the
+/// execute/map bit-merges into the two toolbox entries
+/// bugreport-a24 named — no new avtab entries), or Stage
+/// A.10 (A.9 + the fifo_file getattr merge and the
+/// sovereignd self file entry bugreport-a25 named, plus
+/// the two FEATURE-REQUIRED system_data_file entries
+/// daemon v0.5.3's packages.xml resolver reads through —
+/// three new avtab entries in all), or Stage A.11
+/// (A.10 + the mlstrustedsubject attribute-map edit for
+/// untrusted_app bugreport-a26b named — NO avtab
+/// changes; see the A.11 section below).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stage {
+    A,
+    A1,
+    A2,
+    A3,
+    A4,
+    A5,
+    A6,
+    A7,
+    A8,
+    A9,
+    A10,
+    A11,
+}
+
+impl Stage {
+    fn includes_a1(self) -> bool {
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a2(self) -> bool {
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a3(self) -> bool {
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a4(self) -> bool {
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a5(self) -> bool {
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a6(self) -> bool {
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a7(self) -> bool {
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a8(self) -> bool {
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a9(self) -> bool {
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11)
+    }
+    fn includes_a10(self) -> bool {
+        matches!(self, Stage::A10 | Stage::A11)
+    }
+    fn includes_a11(self) -> bool {
+        matches!(self, Stage::A11)
+    }
+    /// Label for verification reports.
+    fn specs_label(self) -> &'static str {
+        match self {
+            Stage::A => "§6",
+            Stage::A1 => "§6 + Stage A.1",
+            Stage::A2 => "§6 + Stage A.1 + Stage A.2",
+            Stage::A3 => "§6 + Stage A.1 + Stage A.2 + Stage A.3",
+            Stage::A4 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4",
+            Stage::A5 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5",
+            Stage::A6 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6",
+            Stage::A7 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7",
+            Stage::A8 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8",
+            Stage::A9 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9",
+            Stage::A10 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10",
+            Stage::A11 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11",
+        }
+    }
+    /// Success banner for the patch CLI.
+    fn banner(self) -> &'static str {
+        match self {
+            Stage::A => "STAGE A PATCH VERIFIED",
+            Stage::A1 => "STAGE A.1 PATCH VERIFIED",
+            Stage::A2 => "STAGE A.2 PATCH VERIFIED",
+            Stage::A3 => "STAGE A.3 PATCH VERIFIED",
+            Stage::A4 => "STAGE A.4 PATCH VERIFIED",
+            Stage::A5 => "STAGE A.5 PATCH VERIFIED",
+            Stage::A6 => "STAGE A.6 PATCH VERIFIED",
+            Stage::A7 => "STAGE A.7 PATCH VERIFIED",
+            Stage::A8 => "STAGE A.8 PATCH VERIFIED",
+            Stage::A9 => "STAGE A.9 PATCH VERIFIED",
+            Stage::A10 => "STAGE A.10 PATCH VERIFIED",
+            Stage::A11 => "STAGE A.11 PATCH VERIFIED",
+        }
+    }
+    /// Default output file name under policypatch/out/.
+    fn out_name(self) -> &'static str {
+        match self {
+            Stage::A => "precompiled_sepolicy.stageA",
+            Stage::A1 => "precompiled_sepolicy.stageA1",
+            Stage::A2 => "precompiled_sepolicy.stageA2",
+            Stage::A3 => "precompiled_sepolicy.stageA3",
+            Stage::A4 => "precompiled_sepolicy.stageA4",
+            Stage::A5 => "precompiled_sepolicy.stageA5",
+            Stage::A6 => "precompiled_sepolicy.stageA6",
+            Stage::A7 => "precompiled_sepolicy.stageA7",
+            Stage::A8 => "precompiled_sepolicy.stageA8",
+            Stage::A9 => "precompiled_sepolicy.stageA9",
+            Stage::A10 => "precompiled_sepolicy.stageA10",
+            Stage::A11 => "precompiled_sepolicy.stageA11",
+        }
+    }
+}
+
+/// §6 type transitions, in the study's order.
+fn trans_specs() -> Vec<TransSpec> {
+    vec![
+        TransSpec { source: "init", target: "sovereignd_exec", class: "process",
+            new_type: "sovereignd" },
+        TransSpec { source: "sovereignd", target: "shell_data_file", class: "file",
+            new_type: "shell_data_file" },
+    ]
+}
+
+/// Attributes the new types join (§6 type/typeattribute lines):
+/// sovereignd ∈ {domain, mlstrustedsubject};
+/// sovereignd_exec ∈ {exec_type, file_type, vendor_file_type}.
+const SOVEREIGND_ATTRS: [&str; 2] = ["domain", "mlstrustedsubject"];
+const SOVEREIGND_EXEC_ATTRS: [&str; 3] = ["exec_type", "file_type", "vendor_file_type"];
+
+/// A human-readable description of everything apply_stage_a changed,
+/// with all names decoded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageAChanges {
+    pub sovereignd_value: u32,
+    pub sovereignd_exec_value: u32,
+    /// Decoded lines, e.g. "allow shell sovereignd:unix_stream_socket { connectto }".
+    pub added_rules: Vec<String>,
+    pub types_before: (u32, u32),
+    pub types_after: (u32, u32),
+    pub avtab_before: usize,
+    pub avtab_after: usize,
+}
+
+/// The next value an append-only allocation must take: nprim + 1.
+/// (Primary values own 1..=nprim completely; an append extends the
+/// space by exactly one at the end.)
+pub fn next_type_value(type_nprim: u32) -> u32 {
+    type_nprim + 1
+}
+
+/// Apply the §6 Stage A set (plus the Stage A.1 noatsecure entry
+/// when `include_a1`) to a parsed policy, in place. Thin wrapper
+/// over `apply_stage`; see it for the mutation list.
+pub fn apply_stage_a(p: &mut PolicyPrefix, include_a1: bool) -> PResult<StageAChanges> {
+    apply_stage(p, if include_a1 { Stage::A1 } else { Stage::A })
+}
+
+/// Apply the Stage A.2 set (§6 + Stage A.1 + the self-socket
+/// lifecycle entry) to a parsed policy, in place.
+pub fn apply_stage_a2(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A2)
+}
+
+/// Apply the Stage A.3 set (Stage A.2 + the self-process
+/// lifecycle entry) to a parsed policy, in place.
+pub fn apply_stage_a3(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A3)
+}
+
+/// Apply the Stage A.4 set (Stage A.3 + the self-capability
+/// DAC entry) to a parsed policy, in place.
+pub fn apply_stage_a4(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A4)
+}
+
+/// Apply the Stage A.5 set (Stage A.4 + the Leg A chmod/rename
+/// bit-merges) to a parsed policy, in place. The two A.5 specs
+/// carry the §6 Leg A keys, so they merge into those entries:
+/// the avtab gains no entries and the file does not grow.
+pub fn apply_stage_a5(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A5)
+}
+
+/// Apply the Stage A.6 set (Stage A.5 + the fifo_file and dir
+/// self-grants) to a parsed policy, in place. Both A.6 keys are
+/// new, so both inserts append: the avtab gains exactly two
+/// entries and the file grows by exactly 24 bytes over A.5.
+pub fn apply_stage_a6(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A6)
+}
+
+/// Apply the Stage A.7 set (Stage A.6 + the Leg A unlink
+/// bit-merge and the sovereignd self lnk_file read entry) to
+/// a parsed policy, in place. The file spec reuses the §6
+/// Leg A key, so it merges; the lnk_file key is new, so it
+/// appends: the avtab gains exactly one entry and the file
+/// grows by exactly 12 bytes over A.6.
+pub fn apply_stage_a7(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A7)
+}
+
+/// Apply the Stage A.8 set (Stage A.7 + the two toolbox exec
+/// entries and the fifo_file ioctl bit-merge) to a parsed
+/// policy, in place. The toolbox keys are new, so both append;
+/// the fifo spec reuses the A.6 self key, so it merges: the
+/// avtab gains exactly two entries and the file grows by
+/// exactly 24 bytes over A.7.
+pub fn apply_stage_a8(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A8)
+}
+
+/// Apply the Stage A.9 set (Stage A.8 + the execute/map
+/// bit-merges into the two toolbox entries) to a parsed
+/// policy, in place. Both A.9 specs carry the A.8 toolbox
+/// keys, so both merge: the avtab gains no entries and the
+/// file does not grow over A.8.
+pub fn apply_stage_a9(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A9)
+}
+
+/// Apply the Stage A.10 set (Stage A.9 + the fifo_file
+/// getattr bit-merge, the sovereignd self file entry, and
+/// the two FEATURE-REQUIRED system_data_file entries for
+/// daemon v0.5.3's packages.xml resolver) to a parsed
+/// policy, in place. The fifo spec reuses the A.6 self
+/// key, so it merges; the other three keys are new, so
+/// they append: the avtab gains exactly three entries
+/// and the file grows by exactly 36 bytes over A.9.
+pub fn apply_stage_a10(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A10)
+}
+
+/// Stage A.11 (attempt 27): NO avtab changes at all — one
+/// attribute-map edit, named verbatim by bugreport-a26b
+/// (pulled 2026-10-26 ~00:01; the FULL census of the
+/// attempt-26 build holds exactly ONE sovereign denial
+/// kind, and it is the step-4 app door's first knock):
+///
+///   denied { connectto } scontext=u:r:untrusted_app:s0:
+///     c58,c257,c512,c768 tcontext=u:r:sovereignd:s0
+///     tclass=unix_stream_socket, comm="DefaultDispatch",
+///     path=00736F7665726569676E64 ("\0sovereignd") — the
+///     Sovereign app connecting to the daemon's abstract
+///     socket, refused at the kernel.
+///
+/// A direct avtab query of the shipped A.10 file (this
+/// crate) proves the TE half is already in place: the
+/// allow entry (untrusted_app -> sovereignd :
+/// unix_stream_socket, datum 0x00200000 = connectto)
+/// exists, identical in shape to shell's working grant.
+/// The refusal is MLS, not TE: the app's context carries
+/// categories (s0:c58,c257,c512,c768) while the daemon
+/// sits at plain s0, and the MLS constraint on
+/// cross-category unix_stream_socket access exempts
+/// only subjects carrying mlstrustedsubject. Stage A
+/// (§6) assigned that attribute to sovereignd alone;
+/// the original Leg C design always required it for the
+/// app side too — that half was never built.
+///
+/// The change is exactly the missing half:
+///   typeattribute untrusted_app mlstrustedsubject
+/// — the forward type-attribute map of the EXISTING
+/// type untrusted_app gains exactly the
+/// mlstrustedsubject bit. No new types, no avtab
+/// entries, no merges, no other map touched; the avtab
+/// stays at 62,398 entries and the file grows only if
+/// the gained bit's ebitmap node is new to the app map.
+pub fn apply_stage_a11(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A11)
+}
+
+/// Apply a cumulative stage's rule set to a parsed policy, in
+/// place.
+///
+/// Mutations, exhaustively:
+/// 1. SYM_TYPES: two appended primary datums (sovereignd,
+///    sovereignd_exec) with fresh end-of-table values; nprim/nel
+///    each += 2.
+/// 2. SYM_ROLES: role `r`'s types ebitmap gains the sovereignd bit.
+/// 3. Type-attribute map: two appended forward maps for the new
+///    types (their attribute sets, including the self bit every
+///    stock map carries). Existing maps are NOT touched — member
+///    sets are derived by readers at load. Stage A.11 is the ONE
+///    exception: it edits the existing untrusted_app forward map
+///    in place, adding exactly the mlstrustedsubject bit (see
+///    the Stage A.11 section at `apply_stage_a11`).
+/// 4. Avtab: the stage's allow and type_transition entries,
+///    inserted with merge-on-key-collision (see
+///    `avtab_insert_merging`) — a spec whose key an earlier spec
+///    already claimed ORs its datum into that entry instead of
+///    appending a duplicate.
+///
+/// Stock-content offsets recorded in the PolicyPrefix become stale;
+/// serialization does not use them.
+fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
+    // ---- resolve everything against the stock layout first ----
+    let (types_nprim, types_nel) = {
+        let e = &p.symtabs[SYM_TYPES];
+        (
+            e.nprim.ok_or("SYM_TYPES nprim missing")?,
+            e.nel.ok_or("SYM_TYPES nel missing")?,
+        )
+    };
+    let sovereignd = next_type_value(types_nprim);
+    let sovereignd_exec = sovereignd + 1;
+
+    // Stage A.11's edit targets two stock types; resolve their
+    // values now, against the stock layout (appends below do not
+    // move existing values).
+    let (untrusted_app, mlstrustedsubject) = {
+        let types = sym_types(p)?;
+        (
+            type_value(types, "untrusted_app")?,
+            type_value(types, "mlstrustedsubject")?,
+        )
+    };
+
+    let new_avtab: Vec<AvtabEntry> = {
+        let types = sym_types(p)?;
+        let classes = sym_classes(p)?;
+        let commons = sym_commons(p)?;
+        // The new types are not in the table yet; resolve their
+        // names to the freshly allocated values via a shim lookup.
+        let resolve_type = |name: &str| -> PResult<u32> {
+            match name {
+                "sovereignd" => Ok(sovereignd),
+                "sovereignd_exec" => Ok(sovereignd_exec),
+                other => type_value(types, other),
+            }
+        };
+        let mut entries = Vec::new();
+        let mut specs = allow_specs();
+        if stage.includes_a1() {
+            specs.extend(a1_allow_specs());
+        }
+        if stage.includes_a2() {
+            specs.extend(a2_allow_specs());
+        }
+        if stage.includes_a3() {
+            specs.extend(a3_allow_specs());
+        }
+        if stage.includes_a4() {
+            specs.extend(a4_allow_specs());
+        }
+        if stage.includes_a5() {
+            specs.extend(a5_allow_specs());
+        }
+        if stage.includes_a6() {
+            specs.extend(a6_allow_specs());
+        }
+        if stage.includes_a7() {
+            specs.extend(a7_allow_specs());
+        }
+        if stage.includes_a8() {
+            specs.extend(a8_allow_specs());
+        }
+        if stage.includes_a9() {
+            specs.extend(a9_allow_specs());
+        }
+        if stage.includes_a10() {
+            specs.extend(a10_allow_specs());
+        }
+        for spec in specs.iter() {
+            entries.push(AvtabEntry {
+                source_type: resolve_type(spec.source)? as u16,
+                target_type: resolve_type(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, spec.class, spec.perms)?),
+            });
+        }
+        for spec in trans_specs() {
+            entries.push(AvtabEntry {
+                source_type: resolve_type(spec.source)? as u16,
+                target_type: resolve_type(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_TRANSITION,
+                datum: AvtabDatum::Data(resolve_type(spec.new_type)?),
+            });
+        }
+        entries
+    };
+
+    let sovereignd_map = {
+        let types = sym_types(p)?;
+        let mut bits: Vec<u32> = SOVEREIGND_ATTRS
+            .iter()
+            .map(|a| type_value(types, a).map(|v| v - 1))
+            .collect::<PResult<Vec<u32>>>()?;
+        bits.push(sovereignd - 1); // self bit, as on every stock map
+        ebitmap_from_bits(&bits)
+    };
+    let sovereignd_exec_map = {
+        let types = sym_types(p)?;
+        let mut bits: Vec<u32> = SOVEREIGND_EXEC_ATTRS
+            .iter()
+            .map(|a| type_value(types, a).map(|v| v - 1))
+            .collect::<PResult<Vec<u32>>>()?;
+        bits.push(sovereignd_exec - 1);
+        ebitmap_from_bits(&bits)
+    };
+
+    // ---- mutate ----
+    // 1. SYM_TYPES appends + header counts.
+    {
+        let types = sym_types_mut(p)?;
+        types.push(TypeDatum {
+            value: sovereignd,
+            properties: TYPEDATUM_PROPERTY_PRIMARY,
+            bounds: 0,
+            name: b"sovereignd".to_vec(),
+        });
+        types.push(TypeDatum {
+            value: sovereignd_exec,
+            properties: TYPEDATUM_PROPERTY_PRIMARY,
+            bounds: 0,
+            name: b"sovereignd_exec".to_vec(),
+        });
+    }
+    {
+        let e = &mut p.symtabs[SYM_TYPES];
+        e.nprim = Some(types_nprim + 2);
+        e.nel = Some(types_nel + 2);
+    }
+
+    // 2. Role `r` gains the sovereignd bit in its types ebitmap.
+    match &mut p.symtabs[SYM_ROLES].body {
+        SymtabBody::Role(roles) => {
+            let r = roles
+                .iter_mut()
+                .find(|r| r.name_str() == "r")
+                .ok_or("role \"r\" not found in SYM_ROLES")?;
+            ebitmap_set_bit(&mut r.types, sovereignd - 1);
+        }
+        _ => return Err("SYM_ROLES body is not fully parsed".to_string()),
+    }
+
+    // 3. Type-attribute map: append the two forward maps.
+    p.type_attr_map.maps.push(sovereignd_map);
+    p.type_attr_map.maps.push(sovereignd_exec_map);
+
+    // 3b. Stage A.11: the existing untrusted_app forward map
+    // gains exactly the mlstrustedsubject bit — the MLS half
+    // of Leg C (see the Stage A.11 section). In place: no map
+    // is appended, removed, or reordered for this.
+    if stage.includes_a11() {
+        ebitmap_set_bit(
+            &mut p.type_attr_map.maps[(untrusted_app - 1) as usize],
+            mlstrustedsubject - 1,
+        );
+    }
+
+    // 4. Avtab inserts (merge on key collision — see the helper).
+    let avtab_before = p.avtab.entries.len();
+    for e in new_avtab.iter().cloned() {
+        avtab_insert_merging(&mut p.avtab.entries, e)?;
+    }
+    p.avtab.nel = p.avtab.entries.len() as u32;
+
+    // ---- describe ----
+    let mut added_rules = describe_entries(p, &new_avtab)?;
+    if stage.includes_a11() {
+        added_rules.push("typeattribute untrusted_app mlstrustedsubject".to_string());
+    }
+    Ok(StageAChanges {
+        sovereignd_value: sovereignd,
+        sovereignd_exec_value: sovereignd_exec,
+        added_rules,
+        types_before: (types_nprim, types_nel),
+        types_after: (types_nprim + 2, types_nel + 2),
+        avtab_before,
+        avtab_after: p.avtab.entries.len(),
+    })
+}
+
+/// Decode avtab entries to .te-style lines using a policy's tables
+/// (works on the patched policy, where the new types have names).
+pub fn describe_entries(p: &PolicyPrefix, entries: &[AvtabEntry]) -> PResult<Vec<String>> {
+    let types = sym_types(p)?;
+    let classes = sym_classes(p)?;
+    let commons = sym_commons(p)?;
+    let mut out = Vec::new();
+    for e in entries {
+        let src = type_name(types, e.source_type as u32);
+        let tgt = type_name(types, e.target_type as u32);
+        let cls = class_name(classes, e.target_class as u32);
+        match (e.specified, &e.datum) {
+            (AVTAB_ALLOWED, AvtabDatum::Data(mask)) => {
+                let perms = decode_mask(classes, commons, &cls, *mask);
+                out.push(format!(
+                    "allow {} {}:{} {{ {} }}",
+                    src,
+                    tgt,
+                    cls,
+                    perms.join(" ")
+                ));
+            }
+            (AVTAB_TRANSITION, AvtabDatum::Data(new)) => {
+                out.push(format!(
+                    "type_transition {} {}:{} {}",
+                    src,
+                    tgt,
+                    cls,
+                    type_name(types, *new)
+                ));
+            }
+            _ => out.push(format!(
+                "<entry src={} tgt={} cls={} spec=0x{:x}>",
+                src, tgt, cls, e.specified
+            )),
+        }
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Verification: stock bytes vs patched bytes, checks (a)-(e)
+// ---------------------------------------------------------------------------
+
+fn fail<T>(msg: impl Into<String>) -> PResult<T> {
+    Err(msg.into())
+}
+
+/// Run the full Stage A verification against the stock and patched
+/// byte strings. When `expect_a1` is true the patched policy must
+/// additionally carry the Stage A.1 noatsecure bit — merged into the
+/// §6 (init, sovereignd, process) datum, so the net avtab growth is
+/// 14 entries for both variants (15 specs, one merge). Returns
+/// human-readable PASS lines; Err describes the first failed check
+/// precisely.
+pub fn verify_stage_a(stock: &[u8], patched: &[u8], expect_a1: bool) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, if expect_a1 { Stage::A1 } else { Stage::A })
+}
+
+/// Run the full verification for a Stage A.2 patched policy: the
+/// Stage A.1 content plus exactly one further avtab entry (the
+/// sovereignd self-socket lifecycle grant, a NEW key), so the net
+/// avtab growth over stock is 15 entries (17 specs, one merge).
+pub fn verify_stage_a2(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A2)
+}
+
+/// Run the full verification for a Stage A.3 patched policy: the
+/// Stage A.2 content plus exactly one further avtab entry (the
+/// sovereignd self-process lifecycle grant, a NEW key), so the net
+/// avtab growth over stock is 16 entries (18 specs, one merge).
+pub fn verify_stage_a3(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A3)
+}
+
+/// Run the full verification for a Stage A.4 patched policy: the
+/// Stage A.3 content plus exactly one further avtab entry (the
+/// sovereignd self-capability DAC grant, a NEW key), so the net
+/// avtab growth over stock is 17 entries (19 specs, one merge).
+pub fn verify_stage_a4(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A4)
+}
+
+/// Run the full verification for a Stage A.5 patched policy: the
+/// Stage A.4 content with two further specs whose keys are the
+/// §6 Leg A keys, so both MERGE into existing entries (the
+/// chmod/rename completion) — the net avtab growth over stock
+/// stays 17 entries (21 specs, three merges) and the file is
+/// exactly Stage A.4's size.
+pub fn verify_stage_a5(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A5)
+}
+
+/// Run the full verification for a Stage A.6 patched policy: the
+/// Stage A.5 content plus exactly two further avtab entries (the
+/// sovereignd self fifo_file grant and the self dir-search grant,
+/// both NEW keys), so the net avtab growth over stock is 19
+/// entries (23 specs, three merges).
+pub fn verify_stage_a6(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A6)
+}
+
+/// Run the full verification for a Stage A.7 patched policy: the
+/// Stage A.6 content plus two further specs — the Leg A file
+/// unlink spec, which MERGES into the §6 entry, and the
+/// sovereignd self lnk_file read spec, a NEW key — so the net
+/// avtab growth over stock rises by exactly one entry over
+/// Stage A.6 and the file grows by exactly 12 bytes over A.6.
+pub fn verify_stage_a7(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A7)
+}
+
+/// Run the full verification for a Stage A.8 patched policy: the
+/// Stage A.7 content plus three further specs — the two toolbox
+/// exec specs (toolbox_exec and vendor_toolbox_exec, both NEW
+/// keys, so both append) and the fifo_file ioctl spec, which
+/// MERGES into the A.6 self entry — so the net avtab growth over
+/// stock rises by exactly two entries over Stage A.7 and the
+/// file grows by exactly 24 bytes over A.7.
+pub fn verify_stage_a8(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A8)
+}
+
+/// Run the full verification for a Stage A.9 patched policy: the
+/// Stage A.8 content plus two further specs — the toolbox_exec
+/// and vendor_toolbox_exec { execute map } specs, both of which
+/// MERGE into the A.8 entries — so the net avtab growth over
+/// stock is unchanged from Stage A.8 and the file is exactly
+/// Stage A.8's size.
+pub fn verify_stage_a9(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A9)
+}
+
+/// Run the full verification for a Stage A.10 patched policy: the
+/// Stage A.9 content plus four further specs — the fifo_file
+/// getattr spec, which MERGES into the A.6 self entry, and the
+/// sovereignd self file spec plus the two FEATURE-REQUIRED
+/// system_data_file specs (dir search; file read/getattr/open),
+/// all NEW keys — so the net avtab growth over stock rises by
+/// exactly three entries over Stage A.9 and the file grows by
+/// exactly 36 bytes over A.9.
+pub fn verify_stage_a10(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A10)
+}
+
+/// Run the full verification for a Stage A.11 patched policy:
+/// the Stage A.10 content plus exactly one attribute-map
+/// edit — the forward type-attribute map of the EXISTING
+/// type untrusted_app gains the mlstrustedsubject bit
+/// (the MLS half of Leg C, named by bugreport-a26b's
+/// connectto denial). NO avtab specs are added: the net
+/// avtab growth over stock is Stage A.10's, the avtab
+/// stays at 62,398 entries, and the file grows over
+/// A.10 only if the gained bit's ebitmap node is new to
+/// the app map.
+pub fn verify_stage_a11(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A11)
+}
+
+fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
+    let mut lines: Vec<String> = Vec::new();
+    // Net avtab growth, set by check (b) once the expected tail is
+    // folded through the merge; consumed by the confinement diff.
+    let added_entries: usize;
+    let sp = parse_prefix(stock)?;
+    let pp = parse_prefix(patched)?;
+
+    // (a) self-oracle: patched parses and re-serializes to itself.
+    let reser = serialize_prefix(&pp);
+    if reser != patched {
+        return fail("(a) patched policy does not re-serialize to itself");
+    }
+    lines.push(format!(
+        "(a) PASS self-oracle: patched parses and re-serializes byte-identically ({} bytes, sha256 {})",
+        patched.len(),
+        sha256_hex(patched)
+    ));
+
+    // Expected allocation, from the stock baseline.
+    let (s_nprim, s_nel) = (
+        sp.symtabs[SYM_TYPES].nprim.unwrap(),
+        sp.symtabs[SYM_TYPES].nel.unwrap(),
+    );
+    let sovereignd = next_type_value(s_nprim);
+    let sovereignd_exec = sovereignd + 1;
+
+    // (b) semantic presence in the patched policy.
+    {
+        let types = sym_types(&pp)?;
+        if type_value(types, "sovereignd")? != sovereignd {
+            return fail("(b) sovereignd has the wrong value in the patched policy");
+        }
+        if type_value(types, "sovereignd_exec")? != sovereignd_exec {
+            return fail("(b) sovereignd_exec has the wrong value in the patched policy");
+        }
+        for (name, attrs) in [
+            ("sovereignd", &SOVEREIGND_ATTRS[..]),
+            ("sovereignd_exec", &SOVEREIGND_EXEC_ATTRS[..]),
+        ] {
+            let v = type_value(types, name)?;
+            let mut want: Vec<u32> = attrs
+                .iter()
+                .map(|a| type_value(types, a).map(|x| x - 1))
+                .collect::<PResult<Vec<u32>>>()?;
+            want.push(v - 1); // self bit
+            want.sort();
+            let got = pp.type_attr_map.maps[(v - 1) as usize].bits();
+            if got != want {
+                return fail(format!(
+                    "(b) type_attr_map for {} is {:?}, expected attribute bits {:?}",
+                    name, got, want
+                ));
+            }
+        }
+        lines.push(format!(
+            "(b) PASS new types: sovereignd={} sovereignd_exec={} (primary datums, bounds 0); \
+             type_attr_map[sovereignd] = {{domain, mlstrustedsubject, self}}, \
+             type_attr_map[sovereignd_exec] = {{exec_type, file_type, vendor_file_type, self}}",
+            sovereignd, sovereignd_exec
+        ));
+    }
+    if stage.includes_a11() {
+        // Stage A.11's whole content, checked against STOCK:
+        // untrusted_app's forward map in the patched policy
+        // must be the stock map's attribute set plus exactly
+        // the mlstrustedsubject bit — and the bit must be a
+        // genuine gain (absent from the stock map), or the
+        // stage would be a no-op wearing a costume.
+        let s_types = sym_types(&sp)?;
+        let ua = type_value(s_types, "untrusted_app")?;
+        let mls = type_value(s_types, "mlstrustedsubject")?;
+        let s_bits = sp.type_attr_map.maps[(ua - 1) as usize].bits();
+        if s_bits.contains(&(mls - 1)) {
+            return fail(
+                "(b) stock untrusted_app already carries mlstrustedsubject; \
+                 the Stage A.11 gain would be a no-op",
+            );
+        }
+        let mut want = s_bits.clone();
+        want.push(mls - 1);
+        want.sort_unstable();
+        let got = pp.type_attr_map.maps[(ua - 1) as usize].bits();
+        if got != want {
+            return fail(format!(
+                "(b) type_attr_map[untrusted_app] gained {:?}, expected exactly the \
+                 mlstrustedsubject bit {} on top of the stock set",
+                got.iter().filter(|b| !s_bits.contains(b)).collect::<Vec<_>>(),
+                mls - 1
+            ));
+        }
+        lines.push(format!(
+            "(b) PASS Stage A.11: type_attr_map[untrusted_app] (type {}) = stock attribute \
+             set + mlstrustedsubject (bit {}) — the MLS half of Leg C; this stage adds \
+             no avtab entries",
+            ua,
+            mls - 1
+        ));
+    }
+    {
+        // Every §6 entry must be present in the patched avtab,
+        // rebuilt from the specs against the PATCHED tables (an
+        // independent resolution from the one that mutated).
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let resolve = |n: &str| type_value(types, n);
+        let mut expected: Vec<AvtabEntry> = Vec::new();
+        let mut all_specs = allow_specs();
+        if stage.includes_a1() {
+            all_specs.extend(a1_allow_specs());
+        }
+        if stage.includes_a2() {
+            all_specs.extend(a2_allow_specs());
+        }
+        if stage.includes_a3() {
+            all_specs.extend(a3_allow_specs());
+        }
+        if stage.includes_a4() {
+            all_specs.extend(a4_allow_specs());
+        }
+        if stage.includes_a5() {
+            all_specs.extend(a5_allow_specs());
+        }
+        if stage.includes_a6() {
+            all_specs.extend(a6_allow_specs());
+        }
+        if stage.includes_a7() {
+            all_specs.extend(a7_allow_specs());
+        }
+        if stage.includes_a8() {
+            all_specs.extend(a8_allow_specs());
+        }
+        if stage.includes_a9() {
+            all_specs.extend(a9_allow_specs());
+        }
+        if stage.includes_a10() {
+            all_specs.extend(a10_allow_specs());
+        }
+        for spec in all_specs.iter() {
+            expected.push(AvtabEntry {
+                source_type: resolve(spec.source)? as u16,
+                target_type: resolve(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(perm_mask(classes, commons, spec.class, spec.perms)?),
+            });
+        }
+        for spec in trans_specs() {
+            expected.push(AvtabEntry {
+                source_type: resolve(spec.source)? as u16,
+                target_type: resolve(spec.target)? as u16,
+                target_class: class_value(classes, spec.class)? as u16,
+                specified: AVTAB_TRANSITION,
+                datum: AvtabDatum::Data(resolve(spec.new_type)?),
+            });
+        }
+        // Fold the spec-level list through the same
+        // merge-on-collision insertion the patcher performs: the
+        // A.1 noatsecure spec lands IN the §6 (init, sovereignd,
+        // process) datum, so presence is checked against the folded
+        // (binary-level) entries, and the fold's length is the net
+        // avtab growth the confinement diff must account for.
+        let mut folded: Vec<AvtabEntry> = Vec::new();
+        for e in expected.iter().cloned() {
+            avtab_insert_merging(&mut folded, e)?;
+        }
+        added_entries = folded.len();
+        let expected = folded;
+        for e in &expected {
+            if !pp.avtab.entries.contains(e) {
+                return fail(format!("(b) expected avtab entry missing: {:?}", e));
+            }
+        }
+        let decoded = describe_entries(&pp, &expected)?;
+        lines.push(format!(
+            "(b) PASS all {} {} avtab entries present in the patched policy:",
+            expected.len(),
+            stage.specs_label()
+        ));
+        for d in &decoded {
+            lines.push(format!("      {}", d));
+        }
+    }
+
+    // (c) confinement diff.
+    {
+        if sp.header != pp.header || sp.policycaps != pp.policycaps || sp.permissive != pp.permissive {
+            return fail("(c) header/policycaps/permissive changed");
+        }
+        for idx in 0..sp.symtabs.len() {
+            let (a, b) = (&sp.symtabs[idx], &pp.symtabs[idx]);
+            match idx {
+                SYM_TYPES => {
+                    if b.nprim != Some(s_nprim + 2) || b.nel != Some(s_nel + 2) {
+                        return fail("(c) SYM_TYPES header counts are not stock + 2");
+                    }
+                    let (st, pt) = (sym_types(&sp)?, sym_types(&pp)?);
+                    if pt.len() != st.len() + 2 || pt[..st.len()] != st[..] {
+                        return fail("(c) SYM_TYPES body is not the stock body plus two appends");
+                    }
+                    let d1 = &pt[st.len()];
+                    let d2 = &pt[st.len() + 1];
+                    if d1.name_str() != "sovereignd"
+                        || d1.value != sovereignd
+                        || d1.properties != TYPEDATUM_PROPERTY_PRIMARY
+                        || d1.bounds != 0
+                        || d2.name_str() != "sovereignd_exec"
+                        || d2.value != sovereignd_exec
+                        || d2.properties != TYPEDATUM_PROPERTY_PRIMARY
+                        || d2.bounds != 0
+                    {
+                        return fail("(c) appended type datums differ from the §6 expectation");
+                    }
+                }
+                SYM_ROLES => {
+                    if a.nprim != b.nprim || a.nel != b.nel {
+                        return fail("(c) SYM_ROLES header counts changed");
+                    }
+                    let (sr, pr) = match (&a.body, &b.body) {
+                        (SymtabBody::Role(x), SymtabBody::Role(y)) => (x, y),
+                        _ => return fail("(c) SYM_ROLES body shape changed"),
+                    };
+                    if sr.len() != pr.len() {
+                        return fail("(c) SYM_ROLES datum count changed");
+                    }
+                    for (x, y) in sr.iter().zip(pr.iter()) {
+                        if x.name_str() != "r" {
+                            if x != y {
+                                return fail(format!("(c) role {} changed", x.name_str()));
+                            }
+                            continue;
+                        }
+                        if x.value != y.value || x.bounds != y.bounds || x.name != y.name
+                            || x.dominates != y.dominates
+                        {
+                            return fail("(c) role r changed outside its types ebitmap");
+                        }
+                        let (xb, yb) = (x.types.bits(), y.types.bits());
+                        let added: Vec<u32> =
+                            yb.iter().filter(|b| !xb.contains(b)).cloned().collect();
+                        let removed: Vec<u32> =
+                            xb.iter().filter(|b| !yb.contains(b)).cloned().collect();
+                        if added != vec![sovereignd - 1] || !removed.is_empty() {
+                            return fail(format!(
+                                "(c) role r types diff is +{:?} -{:?}, expected +[{}] only",
+                                added,
+                                removed,
+                                sovereignd - 1
+                            ));
+                        }
+                    }
+                }
+                _ => {
+                    if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                        return fail(format!("(c) symbol table {} changed", a.name));
+                    }
+                }
+            }
+        }
+        lines.push(
+            "(c) PASS symbol tables: only SYM_TYPES (+2 datums, counts 3225/3226 -> 3227/3228) \
+             and role r's types ebitmap (+sovereignd bit) differ"
+                .to_string(),
+        );
+
+        if pp.avtab.nel != sp.avtab.nel + added_entries as u32
+            || pp.avtab.entries.len() != sp.avtab.entries.len() + added_entries
+            || pp.avtab.entries[..sp.avtab.entries.len()] != sp.avtab.entries[..]
+        {
+            return fail(format!(
+                "(c) avtab is not the stock avtab plus {} appended entries",
+                added_entries
+            ));
+        }
+        if sp.cond_list != pp.cond_list
+            || sp.role_trans != pp.role_trans
+            || sp.role_allow != pp.role_allow
+            || sp.filename_trans != pp.filename_trans
+            || sp.ocontexts != pp.ocontexts
+            || sp.genfs != pp.genfs
+            || sp.range_trans != pp.range_trans
+        {
+            return fail("(c) a post-avtab region changed");
+        }
+        if pp.type_attr_map.maps.len() != sp.type_attr_map.maps.len() + 2 {
+            return fail("(c) type_attr_map is not the stock maps plus two appends");
+        }
+        // Prefix maps must be stock-identical — with ONE
+        // exception at Stage A.11: the untrusted_app map,
+        // whose exact patched content check (b) already
+        // pinned (stock set + the mlstrustedsubject bit).
+        let ua_idx = if stage.includes_a11() {
+            Some((type_value(sym_types(&sp)?, "untrusted_app")? - 1) as usize)
+        } else {
+            None
+        };
+        for (i, (a, b)) in sp
+            .type_attr_map
+            .maps
+            .iter()
+            .zip(pp.type_attr_map.maps.iter())
+            .enumerate()
+        {
+            if Some(i) == ua_idx {
+                continue;
+            }
+            if a != b {
+                return fail(format!(
+                    "(c) type_attr_map entry {} changed (only the two appends{} may differ)",
+                    i,
+                    if stage.includes_a11() {
+                        " and the Stage A.11 untrusted_app map"
+                    } else {
+                        ""
+                    }
+                ));
+            }
+        }
+        lines.push(format!(
+            "(c) PASS avtab = stock + {} appends; cond/role/filename/ocon/genfs/range regions \
+             identical; type_attr_map = stock maps untouched + 2 appends{}",
+            added_entries,
+            if stage.includes_a11() {
+                ", plus the Stage A.11 in-place untrusted_app map edit"
+            } else {
+                ""
+            }
+        ));
+
+        // Byte-delta accounting: every differing region, sized.
+        use crate::Writer;
+        let mut w = Writer::new();
+        let pt = sym_types(&pp)?;
+        pt[pt.len() - 2].write(&mut w);
+        pt[pt.len() - 1].write(&mut w);
+        let types_growth = w.len();
+        let avtab_growth = added_entries * 12; // 4 x u16 key + u32 datum per entry
+        let mut w2 = Writer::new();
+        pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 2].write(&mut w2);
+        pp.type_attr_map.maps[pp.type_attr_map.maps.len() - 1].write(&mut w2);
+        let tam_growth = {
+            let mut g = w2.len();
+            if stage.includes_a11() {
+                // The in-place untrusted_app map edit can
+                // also grow the region (a gained ebitmap
+                // node serializes to 12 bytes); setting a
+                // bit never shrinks a map.
+                let idx = (type_value(sym_types(&sp)?, "untrusted_app")? - 1) as usize;
+                let mut wa = Writer::new();
+                sp.type_attr_map.maps[idx].write(&mut wa);
+                let mut wb = Writer::new();
+                pp.type_attr_map.maps[idx].write(&mut wb);
+                g += wb.len() - wa.len();
+            }
+            g
+        };
+        let delta = patched.len() as i64 - stock.len() as i64;
+        if delta != (types_growth + avtab_growth + tam_growth) as i64 {
+            return fail(format!(
+                "(c) size delta {} does not equal the accounted growth {} (types {} + avtab {} + type_attr_map {}; role r bit was in-place)",
+                delta,
+                types_growth + avtab_growth + tam_growth,
+                types_growth,
+                avtab_growth,
+                tam_growth
+            ));
+        }
+        lines.push(format!(
+            "(c) PASS size delta +{} bytes = SYM_TYPES +{} (datums at stock offset 50623+, \
+             shifting later regions), avtab +{} (appended at stock end-of-avtab 966179), \
+             type_attr_map +{} (appended at EOF); role r bit in-place (+0)",
+            delta, types_growth, avtab_growth, tam_growth
+        ));
+    }
+
+    // (d) neverallow spot-check: Stage B territory stays untouched.
+    {
+        let classes = sym_classes(&pp)?;
+        let sec = class_value(classes, "security")?;
+        let count_in = |p: &PolicyPrefix| {
+            p.avtab
+                .entries
+                .iter()
+                .filter(|e| e.target_class as u32 == sec)
+                .count()
+        };
+        if count_in(&sp) != count_in(&pp) {
+            return fail("(d) the set of security-class avtab entries changed");
+        }
+        for e in &sp.avtab.entries {
+            if e.target_class as u32 == sec
+                && pp
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|x| *x == e)
+                    .count()
+                    != sp.avtab.entries.iter().filter(|x| *x == e).count()
+            {
+                return fail("(d) a security-class avtab entry changed multiplicity");
+            }
+        }
+        // None of the appended entries (the avtab tail) touches the
+        // security class or decodes to a Stage B permission.
+        let added = &pp.avtab.entries[sp.avtab.entries.len()..];
+        for e in added {
+            if e.target_class as u32 == sec {
+                return fail("(d) an appended entry targets the security class");
+            }
+            if e.specified == AVTAB_ALLOWED {
+                if let AvtabDatum::Data(mask) = e.datum {
+                    let cls = class_name(classes, e.target_class as u32);
+                    for perm in decode_mask(classes, sym_commons(&pp)?, &cls, mask) {
+                        if ["load_policy", "read_policy", "setenforce"].contains(&perm.as_str()) {
+                            return fail(format!("(d) appended entry grants {}", perm));
+                        }
+                    }
+                }
+            }
+        }
+        lines.push(
+            "(d) PASS neverallow spot-check: security-class entries identical to stock; \
+             no appended rule touches kernel:security, load_policy, read_policy or setenforce \
+             (Leg 0 absent, as specified)"
+                .to_string(),
+        );
+    }
+
+    // (e) existing-content preservation (multiset inclusion).
+    {
+        use std::collections::HashMap;
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for e in &pp.avtab.entries {
+            *counts.entry(format!("{:?}", e)).or_default() += 1;
+        }
+        for e in &sp.avtab.entries {
+            let k = format!("{:?}", e);
+            match counts.get_mut(&k) {
+                Some(n) if *n > 0 => *n -= 1,
+                _ => return fail("(e) a stock avtab entry is missing from the patched policy"),
+            }
+        }
+        let (st, pt) = (sym_types(&sp)?, sym_types(&pp)?);
+        for t in st {
+            if !pt.contains(t) {
+                return fail(format!("(e) stock type {:?} missing from patched", t.name_str()));
+            }
+        }
+        lines.push(format!(
+            "(e) PASS preservation: all {} stock avtab entries and all {} stock type datums \
+             present unchanged in the patched policy (multiset inclusion); all other regions \
+             proven value-equal in (c), so every stock context is preserved",
+            sp.avtab.entries.len(),
+            st.len()
+        ));
+    }
+
+    // (f) duplicate-key gate: a fresh parse of the written bytes
+    // must find zero duplicate avtab keys under the kernel's
+    // criterion — a policy carrying one is rejected whole at load
+    // (the attempt-16 failure this gate now stands against).
+    assert_no_duplicate_avtab_keys(patched).map_err(|e| format!("(f) {}", e))?;
+    lines.push(format!(
+        "(f) PASS duplicate-key gate: fresh parse of the written bytes finds zero \
+         duplicate avtab keys among {} entries (kernel avtab_insert criterion; \
+         xperms identity includes subtype + driver)",
+        pp.avtab.entries.len()
+    ));
+
+    Ok(lines)
+}
+
+// ---------------------------------------------------------------------------
+// CLI: policypatch patch [stock_path] [out_path]        (Stage A)
+//      policypatch patch-a1 [stock_path] [out_path]     (Stage A + A.1)
+//      policypatch patch-a2 [stock_path] [out_path]     (Stage A.2)
+//      policypatch patch-a3 [stock_path] [out_path]     (Stage A.3)
+//      policypatch patch-a4 [stock_path] [out_path]     (Stage A.4)
+//      policypatch patch-a5 [stock_path] [out_path]     (Stage A.5)
+//      policypatch patch-a6 [stock_path] [out_path]     (Stage A.6)
+//      policypatch patch-a7 [stock_path] [out_path]     (Stage A.7)
+//      policypatch patch-a8 [stock_path] [out_path]     (Stage A.8)
+//      policypatch patch-a9 [stock_path] [out_path]     (Stage A.9)
+//      policypatch patch-a10 [stock_path] [out_path]    (Stage A.10)
+//      policypatch patch-a11 [stock_path] [out_path]    (Stage A.11)
+// ---------------------------------------------------------------------------
+
+pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
+    let stock_path = args.get(0).cloned().unwrap_or_else(|| {
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../recon/2026-10-24/policy/precompiled_sepolicy"
+        )
+        .to_string()
+    });
+    let out_path = args.get(1).cloned().unwrap_or_else(|| {
+        format!(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/out/{}"),
+            stage.out_name()
+        )
+    });
+
+    let stock = match std::fs::read(&stock_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cannot read stock policy {}: {}", stock_path, e);
+            return 1;
+        }
+    };
+    println!("stock:   {} ({} bytes, sha256 {})", stock_path, stock.len(), sha256_hex(&stock));
+
+    let mut policy = match parse_prefix(&stock) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("stock parse failed: {}", e);
+            return 1;
+        }
+    };
+    let changes = match apply_stage(&mut policy, stage) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("patch failed: {}", e);
+            return 1;
+        }
+    };
+    println!(
+        "applied: sovereignd={} sovereignd_exec={}; SYM_TYPES {:?} -> {:?}; avtab {} -> {} entries",
+        changes.sovereignd_value,
+        changes.sovereignd_exec_value,
+        changes.types_before,
+        changes.types_after,
+        changes.avtab_before,
+        changes.avtab_after
+    );
+
+    let patched = serialize_prefix(&policy);
+    if let Some(parent) = std::path::Path::new(&out_path).parent() {
+        if !parent.as_os_str().is_empty() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                eprintln!("cannot create {}: {}", parent.display(), e);
+                return 1;
+            }
+        }
+    }
+    if let Err(e) = std::fs::write(&out_path, &patched) {
+        eprintln!("cannot write {}: {}", out_path, e);
+        return 1;
+    }
+    // Read the written file back: what is on disk is what gets verified.
+    let on_disk = match std::fs::read(&out_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cannot re-read {}: {}", out_path, e);
+            return 1;
+        }
+    };
+    if on_disk != patched {
+        eprintln!("written file does not match the serialized patch");
+        return 1;
+    }
+    println!(
+        "patched: {} ({} bytes, sha256 {})",
+        out_path,
+        on_disk.len(),
+        sha256_hex(&on_disk)
+    );
+
+    match verify_stage(&stock, &on_disk, stage) {
+        Ok(lines) => {
+            for l in lines {
+                println!("{}", l);
+            }
+            println!("{}", stage.banner());
+            0
+        }
+        Err(e) => {
+            eprintln!("VERIFICATION FAILED: {}", e);
+            1
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stock_policy() -> Vec<u8> {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../recon/2026-10-24/policy/precompiled_sepolicy"
+        );
+        std::fs::read(path).expect("stock precompiled_sepolicy must be readable")
+    }
+
+    #[test]
+    fn append_allocation_is_nprim_plus_one() {
+        let data = stock_policy();
+        let p = parse_prefix(&data).expect("parse");
+        let nprim = p.symtabs[SYM_TYPES].nprim.unwrap();
+        assert_eq!(nprim, 3225);
+        assert_eq!(next_type_value(nprim), 3226);
+        // The allocated values must be unowned in the stock table.
+        let types = sym_types(&p).unwrap();
+        assert!(types.iter().all(|t| t.value != 3226 && t.value != 3227));
+    }
+
+    #[test]
+    fn ebitmap_bit_surgery_matches_file_conventions() {
+        // Empty -> first node.
+        let mut eb = ebitmap_from_bits(&[]);
+        assert_eq!(eb.highbit, 0);
+        assert!(eb.nodes.is_empty());
+        ebitmap_set_bit(&mut eb, 0);
+        assert_eq!(eb.nodes.len(), 1);
+        assert_eq!(eb.highbit, 64);
+        // Insert a far node: sorted position + highbit follows.
+        ebitmap_set_bit(&mut eb, 3225);
+        assert_eq!(eb.nodes.len(), 2);
+        assert_eq!(eb.nodes[1].startbit, 3200);
+        assert_eq!(eb.highbit, 3264);
+        // Setting an existing bit changes nothing structurally.
+        let before = eb.clone();
+        ebitmap_set_bit(&mut eb, 3225);
+        assert_eq!(eb, before);
+        // from_bits reproduces every parsed stock ebitmap exactly:
+        // bits -> rebuild -> same nodes, same highbit.
+        let data = stock_policy();
+        let p = parse_prefix(&data).expect("parse");
+        let samples = [
+            &p.policycaps,
+            &p.type_attr_map.maps[1636], // vold's attribute set
+            &p.type_attr_map.maps[2],    // domain's own map
+        ];
+        for eb in samples {
+            let rebuilt = ebitmap_from_bits(&eb.bits());
+            assert_eq!(&rebuilt, eb);
+        }
+    }
+
+    #[test]
+    fn perm_resolution_matches_measured_stock_grants() {
+        // Anchors from the study §5, measured from this file: the
+        // name-resolution path must reproduce them exactly.
+        let data = stock_policy();
+        let p = parse_prefix(&data).expect("parse");
+        let types = sym_types(&p).unwrap();
+        let classes = sym_classes(&p).unwrap();
+        let commons = sym_commons(&p).unwrap();
+        let (vold, shell_exec, init) = (
+            type_value(types, "vold").unwrap(),
+            type_value(types, "shell_exec").unwrap(),
+            type_value(types, "init").unwrap(),
+        );
+        let file = class_value(classes, "file").unwrap();
+        let find = |s: u32, t: u32, c: u32| {
+            p.avtab
+                .entries
+                .iter()
+                .find(|e| {
+                    e.source_type as u32 == s
+                        && e.target_type as u32 == t
+                        && e.target_class as u32 == c
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .map(|e| match e.datum {
+                    AvtabDatum::Data(m) => m,
+                    _ => panic!("expected data datum"),
+                })
+                .expect("stock entry")
+        };
+        // vold -> shell_exec must cover the §5 set.
+        let m = find(vold, shell_exec, file);
+        let names = decode_mask(classes, commons, "file", m);
+        for want in ["execute", "execute_no_trans", "read", "open", "getattr", "map"] {
+            assert!(names.iter().any(|n| n == want), "missing {} in {:?}", want, names);
+        }
+        // init -> vold : process decodes to exactly the trio §6 mirrors.
+        let proc = class_value(classes, "process").unwrap();
+        let m = find(init, vold, proc);
+        assert_eq!(
+            decode_mask(classes, commons, "process", m),
+            vec!["transition", "siginh", "rlimitinh"]
+        );
+        // And building that mask from names returns the same datum.
+        assert_eq!(
+            perm_mask(classes, commons, "process", &["transition", "siginh", "rlimitinh"])
+                .unwrap(),
+            m
+        );
+    }
+
+    #[test]
+    fn stage_a_patch_verifies_end_to_end() {
+        let data = stock_policy();
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a(&mut p, false).expect("apply");
+        assert_eq!(changes.sovereignd_value, 3226);
+        assert_eq!(changes.sovereignd_exec_value, 3227);
+        assert_eq!(changes.added_rules.len(), 14);
+        let patched = serialize_prefix(&p);
+        assert_eq!(patched.len(), data.len() + 297);
+        let lines = verify_stage_a(&data, &patched, false).expect("verify");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9); // (a) + (b)x2 + (c)x3 + (d) + (e) + (f)
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+        // The patched policy still satisfies the parser's own
+        // invariants (primary completeness over 1..=nprim etc.):
+        // verify_stage_a already re-parsed it; assert the alias is
+        // untouched.
+        let pp = parse_prefix(&patched).expect("reparse");
+        let types = sym_types(&pp).unwrap();
+        let alias = types.iter().find(|t| t.is_alias()).expect("alias");
+        assert_eq!(alias.name_str(), "rs_data_file");
+        assert_eq!(alias.value, 1795);
+    }
+
+    #[test]
+    fn stage_a1_adds_exactly_the_noatsecure_entry() {
+        let data = stock_policy();
+        // Stage A baseline, for the A.1 delta comparison.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(stage_a.len(), data.len() + 297);
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a(&mut p, true).expect("apply stage A.1");
+        // Spec level the patch still describes 15 rules (14 §6 +
+        // the A.1 noatsecure line) ...
+        assert_eq!(changes.added_rules.len(), 15);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow init sovereignd:process { noatsecure }"));
+        let patched = serialize_prefix(&p);
+        // ... but binary level the noatsecure spec's key collides
+        // with the §6 (init, sovereignd, process) entry and MERGES
+        // into its datum, so the A.1 file is exactly Stage A's
+        // length. (The pre-fix cut appended a second entry for the
+        // key, +12 bytes; the kernel rejected the policy at load
+        // and attempt 16 never booted.)
+        assert_eq!(patched.len(), stage_a.len());
+        let lines = verify_stage_a(&data, &patched, true).expect("verify a1");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (init, sovereignd, process, AVTAB_ALLOWED)
+        // entry in the output, its datum the OR of the §6 mask and
+        // the noatsecure bit: 0x00500002 | 0x00080000 = 0x00580002;
+        // the avtab count is Stage A's 62,387, not 62,388.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_387);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let init = type_value(types, "init").unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let proc = class_value(classes, "process").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == init
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == proc
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one entry for the merged key");
+        let merged = perm_mask(
+            classes,
+            commons,
+            "process",
+            &["transition", "siginh", "rlimitinh", "noatsecure"],
+        )
+        .unwrap();
+        assert_eq!(merged, 0x0058_0002);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(merged));
+
+        // A.1 vs Stage A: identical symtabs and type-attr maps,
+        // identical avtab length, and exactly one entry position
+        // differs — the merged datum, 0x00500002 -> 0x00580002.
+        let spa = parse_prefix(&stage_a).expect("parse stage A");
+        assert_eq!(spa.avtab.nel, pp.avtab.nel);
+        assert_eq!(spa.avtab.entries.len(), pp.avtab.entries.len());
+        assert_eq!(spa.symtabs.len(), pp.symtabs.len());
+        for idx in 0..spa.symtabs.len() {
+            assert_eq!(spa.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(spa.type_attr_map, pp.type_attr_map);
+        let diffs: Vec<usize> = (0..spa.avtab.entries.len())
+            .filter(|&i| spa.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(spa.avtab.entries[diffs[0]].datum, AvtabDatum::Data(0x0050_0002));
+        assert_eq!(pp.avtab.entries[diffs[0]].datum, AvtabDatum::Data(0x0058_0002));
+    }
+
+    #[test]
+    fn duplicate_key_gate_rejects_a_naive_append() {
+        // The gate passes the stock policy (its xperms groups differ
+        // by driver — distinct identities, not duplicates) ...
+        let data = stock_policy();
+        assert_no_duplicate_avtab_keys(&data).expect("stock passes the gate");
+        // ... and rejects the pre-fix failure shape, reproduced by
+        // hand: the fixed A.1 policy plus the noatsecure rule pushed
+        // as a second entry for the same key.
+        let mut p = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p, true).expect("apply stage A.1");
+        let dup = {
+            let types = sym_types(&p).unwrap();
+            let classes = sym_classes(&p).unwrap();
+            let commons = sym_commons(&p).unwrap();
+            AvtabEntry {
+                source_type: type_value(types, "init").unwrap() as u16,
+                target_type: type_value(types, "sovereignd").unwrap() as u16,
+                target_class: class_value(classes, "process").unwrap() as u16,
+                specified: AVTAB_ALLOWED,
+                datum: AvtabDatum::Data(
+                    perm_mask(classes, commons, "process", &["noatsecure"]).unwrap(),
+                ),
+            }
+        };
+        p.avtab.entries.push(dup);
+        p.avtab.nel = p.avtab.entries.len() as u32;
+        let broken = serialize_prefix(&p);
+        let err = assert_no_duplicate_avtab_keys(&broken)
+            .expect_err("gate must reject duplicate avtab keys");
+        assert!(err.contains("duplicate avtab keys"), "{}", err);
+        // The full verifier rejects the same bytes too (its
+        // confinement diff trips on the extra entry before the
+        // check-(f) gate is even reached).
+        assert!(verify_stage_a(&data, &broken, true).is_err());
+    }
+
+    #[test]
+    fn stage_a2_adds_exactly_the_self_socket_entry() {
+        let data = stock_policy();
+        // Baselines pinned to the shipped artifacts: regenerating
+        // Stage A and the fixed Stage A.1 through the stage-
+        // parameterized path must reproduce them byte-for-byte —
+        // A.2 work must not perturb either.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a2(&mut p).expect("apply stage A.2");
+        // Spec level: 16 described rules — the §6 set's 14 lines
+        // (12 allows + 2 transitions) plus the A.1 noatsecure line
+        // plus the A.2 self-socket line.
+        assert_eq!(changes.added_rules.len(), 16);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r.starts_with("allow sovereignd sovereignd:unix_stream_socket")));
+        let patched = serialize_prefix(&p);
+        // The self-socket key is NEW: sovereignd is a freshly
+        // allocated type, so no stock or §6/A.1 entry can already
+        // hold (sovereignd, sovereignd, unix_stream_socket) — the
+        // insert must APPEND, not merge, and the file grows by
+        // exactly one 12-byte avtab entry over the fixed A.1.
+        assert_eq!(patched.len(), stage_a1.len() + 12);
+        assert_eq!(changes.avtab_after, 62_388);
+        let lines = verify_stage_a2(&data, &patched).expect("verify a2");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (sovereignd, sovereignd, unix_stream_socket,
+        // AVTAB_ALLOWED) entry, its datum the create_stream_socket
+        // _perms set composed from THIS file's class table.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_388);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let uss = class_value(classes, "unix_stream_socket").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == uss
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one self-socket entry");
+        // Composed from the class table by name (socket common
+        // values 1-7, 10, 12-20), the mask is 0x000FFA7F.
+        let want = perm_mask(classes, commons, "unix_stream_socket", &A2_SOCKET_PERMS).unwrap();
+        assert_eq!(want, 0x000F_FA7F);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(want));
+        // Decoded back, the grant is exactly the macro set in
+        // perm-value order — no name_bind, no connectto, no extra.
+        let want_names: Vec<String> = A2_SOCKET_PERMS.iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            decode_mask(classes, commons, "unix_stream_socket", want),
+            want_names
+        );
+
+        // A.2 vs A.1: symtabs and type-attr maps identical; the
+        // avtab multiset differs by exactly the one self-socket
+        // entry (proves an append, not a merge).
+        let sp1 = parse_prefix(&stage_a1).expect("parse a1");
+        assert_eq!(sp1.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp1.symtabs.len() {
+            assert_eq!(sp1.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp1.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp1.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.1 entry is missing from the A.2 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 1);
+        assert_eq!(&rest[0], hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.2
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.2 bytes");
+    }
+
+    #[test]
+    fn stage_a3_adds_exactly_the_self_process_entry() {
+        let data = stock_policy();
+        // All three shipped baselines pinned: regenerating Stage
+        // A, the fixed Stage A.1 and Stage A.2 through the stage-
+        // parameterized path must reproduce them byte-for-byte —
+        // A.3 work must not perturb any of them.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a3(&mut p).expect("apply stage A.3");
+        // Spec level: 17 described rules — the A.2 set's 16 lines
+        // plus the A.3 self-process line.
+        assert_eq!(changes.added_rules.len(), 17);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r.starts_with("allow sovereignd sovereignd:process")));
+        let patched = serialize_prefix(&p);
+        // The self-process key is NEW (sovereignd's only A.2 self
+        // entry is the unix_stream_socket one), so the insert
+        // APPENDS: the file grows by exactly one 12-byte avtab
+        // entry over Stage A.2 and the count reaches 62,389.
+        assert_eq!(patched.len(), stage_a2.len() + 12);
+        assert_eq!(changes.avtab_after, 62_389);
+        let lines = verify_stage_a3(&data, &patched).expect("verify a3");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (sovereignd, sovereignd, process,
+        // AVTAB_ALLOWED) entry, its datum the A.3 set composed
+        // from THIS file's class table: vold's measured self set
+        // (0x00277F35 — the stock (vold, vold, process) datum,
+        // reproduced here from names) plus signal and sigkill.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_389);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let proc_cls = class_value(classes, "process").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == proc_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one self-process entry");
+        let vold = type_value(types, "vold").unwrap();
+        let vold_datum = pp
+            .avtab
+            .entries
+            .iter()
+            .find(|e| {
+                e.source_type as u32 == vold
+                    && e.target_type as u32 == vold
+                    && e.target_class as u32 == proc_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .map(|e| match e.datum {
+                AvtabDatum::Data(d) => d,
+                _ => panic!("expected a data datum"),
+            })
+            .expect("stock (vold, vold, process) entry");
+        assert_eq!(vold_datum, 0x0027_7F35);
+        let want = perm_mask(classes, commons, "process", &A3_PROCESS_PERMS).unwrap();
+        assert_eq!(want, 0x0027_7F7D);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(want));
+        // Decoded back, the grant is exactly the 17 names in
+        // perm-value order (sigkill at value 4 precedes sigstop;
+        // signal at value 7) — nothing more, nothing less.
+        let want_names: Vec<String> = [
+            "fork", "sigchld", "sigkill", "sigstop", "signull", "signal",
+            "getsched", "setsched", "getsession", "getpgid", "setpgid",
+            "getcap", "setcap", "getattr", "setexec", "setfscreate",
+            "setrlimit",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            decode_mask(classes, commons, "process", want),
+            want_names
+        );
+
+        // A.3 vs A.2: identical symtabs and type-attr maps, and
+        // the avtab multiset differs by exactly the one
+        // self-process entry (an append, not a merge) — in
+        // particular the (init, sovereignd, process) entry is
+        // untouched by the A.3 insert.
+        let sp2 = parse_prefix(&stage_a2).expect("parse a2");
+        assert_eq!(sp2.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp2.symtabs.len() {
+            assert_eq!(sp2.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp2.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp2.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.2 entry is missing from the A.3 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 1);
+        assert_eq!(&rest[0], hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.3
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.3 bytes");
+    }
+
+    #[test]
+    fn stage_a4_adds_exactly_the_self_capability_entry() {
+        let data = stock_policy();
+        // All four shipped baselines pinned: regenerating Stage
+        // A, the fixed Stage A.1, Stage A.2 and Stage A.3 through
+        // the stage-parameterized path must reproduce them
+        // byte-for-byte — A.4 work must not perturb any of them.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a4(&mut p).expect("apply stage A.4");
+        // Spec level: 18 described rules — the A.3 set's 17 lines
+        // plus the A.4 self-capability line.
+        assert_eq!(changes.added_rules.len(), 18);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:capability { dac_override dac_read_search }"));
+        let patched = serialize_prefix(&p);
+        // The self-capability key is NEW (sovereignd's A.3 self
+        // entries are the unix_stream_socket and process ones),
+        // so the insert APPENDS: the file grows by exactly one
+        // 12-byte avtab entry over Stage A.3 and the count
+        // reaches 62,390.
+        assert_eq!(patched.len(), stage_a3.len() + 12);
+        assert_eq!(changes.avtab_after, 62_390);
+        let lines = verify_stage_a4(&data, &patched).expect("verify a4");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE (sovereignd, sovereignd, capability,
+        // AVTAB_ALLOWED) entry, its datum exactly the two DAC
+        // bits composed from THIS file's class table: class
+        // capability (no comkey) carries dac_override at value 2
+        // and dac_read_search at value 3, so the mask is
+        // 0x00000006 — and NOT any other bit of vold's 12-name
+        // parity datum 0x08AC103F.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_390);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let cap_cls = class_value(classes, "capability").unwrap();
+        let hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == cap_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(hits.len(), 1, "exactly one self-capability entry");
+        let want = perm_mask(classes, commons, "capability", &A4_CAP_PERMS).unwrap();
+        assert_eq!(want, 0x0000_0006);
+        assert_eq!(hits[0].datum, AvtabDatum::Data(want));
+        // Decoded back, the grant is exactly the two names in
+        // perm-value order (dac_override=2 before
+        // dac_read_search=3) — nothing more, nothing less.
+        let want_names: Vec<String> = ["dac_override", "dac_read_search"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            decode_mask(classes, commons, "capability", want),
+            want_names
+        );
+
+        // A.4 vs A.3: identical symtabs and type-attr maps, and
+        // the avtab multiset differs by exactly the one
+        // self-capability entry (an append, not a merge).
+        let sp3 = parse_prefix(&stage_a3).expect("parse a3");
+        assert_eq!(sp3.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp3.symtabs.len() {
+            assert_eq!(sp3.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp3.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp3.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.3 entry is missing from the A.4 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 1);
+        assert_eq!(&rest[0], hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.4
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.4 bytes");
+    }
+
+    #[test]
+    fn stage_a5_merges_exactly_the_leg_a_bits() {
+        let data = stock_policy();
+        // All five shipped baselines pinned: regenerating Stage
+        // A, the fixed Stage A.1, Stage A.2, Stage A.3 and Stage
+        // A.4 through the stage-parameterized path must reproduce
+        // them byte-for-byte — A.5 work must not perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a5(&mut p).expect("apply stage A.5");
+        // Spec level: 20 described rules — the A.4 set's 18 lines
+        // plus the two A.5 merge lines (described by their own
+        // spec masks, not the merged results).
+        assert_eq!(changes.added_rules.len(), 20);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd shell_data_file:file { setattr rename }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd shell_data_file:dir { remove_name }"));
+        let patched = serialize_prefix(&p);
+        // Both A.5 specs MERGE into the §6 Leg A entries, so the
+        // file is exactly Stage A.4's size and the avtab count
+        // does not move: 62,390, same as A.4.
+        assert_eq!(patched.len(), stage_a4.len());
+        assert_eq!(changes.avtab_after, 62_390);
+        let lines = verify_stage_a5(&data, &patched).expect("verify a5");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.5 vs A.4, position by position: identical symtabs
+        // and type-attr maps; the avtab has the same length and
+        // differs at exactly TWO positions — the two Leg A
+        // entries — where each new datum is old | added with
+        // old & added == 0 (the merged bits were genuinely
+        // absent, which is the Step-0 finding this stage rests
+        // on: file { write create getattr open } 0x0004001C,
+        // dir { write getattr add_name search } 0x12000014).
+        let sp4 = parse_prefix(&stage_a4).expect("parse a4");
+        let pp = parse_prefix(&patched).expect("reparse a5");
+        assert_eq!(pp.avtab.nel, 62_390);
+        assert_eq!(sp4.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp4.symtabs.len() {
+            assert_eq!(sp4.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp4.type_attr_map, pp.type_attr_map);
+        assert_eq!(sp4.avtab.entries.len(), pp.avtab.entries.len());
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let sdf = type_value(types, "shell_data_file").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let dir_cls = class_value(classes, "dir").unwrap();
+        // The added masks, composed from THIS file's class
+        // tables: file setattr=6, rename=14 -> 0x00002020;
+        // dir remove_name=27 -> 0x04000000.
+        let added_file = perm_mask(classes, commons, "file", &A5_FILE_PERMS).unwrap();
+        assert_eq!(added_file, 0x0000_2020);
+        let added_dir = perm_mask(classes, commons, "dir", &A5_DIR_PERMS).unwrap();
+        assert_eq!(added_dir, 0x0400_0000);
+        let diffs: Vec<usize> = (0..sp4.avtab.entries.len())
+            .filter(|&i| sp4.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 2, "exactly the two Leg A entries change");
+        let mut seen_file = false;
+        let mut seen_dir = false;
+        for &i in &diffs {
+            let (old, new) = (&sp4.avtab.entries[i], &pp.avtab.entries[i]);
+            // Same key, same rule kind — only the datum moved.
+            assert_eq!(old.source_type, new.source_type);
+            assert_eq!(old.target_type, new.target_type);
+            assert_eq!(old.target_class, new.target_class);
+            assert_eq!(old.specified, new.specified);
+            assert_eq!(old.source_type as u32, sov);
+            assert_eq!(old.target_type as u32, sdf);
+            let (d_old, d_new) = match (&old.datum, &new.datum) {
+                (AvtabDatum::Data(a), AvtabDatum::Data(b)) => (*a, *b),
+                _ => panic!("expected data datums"),
+            };
+            if old.target_class as u32 == file_cls {
+                seen_file = true;
+                assert_eq!(d_old, 0x0004_001C);
+                assert_eq!(d_old & added_file, 0, "file bits must be newly added");
+                assert_eq!(d_old | added_file, d_new);
+                assert_eq!(d_new, 0x0004_203C);
+                assert_eq!(
+                    decode_mask(classes, commons, "file", d_new),
+                    vec!["write", "create", "getattr", "setattr", "rename", "open"]
+                );
+            } else if old.target_class as u32 == dir_cls {
+                seen_dir = true;
+                assert_eq!(d_old, 0x1200_0014);
+                assert_eq!(d_old & added_dir, 0, "dir bit must be newly added");
+                assert_eq!(d_old | added_dir, d_new);
+                assert_eq!(d_new, 0x1600_0014);
+                assert_eq!(
+                    decode_mask(classes, commons, "dir", d_new),
+                    vec!["write", "getattr", "add_name", "remove_name", "search"]
+                );
+            } else {
+                panic!("unexpected entry changed at position {}", i);
+            }
+        }
+        assert!(seen_file && seen_dir, "both Leg A entries must be the diffs");
+
+        // The raw-bytes duplicate-key gate passes on the A.5
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.5 bytes");
+    }
+
+    #[test]
+    fn stage_a6_adds_exactly_the_fifo_and_proc_dir_entries() {
+        let data = stock_policy();
+        // All six shipped baselines pinned: regenerating Stage
+        // A, the fixed Stage A.1, Stage A.2, Stage A.3, Stage
+        // A.4 and Stage A.5 through the stage-parameterized
+        // path must reproduce them byte-for-byte — A.6 work
+        // must not perturb any of them.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+
+        // Gate: both A.6 keys must be NEW in the A.5 policy —
+        // sovereignd's A.5 self entries are the
+        // unix_stream_socket, process and capability ones, so
+        // neither (sovereignd, sovereignd, fifo_file) nor
+        // (sovereignd, sovereignd, dir) may already exist. If
+        // either did, the A.6 inserts would merge instead of
+        // append and this stage's shape would be wrong.
+        {
+            let sp5 = parse_prefix(&stage_a5).expect("parse a5");
+            let types = sym_types(&sp5).unwrap();
+            let classes = sym_classes(&sp5).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let fifo_cls = class_value(classes, "fifo_file").unwrap();
+            let dir_cls = class_value(classes, "dir").unwrap();
+            for cls in [fifo_cls, dir_cls] {
+                let hits = sp5
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.source_type as u32 == sov
+                            && e.target_type as u32 == sov
+                            && e.target_class as u32 == cls
+                            && e.specified == AVTAB_ALLOWED
+                    })
+                    .count();
+                assert_eq!(hits, 0, "A.6 key must be new in A.5 (class {})", cls);
+            }
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a6(&mut p).expect("apply stage A.6");
+        // Spec level: 22 described rules — the A.5 set's 20
+        // lines plus the fifo_file and dir self-grants.
+        assert_eq!(changes.added_rules.len(), 22);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:fifo_file { read write }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:dir { search }"));
+        let patched = serialize_prefix(&p);
+        // Both keys are NEW, so both inserts APPEND: the file
+        // grows by exactly two 12-byte avtab entries over Stage
+        // A.5 and the count reaches 62,392.
+        assert_eq!(patched.len(), stage_a5.len() + 24);
+        assert_eq!(changes.avtab_after, 62_392);
+        let lines = verify_stage_a6(&data, &patched).expect("verify a6");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // Exactly ONE entry per A.6 key, each datum exactly the
+        // composed set from THIS file's class tables:
+        // fifo_file takes the `file` common: read=2, write=3,
+        // so the mask is 0x00000006; dir carries search at
+        // value 29, so the mask is 0x10000000.
+        let pp = parse_prefix(&patched).expect("reparse");
+        assert_eq!(pp.avtab.nel, 62_392);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let fifo_cls = class_value(classes, "fifo_file").unwrap();
+        let dir_cls = class_value(classes, "dir").unwrap();
+        let fifo_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == fifo_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry");
+        let fifo_hit = fifo_hits[0];
+        let dir_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == dir_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(dir_hits.len(), 1, "exactly one dir entry");
+        let dir_hit = dir_hits[0];
+        let want_fifo = perm_mask(classes, commons, "fifo_file", &A6_FIFO_PERMS).unwrap();
+        assert_eq!(want_fifo, 0x0000_0006);
+        assert_eq!(fifo_hit.datum, AvtabDatum::Data(want_fifo));
+        assert_eq!(
+            decode_mask(classes, commons, "fifo_file", want_fifo),
+            vec!["read", "write"]
+        );
+        let want_dir = perm_mask(classes, commons, "dir", &A6_DIR_PERMS).unwrap();
+        assert_eq!(want_dir, 0x1000_0000);
+        assert_eq!(dir_hit.datum, AvtabDatum::Data(want_dir));
+        assert_eq!(
+            decode_mask(classes, commons, "dir", want_dir),
+            vec!["search"]
+        );
+
+        // A.6 vs A.5: identical symtabs and type-attr maps, and
+        // the avtab multiset differs by exactly the two A.6
+        // entries (appends, not merges).
+        let sp5 = parse_prefix(&stage_a5).expect("parse a5");
+        assert_eq!(sp5.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp5.symtabs.len() {
+            assert_eq!(sp5.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp5.type_attr_map, pp.type_attr_map);
+        let mut rest: Vec<AvtabEntry> = pp.avtab.entries.clone();
+        for e in &sp5.avtab.entries {
+            let pos = rest
+                .iter()
+                .position(|x| x == e)
+                .expect("an A.5 entry is missing from the A.6 policy");
+            rest.remove(pos);
+        }
+        assert_eq!(rest.len(), 2);
+        assert!(rest.contains(fifo_hit));
+        assert!(rest.contains(dir_hit));
+
+        // The raw-bytes duplicate-key gate passes on the A.6
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.6 bytes");
+    }
+
+    #[test]
+    fn stage_a7_merges_unlink_and_adds_the_lnk_file_entry() {
+        let data = stock_policy();
+        // All seven shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2, Stage A.3,
+        // Stage A.4, Stage A.5 and Stage A.6 through the
+        // stage-parameterized path must reproduce them
+        // byte-for-byte — A.7 work must not perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+
+        // The added masks, composed from THIS file's class
+        // tables: file takes the `file` common with unlink=12,
+        // so the mask is 0x00000800; lnk_file takes the same
+        // common with read=2, so the mask is 0x00000002.
+        let unlink_mask = {
+            let sp6 = parse_prefix(&stage_a6).expect("parse a6");
+            let classes = sym_classes(&sp6).unwrap();
+            let commons = sym_commons(&sp6).unwrap();
+            let m = perm_mask(classes, commons, "file", &A7_FILE_PERMS).unwrap();
+            assert_eq!(m, 0x0000_0800);
+            m
+        };
+
+        // Gates on the A.6 policy, checked BEFORE the merge
+        // is trusted:
+        // (1) the Leg A file entry exists exactly once, with
+        //     the A.5 datum 0x0004203C, and the unlink bit is
+        //     genuinely ABSENT from it — if it were already
+        //     set, the merge would be a no-op and this
+        //     stage's shape would be wrong;
+        // (2) the (sovereignd, sovereignd, lnk_file) key is
+        //     NEW in A.6 — if it already existed, the A.7
+        //     insert would merge instead of append.
+        {
+            let sp6 = parse_prefix(&stage_a6).expect("parse a6");
+            let types = sym_types(&sp6).unwrap();
+            let classes = sym_classes(&sp6).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let sdf = type_value(types, "shell_data_file").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let lnk_cls = class_value(classes, "lnk_file").unwrap();
+            let file_hits: Vec<&AvtabEntry> = sp6
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sdf
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(file_hits.len(), 1, "exactly one Leg A file entry in A.6");
+            let d6 = match &file_hits[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(d6, 0x0004_203C);
+            assert_eq!(d6 & unlink_mask, 0, "unlink bit must be absent in A.6");
+            let lnk_hits = sp6
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sov
+                        && e.target_class as u32 == lnk_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .count();
+            assert_eq!(lnk_hits, 0, "lnk_file key must be new in A.6");
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a7(&mut p).expect("apply stage A.7");
+        // Spec level: 24 described rules — the A.6 set's 22
+        // lines plus the unlink merge line and the lnk_file
+        // line (each described by its own spec mask).
+        assert_eq!(changes.added_rules.len(), 24);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd shell_data_file:file { unlink }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:lnk_file { read }"));
+        let patched = serialize_prefix(&p);
+        // The file spec merges and the lnk_file spec appends:
+        // the file grows by exactly one 12-byte avtab entry
+        // over Stage A.6 and the count reaches 62,393.
+        assert_eq!(patched.len(), stage_a6.len() + 12);
+        assert_eq!(changes.avtab_after, 62_393);
+        let lines = verify_stage_a7(&data, &patched).expect("verify a7");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.7's two landing spots, read back from the parsed
+        // output:
+        // (1) the Leg A file entry: datum is old | unlink
+        //     with old & unlink == 0 (disjoint), i.e.
+        //     0x0004203C | 0x00000800 = 0x0004283C, decoding
+        //     to exactly the seven names;
+        // (2) exactly ONE (sovereignd, sovereignd, lnk_file)
+        //     entry, datum exactly the composed { read }.
+        let pp = parse_prefix(&patched).expect("reparse a7");
+        assert_eq!(pp.avtab.nel, 62_393);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let sdf = type_value(types, "shell_data_file").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let lnk_cls = class_value(classes, "lnk_file").unwrap();
+        let file_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sdf
+                    && e.target_class as u32 == file_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(file_hits.len(), 1, "exactly one Leg A file entry in A.7");
+        let d7 = match &file_hits[0].datum {
+            AvtabDatum::Data(d) => *d,
+            _ => panic!("expected a data datum"),
+        };
+        assert_eq!(0x0004_203Cu32 & unlink_mask, 0, "merge must be disjoint");
+        assert_eq!(d7, 0x0004_203C | unlink_mask);
+        assert_eq!(d7, 0x0004_283C);
+        assert_eq!(
+            decode_mask(classes, commons, "file", d7),
+            vec!["write", "create", "getattr", "setattr", "unlink", "rename", "open"]
+        );
+        let lnk_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == lnk_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(lnk_hits.len(), 1, "exactly one lnk_file entry in A.7");
+        let lnk_hit = lnk_hits[0];
+        let want_lnk = perm_mask(classes, commons, "lnk_file", &A7_LNK_PERMS).unwrap();
+        assert_eq!(want_lnk, 0x0000_0002);
+        assert_eq!(lnk_hit.datum, AvtabDatum::Data(want_lnk));
+        assert_eq!(
+            decode_mask(classes, commons, "lnk_file", want_lnk),
+            vec!["read"]
+        );
+
+        // A.7 vs A.6: identical symtabs and type-attr maps;
+        // the avtab is A.6's entries with exactly ONE position
+        // changed (the Leg A file entry, datum merged) plus
+        // exactly ONE appended entry (the lnk_file grant).
+        // Position note: apply_stage inserts the allow specs
+        // in stage order and the two §6 type_transitions
+        // LAST, so every stage's avtab ends with the two
+        // transition entries and a stage's own appends sit
+        // immediately before them — the lnk entry is at
+        // A.6's old transition slot, not at the very end.
+        let sp6 = parse_prefix(&stage_a6).expect("parse a6");
+        assert_eq!(sp6.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp6.symtabs.len() {
+            assert_eq!(sp6.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp6.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp6.avtab.entries.len() + 1);
+        // The two §6 transitions still close the avtab,
+        // unchanged; the appended lnk entry sits immediately
+        // before them.
+        let n6 = sp6.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 2], sp6.avtab.entries[n6 - 2]);
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 1], sp6.avtab.entries[n6 - 1]);
+        assert_eq!(pp.avtab.entries[n6 - 2], *lnk_hit);
+        let diffs: Vec<usize> = (0..n6 - 2)
+            .filter(|&i| sp6.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 1, "exactly the Leg A file entry changes");
+        let (old, new) = (&sp6.avtab.entries[diffs[0]], &pp.avtab.entries[diffs[0]]);
+        assert_eq!(old.source_type, new.source_type);
+        assert_eq!(old.target_type, new.target_type);
+        assert_eq!(old.target_class, new.target_class);
+        assert_eq!(old.specified, new.specified);
+        assert_eq!(*new, *file_hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.7
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.7 bytes");
+    }
+
+    #[test]
+    fn stage_a8_adds_the_toolbox_entries_and_merges_ioctl() {
+        let data = stock_policy();
+        // All eight shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2, Stage A.3,
+        // Stage A.4, Stage A.5, Stage A.6 and Stage A.7 through
+        // the stage-parameterized path must reproduce them
+        // byte-for-byte — A.8 work must not perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+        let mut p7 = parse_prefix(&data).expect("parse");
+        apply_stage_a7(&mut p7).expect("apply stage A.7");
+        let stage_a7 = serialize_prefix(&p7);
+        assert_eq!(
+            sha256_hex(&stage_a7),
+            "302c1151877f5e5dbf5c9b48ff6429f00b7554e57f71fa94ff881a3c992d9d40"
+        );
+
+        // The added masks, composed from THIS file's class
+        // tables: the toolbox set composes datum 0x02040012,
+        // decoding to exactly read/getattr/open/
+        // execute_no_trans — Leg D's (sovereignd, shell_exec,
+        // file) datum in A.7 is 0x02044412, and the toolbox
+        // datum is exactly that minus the map and execute
+        // bits no log names on the toolbox path. The fifo
+        // ioctl mask is 0x00000001 (fifo_file takes the
+        // `file` common, ioctl=1).
+        let (toolbox_mask, ioctl_mask) = {
+            let sp7 = parse_prefix(&stage_a7).expect("parse a7");
+            let types = sym_types(&sp7).unwrap();
+            let classes = sym_classes(&sp7).unwrap();
+            let commons = sym_commons(&sp7).unwrap();
+            let tb = perm_mask(classes, commons, "file", &A8_TOOLBOX_PERMS).unwrap();
+            assert_eq!(tb, 0x0204_0012);
+            assert_eq!(
+                decode_mask(classes, commons, "file", tb),
+                vec!["read", "getattr", "open", "execute_no_trans"]
+            );
+            let sov = type_value(types, "sovereignd").unwrap();
+            let se = type_value(types, "shell_exec").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let legd: Vec<&AvtabEntry> = sp7
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == se
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(legd.len(), 1, "exactly one Leg D shell_exec entry in A.7");
+            let legd_datum = match &legd[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(legd_datum, 0x0204_4412);
+            assert_eq!(
+                decode_mask(classes, commons, "file", legd_datum & !tb),
+                vec!["map", "execute"]
+            );
+            let fi = perm_mask(classes, commons, "fifo_file", &A8_FIFO_PERMS).unwrap();
+            assert_eq!(fi, 0x0000_0001);
+            (tb, fi)
+        };
+
+        // Gates on the A.7 policy, checked BEFORE the merge
+        // is trusted:
+        // (1) both toolbox keys are NEW in A.7 — if either
+        //     already existed, its A.8 insert would merge
+        //     instead of append;
+        // (2) the (sovereignd, sovereignd, fifo_file) entry
+        //     exists exactly once, with the A.6/A.7 datum
+        //     0x00000006, and the ioctl bit is genuinely
+        //     ABSENT from it — if it were already set, the
+        //     merge would be a no-op and this stage's shape
+        //     would be wrong.
+        {
+            let sp7 = parse_prefix(&stage_a7).expect("parse a7");
+            let types = sym_types(&sp7).unwrap();
+            let classes = sym_classes(&sp7).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let fifo_cls = class_value(classes, "fifo_file").unwrap();
+            for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+                let t = type_value(types, tname).unwrap();
+                let hits = sp7
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.source_type as u32 == sov
+                            && e.target_type as u32 == t
+                            && e.target_class as u32 == file_cls
+                            && e.specified == AVTAB_ALLOWED
+                    })
+                    .count();
+                assert_eq!(hits, 0, "{} key must be new in A.7", tname);
+            }
+            let fifo_hits: Vec<&AvtabEntry> = sp7
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sov
+                        && e.target_class as u32 == fifo_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry in A.7");
+            let d7 = match &fifo_hits[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(d7, 0x0000_0006);
+            assert_eq!(d7 & ioctl_mask, 0, "ioctl bit must be absent in A.7");
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a8(&mut p).expect("apply stage A.8");
+        // Spec level: 27 described rules — the A.7 set's 24
+        // lines plus the two toolbox lines and the fifo
+        // ioctl merge line (each described by its own spec
+        // mask).
+        assert_eq!(changes.added_rules.len(), 27);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd toolbox_exec:file { read getattr open execute_no_trans }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd vendor_toolbox_exec:file { read getattr open execute_no_trans }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:fifo_file { ioctl }"));
+        let patched = serialize_prefix(&p);
+        // The two toolbox specs append and the fifo spec
+        // merges: the file grows by exactly two 12-byte avtab
+        // entries over Stage A.7 and the count reaches 62,395.
+        assert_eq!(patched.len(), stage_a7.len() + 24);
+        assert_eq!(changes.avtab_after, 62_395);
+        let lines = verify_stage_a8(&data, &patched).expect("verify a8");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.8's three landing spots, read back from the
+        // parsed output:
+        // (1) exactly ONE entry per toolbox key, each datum
+        //     exactly the composed toolbox mask;
+        // (2) the fifo entry: datum is old | ioctl with
+        //     old & ioctl == 0 (disjoint), i.e. 0x00000006 |
+        //     0x00000001 = 0x00000007, decoding to exactly
+        //     the three names.
+        let pp = parse_prefix(&patched).expect("reparse a8");
+        assert_eq!(pp.avtab.nel, 62_395);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let fifo_cls = class_value(classes, "fifo_file").unwrap();
+        let mut toolbox_hits: Vec<&AvtabEntry> = Vec::new();
+        for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+            let t = type_value(types, tname).unwrap();
+            let hits: Vec<&AvtabEntry> = pp
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == t
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(hits.len(), 1, "exactly one {} entry in A.8", tname);
+            assert_eq!(hits[0].datum, AvtabDatum::Data(toolbox_mask));
+            toolbox_hits.push(hits[0]);
+        }
+        assert_eq!(
+            decode_mask(classes, commons, "file", toolbox_mask),
+            vec!["read", "getattr", "open", "execute_no_trans"]
+        );
+        let fifo_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == fifo_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry in A.8");
+        let d8 = match &fifo_hits[0].datum {
+            AvtabDatum::Data(d) => *d,
+            _ => panic!("expected a data datum"),
+        };
+        assert_eq!(0x0000_0006u32 & ioctl_mask, 0, "merge must be disjoint");
+        assert_eq!(d8, 0x0000_0006 | ioctl_mask);
+        assert_eq!(d8, 0x0000_0007);
+        assert_eq!(
+            decode_mask(classes, commons, "fifo_file", d8),
+            vec!["ioctl", "read", "write"]
+        );
+
+        // A.8 vs A.7: identical symtabs and type-attr maps;
+        // the avtab is A.7's entries with exactly ONE position
+        // changed (the fifo entry, datum merged) plus exactly
+        // TWO appended entries, in spec order (the
+        // toolbox_exec grant, then vendor_toolbox_exec).
+        // Position note (same construction as every stage):
+        // apply_stage inserts the allow specs in stage order
+        // and the two §6 type_transitions LAST, so the
+        // appended toolbox entries sit immediately before the
+        // two transition entries that close the avtab.
+        let sp7 = parse_prefix(&stage_a7).expect("parse a7");
+        assert_eq!(sp7.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp7.symtabs.len() {
+            assert_eq!(sp7.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp7.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp7.avtab.entries.len() + 2);
+        let n7 = sp7.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 2], sp7.avtab.entries[n7 - 2]);
+        assert_eq!(pp.avtab.entries[pp.avtab.entries.len() - 1], sp7.avtab.entries[n7 - 1]);
+        assert_eq!(pp.avtab.entries[n7 - 2], *toolbox_hits[0]);
+        assert_eq!(pp.avtab.entries[n7 - 1], *toolbox_hits[1]);
+        let diffs: Vec<usize> = (0..n7 - 2)
+            .filter(|&i| sp7.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 1, "exactly the fifo entry changes");
+        let (old, new) = (&sp7.avtab.entries[diffs[0]], &pp.avtab.entries[diffs[0]]);
+        assert_eq!(old.source_type, new.source_type);
+        assert_eq!(old.target_type, new.target_type);
+        assert_eq!(old.target_class, new.target_class);
+        assert_eq!(old.specified, new.specified);
+        assert_eq!(*new, *fifo_hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the A.8
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.8 bytes");
+    }
+
+    #[test]
+    fn stage_a9_merges_execute_and_map_into_the_toolbox_entries() {
+        let data = stock_policy();
+        // All nine shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2, Stage A.3,
+        // Stage A.4, Stage A.5, Stage A.6, Stage A.7 and
+        // Stage A.8 through the stage-parameterized path must
+        // reproduce them byte-for-byte — A.9 work must not
+        // perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+        let mut p7 = parse_prefix(&data).expect("parse");
+        apply_stage_a7(&mut p7).expect("apply stage A.7");
+        let stage_a7 = serialize_prefix(&p7);
+        assert_eq!(
+            sha256_hex(&stage_a7),
+            "302c1151877f5e5dbf5c9b48ff6429f00b7554e57f71fa94ff881a3c992d9d40"
+        );
+        let mut p8 = parse_prefix(&data).expect("parse");
+        apply_stage_a8(&mut p8).expect("apply stage A.8");
+        let stage_a8 = serialize_prefix(&p8);
+        assert_eq!(
+            sha256_hex(&stage_a8),
+            "eaac03f5427dc769a835e74cb8448d489e88908225ede864671fd47bd92096ed"
+        );
+
+        // The added mask, composed from THIS file's class
+        // tables: { execute map } composes datum 0x00004400,
+        // decoding to exactly map/execute — precisely the
+        // two bits Leg D's (sovereignd, shell_exec, file)
+        // datum 0x02044412 carries beyond the A.8 toolbox
+        // datum 0x02040012 (the latter asserted in the A.8
+        // test; the disjointness is asserted below).
+        let a9_mask = {
+            let sp8 = parse_prefix(&stage_a8).expect("parse a8");
+            let classes = sym_classes(&sp8).unwrap();
+            let commons = sym_commons(&sp8).unwrap();
+            let m = perm_mask(classes, commons, "file", &A9_TOOLBOX_PERMS).unwrap();
+            assert_eq!(m, 0x0000_4400);
+            assert_eq!(
+                decode_mask(classes, commons, "file", m),
+                vec!["map", "execute"]
+            );
+            m
+        };
+        assert_eq!(0x0204_0012u32 & a9_mask, 0, "merge must be disjoint");
+        assert_eq!(0x0204_0012u32 | a9_mask, 0x0204_4412);
+
+        // Gate on the A.8 policy, checked BEFORE the merge
+        // is trusted: both toolbox keys exist in A.8 exactly
+        // once each, with the A.8 datum 0x02040012 — if a
+        // key were missing the A.9 insert would append
+        // instead of merge, and if the datum already carried
+        // either bit the merge would be a no-op; either way
+        // this stage's shape would be wrong.
+        {
+            let sp8 = parse_prefix(&stage_a8).expect("parse a8");
+            let types = sym_types(&sp8).unwrap();
+            let classes = sym_classes(&sp8).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+                let t = type_value(types, tname).unwrap();
+                let hits: Vec<&AvtabEntry> = sp8
+                    .avtab
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.source_type as u32 == sov
+                            && e.target_type as u32 == t
+                            && e.target_class as u32 == file_cls
+                            && e.specified == AVTAB_ALLOWED
+                    })
+                    .collect();
+                assert_eq!(hits.len(), 1, "exactly one {} entry in A.8", tname);
+                let d8 = match &hits[0].datum {
+                    AvtabDatum::Data(d) => *d,
+                    _ => panic!("expected a data datum"),
+                };
+                assert_eq!(d8, 0x0204_0012);
+                assert_eq!(d8 & a9_mask, 0, "execute/map bits must be absent in A.8");
+            }
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a9(&mut p).expect("apply stage A.9");
+        // Spec level: 29 described rules — the A.8 set's 27
+        // lines plus the two toolbox merge lines (each
+        // described by its own spec mask).
+        assert_eq!(changes.added_rules.len(), 29);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd toolbox_exec:file { map execute }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd vendor_toolbox_exec:file { map execute }"));
+        let patched = serialize_prefix(&p);
+        // Both A.9 specs merge: the file is exactly Stage
+        // A.8's size and the count stays 62,395.
+        assert_eq!(patched.len(), stage_a8.len());
+        assert_eq!(changes.avtab_after, 62_395);
+        let lines = verify_stage_a9(&data, &patched).expect("verify a9");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.9's two landing spots, read back from the parsed
+        // output: exactly ONE entry per toolbox key, each
+        // datum exactly old | a9_mask = 0x02044412, decoding
+        // to exactly the six names — the same value as
+        // Leg D's shell_exec datum.
+        let pp = parse_prefix(&patched).expect("reparse a9");
+        assert_eq!(pp.avtab.nel, 62_395);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let mut toolbox_hits: Vec<&AvtabEntry> = Vec::new();
+        for tname in ["toolbox_exec", "vendor_toolbox_exec"] {
+            let t = type_value(types, tname).unwrap();
+            let hits: Vec<&AvtabEntry> = pp
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == t
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(hits.len(), 1, "exactly one {} entry in A.9", tname);
+            assert_eq!(hits[0].datum, AvtabDatum::Data(0x0204_4412));
+            toolbox_hits.push(hits[0]);
+        }
+        assert_eq!(
+            decode_mask(classes, commons, "file", 0x0204_4412),
+            vec!["read", "getattr", "map", "execute", "open", "execute_no_trans"]
+        );
+
+        // A.9 vs A.8: identical symtabs and type-attr maps;
+        // the avtab has the SAME length and differs at
+        // exactly TWO positions — the two toolbox entries,
+        // each datum merged in place. Position note (same
+        // construction as every stage): the toolbox entries
+        // sit immediately before the two §6 type_transition
+        // entries that close the avtab, and the transitions
+        // are unchanged.
+        let sp8 = parse_prefix(&stage_a8).expect("parse a8");
+        assert_eq!(sp8.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp8.symtabs.len() {
+            assert_eq!(sp8.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp8.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp8.avtab.entries.len());
+        let n8 = sp8.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[n8 - 2], sp8.avtab.entries[n8 - 2]);
+        assert_eq!(pp.avtab.entries[n8 - 1], sp8.avtab.entries[n8 - 1]);
+        assert_eq!(pp.avtab.entries[n8 - 4], *toolbox_hits[0]);
+        assert_eq!(pp.avtab.entries[n8 - 3], *toolbox_hits[1]);
+        let diffs: Vec<usize> = (0..n8)
+            .filter(|&i| sp8.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs, vec![n8 - 4, n8 - 3], "exactly the two toolbox entries change");
+        for &i in &diffs {
+            let (old, new) = (&sp8.avtab.entries[i], &pp.avtab.entries[i]);
+            assert_eq!(old.source_type, new.source_type);
+            assert_eq!(old.target_type, new.target_type);
+            assert_eq!(old.target_class, new.target_class);
+            assert_eq!(old.specified, new.specified);
+        }
+
+        // The raw-bytes duplicate-key gate passes on the A.9
+        // output (also exercised as verify check (f) above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.9 bytes");
+    }
+
+    #[test]
+    fn stage_a10_merges_getattr_and_adds_self_file_and_sysdata_entries() {
+        let data = stock_policy();
+        // All ten shipped baselines pinned: regenerating
+        // Stage A, the fixed Stage A.1, Stage A.2 through
+        // Stage A.9 through the stage-parameterized path
+        // must reproduce them byte-for-byte — A.10 work
+        // must not perturb any.
+        let mut pa = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut pa, false).expect("apply stage A");
+        let stage_a = serialize_prefix(&pa);
+        assert_eq!(
+            sha256_hex(&stage_a),
+            "ee64ddae42b9e08a03b92a419954988b8c8910c489d2439ea711ffa3dbcaace4"
+        );
+        let mut p1 = parse_prefix(&data).expect("parse");
+        apply_stage_a(&mut p1, true).expect("apply stage A.1");
+        let stage_a1 = serialize_prefix(&p1);
+        assert_eq!(
+            sha256_hex(&stage_a1),
+            "a268af8a5552c62d62caade3cc1ae9abadf76524579c6b590a27e7b9a7501e79"
+        );
+        let mut p2 = parse_prefix(&data).expect("parse");
+        apply_stage_a2(&mut p2).expect("apply stage A.2");
+        let stage_a2 = serialize_prefix(&p2);
+        assert_eq!(
+            sha256_hex(&stage_a2),
+            "5ac3fffc18d45b164e3c8b022ed1907b932bf743f918df637829020651a8c38f"
+        );
+        let mut p3 = parse_prefix(&data).expect("parse");
+        apply_stage_a3(&mut p3).expect("apply stage A.3");
+        let stage_a3 = serialize_prefix(&p3);
+        assert_eq!(
+            sha256_hex(&stage_a3),
+            "eba1771bd3466a8542410046530ebcb97b90a552af7378b45a788ae6bac7558d"
+        );
+        let mut p4 = parse_prefix(&data).expect("parse");
+        apply_stage_a4(&mut p4).expect("apply stage A.4");
+        let stage_a4 = serialize_prefix(&p4);
+        assert_eq!(
+            sha256_hex(&stage_a4),
+            "2fcba8555fbe75d8a556419ca476aeed6ee4d06409826b324bd4937404432998"
+        );
+        let mut p5 = parse_prefix(&data).expect("parse");
+        apply_stage_a5(&mut p5).expect("apply stage A.5");
+        let stage_a5 = serialize_prefix(&p5);
+        assert_eq!(
+            sha256_hex(&stage_a5),
+            "63a14070422980fba8a57a76463435bbdc608ec11d53e594140527988d0c1c2f"
+        );
+        let mut p6 = parse_prefix(&data).expect("parse");
+        apply_stage_a6(&mut p6).expect("apply stage A.6");
+        let stage_a6 = serialize_prefix(&p6);
+        assert_eq!(
+            sha256_hex(&stage_a6),
+            "d6a062302f17bf03e3d41042cdf2bf68b3ef3682f19b7a66bc57bdee101d433a"
+        );
+        let mut p7 = parse_prefix(&data).expect("parse");
+        apply_stage_a7(&mut p7).expect("apply stage A.7");
+        let stage_a7 = serialize_prefix(&p7);
+        assert_eq!(
+            sha256_hex(&stage_a7),
+            "302c1151877f5e5dbf5c9b48ff6429f00b7554e57f71fa94ff881a3c992d9d40"
+        );
+        let mut p8 = parse_prefix(&data).expect("parse");
+        apply_stage_a8(&mut p8).expect("apply stage A.8");
+        let stage_a8 = serialize_prefix(&p8);
+        assert_eq!(
+            sha256_hex(&stage_a8),
+            "eaac03f5427dc769a835e74cb8448d489e88908225ede864671fd47bd92096ed"
+        );
+        let mut p9 = parse_prefix(&data).expect("parse");
+        apply_stage_a9(&mut p9).expect("apply stage A.9");
+        let stage_a9 = serialize_prefix(&p9);
+        assert_eq!(
+            sha256_hex(&stage_a9),
+            "1aae136e4fd77e097ac3238d01591c80251eea21a92d2bce3c33bfcb222d38c0"
+        );
+
+        // The added masks, composed from THIS file's class
+        // tables: fifo_file { getattr } composes 0x00000010
+        // (fifo_file takes the `file` common); the self file
+        // set { read getattr open } composes 0x00040012;
+        // dir { search } composes 0x10000000; the
+        // system_data_file file set is the same { read
+        // getattr open } mask on the file class.
+        let (getattr_mask, self_file_mask, sysdata_dir_mask) = {
+            let sp9 = parse_prefix(&stage_a9).expect("parse a9");
+            let classes = sym_classes(&sp9).unwrap();
+            let commons = sym_commons(&sp9).unwrap();
+            let g = perm_mask(classes, commons, "fifo_file", &A10_FIFO_PERMS).unwrap();
+            assert_eq!(g, 0x0000_0010);
+            let sf = perm_mask(classes, commons, "file", &A10_SELF_FILE_PERMS).unwrap();
+            assert_eq!(sf, 0x0004_0012);
+            assert_eq!(
+                decode_mask(classes, commons, "file", sf),
+                vec!["read", "getattr", "open"]
+            );
+            let sd = perm_mask(classes, commons, "dir", &A10_SYSDATA_DIR_PERMS).unwrap();
+            assert_eq!(sd, 0x1000_0000);
+            let sdf = perm_mask(classes, commons, "file", &A10_SYSDATA_FILE_PERMS).unwrap();
+            assert_eq!(sdf, sf);
+            (g, sf, sd)
+        };
+        assert_eq!(0x0000_0007u32 & getattr_mask, 0, "merge must be disjoint");
+        assert_eq!(0x0000_0007u32 | getattr_mask, 0x0000_0017);
+
+        // Gates on the A.9 policy, checked BEFORE the merge
+        // is trusted:
+        // (1) the (sovereignd, sovereignd, fifo_file) entry
+        //     exists exactly once, with the A.8/A.9 datum
+        //     0x00000007, and the getattr bit is genuinely
+        //     ABSENT from it;
+        // (2) the (sovereignd, sovereignd, file) key is NEW
+        //     in A.9 — if it already existed, the A.10
+        //     insert would merge instead of append;
+        // (3) sovereignd -> system_data_file has NO entry
+        //     of any class in A.9 (the Step-0 inspection
+        //     this stage's FEATURE-REQUIRED additions rest
+        //     on), so both A.10 system_data specs append.
+        {
+            let sp9 = parse_prefix(&stage_a9).expect("parse a9");
+            let types = sym_types(&sp9).unwrap();
+            let classes = sym_classes(&sp9).unwrap();
+            let sov = type_value(types, "sovereignd").unwrap();
+            let sdf = type_value(types, "system_data_file").unwrap();
+            let fifo_cls = class_value(classes, "fifo_file").unwrap();
+            let file_cls = class_value(classes, "file").unwrap();
+            let fifo_hits: Vec<&AvtabEntry> = sp9
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sov
+                        && e.target_class as u32 == fifo_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .collect();
+            assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry in A.9");
+            let d9 = match &fifo_hits[0].datum {
+                AvtabDatum::Data(d) => *d,
+                _ => panic!("expected a data datum"),
+            };
+            assert_eq!(d9, 0x0000_0007);
+            assert_eq!(d9 & getattr_mask, 0, "getattr bit must be absent in A.9");
+            let self_file_hits = sp9
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov
+                        && e.target_type as u32 == sov
+                        && e.target_class as u32 == file_cls
+                        && e.specified == AVTAB_ALLOWED
+                })
+                .count();
+            assert_eq!(self_file_hits, 0, "self file key must be new in A.9");
+            let sysdata_hits = sp9
+                .avtab
+                .entries
+                .iter()
+                .filter(|e| {
+                    e.source_type as u32 == sov && e.target_type as u32 == sdf
+                })
+                .count();
+            assert_eq!(sysdata_hits, 0, "no sovereignd -> system_data_file entries in A.9");
+        }
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a10(&mut p).expect("apply stage A.10");
+        // Spec level: 33 described rules — the A.9 set's 29
+        // lines plus the four A.10 lines (each described by
+        // its own spec mask).
+        assert_eq!(changes.added_rules.len(), 33);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:fifo_file { getattr }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd sovereignd:file { read getattr open }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd system_data_file:dir { search }"));
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "allow sovereignd system_data_file:file { read getattr open }"));
+        let patched = serialize_prefix(&p);
+        // The fifo spec merges and the other three append:
+        // the file grows by exactly three 12-byte avtab
+        // entries over Stage A.9 and the count reaches
+        // 62,398.
+        assert_eq!(patched.len(), stage_a9.len() + 36);
+        assert_eq!(changes.avtab_after, 62_398);
+        let lines = verify_stage_a10(&data, &patched).expect("verify a10");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+
+        // A.10's four landing spots, read back from the
+        // parsed output:
+        // (1) the fifo entry: datum is old | getattr with
+        //     old & getattr == 0 (disjoint), i.e.
+        //     0x00000007 | 0x00000010 = 0x00000017, decoding
+        //     to exactly the four names;
+        // (2) exactly ONE (sovereignd, sovereignd, file)
+        //     entry, datum exactly the composed self-file
+        //     mask 0x00040012;
+        // (3) exactly ONE (sovereignd, system_data_file,
+        //     dir) entry, datum exactly { search };
+        // (4) exactly ONE (sovereignd, system_data_file,
+        //     file) entry, datum exactly the composed
+        //     { read getattr open } mask.
+        let pp = parse_prefix(&patched).expect("reparse a10");
+        assert_eq!(pp.avtab.nel, 62_398);
+        let types = sym_types(&pp).unwrap();
+        let classes = sym_classes(&pp).unwrap();
+        let commons = sym_commons(&pp).unwrap();
+        let sov = type_value(types, "sovereignd").unwrap();
+        let sdf = type_value(types, "system_data_file").unwrap();
+        let fifo_cls = class_value(classes, "fifo_file").unwrap();
+        let file_cls = class_value(classes, "file").unwrap();
+        let dir_cls = class_value(classes, "dir").unwrap();
+        let fifo_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == fifo_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(fifo_hits.len(), 1, "exactly one fifo_file entry in A.10");
+        let d10 = match &fifo_hits[0].datum {
+            AvtabDatum::Data(d) => *d,
+            _ => panic!("expected a data datum"),
+        };
+        assert_eq!(d10, 0x0000_0017);
+        assert_eq!(
+            decode_mask(classes, commons, "fifo_file", d10),
+            vec!["ioctl", "read", "write", "getattr"]
+        );
+        let self_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sov
+                    && e.target_class as u32 == file_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(self_hits.len(), 1, "exactly one self file entry in A.10");
+        assert_eq!(self_hits[0].datum, AvtabDatum::Data(self_file_mask));
+        let sd_dir_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sdf
+                    && e.target_class as u32 == dir_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(sd_dir_hits.len(), 1, "exactly one system_data_file dir entry in A.10");
+        assert_eq!(sd_dir_hits[0].datum, AvtabDatum::Data(sysdata_dir_mask));
+        assert_eq!(
+            decode_mask(classes, commons, "dir", sysdata_dir_mask),
+            vec!["search"]
+        );
+        let sd_file_hits: Vec<&AvtabEntry> = pp
+            .avtab
+            .entries
+            .iter()
+            .filter(|e| {
+                e.source_type as u32 == sov
+                    && e.target_type as u32 == sdf
+                    && e.target_class as u32 == file_cls
+                    && e.specified == AVTAB_ALLOWED
+            })
+            .collect();
+        assert_eq!(sd_file_hits.len(), 1, "exactly one system_data_file file entry in A.10");
+        assert_eq!(sd_file_hits[0].datum, AvtabDatum::Data(self_file_mask));
+
+        // A.10 vs A.9: identical symtabs and type-attr maps;
+        // the avtab is A.9's entries with exactly ONE
+        // position changed (the fifo entry, datum merged)
+        // plus exactly THREE appended entries, in spec
+        // order (the sovereignd self file grant, then the
+        // FEATURE-REQUIRED system_data_file dir grant,
+        // then the system_data_file file grant). Position
+        // note (same construction as every stage):
+        // apply_stage inserts the allow specs in stage
+        // order and the two §6 type_transitions LAST, so
+        // the appended A.10 entries sit immediately before
+        // the two transition entries that close the avtab.
+        let sp9 = parse_prefix(&stage_a9).expect("parse a9");
+        assert_eq!(sp9.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp9.symtabs.len() {
+            assert_eq!(sp9.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+        }
+        assert_eq!(sp9.type_attr_map, pp.type_attr_map);
+        assert_eq!(pp.avtab.entries.len(), sp9.avtab.entries.len() + 3);
+        let n9 = sp9.avtab.entries.len();
+        let n = pp.avtab.entries.len();
+        assert_eq!(pp.avtab.entries[n - 2], sp9.avtab.entries[n9 - 2]);
+        assert_eq!(pp.avtab.entries[n - 1], sp9.avtab.entries[n9 - 1]);
+        assert_eq!(pp.avtab.entries[n9 - 2], *self_hits[0]);
+        assert_eq!(pp.avtab.entries[n9 - 1], *sd_dir_hits[0]);
+        assert_eq!(pp.avtab.entries[n9], *sd_file_hits[0]);
+        let diffs: Vec<usize> = (0..n9 - 2)
+            .filter(|&i| sp9.avtab.entries[i] != pp.avtab.entries[i])
+            .collect();
+        assert_eq!(diffs.len(), 1, "exactly the fifo entry changes");
+        let (old, new) = (&sp9.avtab.entries[diffs[0]], &pp.avtab.entries[diffs[0]]);
+        assert_eq!(old.source_type, new.source_type);
+        assert_eq!(old.target_type, new.target_type);
+        assert_eq!(old.target_class, new.target_class);
+        assert_eq!(old.specified, new.specified);
+        assert_eq!(*new, *fifo_hits[0]);
+
+        // The raw-bytes duplicate-key gate passes on the
+        // A.10 output (also exercised as verify check (f)
+        // above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.10 bytes");
+    }
+
+    #[test]
+    fn stage_a11_adds_mlstrustedsubject_to_untrusted_app_only() {
+        let data = stock_policy();
+        // The shipped A.10 baseline pinned: regenerating
+        // Stage A.10 through the stage-parameterized path
+        // must still reproduce it byte-for-byte — A.11
+        // work must not perturb it (the A..A.9 baselines
+        // are pinned by the A.10 test above).
+        let mut p10 = parse_prefix(&data).expect("parse");
+        apply_stage_a10(&mut p10).expect("apply stage A.10");
+        let stage_a10 = serialize_prefix(&p10);
+        assert_eq!(
+            sha256_hex(&stage_a10),
+            "135de1137c4dc23d307c6333bd6788b5ccc2c75dbf943ab326ac440b719a3e7e"
+        );
+        assert_eq!(stage_a10.len(), 1_154_972);
+
+        // Gates on the STOCK policy, checked BEFORE the
+        // edit is trusted:
+        // (1) untrusted_app is the existing type value
+        //     1606, and mlstrustedsubject resolves to a
+        //     stock attribute type;
+        // (2) the stock untrusted_app map does NOT carry
+        //     the mlstrustedsubject bit — bugreport-a26b's
+        //     denial is MLS, and a bit already present
+        //     would make this stage a no-op.
+        let (ua_val, mls_bit, stock_bits) = {
+            let sp = parse_prefix(&data).expect("parse stock");
+            let types = sym_types(&sp).unwrap();
+            let ua = type_value(types, "untrusted_app").unwrap();
+            assert_eq!(ua, 1606);
+            let mls = type_value(types, "mlstrustedsubject").unwrap();
+            let bits = sp.type_attr_map.maps[(ua - 1) as usize].bits();
+            assert!(!bits.contains(&(mls - 1)), "stock map must lack the bit");
+            (ua, mls - 1, bits)
+        };
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a11(&mut p).expect("apply stage A.11");
+        // Spec level: the A.10 set's 33 described lines
+        // plus the one A.11 typeattribute line.
+        assert_eq!(changes.added_rules.len(), 34);
+        assert!(changes
+            .added_rules
+            .iter()
+            .any(|r| r == "typeattribute untrusted_app mlstrustedsubject"));
+        // NO avtab growth from this stage: the count is
+        // A.10's 62,398.
+        assert_eq!(changes.avtab_after, 62_398);
+        let patched = serialize_prefix(&p);
+
+        // File growth over A.10 is exactly the serialized
+        // growth of the untrusted_app ebitmap (0 when the
+        // gained bit's node already exists in the map,
+        // else 12 bytes for the one gained node).
+        let ua_growth = {
+            use crate::Writer;
+            let sp10 = parse_prefix(&stage_a10).expect("parse a10");
+            let mut wa = Writer::new();
+            sp10.type_attr_map.maps[(ua_val - 1) as usize].write(&mut wa);
+            let pp0 = parse_prefix(&patched).expect("parse a11");
+            let mut wb = Writer::new();
+            pp0.type_attr_map.maps[(ua_val - 1) as usize].write(&mut wb);
+            wb.len() - wa.len()
+        };
+        assert_eq!(patched.len(), stage_a10.len() + ua_growth);
+
+        let lines = verify_stage_a11(&data, &patched).expect("verify a11");
+        let checks: Vec<&String> = lines.iter().filter(|l| l.starts_with('(')).collect();
+        assert_eq!(checks.len(), 10);
+        assert!(checks.iter().all(|l| l.contains("PASS")));
+        assert!(checks.iter().any(|l| l.contains("Stage A.11")));
+
+        // A.11 vs A.10, parsed: identical symtabs,
+        // identical avtab (entries AND count), identical
+        // post-avtab regions; the type-attribute map
+        // differs at exactly ONE index — untrusted_app's
+        // — and there by exactly the mlstrustedsubject
+        // bit on top of A.10's set.
+        let sp10 = parse_prefix(&stage_a10).expect("parse a10");
+        let pp = parse_prefix(&patched).expect("reparse a11");
+        assert_eq!(pp.avtab.nel, 62_398);
+        assert_eq!(sp10.avtab.nel, pp.avtab.nel);
+        assert_eq!(sp10.avtab.entries, pp.avtab.entries);
+        assert_eq!(sp10.symtabs.len(), pp.symtabs.len());
+        for idx in 0..sp10.symtabs.len() {
+            assert_eq!(sp10.symtabs[idx].body, pp.symtabs[idx].body, "symtab {} differs", idx);
+            assert_eq!(sp10.symtabs[idx].nprim, pp.symtabs[idx].nprim);
+            assert_eq!(sp10.symtabs[idx].nel, pp.symtabs[idx].nel);
+        }
+        assert_eq!(sp10.cond_list, pp.cond_list);
+        assert_eq!(sp10.role_trans, pp.role_trans);
+        assert_eq!(sp10.role_allow, pp.role_allow);
+        assert_eq!(sp10.filename_trans, pp.filename_trans);
+        assert_eq!(sp10.ocontexts, pp.ocontexts);
+        assert_eq!(sp10.genfs, pp.genfs);
+        assert_eq!(sp10.range_trans, pp.range_trans);
+        assert_eq!(sp10.type_attr_map.maps.len(), pp.type_attr_map.maps.len());
+        let diff_idx: Vec<usize> = (0..sp10.type_attr_map.maps.len())
+            .filter(|&i| sp10.type_attr_map.maps[i] != pp.type_attr_map.maps[i])
+            .collect();
+        assert_eq!(diff_idx, vec![(ua_val - 1) as usize]);
+        let mut want = stock_bits.clone();
+        want.push(mls_bit);
+        want.sort_unstable();
+        assert_eq!(pp.type_attr_map.maps[(ua_val - 1) as usize].bits(), want);
+        // A.10's untrusted_app map is the stock map (no
+        // earlier stage touched it): the gain is measured
+        // from the same baseline on both sides.
+        assert_eq!(sp10.type_attr_map.maps[(ua_val - 1) as usize].bits(), stock_bits);
+
+        // A.11 vs A.10 at the BYTE level: the avtab
+        // regions are byte-identical (same offset in both
+        // files — everything before the avtab is laid out
+        // identically, and this stage adds no avtab
+        // entries).
+        assert_eq!(sp10.avtab_offset, pp.avtab_offset);
+        let avtab_len = 62_398usize * 12;
+        let off = sp10.avtab_offset as usize;
+        assert_eq!(
+            stage_a10[off..off + avtab_len],
+            patched[off..off + avtab_len],
+            "avtab regions must be byte-identical"
+        );
+
+        // The raw-bytes duplicate-key gate passes on the
+        // A.11 output (also exercised as verify check (f)
+        // above).
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.11 bytes");
+    }
+}

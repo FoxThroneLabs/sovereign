@@ -1,0 +1,8 @@
+# Cross-build notes (see README.md):
+# - aarch64-linux-android (production, bionic): set the linker to the NDK clang
+#   once the NDK is installed, e.g.
+#   linker = "/path/to/android-sdk/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+# - aarch64-unknown-linux-musl (static rehearsal binary): rust-lld links the
+#   self-contained musl target with no external toolchain.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"

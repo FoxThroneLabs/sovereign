@@ -1,0 +1,15 @@
+[package]
+name = "sovereignd"
+version = "0.8.2"
+edition = "2021"
+license = "LicenseRef-Proprietary"
+description = "Sovereign Alpha Core daemon — original-code privileged backend for the Sovereign app. Authenticated local socket service (status/ping/Spirit Link policy), the Stage 3 su server (exec verb), the Grants door, and the Module Engine (clean-room Magisk-format module support)."
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+panic = "abort"
+strip = true
+opt-level = 2
+lto = "thin"
