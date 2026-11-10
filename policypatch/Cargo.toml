@@ -1,0 +1,9 @@
+[package]
+name = "policypatch"
+version = "0.1.0"
+edition = "2021"
+
+# Sovereign SELinux policydb patcher — round-trip oracle foundation.
+# std-only by design: no external crates, no libsepol, no C.
+
+[dependencies]
