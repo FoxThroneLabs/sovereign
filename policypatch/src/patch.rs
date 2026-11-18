@@ -1281,6 +1281,110 @@ fn a34_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.35 (OTA Survival): the block-device
+/// grant for the daemon's `write-vendor-image`
+/// verb (daemon/src/ota.rs, shipped code-only in
+/// sovereignd v0.8.0). The verb writes a staged,
+/// hash-verified vendor image to the NON-running
+/// slot's vendor partition at
+/// /dev/block/by-name/vendor_<slot> and proves
+/// the write by full readback hash; without a
+/// policy grant the partition open fails closed
+/// on-device, which is the state the code has
+/// shipped in until this rung. The target type
+/// is pinned from the device's own file_contexts
+/// (vendor recon, 2026-10-24): no vendor-specific
+/// block type exists - the plat catch-all
+/// /dev/block(/.*)? rules the vendor node as
+/// block_device, and vendor_block_device is not
+/// a type in this policy. A fresh query on the
+/// Stage A.34 artifact names blk_file as the
+/// ONLY hole: sovereignd already holds
+/// block_device:lnk_file and device:dir { search }
+/// (the traversal legs), and NO ALLOW at all on
+/// block_device:blk_file. This stage adds exactly
+/// ONE spec: allow sovereignd block_device:blk_file
+/// { open read write getattr ioctl } - the perms
+/// trimmed to ota.rs's actual write path:
+/// File::open for target size (open, getattr via
+/// metadata, ioctl for BLKGETSIZE64 when metadata
+/// reports 0), the OpenOptions write-open (open,
+/// write), and the File::open readback (open,
+/// read). NOT granted, because the write path
+/// never uses them: lock, setattr, append, create
+/// and every other blk_file perm; no other target,
+/// no other class, NO new types.
+const A35_BLOCK_DEVICE_PERMS: [&str; 5] =
+    ["open", "read", "write", "getattr", "ioctl"];
+
+fn a35_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "block_device",
+            class: "blk_file", perms: &A35_BLOCK_DEVICE_PERMS[..] },
+    ]
+}
+
+/// Stage A.36 (su plant, un-parked 2026-11-12):
+/// the two system_data_file grants the daemon's
+/// /data/local/su plant has been missing since
+/// Attempt 55. This is the design first recorded
+/// 2026-11-07 under the A.35 number and parked
+/// the same night when A.35 went to OTA Survival
+/// instead; the founder un-parked it 2026-11-12
+/// under this rung, on his word. Evidence chain:
+/// Attempt 55's daemon (v0.8.1) tried to plant
+/// its second su copy at /data/local/su at boot
+/// and failed with "Permission denied (os error
+/// 13)" in its own log; the on-device label audit
+/// named why - /data/local is system_data_file
+/// while /data/local/tmp is shell_data_file, and
+/// sovereignd's standing system_data_file access
+/// (the A.10 packages.xml resolver entries) is
+/// dir { search } and file { read getattr open }
+/// only: traverse and read, never create. The
+/// plant itself already exists in the daemon
+/// (temp sibling, chmod 0755, rename over the
+/// destination), and the planted file inherits
+/// system_data_file, which is all the design
+/// asks of it: fixed-path root checkers stat the
+/// plant, and a granted exec runs via PATH to
+/// /vendor/bin/su, where the A.13-A.15 door
+/// stands - appdomain holds { read getattr map }
+/// on system_data_file:file and NO execute (the
+/// same Nov 7 query), so the plant is a beacon,
+/// never an exec target. This stage adds exactly
+/// TWO specs, both MERGING into the two A.10
+/// keys - no new avtab entries:
+///   sovereignd system_data_file:dir
+///     { add_name remove_name write } - create
+///     and remove the plant inside /data/local.
+///   sovereignd system_data_file:file
+///     { create write setattr rename unlink } -
+///     write the temp sibling, chmod it, rename
+///     it over the destination, replace it on
+///     later boots.
+/// NOT granted: any read-side widening, execute
+/// on either key, every other class or target;
+/// NO new types. SELinux has no path scoping,
+/// so the grants are type-wide by construction -
+/// accepted 2026-11-07 when these exact grants
+/// were first approved: they extend sovereignd
+/// only, and sovereignd is already the device's
+/// root authority.
+const A36_SYSDATA_DIR_PERMS: [&str; 3] =
+    ["add_name", "remove_name", "write"];
+const A36_SYSDATA_FILE_PERMS: [&str; 5] =
+    ["create", "write", "setattr", "rename", "unlink"];
+
+fn a36_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "sovereignd", target: "system_data_file", class: "dir",
+            perms: &A36_SYSDATA_DIR_PERMS[..] },
+        AllowSpec { source: "sovereignd", target: "system_data_file", class: "file",
+            perms: &A36_SYSDATA_FILE_PERMS[..] },
+    ]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -1783,107 +1887,115 @@ pub enum Stage {
     A32,
     A33,
     A34,
+    A35,
+    A36,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a14(self) -> bool {
-        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a15(self) -> bool {
-        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a17(self) -> bool {
-        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a18(self) -> bool {
-        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a19(self) -> bool {
-        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a20(self) -> bool {
-        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a21(self) -> bool {
-        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a22(self) -> bool {
-        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a23(self) -> bool {
-        matches!(self, Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a24(self) -> bool {
-        matches!(self, Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a25(self) -> bool {
-        matches!(self, Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a26(self) -> bool {
-        matches!(self, Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a27(self) -> bool {
-        matches!(self, Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a28(self) -> bool {
-        matches!(self, Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a29(self) -> bool {
-        matches!(self, Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a30(self) -> bool {
-        matches!(self, Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a31(self) -> bool {
-        matches!(self, Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a32(self) -> bool {
-        matches!(self, Stage::A32 | Stage::A33 | Stage::A34)
+        matches!(self, Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a33(self) -> bool {
-        matches!(self, Stage::A33 | Stage::A34)
+        matches!(self, Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
     }
     fn includes_a34(self) -> bool {
-        matches!(self, Stage::A34)
+        matches!(self, Stage::A34 | Stage::A35 | Stage::A36)
+    }
+    fn includes_a35(self) -> bool {
+        matches!(self, Stage::A35 | Stage::A36)
+    }
+    fn includes_a36(self) -> bool {
+        matches!(self, Stage::A36)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -1922,6 +2034,8 @@ impl Stage {
             Stage::A32 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32",
             Stage::A33 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33",
             Stage::A34 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34",
+            Stage::A35 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34 + Stage A.35",
+            Stage::A36 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34 + Stage A.35 + Stage A.36",
         }
     }
     /// Success banner for the patch CLI.
@@ -1961,6 +2075,8 @@ impl Stage {
             Stage::A32 => "STAGE A.32 PATCH VERIFIED",
             Stage::A33 => "STAGE A.33 PATCH VERIFIED",
             Stage::A34 => "STAGE A.34 PATCH VERIFIED",
+            Stage::A35 => "STAGE A.35 PATCH VERIFIED",
+            Stage::A36 => "STAGE A.36 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -2000,6 +2116,8 @@ impl Stage {
             Stage::A32 => "precompiled_sepolicy.stageA32",
             Stage::A33 => "precompiled_sepolicy.stageA33",
             Stage::A34 => "precompiled_sepolicy.stageA34",
+            Stage::A35 => "precompiled_sepolicy.stageA35",
+            Stage::A36 => "precompiled_sepolicy.stageA36",
         }
     }
 }
@@ -2818,6 +2936,42 @@ pub fn apply_stage_a33(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
 pub fn apply_stage_a34(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
     apply_stage(p, Stage::A34)
 }
+/// Stage A.35 (OTA Survival): the block-device
+/// grant for write-vendor-image. Exactly one
+/// permission set beyond Stage A.34 -
+/// { open read write getattr ioctl } on
+/// (sovereignd, block_device, blk_file) - the
+/// grant the daemon's OTA write path has been
+/// missing since its v0.8.0 code shipped (fresh
+/// query on the A.34 artifact: NO ALLOW on that
+/// key, while block_device:lnk_file and
+/// device:dir { search } already stand). The
+/// shape of the delta (new key vs merged entry)
+/// is pinned structurally by check (bb) in the
+/// verifier, not assumed here. NO new types, NO
+/// other entries.
+pub fn apply_stage_a35(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A35)
+}
+
+/// Stage A.36 (su plant): the /data/local/su
+/// plant grants. Exactly two permission sets
+/// beyond Stage A.35 - { add_name remove_name
+/// write } on (sovereignd, system_data_file,
+/// dir) and { create write setattr rename
+/// unlink } on (sovereignd, system_data_file,
+/// file) - both merging into the two entries
+/// Stage A.10 created, which carry only the
+/// A.10 read-side bits ({ search } and
+/// { read getattr open }): the create half
+/// Attempt 55's boot plant died on. The shape
+/// of the delta (pure merge, no new entries)
+/// is pinned structurally by check (cc) in
+/// the verifier, not assumed here. NO new
+/// types, NO other entries.
+pub fn apply_stage_a36(p: &mut PolicyPrefix) -> PResult<StageAChanges> {
+    apply_stage(p, Stage::A36)
+}
 
 /// Apply a cumulative stage's rule set to a parsed policy, in
 /// place.
@@ -2985,6 +3139,12 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a34() {
             specs.extend(a34_allow_specs());
+        }
+        if stage.includes_a35() {
+            specs.extend(a35_allow_specs());
+        }
+        if stage.includes_a36() {
+            specs.extend(a36_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -3696,6 +3856,30 @@ pub fn verify_stage_a33(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
 pub fn verify_stage_a34(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
     verify_stage(stock, patched, Stage::A34)
 }
+/// Run the full verification for a Stage A.35 patched
+/// policy: the Stage A.34 content plus exactly the
+/// one named permission set - { open read write
+/// getattr ioctl } on (sovereignd, block_device,
+/// blk_file), the block-device grant the daemon's
+/// OTA Survival write-vendor-image verb needs to
+/// open the non-running slot's vendor partition
+/// (ota.rs; a fresh query on the A.34 artifact
+/// returned NO ALLOW on this key, the only hole -
+/// lnk_file and the device dir search already
+/// stand). NO new types: SYM_TYPES stays at A.13's
+/// three-over-stock. Beyond the standard checks,
+/// check (bb) pins the whole policy against the
+/// in-memory Stage A.34 policy structurally:
+/// identical except that one key carrying exactly
+/// those five perms (shape-aware: a new entry or
+/// the five bits merged into an existing one).
+pub fn verify_stage_a35(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A35)
+}
+
+pub fn verify_stage_a36(stock: &[u8], patched: &[u8]) -> PResult<Vec<String>> {
+    verify_stage(stock, patched, Stage::A36)
+}
 
 fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<String>> {
     let mut lines: Vec<String> = Vec::new();
@@ -4205,6 +4389,12 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a34() {
             all_specs.extend(a34_allow_specs());
+        }
+        if stage.includes_a35() {
+            all_specs.extend(a35_allow_specs());
+        }
+        if stage.includes_a36() {
+            all_specs.extend(a36_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {
@@ -6685,6 +6875,222 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
                 .to_string(),
         );
     }
+    // (bb) Stage A.35 vs Stage A.34, shape-aware: the
+    // (sovereignd, block_device, blk_file) key may be a
+    // NEW entry or an existing entry the stage's five
+    // bits merge into - either way, stripping exactly
+    // those five bits back out (and dropping the entry
+    // if nothing remains) must reproduce the A.34 avtab
+    // exactly.
+    if stage == Stage::A35 {
+        let mut a34 = parse_prefix(stock)?;
+        apply_stage(&mut a34, Stage::A34)?;
+        if a34.header != pp.header
+            || a34.policycaps != pp.policycaps
+            || a34.permissive != pp.permissive
+        {
+            return fail("(bb) header/policycaps/permissive differ from Stage A.34");
+        }
+        if pp.avtab.entries.len() < a34.avtab.entries.len()
+            || pp.avtab.entries.len() > a34.avtab.entries.len() + 1
+        {
+            return fail("(bb) avtab length moved by more than Stage A.35's one key");
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let src = type_value(types, "sovereignd")? as u16;
+        let tgt = type_value(types, "block_device")? as u16;
+        let cls = class_value(classes, "blk_file")? as u16;
+        let want_mask = perm_mask(
+            classes,
+            commons,
+            "blk_file",
+            &["open", "read", "write", "getattr", "ioctl"],
+        )?;
+        let mut stripped: Vec<AvtabEntry> = Vec::new();
+        let mut found = false;
+        for e in pp.avtab.entries.iter() {
+            if e.source_type == src && e.target_type == tgt
+                && e.target_class == cls && e.specified == AVTAB_ALLOWED
+            {
+                if found {
+                    return fail("(bb) duplicate (sovereignd, block_device, blk_file) entries");
+                }
+                found = true;
+                if let &AvtabDatum::Data(mask) = &e.datum {
+                    if mask & want_mask != want_mask {
+                        return fail(
+                            "(bb) the (sovereignd, block_device, blk_file) entry does not carry { open read write getattr ioctl }",
+                        );
+                    }
+                    let rest = mask & !want_mask;
+                    if rest != 0 {
+                        let mut back = e.clone();
+                        back.datum = AvtabDatum::Data(rest);
+                        stripped.push(back);
+                    }
+                } else {
+                    return fail("(bb) the blk_file entry is not a plain allow datum");
+                }
+            } else {
+                stripped.push(e.clone());
+            }
+        }
+        if !found {
+            return fail(
+                "(bb) the Stage A.35 entry is missing ((sovereignd, block_device, blk_file) { open read write getattr ioctl })",
+            );
+        }
+        if stripped != a34.avtab.entries {
+            return fail(
+                "(bb) removing the A.35 permissions does not reproduce the Stage A.34 avtab exactly",
+            );
+        }
+        if a34.type_attr_map != pp.type_attr_map {
+            return fail("(bb) type_attr_map differs from Stage A.34");
+        }
+        for idx in 0..a34.symtabs.len() {
+            let (a, b) = (&a34.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(bb) symbol table {} differs from Stage A.34",
+                    a.name
+                ));
+            }
+        }
+        if a34.cond_list != pp.cond_list
+            || a34.role_trans != pp.role_trans
+            || a34.role_allow != pp.role_allow
+            || a34.filename_trans != pp.filename_trans
+            || a34.ocontexts != pp.ocontexts
+            || a34.genfs != pp.genfs
+            || a34.range_trans != pp.range_trans
+        {
+            return fail("(bb) a post-avtab region differs from Stage A.34");
+        }
+        lines.push(
+            "(bb) PASS Stage A.35 vs Stage A.34: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical except { open read write getattr ioctl } on (sovereignd, block_device, blk_file) - and nothing else"
+                .to_string(),
+        );
+    }
+
+    // (cc) Stage A.36 vs Stage A.35, merge-shaped:
+    // the two (sovereignd, system_data_file) keys
+    // Stage A.10 created gain exactly the stage's
+    // bits - { add_name remove_name write } on dir,
+    // { create write setattr rename unlink } on
+    // file. The avtab must NOT grow (pure merge),
+    // and stripping exactly those bits back out
+    // must reproduce the A.35 avtab exactly.
+    if stage == Stage::A36 {
+        let mut a35 = parse_prefix(stock)?;
+        apply_stage(&mut a35, Stage::A35)?;
+        if a35.header != pp.header
+            || a35.policycaps != pp.policycaps
+            || a35.permissive != pp.permissive
+        {
+            return fail("(cc) header/policycaps/permissive differ from Stage A.35");
+        }
+        if pp.avtab.entries.len() != a35.avtab.entries.len() {
+            return fail("(cc) avtab length is not Stage A.35's - Stage A.36 is a pure merge, no new entries");
+        }
+        let types = sym_types(&pp)?;
+        let classes = sym_classes(&pp)?;
+        let commons = sym_commons(&pp)?;
+        let src = type_value(types, "sovereignd")? as u16;
+        let tgt = type_value(types, "system_data_file")? as u16;
+        let dir_cls = class_value(classes, "dir")? as u16;
+        let file_cls = class_value(classes, "file")? as u16;
+        let dir_want = perm_mask(
+            classes,
+            commons,
+            "dir",
+            &["add_name", "remove_name", "write"],
+        )?;
+        let file_want = perm_mask(
+            classes,
+            commons,
+            "file",
+            &["create", "write", "setattr", "rename", "unlink"],
+        )?;
+        let mut stripped: Vec<AvtabEntry> = Vec::new();
+        let mut found_dir = false;
+        let mut found_file = false;
+        for e in pp.avtab.entries.iter() {
+            if e.source_type == src && e.target_type == tgt
+                && e.specified == AVTAB_ALLOWED
+                && (e.target_class == dir_cls || e.target_class == file_cls)
+            {
+                let is_dir = e.target_class == dir_cls;
+                let want = if is_dir { dir_want } else { file_want };
+                if is_dir {
+                    if found_dir {
+                        return fail("(cc) duplicate (sovereignd, system_data_file, dir) entries");
+                    }
+                    found_dir = true;
+                } else {
+                    if found_file {
+                        return fail("(cc) duplicate (sovereignd, system_data_file, file) entries");
+                    }
+                    found_file = true;
+                }
+                if let &AvtabDatum::Data(mask) = &e.datum {
+                    if mask & want != want {
+                        return fail(
+                            "(cc) a (sovereignd, system_data_file) entry does not carry the Stage A.36 permissions",
+                        );
+                    }
+                    let rest = mask & !want;
+                    if rest != 0 {
+                        let mut back = e.clone();
+                        back.datum = AvtabDatum::Data(rest);
+                        stripped.push(back);
+                    }
+                } else {
+                    return fail("(cc) a system_data_file entry is not a plain allow datum");
+                }
+            } else {
+                stripped.push(e.clone());
+            }
+        }
+        if !found_dir || !found_file {
+            return fail(
+                "(cc) a Stage A.36 entry is missing ((sovereignd, system_data_file) dir/file grants)",
+            );
+        }
+        if stripped != a35.avtab.entries {
+            return fail(
+                "(cc) removing the A.36 permissions does not reproduce the Stage A.35 avtab exactly",
+            );
+        }
+        if a35.type_attr_map != pp.type_attr_map {
+            return fail("(cc) type_attr_map differs from Stage A.35");
+        }
+        for idx in 0..a35.symtabs.len() {
+            let (a, b) = (&a35.symtabs[idx], &pp.symtabs[idx]);
+            if a.nprim != b.nprim || a.nel != b.nel || a.body != b.body {
+                return fail(format!(
+                    "(cc) symbol table {} differs from Stage A.35",
+                    a.name
+                ));
+            }
+        }
+        if a35.cond_list != pp.cond_list
+            || a35.role_trans != pp.role_trans
+            || a35.role_allow != pp.role_allow
+            || a35.filename_trans != pp.filename_trans
+            || a35.ocontexts != pp.ocontexts
+            || a35.genfs != pp.genfs
+            || a35.range_trans != pp.range_trans
+        {
+            return fail("(cc) a post-avtab region differs from Stage A.35");
+        }
+        lines.push(
+            "(cc) PASS Stage A.36 vs Stage A.35: header, symbol tables, type_attr_map and post-avtab regions identical; avtab identical except { add_name remove_name write } on (sovereignd, system_data_file, dir) and { create write setattr rename unlink } on (sovereignd, system_data_file, file) - and nothing else"
+                .to_string(),
+        );
+    }
 
     Ok(lines)
 }
@@ -6723,6 +7129,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
 //      policypatch patch-a31 [stock_path] [out_path]    (Stage A.31)
 //      policypatch patch-a32 [stock_path] [out_path]    (Stage A.32)
 //      policypatch patch-a33 [stock_path] [out_path]    (Stage A.33)
+//      policypatch patch-a34 [stock_path] [out_path]    (Stage A.34)
+//      policypatch patch-a35 [stock_path] [out_path]    (Stage A.35)
+//      policypatch patch-a36 [stock_path] [out_path]    (Stage A.36)
 // ---------------------------------------------------------------------------
 
 pub fn patch_cli(args: &[String], stage: Stage) -> i32 {
@@ -9980,5 +10389,80 @@ mod tests {
         // including (aa): A.34 == A.33 + the one entry.
         verify_stage_a34(&data, &patched).expect("verify stage A.34");
         assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.34 bytes");
+    }
+    #[test]
+    fn stage_a35_adds_the_ota_survival_block_device_grant() {
+        let data = stock_policy();
+        // The A.34 baseline pinned: regenerating Stage
+        // A.34 must still reproduce the shipped
+        // artifact byte-for-byte.
+        let mut p34 = parse_prefix(&data).expect("parse");
+        apply_stage_a34(&mut p34).expect("apply stage A.34");
+        let stage_a34 = serialize_prefix(&p34);
+        assert_eq!(
+            sha256_hex(&stage_a34),
+            "2e026e784315a4af85c0fe203d7afae29bd09170b1ecea6ed54340962370aad0"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a35(&mut p).expect("apply stage A.35");
+        // A.34's 70 described lines plus the stage's one
+        // spec line.
+        assert_eq!(changes.added_rules.len(), 71, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd block_device:blk_file { ioctl read write getattr open }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        let pp = parse_prefix(&patched).expect("re-parse A.35");
+        // A new key: the avtab grows by one entry
+        // beyond A.34's 62,421.
+        assert_eq!(pp.avtab.nel, 62_422);
+        // The full verifier stands behind the stage,
+        // including (bb): A.35 == A.34 + exactly the
+        // five perms on the one key.
+        verify_stage_a35(&data, &patched).expect("verify stage A.35");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.35 bytes");
+    }
+    #[test]
+    fn stage_a36_adds_the_su_plant_system_data_file_grants() {
+        let data = stock_policy();
+        // The A.35 baseline pinned: regenerating Stage
+        // A.35 must still reproduce the shipped
+        // artifact byte-for-byte.
+        let mut p35 = parse_prefix(&data).expect("parse");
+        apply_stage_a35(&mut p35).expect("apply stage A.35");
+        let stage_a35 = serialize_prefix(&p35);
+        assert_eq!(
+            sha256_hex(&stage_a35),
+            "336edec3ac589d3d18b57af1b5387afe3123309c903e2b30801b079d06c5790d"
+        );
+
+        let mut p = parse_prefix(&data).expect("parse");
+        let changes = apply_stage_a36(&mut p).expect("apply stage A.36");
+        // A.35's 71 described lines plus the stage's
+        // two spec lines.
+        assert_eq!(changes.added_rules.len(), 73, "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd system_data_file:dir { write add_name remove_name }"),
+            "rules: {:?}", changes.added_rules);
+        assert!(changes.added_rules.iter().any(|r|
+            r == "allow sovereignd system_data_file:file { write create setattr unlink rename }"),
+            "rules: {:?}", changes.added_rules);
+        // No new types: the allocation is A.13's.
+        assert_eq!(changes.types_after, (3228, 3229));
+        let patched = serialize_prefix(&p);
+        let pp = parse_prefix(&patched).expect("re-parse A.36");
+        // A pure merge into the two A.10 keys: the
+        // avtab does NOT grow beyond A.35's 62,422.
+        assert_eq!(pp.avtab.nel, 62_422);
+        // The full verifier stands behind the stage,
+        // including (cc): stripping the two A.36
+        // perm masks from the two system_data_file
+        // keys reproduces the Stage A.35 avtab
+        // exactly.
+        verify_stage_a36(&data, &patched).expect("verify stage A.36");
+        assert_no_duplicate_avtab_keys(&patched).expect("gate (f) on A.36 bytes");
     }
 }

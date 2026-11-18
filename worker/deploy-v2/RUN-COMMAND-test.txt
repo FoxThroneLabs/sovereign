@@ -1,0 +1,17 @@
+Sovereign beta gate - founder live test (v2, fixed token prompt)
+=================================================================
+
+FIRST rotate the admin token in Cloudflare (the v1 script echoed it):
+Settings -> Variables and Secrets -> BETA_ADMIN_TOKEN pencil -> paste a NEW
+generated password -> save it in LastPass -> Save/Deploy. The old one dies
+the moment you save.
+
+THEN one-paste (extracts into the deploy folder, overwriting the old script):
+
+Expand-Archive -Force "$HOME\Downloads\sovereign-beta-test-v2.zip" "$HOME\Downloads\sovereign-worker-v2-deploy"; powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\sovereign-worker-v2-deploy\beta-test.ps1"
+
+v2 fix: the token prompt now uses -AsSecureString properly - what you type
+does NOT appear on screen. The script prints only the token's LENGTH as a
+sanity check, never the value. Everything else is unchanged: issue ->
+upload -> latest -> redeem -> download hash-compare -> stranger refusal ->
+update active -> revoke -> refusals -> cleanup, PASS/FAIL per step.

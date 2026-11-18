@@ -500,6 +500,22 @@ fn main() {
     // the ActivityManager, named by its own
     // "Can't find service: activity" error; no
     // new types).
+    // `patch-a35` applies Stage A.35 (A.34 +
+    // { open read write getattr ioctl } on
+    // (sovereignd, block_device, blk_file) - the
+    // OTA Survival block-device grant for the
+    // daemon's write-vendor-image verb, the only
+    // hole a fresh query on the A.34 artifact
+    // names on that key; no new types).
+    // `patch-a36` applies Stage A.36 (A.35 +
+    // { add_name remove_name write } on
+    // (sovereignd, system_data_file, dir) and
+    // { create write setattr rename unlink } on
+    // (sovereignd, system_data_file, file) - the
+    // /data/local/su plant grants, merged into
+    // the two keys Stage A.10 created; the
+    // design parked 2026-11-07 and un-parked
+    // 2026-11-12 under this rung; no new types).
     // `patch-a19` applies Stage A.19 (A.18 + the
     // system_file { map } merge and the six binder/fd
     // entries toward system_server/servicemanager).
@@ -614,6 +630,12 @@ fn main() {
         }
         Some("patch-a34") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A34))
+        }
+        Some("patch-a35") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A35))
+        }
+        Some("patch-a36") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A36))
         }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))

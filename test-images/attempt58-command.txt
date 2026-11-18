@@ -1,0 +1,7 @@
+Attempt 58 - run command (paste into PowerShell):
+
+Expand-Archive "$env:USERPROFILE\Desktop\attempt58-package.zip" -DestinationPath "$env:USERPROFILE\Desktop\attempt58-package" -Force; powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Desktop\attempt58-package\attempt58-flash.ps1"
+
+Already extracted? Just run the script:
+
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Desktop\attempt58-package\attempt58-flash.ps1"
