@@ -1,0 +1,20 @@
+Sovereign Worker v2 deploy
+==========================
+
+ONE-PASTE (does everything: extracts, verifies, deploys):
+
+Expand-Archive -Force "$HOME\Downloads\sovereign-worker-v2-deploy.zip" "$HOME\Downloads\sovereign-worker-v2-deploy"; powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\sovereign-worker-v2-deploy\deploy.ps1"
+
+ALREADY EXTRACTED? Just run:
+
+powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\sovereign-worker-v2-deploy\deploy.ps1"
+
+What it does:
+1. Verifies worker.js by SHA-256 before touching anything (STOP if damaged)
+2. Checks Node, logs into Cloudflare (browser opens, click Allow - only if needed)
+3. Looks up the sovereign-beta-roster KV id and writes a wrangler.toml with the
+   SAME bindings the dashboard already has (BETA_KV + BETA_BUCKET) so nothing is wiped
+4. Deploys worker.js (the v2 code) as the sovereign-worker entry file
+5. Live-checks /health and /beta/update and prints SUCCESS or the exact failure
+
+Secrets are never in this package and are not touched by the deploy.
