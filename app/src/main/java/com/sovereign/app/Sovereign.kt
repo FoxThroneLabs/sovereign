@@ -304,6 +304,52 @@ object RootShell {
     }
 }
 
+/** True when the systemless hosts module is present. Blocking; call from IO. */
+suspend fun adBlockModuleExists(): Boolean =
+    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+
+/**
+ * Downloads the StevenBlack hosts file and installs it into the systemless
+ * hosts module. Blocking; call from IO. Returns true on success.
+ */
+suspend fun installAdBlockHosts(): Boolean {
+    return try {
+        RootShell.execute("mkdir -p /data/media/0/Sovereign")
+        val dir = java.io.File("/data/media/0/Sovereign")
+        if (!dir.exists()) dir.mkdirs()
+        val targetFile = java.io.File(dir, "adblock-hosts")
+        val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
+        val connection = url.openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+        connection.inputStream.use { input ->
+            targetFile.outputStream().use { output -> input.copyTo(output) }
+        }
+        RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
+        RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+        true
+    } catch (e: Exception) {
+        e.printStackTrace()
+        false
+    }
+}
+
+/** Installs the minimal localhost-only hosts file (ad block off). Blocking; call from IO. */
+suspend fun clearAdBlockHosts() {
+    try {
+        RootShell.execute("mkdir -p /data/media/0/Sovereign")
+        val dir = java.io.File("/data/media/0/Sovereign")
+        if (!dir.exists()) dir.mkdirs()
+        val targetFile = java.io.File(dir, "adblock-hosts")
+        targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
+        RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
+        RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+}
+
+
 fun getBatteryLevel(context: Context): Int {
     val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -2013,44 +2059,21 @@ fun StandardHomeContent(
                                         "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                                         "AdBlock" -> {
                                             val moduleExists = withContext(Dispatchers.IO) {
-                                                RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                                adBlockModuleExists()
                                             }
                                             if (!moduleExists) {
                                                 Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
                                             } else {
                                                 if (isOn) {
                                                     val success = withContext(Dispatchers.IO) {
-                                                        try {
-                                                            RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                            val dir = java.io.File("/data/media/0/Sovereign")
-                                                            if (!dir.exists()) dir.mkdirs()
-                                                            val targetFile = java.io.File(dir, "adblock-hosts")
-                                                            val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-                                                            val connection = url.openConnection() as java.net.HttpURLConnection
-                                                            connection.connectTimeout = 15000
-                                                            connection.readTimeout = 15000
-                                                            connection.inputStream.use { input ->
-                                                                targetFile.outputStream().use { output -> input.copyTo(output) }
-                                                            }
-                                                            RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                            RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                            true
-                                                        } catch (e: Exception) { false }
+                                                        installAdBlockHosts()
                                                     }
                                                     if (success) {
                                                         Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                                     }
                                                 } else {
                                                     withContext(Dispatchers.IO) {
-                                                        try {
-                                                            RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                            val dir = java.io.File("/data/media/0/Sovereign")
-                                                            if (!dir.exists()) dir.mkdirs()
-                                                            val targetFile = java.io.File(dir, "adblock-hosts")
-                                                            targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-                                                            RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                            RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                        } catch (e: Exception) { }
+                                                        clearAdBlockHosts()
                                                     }
                                                     Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                                 }
@@ -3755,51 +3778,21 @@ when (label) {
                             "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                             "AdBlock" -> {
                                 val moduleExists = withContext(Dispatchers.IO) {
-                                    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                    adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
                                     Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-                                                val connection = url.openConnection() as java.net.HttpURLConnection
-                                                connection.connectTimeout = 15000
-                                                connection.readTimeout = 15000
-                                                connection.inputStream.use { input ->
-                                                    targetFile.outputStream().use { output ->
-                                                        input.copyTo(output)
-                                                    }
-                                                }
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                true
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                                false
-                                            }
+                                            installAdBlockHosts()
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                            }
+                                            clearAdBlockHosts()
                                         }
                                         Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                     }
@@ -4210,51 +4203,21 @@ fun SovereignAwakenedHome() {
                             "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                             "Ad Block" -> {
                                 val moduleExists = withContext(Dispatchers.IO) {
-                                    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                    adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
                                     Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-                                                val connection = url.openConnection() as java.net.HttpURLConnection
-                                                connection.connectTimeout = 15000
-                                                connection.readTimeout = 15000
-                                                connection.inputStream.use { input ->
-                                                    targetFile.outputStream().use { output ->
-                                                        input.copyTo(output)
-                                                    }
-                                                }
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                true
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                                false
-                                            }
+                                            installAdBlockHosts()
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                            }
+                                            clearAdBlockHosts()
                                         }
                                         Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                     }
@@ -4538,51 +4501,21 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                             "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                                             "AdBlock" -> {
                                                 val moduleExists = withContext(Dispatchers.IO) {
-                                                    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                                    adBlockModuleExists()
                                                 }
                                                 if (!moduleExists) {
                                                     Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     if (isOn) {
                                                         val success = withContext(Dispatchers.IO) {
-                                                            try {
-                                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                                if (!dir.exists()) dir.mkdirs()
-                                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                                val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-                                                                val connection = url.openConnection() as java.net.HttpURLConnection
-                                                                connection.connectTimeout = 15000
-                                                                connection.readTimeout = 15000
-                                                                connection.inputStream.use { input ->
-                                                                    targetFile.outputStream().use { output ->
-                                                                        input.copyTo(output)
-                                                                    }
-                                                                }
-                                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                                true
-                                                            } catch (e: Exception) {
-                                                                e.printStackTrace()
-                                                                false
-                                                            }
+                                                            installAdBlockHosts()
                                                         }
                                                         if (success) {
                                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                                         }
                                                     } else {
                                                         withContext(Dispatchers.IO) {
-                                                            try {
-                                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                                if (!dir.exists()) dir.mkdirs()
-                                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                                targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-                                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                            } catch (e: Exception) {
-                                                                e.printStackTrace()
-                                                            }
+                                                            clearAdBlockHosts()
                                                         }
                                                         Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                                     }
@@ -4804,51 +4737,21 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                             "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                             "AdBlock" -> {
                                 val moduleExists = withContext(Dispatchers.IO) {
-                                    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                    adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
                                     Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-                                                val connection = url.openConnection() as java.net.HttpURLConnection
-                                                connection.connectTimeout = 15000
-                                                connection.readTimeout = 15000
-                                                connection.inputStream.use { input ->
-                                                    targetFile.outputStream().use { output ->
-                                                        input.copyTo(output)
-                                                    }
-                                                }
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                true
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                                false
-                                            }
+                                            installAdBlockHosts()
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                            }
+                                            clearAdBlockHosts()
                                         }
                                         Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                     }
@@ -5093,51 +4996,21 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                             "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                             "AdBlock" -> {
                                 val moduleExists = withContext(Dispatchers.IO) {
-                                    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+                                    adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
                                     Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-                                                val connection = url.openConnection() as java.net.HttpURLConnection
-                                                connection.connectTimeout = 15000
-                                                connection.readTimeout = 15000
-                                                connection.inputStream.use { input ->
-                                                    targetFile.outputStream().use { output ->
-                                                        input.copyTo(output)
-                                                    }
-                                                }
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                                true
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                                false
-                                            }
+                                            installAdBlockHosts()
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         withContext(Dispatchers.IO) {
-                                            try {
-                                                RootShell.execute("mkdir -p /data/media/0/Sovereign")
-                                                val dir = java.io.File("/data/media/0/Sovereign")
-                                                if (!dir.exists()) dir.mkdirs()
-                                                val targetFile = java.io.File(dir, "adblock-hosts")
-                                                targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-                                                RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-                                                RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                            }
+                                            clearAdBlockHosts()
                                         }
                                         Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                     }
