@@ -109,12 +109,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -2675,33 +2676,125 @@ fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
 
 @Composable
 fun AwakenedStatRow(label: String, value: String, fillPct: Float) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        M3Text(text = label, color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        Box(modifier = Modifier.weight(1f).height(7.dp).clip(CutCornerShape(3.dp)).background(Color(0xFF050816))) {
-            Box(modifier = Modifier.fillMaxWidth(fillPct).fillMaxHeight().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFFA78BFA)))))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            M3Text(text = "[$label]", color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Spacer(modifier = Modifier.weight(1f))
+            M3Text(text = value, color = Color(0xFFE0F2FE), fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        M3Text(text = value, color = Color(0xFFE0F2FE), fontSize = 12.sp, modifier = Modifier.width(96.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, softWrap = false)
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CutCornerShape(3.dp)).background(Color(0xFF050816))) {
+            Box(modifier = Modifier.fillMaxWidth(fillPct.coerceIn(0f, 1f)).fillMaxHeight().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFFA78BFA)))))
+        }
     }
 }
 
 @Composable
-fun AwakenedQuestRow(icon: String, label: String, xp: String, onToggle: (Boolean) -> Unit) {
+fun AwakenedSegmentedBar(fillPct: Float, segments: Int = 14) {
+    val filled = (fillPct.coerceIn(0f, 1f) * segments).toInt()
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(segments) { i ->
+            Box(modifier = Modifier.weight(1f).height(10.dp).clip(CutCornerShape(2.dp)).background(if (i < filled) Color(0xFF38BDF8) else Color(0xFF131E3D)))
+        }
+    }
+}
+
+@Composable
+fun AwakenedSectionHeader(title: String, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onToggle() }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        M3Text(text = title, color = Color(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(modifier = Modifier.weight(1f))
+        M3Text(text = if (expanded) "▾" else "▸", color = Color(0xFF7DD3FC), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun AwakenedRankCrest(rankLetter: String) {
+    Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val wingColor = Color(0xFF38BDF8)
+            for (side in listOf(-1f, 1f)) {
+                for (i in 0..2) {
+                    val yBase = h * (0.34f + i * 0.13f)
+                    val len = w * (0.30f - i * 0.055f)
+                    val feather = Path().apply {
+                        moveTo(cx + side * w * 0.15f, yBase + h * 0.09f)
+                        quadraticBezierTo(cx + side * (w * 0.15f + len * 0.6f), yBase - h * 0.10f, cx + side * (w * 0.15f + len), yBase - h * (0.15f - i * 0.02f))
+                        quadraticBezierTo(cx + side * (w * 0.15f + len * 0.55f), yBase + h * 0.02f, cx + side * w * 0.15f, yBase + h * 0.09f)
+                        close()
+                    }
+                    drawPath(feather, color = wingColor.copy(alpha = 0.55f - i * 0.12f))
+                }
+            }
+            val sw = w * 0.44f
+            val sh = h * 0.64f
+            val left = cx - sw / 2f
+            val top = h * 0.13f
+            val shield = Path().apply {
+                moveTo(left, top)
+                lineTo(left + sw, top)
+                lineTo(left + sw, top + sh * 0.55f)
+                quadraticBezierTo(left + sw, top + sh * 0.88f, cx, top + sh)
+                quadraticBezierTo(left, top + sh * 0.88f, left, top + sh * 0.55f)
+                close()
+            }
+            drawPath(shield, color = Color(0xFF131E3D))
+            drawPath(shield, color = Color(0xFF60A5FA), style = Stroke(width = 2.dp.toPx()))
+            val inset = 5.dp.toPx()
+            val inner = Path().apply {
+                moveTo(left + inset, top + inset)
+                lineTo(left + sw - inset, top + inset)
+                lineTo(left + sw - inset, top + sh * 0.55f)
+                quadraticBezierTo(left + sw - inset, top + sh * 0.86f, cx, top + sh - inset)
+                quadraticBezierTo(left + inset, top + sh * 0.86f, left + inset, top + sh * 0.55f)
+                close()
+            }
+            drawPath(inner, color = Color(0xFF38BDF8).copy(alpha = 0.6f), style = Stroke(width = 1.dp.toPx()))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            M3Text(text = rankLetter, color = Color(0xFF7DD3FC), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            M3Text(text = "RANK", color = Color(0xFFC084FC), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        }
+    }
+}
+
+data class AwakenedQuestDef(
+    val icon: String,
+    val code: String,
+    val flavor: String,
+    val label: String
+)
+
+@Composable
+fun AwakenedQuestRow(icon: String, code: String, flavor: String, xp: String, onToggle: (Boolean) -> Unit) {
     var isOn by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(CutCornerShape(10.dp))
             .background(Color(0xFF131E3D).copy(alpha = 0.85f))
-            .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(10.dp))
+            .border(1.dp, if (isOn) Color(0xFF38BDF8).copy(alpha = 0.7f) else Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(10.dp))
             .clickable {
                 isOn = !isOn
                 onToggle(isOn)
             }
-            .padding(12.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            M3Text(text = icon, fontSize = 16.sp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                M3Text(text = "[$code]", color = Color(0xFFE0F2FE), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+                M3Text(text = flavor, color = Color(0xFFC084FC), fontSize = 10.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+            }
+            M3Text(text = xp, color = Color(0xFFC084FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
             Box(
                 modifier = Modifier
                     .size(20.dp)
@@ -2714,13 +2807,10 @@ fun AwakenedQuestRow(icon: String, label: String, xp: String, onToggle: (Boolean
                     M3Text(text = "✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            M3Text(text = "$icon  $label", color = Color(0xFFE0F2FE), fontSize = 14.sp)
-            Spacer(modifier = Modifier.weight(1f))
-            M3Text(text = xp, color = Color(0xFFC084FC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
+
 
 data class FoxgateSpellData(
     val label: String,
@@ -4050,6 +4140,8 @@ fun SovereignAwakenedHome() {
     var thermalLevel by remember { mutableStateOf(0) }
     var rootStatus by remember { mutableStateOf("Checking...") }
     var rootDetail by remember { mutableStateOf("") }
+    var statusExpanded by remember { mutableStateOf(true) }
+    var questsExpanded by remember { mutableStateOf(true) }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -4096,167 +4188,211 @@ fun SovereignAwakenedHome() {
                 .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(14.dp))
                 .padding(16.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        M3Text(
-                            text = "SpaceNGaming25",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFE0F2FE),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        M3Text(
-                            text = "TITLE: SOVEREIGN OF THIS PHONE",
-                            fontSize = 10.sp,
-                            color = Color(0xFFA5B4FC),
-                            letterSpacing = 1.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    HomePowerButton(accentColor = Color(0xFF38BDF8))
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     M3Text(
-                        text = rootStatus,
-                        fontSize = 14.sp,
+                        text = "SYSTEM",
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (rootGood) Color(0xFF4ADE80) else Color(0xFF7D8DB0),
+                        color = Color(0xFFE879F9),
+                        letterSpacing = 1.sp,
                         maxLines = 1,
                         softWrap = false
                     )
-                    if (rootDetail.isNotEmpty()) {
+                    M3Text(
+                        text = "ACTIVE",
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE879F9),
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    M3Text(text = "STATUS", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         M3Text(
-                            text = rootDetail,
-                            fontSize = 10.sp,
-                            color = Color(0xFF7D8DB0),
-                            modifier = Modifier.padding(start = 8.dp),
+                            text = rootStatus,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (rootGood) Color(0xFF4ADE80) else Color(0xFF7D8DB0),
                             maxLines = 1,
                             softWrap = false
                         )
+                        if (rootDetail.isNotEmpty()) {
+                            M3Text(
+                                text = rootDetail,
+                                fontSize = 10.sp,
+                                color = Color(0xFF7D8DB0),
+                                modifier = Modifier.padding(start = 6.dp),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    M3Text(text = "CAPACITY", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
+                    M3Text(text = batteryText, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    M3Text(text = "POWER", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
+                    M3Text(text = cpuGovernor, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
+                    Spacer(modifier = Modifier.height(10.dp))
                     M3Text(
-                        text = "ROOT STATE",
-                        fontSize = 10.sp,
-                        color = Color(0xFF7D8DB0),
+                        text = "SpaceNGaming25 — SOVEREIGN OF THIS PHONE",
+                        fontSize = 9.sp,
+                        color = Color(0xFFA5B4FC),
+                        letterSpacing = 1.sp,
                         maxLines = 1,
                         softWrap = false
                     )
                 }
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        M3Text(text = "STATUS", color = Color(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CutCornerShape(14.dp))
-                .background(Color(0xFF131E3D).copy(alpha = 0.85f))
-                .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(14.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AwakenedStatRow("PWR", cpuGovernor, 0.7f)
-                val batNum = batteryText.replace("%", "").toFloatOrNull() ?: 0f
-                AwakenedStatRow("END", batteryText, batNum / 100f)
-                val vitPct = ((thermalLevel - 20f) / 25f).coerceIn(0f, 1f)
-                AwakenedStatRow("VIT", "${thermalLevel}°C", vitPct)
-                val linkConnected = false
-                AwakenedStatRow("LINK", if (linkConnected) "Connected" else "Not running", if (linkConnected) 1f else 0f)
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        M3Text(text = "DAILY QUESTS", color = Color(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val toggles = listOf(
-            "💤" to "Doze", "🚫" to "Ad Block", "⚡" to "Perf Mode", "🌙" to "Night Mode",
-            "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
-            "🌡️" to "Cool Down", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-            "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            toggles.forEachIndexed { index, (icon, label) ->
-                val xp = when (index % 3) {
-                    0 -> "+10 XP"
-                    1 -> "+15 XP"
-                    else -> "+25 XP"
+                Column(horizontalAlignment = Alignment.End) {
+                    HomePowerButton(accentColor = Color(0xFF38BDF8))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    AwakenedRankCrest(if (rootGood) "S" else "E")
                 }
-                AwakenedQuestRow(icon, label, xp) { isOn ->
-                    coroutineScope.launch {
-                        when (label) {
-                            "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
-                            "Ad Block" -> {
-                                val moduleExists = withContext(Dispatchers.IO) {
-                                    adBlockModuleExists()
-                                }
-                                if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    if (isOn) {
-                                        val success = withContext(Dispatchers.IO) {
-                                            installAdBlockHosts()
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        AwakenedSectionHeader("STATUS", statusExpanded) { statusExpanded = !statusExpanded }
+        if (statusExpanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CutCornerShape(14.dp))
+                    .background(Color(0xFF131E3D).copy(alpha = 0.85f))
+                    .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(14.dp))
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AwakenedStatRow("PULSE", cpuGovernor, 0.7f)
+                    val batNum = batteryText.replace("%", "").toFloatOrNull() ?: 0f
+                    AwakenedStatRow("POWER", batteryText, batNum / 100f)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            M3Text(text = "[VIT]", color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            M3Text(text = "${thermalLevel}°C", color = Color(0xFFE0F2FE), fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val vitPct = ((thermalLevel - 20f) / 25f).coerceIn(0f, 1f)
+                        AwakenedSegmentedBar(vitPct)
+                    }
+                    val linkConnected = false
+                    AwakenedStatRow("LINK", if (linkConnected) "Connected" else "Not running", if (linkConnected) 1f else 0f)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        AwakenedSectionHeader("DAILY QUESTS", questsExpanded) { questsExpanded = !questsExpanded }
+        if (questsExpanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val quests = listOf(
+                AwakenedQuestDef("💤", "DOZE", "SLEEP STATE", "Doze"),
+                AwakenedQuestDef("🚫", "AD-BLOCK", "ICE SHIELD", "Ad Block"),
+                AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", "Perf Mode"),
+                AwakenedQuestDef("❄️", "FREEZE", "STASIS MODE", "Freeze"),
+                AwakenedQuestDef("👻", "SECURITY", "INVISIBLE LAYER", "Hide Root"),
+                AwakenedQuestDef("📦", "SPACE", "PARALLEL SPACE", "Spaces"),
+                AwakenedQuestDef("🔓", "SELINUX", "ENFORCE GUARD", "SELinux"),
+                AwakenedQuestDef("📡", "CAM", "SPY CATCHER", "Spy Catch"),
+                AwakenedQuestDef("🌙", "NIGHT", "DARK VEIL", "Night Mode"),
+                AwakenedQuestDef("📶", "5G", "SWIFT LINK", "5G"),
+                AwakenedQuestDef("🔋", "SAVER", "POWER RESERVE", "Saver"),
+                AwakenedQuestDef("🌡️", "COOL", "FROST FLOW", "Cool Down"),
+                AwakenedQuestDef("🔕", "DND", "SILENCE FIELD", "DND"),
+                AwakenedQuestDef("🔄", "SYNC", "LINK SYNC", "Sync"),
+                AwakenedQuestDef("📍", "GPS", "WORLD SENSE", "Location"),
+                AwakenedQuestDef("🔌", "CHARGE", "MANA FLOW", "Charge")
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CutCornerShape(14.dp))
+                    .background(Color(0xFF03040A).copy(alpha = 0.35f))
+                    .border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.45f), CutCornerShape(14.dp))
+                    .padding(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    quests.forEachIndexed { index, quest ->
+                        val xp = when (index % 3) {
+                            0 -> "+10 XP"
+                            1 -> "+15 XP"
+                            else -> "+25 XP"
+                        }
+                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor, xp) { isOn ->
+                            coroutineScope.launch {
+                                when (quest.label) {
+                                    "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
+                                    "Ad Block" -> {
+                                        val moduleExists = withContext(Dispatchers.IO) {
+                                            adBlockModuleExists()
                                         }
-                                        if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        if (!moduleExists) {
+                                            Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            if (isOn) {
+                                                val success = withContext(Dispatchers.IO) {
+                                                    installAdBlockHosts()
+                                                }
+                                                if (success) {
+                                                    Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                }
+                                            } else {
+                                                withContext(Dispatchers.IO) {
+                                                    clearAdBlockHosts()
+                                                }
+                                                Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
-                                    } else {
-                                        withContext(Dispatchers.IO) {
-                                            clearAdBlockHosts()
-                                        }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
                                     }
+                                    "Perf Mode" -> RootShell.execute(
+                                        if (isOn) "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > \$p/scaling_governor; done"
+                                        else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
+                                    )
+                                    "Night Mode" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
+                                    "Hide Root" -> RootShell.execute(
+                                        if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
+                                        else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                    )
+                                    "Freeze" -> {
+                                        val action = if (isOn) "disable" else "enable"
+                                        SAFE_BLOATWARE_LIST.forEach { pkg ->
+                                            RootShell.execute("pm $action $pkg")
+                                        }
+                                    }
+                                    "Saver" -> RootShell.execute(if (isOn) "settings put global low_power 1" else "settings put global low_power 0")
+                                    "Cool Down" -> RootShell.execute(
+                                        if (isOn) "am kill-all; for p in /sys/devices/system/cpu/cpufreq/policy*; do echo powersave > \$p/scaling_governor; done"
+                                        else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
+                                    )
+                                    "DND" -> RootShell.execute(if (isOn) "settings put global zen_mode 2" else "settings put global zen_mode 0")
+                                    "Sync" -> RootShell.execute(if (isOn) "settings put global auto_sync 1" else "settings put global auto_sync 0")
+                                    "Location" -> RootShell.execute(if (isOn) "settings put secure location_mode 3" else "settings put secure location_mode 0")
+                                    "Spaces" -> {
+                                        if (!isOn) {
+                                            val spaces = loadVirtualSpaces(context)
+                                            val updated = spaces.map { it.copy(isActive = false) }
+                                            saveVirtualSpaces(context, updated)
+                                        } else {
+                                            Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                    "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
+                                    "Charge" -> applyChargeLimitToggle(context, isOn)
+                                    "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                                    else -> { /* 5G visual-only */ }
                                 }
                             }
-                            "Perf Mode" -> RootShell.execute(
-                                if (isOn) "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > \$p/scaling_governor; done"
-                                else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
-                            )
-                            "Night Mode" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
-                            "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
-                            )
-                            "Freeze" -> {
-                                val action = if (isOn) "disable" else "enable"
-                                SAFE_BLOATWARE_LIST.forEach { pkg ->
-                                    RootShell.execute("pm $action $pkg")
-                                }
-                            }
-                            "Saver" -> RootShell.execute(if (isOn) "settings put global low_power 1" else "settings put global low_power 0")
-                            "Cool Down" -> RootShell.execute(
-                                if (isOn) "am kill-all; for p in /sys/devices/system/cpu/cpufreq/policy*; do echo powersave > \$p/scaling_governor; done"
-                                else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
-                            )
-                            "DND" -> RootShell.execute(if (isOn) "settings put global zen_mode 2" else "settings put global zen_mode 0")
-                            "Sync" -> RootShell.execute(if (isOn) "settings put global auto_sync 1" else "settings put global auto_sync 0")
-                            "Location" -> RootShell.execute(if (isOn) "settings put secure location_mode 3" else "settings put secure location_mode 0")
-                            "Spaces" -> {
-                                if (!isOn) {
-                                    val spaces = loadVirtualSpaces(context)
-                                    val updated = spaces.map { it.copy(isActive = false) }
-                                    saveVirtualSpaces(context, updated)
-                                } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                            "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                            "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
-                            else -> { /* 5G visual-only */ }
                         }
                     }
                 }
@@ -4265,6 +4401,7 @@ fun SovereignAwakenedHome() {
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
+
 
 @Composable
 fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
