@@ -1374,71 +1374,9 @@ fun SovereignApp() {
                         }
                     } else if (currentInterfaceStyle == "awakened") {
                         Scaffold(containerColor = Color.Transparent) { innerPadding ->
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                Column(
-                                    modifier = Modifier
-                                        .width(56.dp)
-                                        .fillMaxHeight()
-                                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF101B3D), Color(0xFF050816))))
-                                        .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f)),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Spacer(modifier = Modifier.height(24.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .border(2.dp, Color(0xFF38BDF8), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        M3Text(text = "🦊", fontSize = 19.sp)
-                                    }
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    tabs.forEachIndexed { index, (_, iconEmoji) ->
-                                        val isSelected = selectedTab == index
-                                        val bgMod = if (isSelected) {
-                                            Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.28f), Color(0xFFA78BFA).copy(alpha = 0.28f))), CutCornerShape(7.dp))
-                                                .border(1.dp, Color(0xFF38BDF8), CutCornerShape(7.dp))
-                                        } else Modifier
-                                        Box(
-                                            modifier = Modifier
-                                                .size(42.dp)
-                                                .clip(CutCornerShape(7.dp))
-                                                .then(bgMod)
-                                                .clickable { selectedTab = index },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                M3Text(
-                                                    text = iconEmoji,
-                                                    fontSize = 20.sp,
-                                                    color = if (isSelected) Color.White else Color(0xFF5F7195)
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                    }
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    M3Text(text = if (isAwakenedRootGood) "S" else "E", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC084FC))
-                                    M3Text(text = "RANK", fontSize = 10.sp, color = Color(0xFF7D8DB0))
-                                    Spacer(modifier = Modifier.height(24.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding)) {
-                                    val currentTitle = tabs.getOrNull(selectedTab)?.first ?: ""
-                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.5f), Color(0xFFA78BFA).copy(alpha = 0.4f), Color.Transparent))))
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        M3Text(
-                                            text = "⚠ ${currentTitle.uppercase().toList().joinToString(" ")} ⚠",
-                                            color = Color(0xFF7DD3FC),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 2.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.5f), Color(0xFFA78BFA).copy(alpha = 0.4f), Color.Transparent))))
-                                    }
-                                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                        when (selectedTab) {
+                            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    when (selectedTab) {
                                             0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
                                             1 -> SovereignBoost()
                                             2 -> SovereignModules()
@@ -1449,6 +1387,30 @@ fun SovereignApp() {
                                                 wallpaperUriStr = getStyleWallpaperUri()
                                                 bgColorHex = prefs.getString("app_bg_color_hex", null)
                                             })
+                                        }
+                                }
+                                Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF070B1D))) {
+                                    Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.6f), Color(0xFFC084FC).copy(alpha = 0.5f), Color.Transparent))))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS")
+                                        tabs.forEachIndexed { index, (_, iconEmoji) ->
+                                            val isSelected = selectedTab == index
+                                            val cellMod = if (isSelected) {
+                                                Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.30f), Color(0xFF7C3AED).copy(alpha = 0.22f))), CutCornerShape(8.dp))
+                                                    .border(1.dp, Color(0xFF38BDF8), CutCornerShape(8.dp))
+                                            } else Modifier
+                                            Column(
+                                                modifier = Modifier.weight(1f).fillMaxHeight().clip(CutCornerShape(8.dp)).then(cellMod)
+                                                    .clickable { selectedTab = index },
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color.White else Color(0xFF5F7195))
+                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = if (isSelected) Color(0xFF7DD3FC) else Color(0xFF5F7195), maxLines = 1, softWrap = false)
+                                            }
                                         }
                                     }
                                 }
@@ -2690,11 +2652,11 @@ fun AwakenedStatRow(label: String, value: String, fillPct: Float) {
 }
 
 @Composable
-fun AwakenedSegmentedBar(fillPct: Float, segments: Int = 14) {
+fun AwakenedSegmentedBar(fillPct: Float, segments: Int = 14, color: Color = Color(0xFF38BDF8)) {
     val filled = (fillPct.coerceIn(0f, 1f) * segments).toInt()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(segments) { i ->
-            Box(modifier = Modifier.weight(1f).height(10.dp).clip(CutCornerShape(2.dp)).background(if (i < filled) Color(0xFF38BDF8) else Color(0xFF131E3D)))
+            Box(modifier = Modifier.weight(1f).height(10.dp).clip(CutCornerShape(2.dp)).background(if (i < filled) color else Color(0xFF131E3D)))
         }
     }
 }
@@ -2712,8 +2674,8 @@ fun AwakenedSectionHeader(title: String, expanded: Boolean, onToggle: () -> Unit
 }
 
 @Composable
-fun AwakenedRankCrest(rankLetter: String) {
-    Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+fun AwakenedRankCrest(rankLetter: String, sizeDp: Int = 104) {
+    Box(modifier = Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -2772,39 +2734,61 @@ data class AwakenedQuestDef(
 )
 
 @Composable
-fun AwakenedQuestRow(icon: String, code: String, flavor: String, xp: String, onToggle: (Boolean) -> Unit) {
+fun AwakenedQuestRow(icon: String, code: String, flavor: String, onToggle: (Boolean) -> Unit) {
     var isOn by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CutCornerShape(10.dp))
-            .background(Color(0xFF131E3D).copy(alpha = 0.85f))
-            .border(1.dp, if (isOn) Color(0xFF38BDF8).copy(alpha = 0.7f) else Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(10.dp))
+            .clip(CutCornerShape(9.dp))
+            .background(Color(0xFF101A38).copy(alpha = 0.9f))
+            .border(1.dp, if (isOn) Color(0xFF38BDF8).copy(alpha = 0.8f) else Color(0xFF60A5FA).copy(alpha = 0.32f), CutCornerShape(9.dp))
             .clickable {
                 isOn = !isOn
                 onToggle(isOn)
             }
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            M3Text(text = icon, fontSize = 16.sp)
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                M3Text(text = "[$code]", color = Color(0xFFE0F2FE), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
-                M3Text(text = flavor, color = Color(0xFFC084FC), fontSize = 10.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
-            }
-            M3Text(text = xp, color = Color(0xFFC084FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.width(10.dp))
             Box(
                 modifier = Modifier
-                    .size(20.dp)
-                    .clip(CutCornerShape(4.dp))
-                    .background(if (isOn) Color(0xFF38BDF8) else Color(0xFF050816))
-                    .border(1.dp, if (isOn) Color(0xFF38BDF8) else Color(0xFF7D8DB0), CutCornerShape(4.dp)),
+                    .size(28.dp)
+                    .clip(CutCornerShape(6.dp))
+                    .background(Color(0xFF38BDF8).copy(alpha = 0.12f))
+                    .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), CutCornerShape(6.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                if (isOn) {
-                    M3Text(text = "✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = icon, fontSize = 13.sp)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                M3Text(text = "[$code]", color = Color(0xFFE0F2FE), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                M3Text(text = flavor, color = Color(0xFFC084FC), fontSize = 7.5.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .width(38.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        if (isOn) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF0EA5E9)))
+                        else androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF050816), Color(0xFF050816)))
+                    )
+                    .border(1.dp, if (isOn) Color(0xFF38BDF8) else Color(0xFF3D4E73), RoundedCornerShape(11.dp))
+                    .padding(3.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .align(if (isOn) Alignment.CenterEnd else Alignment.CenterStart)
+                        .clip(CircleShape)
+                        .background(if (isOn) Color(0xFF22D3EE) else Color.Transparent)
+                        .border(1.dp, if (isOn) Color(0xFF22D3EE) else Color(0xFF5F7195), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isOn) {
+                        M3Text(text = "✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -4140,8 +4124,9 @@ fun SovereignAwakenedHome() {
     var thermalLevel by remember { mutableStateOf(0) }
     var rootStatus by remember { mutableStateOf("Checking...") }
     var rootDetail by remember { mutableStateOf("") }
-    var statusExpanded by remember { mutableStateOf(true) }
-    var questsExpanded by remember { mutableStateOf(true) }
+    var storageUsedPct by remember { mutableStateOf(0f) }
+    var linkConnected by remember { mutableStateOf(false) }
+    var moreExpanded by remember { mutableStateOf(true) }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -4156,6 +4141,13 @@ fun SovereignAwakenedHome() {
         val level = getBatteryLevel(context)
         batteryText = "$level%"
 
+        try {
+            val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+            val total = stat.totalBytes
+            val free = stat.availableBytes
+            if (total > 0) storageUsedPct = (total - free).toFloat() / total.toFloat()
+        } catch (e: Exception) { /* storage row keeps 0% */ }
+
         if (rooted) {
             val gov = RootShell.execute("cat /sys/devices/system/cpu/cpu4/cpufreq/scaling_governor")
             if (gov.isNotBlank() && !gov.startsWith("Error")) {
@@ -4168,170 +4160,19 @@ fun SovereignAwakenedHome() {
             } else {
                 thermalLevel = 35
             }
+            val st = SovereignBridge.state(context)
+            linkConnected = (st == SovereignBridge.State.READY)
         } else {
             cpuGovernor = "Unknown"
             thermalLevel = 35
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CutCornerShape(14.dp))
-                .background(Color(0xFF131E3D).copy(alpha = 0.85f))
-                .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(14.dp))
-                .padding(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    M3Text(
-                        text = "SYSTEM",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFE879F9),
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    M3Text(
-                        text = "ACTIVE",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFE879F9),
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    M3Text(text = "STATUS", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        M3Text(
-                            text = rootStatus,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (rootGood) Color(0xFF4ADE80) else Color(0xFF7D8DB0),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        if (rootDetail.isNotEmpty()) {
-                            M3Text(
-                                text = rootDetail,
-                                fontSize = 10.sp,
-                                color = Color(0xFF7D8DB0),
-                                modifier = Modifier.padding(start = 6.dp),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    M3Text(text = "CAPACITY", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
-                    M3Text(text = batteryText, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    M3Text(text = "POWER", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
-                    M3Text(text = cpuGovernor, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    M3Text(
-                        text = "SpaceNGaming25 — SOVEREIGN OF THIS PHONE",
-                        fontSize = 9.sp,
-                        color = Color(0xFFA5B4FC),
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    HomePowerButton(accentColor = Color(0xFF38BDF8))
-                    Spacer(modifier = Modifier.height(10.dp))
-                    AwakenedRankCrest(if (rootGood) "S" else "E")
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        AwakenedSectionHeader("STATUS", statusExpanded) { statusExpanded = !statusExpanded }
-        if (statusExpanded) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CutCornerShape(14.dp))
-                    .background(Color(0xFF131E3D).copy(alpha = 0.85f))
-                    .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(14.dp))
-                    .padding(16.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AwakenedStatRow("PULSE", cpuGovernor, 0.7f)
-                    val batNum = batteryText.replace("%", "").toFloatOrNull() ?: 0f
-                    AwakenedStatRow("POWER", batteryText, batNum / 100f)
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            M3Text(text = "[VIT]", color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Spacer(modifier = Modifier.weight(1f))
-                            M3Text(text = "${thermalLevel}°C", color = Color(0xFFE0F2FE), fontSize = 12.sp, maxLines = 1, softWrap = false)
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val vitPct = ((thermalLevel - 20f) / 25f).coerceIn(0f, 1f)
-                        AwakenedSegmentedBar(vitPct)
-                    }
-                    val linkConnected = false
-                    AwakenedStatRow("LINK", if (linkConnected) "Connected" else "Not running", if (linkConnected) 1f else 0f)
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        AwakenedSectionHeader("DAILY QUESTS", questsExpanded) { questsExpanded = !questsExpanded }
-        if (questsExpanded) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val quests = listOf(
-                AwakenedQuestDef("💤", "DOZE", "SLEEP STATE", "Doze"),
-                AwakenedQuestDef("🚫", "AD-BLOCK", "ICE SHIELD", "Ad Block"),
-                AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", "Perf Mode"),
-                AwakenedQuestDef("❄️", "FREEZE", "STASIS MODE", "Freeze"),
-                AwakenedQuestDef("👻", "SECURITY", "INVISIBLE LAYER", "Hide Root"),
-                AwakenedQuestDef("📦", "SPACE", "PARALLEL SPACE", "Spaces"),
-                AwakenedQuestDef("🔓", "SELINUX", "ENFORCE GUARD", "SELinux"),
-                AwakenedQuestDef("📡", "CAM", "SPY CATCHER", "Spy Catch"),
-                AwakenedQuestDef("🌙", "NIGHT", "DARK VEIL", "Night Mode"),
-                AwakenedQuestDef("📶", "5G", "SWIFT LINK", "5G"),
-                AwakenedQuestDef("🔋", "SAVER", "POWER RESERVE", "Saver"),
-                AwakenedQuestDef("🌡️", "COOL", "FROST FLOW", "Cool Down"),
-                AwakenedQuestDef("🔕", "DND", "SILENCE FIELD", "DND"),
-                AwakenedQuestDef("🔄", "SYNC", "LINK SYNC", "Sync"),
-                AwakenedQuestDef("📍", "GPS", "WORLD SENSE", "Location"),
-                AwakenedQuestDef("🔌", "CHARGE", "MANA FLOW", "Charge")
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CutCornerShape(14.dp))
-                    .background(Color(0xFF03040A).copy(alpha = 0.35f))
-                    .border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.45f), CutCornerShape(14.dp))
-                    .padding(10.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    quests.forEachIndexed { index, quest ->
-                        val xp = when (index % 3) {
-                            0 -> "+10 XP"
-                            1 -> "+15 XP"
-                            else -> "+25 XP"
-                        }
-                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor, xp) { isOn ->
-                            coroutineScope.launch {
-                                when (quest.label) {
+    // Quest toggle dispatch: the v1 when-block, verbatim, shared by the
+    // DAILY QUESTS panel and the MORE QUESTS panel.
+    val handleQuestToggle: (String, Boolean) -> Unit = { label, isOn ->
+        coroutineScope.launch {
+            when (label) {
                                     "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
                                     "Ad Block" -> {
                                         val moduleExists = withContext(Dispatchers.IO) {
@@ -4392,7 +4233,216 @@ fun SovereignAwakenedHome() {
                                     "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                     else -> { /* 5G visual-only */ }
                                 }
+        }
+    }
+
+    val quests = listOf(
+                    AwakenedQuestDef("💤", "DOZE", "SLEEP STATE", "Doze"),
+                    AwakenedQuestDef("🚫", "AD-BLOCK", "ICE SHIELD", "Ad Block"),
+                    AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", "Perf Mode"),
+                    AwakenedQuestDef("❄️", "FREEZE", "STASIS MODE", "Freeze"),
+                    AwakenedQuestDef("👻", "SECURITY", "INVISIBLE LAYER", "Hide Root"),
+                    AwakenedQuestDef("📦", "SPACE", "PARALLEL SPACE", "Spaces"),
+                    AwakenedQuestDef("🔓", "SELINUX", "ENFORCE GUARD", "SELinux"),
+                    AwakenedQuestDef("📡", "CAM", "SPY CATCHER", "Spy Catch"),
+                    AwakenedQuestDef("🌙", "NIGHT", "DARK VEIL", "Night Mode"),
+                    AwakenedQuestDef("📶", "5G", "SWIFT LINK", "5G"),
+                    AwakenedQuestDef("🔋", "SAVER", "POWER RESERVE", "Saver"),
+                    AwakenedQuestDef("🌡️", "COOL", "FROST FLOW", "Cool Down"),
+                    AwakenedQuestDef("🔕", "DND", "SILENCE FIELD", "DND"),
+                    AwakenedQuestDef("🔄", "SYNC", "LINK SYNC", "Sync"),
+                    AwakenedQuestDef("📍", "GPS", "WORLD SENSE", "Location"),
+                    AwakenedQuestDef("🔌", "CHARGE", "MANA FLOW", "Charge")
+                )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        // SOVEREIGN title, mock-style gradient
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            M3Text(
+                text = "SOVEREIGN",
+                style = androidx.compose.ui.text.TextStyle(
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(Color(0xFFE879F9), Color(0xFFA78BFA), Color(0xFF38BDF8))
+                    ),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                letterSpacing = 4.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // SYSTEM ACTIVE panel
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CutCornerShape(16.dp))
+                .background(Color(0xFF0B1226).copy(alpha = 0.92f))
+                .border(1.5.dp, Color(0xFF22D3EE).copy(alpha = 0.85f), CutCornerShape(16.dp))
+                .padding(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    M3Text(
+                        text = "SYSTEM",
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE879F9),
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    M3Text(
+                        text = "ACTIVE",
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE879F9),
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            M3Text(text = "STATUS", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
+                            M3Text(text = "CAPACITY", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
+                            M3Text(text = "POWER", fontSize = 9.sp, color = Color(0xFF7D8DB0), letterSpacing = 2.sp)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                M3Text(
+                                    text = rootStatus,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (rootGood) Color(0xFF4ADE80) else Color(0xFFE0F2FE),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (rootDetail.isNotEmpty()) {
+                                    M3Text(
+                                        text = rootDetail,
+                                        fontSize = 8.sp,
+                                        color = Color(0xFF7D8DB0),
+                                        modifier = Modifier.padding(start = 5.dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
+                            M3Text(text = batteryText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
+                            M3Text(text = cpuGovernor, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AwakenedRankCrest(if (rootGood) "S" else "E", 118)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HomePowerButton(accentColor = Color(0xFF38BDF8))
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val batNum = batteryText.replace("%", "").toFloatOrNull() ?: 0f
+        val vitPct = ((thermalLevel - 20f) / 25f).coerceIn(0f, 1f)
+
+        // Two-column row: stats (left) + DAILY QUESTS (right), as in the mock
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(0.92f)
+                    .clip(CutCornerShape(12.dp))
+                    .background(Color(0xFF0B1226).copy(alpha = 0.85f))
+                    .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.35f), CutCornerShape(12.dp))
+                    .padding(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AwakenedStatRow("PULSE", "${thermalLevel}°C", vitPct)
+                    AwakenedStatRow("POWER", batteryText, batNum / 100f)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        M3Text(text = "[CAPACITY]", color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            M3Text(text = "BATTERY", fontSize = 7.sp, color = Color(0xFF7D8DB0), letterSpacing = 1.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            M3Text(text = "${batNum.toInt()}%", fontSize = 7.sp, color = Color(0xFFE0F2FE))
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        AwakenedSegmentedBar(batNum / 100f, 12, Color(0xFFC084FC))
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            M3Text(text = "STORAGE", fontSize = 7.sp, color = Color(0xFF7D8DB0), letterSpacing = 1.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            M3Text(text = "${(storageUsedPct * 100).toInt()}%", fontSize = 7.sp, color = Color(0xFFE0F2FE))
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        AwakenedSegmentedBar(storageUsedPct, 12, Color(0xFF38BDF8))
+                    }
+                    AwakenedStatRow("LINK", if (linkConnected) "Connected" else "Not running", if (linkConnected) 1f else 0f)
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1.2f)
+                    .clip(CutCornerShape(12.dp))
+                    .background(Color(0xFF0B1226).copy(alpha = 0.85f))
+                    .border(1.5.dp, Color(0xFFC084FC).copy(alpha = 0.75f), CutCornerShape(12.dp))
+                    .padding(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    M3Text(
+                        text = "DAILY QUESTS",
+                        color = Color(0xFFE879F9),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                                        quests.take(8).forEach { quest ->
+                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor) { isOn ->
+                            handleQuestToggle(quest.label, isOn)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+
+        AwakenedSectionHeader("MORE QUESTS", moreExpanded) { moreExpanded = !moreExpanded }
+        if (moreExpanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CutCornerShape(12.dp))
+                    .background(Color(0xFF0B1226).copy(alpha = 0.85f))
+                    .border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.45f), CutCornerShape(12.dp))
+                    .padding(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    quests.drop(8).forEach { quest ->
+                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor) { isOn ->
+                            handleQuestToggle(quest.label, isOn)
                         }
                     }
                 }
