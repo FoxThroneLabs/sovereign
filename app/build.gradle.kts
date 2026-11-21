@@ -56,9 +56,13 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // Optimization OFF for the beta: R8 repackaging crashed the
+            // release build at launch (IllegalAccessError: kotlin.text.h
+            // extended by an obfuscated app class, SovereignSu.kt:350,
+            // 2026-11-21). Ship the debug-proven code shape; revisit with
+            // proper keep rules after beta.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
