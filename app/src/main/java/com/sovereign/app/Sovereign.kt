@@ -997,6 +997,116 @@ object TabJumperGate {
     var hidden by mutableStateOf(false)
 }
 
+// ---- Beta expiry lock (Beta Round One, expiry policy option b) ----
+// A beta build locks its toolkit when the tester's period ends: the earlier
+// of first launch + 30 days or the round hard cap. Settings and the Vault
+// stay reachable so the tester keeps their data; the toolkit turns off.
+// Public builds never lock. Revocation plugs into this same state later.
+private const val BETA_PERIOD_MS = 30L * 24 * 60 * 60 * 1000
+private const val BETA_ROUND_HARD_CAP_MS = 1799729999000L // Jan 11, 2027 23:59:59 EST
+
+data class BetaLockState(val isBeta: Boolean, val endMs: Long, val locked: Boolean, val daysLeft: Int)
+
+fun computeBetaLockState(prefs: android.content.SharedPreferences): BetaLockState {
+    if (BuildConfig.CHANNEL != "beta") return BetaLockState(false, 0L, false, 0)
+    val now = System.currentTimeMillis()
+    var first = prefs.getLong("beta_first_launch_ms", 0L)
+    if (first == 0L) {
+        first = now
+        prefs.edit().putLong("beta_first_launch_ms", first).apply()
+    }
+    val end = minOf(first + BETA_PERIOD_MS, BETA_ROUND_HARD_CAP_MS)
+    val daysLeft = if (end > now) ((end - now) / 86400000L).toInt() else 0
+    return BetaLockState(true, end, now >= end, daysLeft)
+}
+
+fun betaEndDateText(endMs: Long): String =
+    java.text.SimpleDateFormat("MMM d, yyyy", Locale.US).format(java.util.Date(endMs))
+
+@Composable
+fun BetaEndedScreen(endMs: Long, onOpenSettings: () -> Unit, onOpenVault: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(text = "🦊", fontSize = 48.sp)
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "Beta period ended", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "This beta build stopped working on ${betaEndDateText(endMs)}. Your settings and Vault data are still on this phone — Settings and the Vault stay open so you can reach them.",
+            color = Color.Gray,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = onOpenSettings,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316), contentColor = Color.White),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(text = "Open Settings", fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onOpenVault,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(text = "Open Vault", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun BetaLockedShell(
+    tabs: List<Pair<String, String>>,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    endMs: Long,
+    onOpenVault: () -> Unit,
+    onWallpaperChanged: () -> Unit
+) {
+    Scaffold(
+        containerColor = Color.Transparent,
+        bottomBar = {
+            Row(
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF121218)).padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                tabs.forEachIndexed { index, (title, icon) ->
+                    Column(
+                        modifier = Modifier.clickable { onSelectTab(index) }.padding(horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(text = icon, fontSize = 20.sp)
+                        Text(
+                            text = title,
+                            fontSize = 10.sp,
+                            color = if (index == selectedTab) Color(0xFFF97316) else Color.Gray
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (selectedTab == 6) {
+                SovereignSettings(onWallpaperChanged = onWallpaperChanged)
+            } else {
+                BetaEndedScreen(
+                    endMs = endMs,
+                    onOpenSettings = { onSelectTab(6) },
+                    onOpenVault = onOpenVault
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun SovereignApp() {
     val context = LocalContext.current
@@ -1176,6 +1286,8 @@ fun SovereignApp() {
 
     var isVaultOpen by remember { mutableStateOf(false) }
 
+    val betaLockState = remember { computeBetaLockState(prefs) }
+
     // Native-camera door: MainActivity raises openRequested when an
     // otpauth link arrives; open the Vault so VaultHost can consume it.
     LaunchedEffect(OtpAuthInbox.openRequested) {
@@ -1319,7 +1431,19 @@ fun SovereignApp() {
                     styleIsSecureCode = currentInterfaceStyle == "citadel_secure_code",
                     oledProtect = isOledProtect
                 ) {
-                    if (currentInterfaceStyle == "citadel") {
+                    if (betaLockState.locked) {
+                        BetaLockedShell(
+                            tabs = tabs,
+                            selectedTab = selectedTab,
+                            onSelectTab = { selectedTab = it },
+                            endMs = betaLockState.endMs,
+                            onOpenVault = { isVaultOpen = true },
+                            onWallpaperChanged = {
+                                wallpaperUriStr = getStyleWallpaperUri()
+                                bgColorHex = prefs.getString("app_bg_color_hex", null)
+                            }
+                        )
+                    } else if (currentInterfaceStyle == "citadel") {
                         Scaffold(containerColor = Color.Transparent) { innerPadding ->
                             Row(modifier = Modifier.fillMaxSize()) {
                                 Column(
@@ -10284,6 +10408,16 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(4.dp))
                 val isUpToDate = updateResult == "Up to date"
                 StatusRow("App Update", updateResult!!, isUpToDate)
+            }
+
+            val betaState = remember { computeBetaLockState(context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)) }
+            if (betaState.isBeta) {
+                Spacer(modifier = Modifier.height(4.dp))
+                StatusRow(
+                    "Beta Period",
+                    if (betaState.locked) "Ended ${betaEndDateText(betaState.endMs)}" else "Ends ${betaEndDateText(betaState.endMs)} · ${betaState.daysLeft} days left",
+                    !betaState.locked
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
