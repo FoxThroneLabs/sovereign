@@ -577,16 +577,16 @@ suspend fun detectCustomRom(): String? = withContext(Dispatchers.IO) {
 
 suspend fun checkAppUpdates(): String = withContext(Dispatchers.IO) {
     try {
-        val url = java.net.URL("https://api.github.com/repos/biohazard12/sovereign/releases/latest")
+        // Public update channel: metadata only (version + notes) in the
+        // sovereign-releases repo. The APK itself is never hosted there;
+        // beta downloads stay behind the Worker roster gate.
+        val channel = BuildConfig.CHANNEL
+        val url = java.net.URL("https://raw.githubusercontent.com/biohazard12/sovereign-releases/main/update-$channel.json")
         val connection = url.openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "GET"
         connection.setRequestProperty("User-Agent", "SovereignApp")
         connection.connectTimeout = 10000
         connection.readTimeout = 10000
-
-        if (connection.responseCode == 404) {
-            return@withContext "Releases not public yet"
-        }
 
         if (connection.responseCode != 200) {
             return@withContext "Check failed"
@@ -596,20 +596,17 @@ suspend fun checkAppUpdates(): String = withContext(Dispatchers.IO) {
         connection.disconnect()
 
         val json = org.json.JSONObject(response)
-        val tagName = json.optString("tag_name")
+        val latestCode = json.optInt("versionCode", -1)
+        val latestName = json.optString("versionName")
 
-        if (tagName.isNullOrBlank()) {
+        if (latestCode < 0 || latestName.isNullOrBlank()) {
             return@withContext "Check failed"
         }
 
-        val currentVersion = BuildConfig.VERSION_NAME
-        val normalizedTag = if (tagName.startsWith("v", ignoreCase = true)) tagName.substring(1) else tagName
-        val normalizedCurrent = if (currentVersion.startsWith("v", ignoreCase = true)) currentVersion.substring(1) else currentVersion
-
-        if (normalizedTag.equals(normalizedCurrent, ignoreCase = true) || tagName.equals(currentVersion, ignoreCase = true)) {
-            "Up to date"
+        if (latestCode > BuildConfig.VERSION_CODE) {
+            "Update available: $latestName"
         } else {
-            "Update available: $tagName"
+            "Up to date"
         }
     } catch (e: Exception) {
         "Check failed"
@@ -10317,7 +10314,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        uriHandler.openUri("https://github.com/biohazard12/sovereign/releases/latest")
+                        uriHandler.openUri("https://github.com/biohazard12/sovereign-releases")
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
