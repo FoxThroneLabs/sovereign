@@ -9854,8 +9854,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         Spacer(modifier = Modifier.height(16.dp))
 
         InfoCard("Sage AI Keys") {
-            var claudeKey by remember { mutableStateOf(prefs.getString("claude_api_key", "") ?: "") }
-            var openAiKey by remember { mutableStateOf(prefs.getString("openai_api_key", "") ?: "") }
+            var claudeKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)) }
+            var openAiKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.OPENAI_KEY)) }
             var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "") }
             var localModel by remember { mutableStateOf(prefs.getString("local_llm_model", "") ?: "") }
 
@@ -9915,7 +9915,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     value = claudeKey,
                     onValueChange = { newKey ->
                         claudeKey = newKey
-                        prefs.edit().putString("claude_api_key", newKey).apply()
+                        SageKeyStore.put(context, SageKeyStore.CLAUDE_KEY, newKey)
                     },
                     placeholder = { Text("sk-ant-...", color = Color.Gray, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
@@ -9937,7 +9937,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     value = openAiKey,
                     onValueChange = { newKey ->
                         openAiKey = newKey
-                        prefs.edit().putString("openai_api_key", newKey).apply()
+                        SageKeyStore.put(context, SageKeyStore.OPENAI_KEY, newKey)
                     },
                     placeholder = { Text("sk-...", color = Color.Gray, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),

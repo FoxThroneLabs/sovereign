@@ -15,8 +15,8 @@ object SageAI {
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val provider = prefs.getString("sage_provider", "Auto (Claude → OpenAI → Local)") ?: "Auto (Claude → OpenAI → Local)"
-        val claudeKey = prefs.getString("claude_api_key", "") ?: ""
-        val openAiKey = prefs.getString("openai_api_key", "") ?: ""
+        val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
+        val openAiKey = SageKeyStore.get(context, SageKeyStore.OPENAI_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
 
