@@ -56,3 +56,23 @@ are both fine.
 KV meta:latest still holds the test values (9998/9999) pointing at the deleted test
 object. Harmless, but it gets overwritten the moment the real build's latest is set —
 do that only after the download leg passes with a test payload.
+
+## RESOLVED 2026-11-21 (via the Cloudflare connector, Anon direct)
+Root cause FOUND and the leg PROVEN:
+- KV meta:latest objectKey = "sovereign-beta.apk" — always correct (suspect #1 innocent).
+- Worker bindings correct: BETA_BUCKET -> sovereign-beta, BETA_KV -> the roster namespace.
+- The real R2 bucket sovereign-beta was EMPTY. The test scripts' uploads never landed
+  there: `wrangler r2 object put/delete` ran WITHOUT `--remote`, so wrangler wrote to
+  the LOCAL Miniflare bucket. Proof on the PC: Downloads\sovereign-worker-v2-deploy\
+  .wrangler\state\v3\r2\sovereign-beta\blobs\ holds the local bucket the put went to,
+  and the local retest payload's SHA-256 (5e7754eb...) matches meta:latest exactly.
+- API round-trip against the REAL bucket: PUT the exact 60-byte payload at
+  sovereign-beta.apk -> list shows it -> GET returns SHA-256 5e7754eb... (exact) ->
+  DELETE -> bucket empty again. With an object present under the key meta:latest
+  names, the Worker's BETA_BUCKET.get() leg succeeds; the rest of the flow was
+  already proven 12/13 live.
+- FIX APPLIED: `--remote` added to all four wrangler r2 object commands in
+  beta-test.ps1 and beta-retest.ps1 (VM source copies + the PC Downloads copies).
+- Remaining for the beta gate: at real-build time, run the joint sequence once with
+  the fixed scripts (issue > upload --remote > set latest > redeem > download >
+  hash compare). No code change, no redeploy needed.
