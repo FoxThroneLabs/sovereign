@@ -131,10 +131,31 @@ object RomDownloader {
             // Finalize: partial -> real filename. Round 23: check the
             // rename - a silent failure here used to surface later as
             // a phantom hash mismatch on a file that never landed.
-            if (target.exists()) target.delete()
-            if (!partial.renameTo(target)) {
+            //
+            // Round 32 (2026-11-21): a target left behind by an OLDER
+            // install of this app (different uid) cannot be deleted or
+            // overwritten by the current install - scoped storage
+            // ownership. delete() silently returns false, the rename
+            // fails because the target still exists, and the fallback
+            // copy dies with EACCES, failing a download whose bytes
+            // all arrived (proven on-device: sovereign-core.zip, the
+            // store install died at exactly this step). When the
+            // target cannot be cleared, finalize under a fresh name
+            // this install owns instead of failing; every caller
+            // consumes the returned file, never the requested name.
+            var finalTarget = target
+            if (target.exists() && !target.delete() && target.exists()) {
+                val baseName = fileName.substringBeforeLast('.')
+                val ext = fileName.substringAfterLast('.', "")
+                finalTarget = File(
+                    dir,
+                    if (ext.isEmpty()) "$baseName-new" else "$baseName-new.$ext"
+                )
+                if (finalTarget.exists()) finalTarget.delete()
+            }
+            if (!partial.renameTo(finalTarget)) {
                 partial.inputStream().use { input ->
-                    target.outputStream().use { output ->
+                    finalTarget.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
@@ -145,10 +166,10 @@ object RomDownloader {
             val sha = if (effectiveResume == 0L) {
                 digest.digest().joinToString("") { "%02x".format(it) }
             } else {
-                sha256OfFile(target)
+                sha256OfFile(finalTarget)
             }
 
-            DownloadResult(true, target, sha, downloaded)
+            DownloadResult(true, finalTarget, sha, downloaded)
         } catch (e: Exception) {
             DownloadResult(false, null, null, 0, e.message ?: "Download failed")
         } finally {
