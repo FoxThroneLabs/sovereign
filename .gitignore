@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+sovereign-release.jks
+keystore.properties
