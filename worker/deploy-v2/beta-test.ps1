@@ -33,7 +33,7 @@ if (-not $code) { Write-Host "STOP: no code issued - the token may be wrong. Not
 $payloadText = "SOVEREIGN BETA GATE LIVE TEST PAYLOAD - not a real APK"
 [IO.File]::WriteAllText("$here\test-build.apk", $payloadText, [Text.Encoding]::ASCII)
 $hash = (Get-FileHash .\test-build.apk -Algorithm SHA256).Hash.ToLower()
-npx --yes wrangler@latest r2 object put sovereign-beta/sovereign-beta.apk --file=test-build.apk | Out-Null
+npx --yes wrangler@latest r2 object put sovereign-beta/sovereign-beta.apk --remote --file=test-build.apk | Out-Null
 Check "test payload uploaded to R2" ($LASTEXITCODE -eq 0)
 
 # 3. Point 'latest' at the test payload
@@ -74,7 +74,7 @@ $again = PostJson "$base/beta/redeem" $redeemJson $null
 Check "redeem refused after revoke" ($again -match "not available")
 
 # 10. Clean the test payload out of the bucket
-npx --yes wrangler@latest r2 object delete sovereign-beta/sovereign-beta.apk | Out-Null
+npx --yes wrangler@latest r2 object delete sovereign-beta/sovereign-beta.apk --remote | Out-Null
 Check "test payload removed from R2" ($LASTEXITCODE -eq 0)
 Remove-Item .\test-build.apk, .\downloaded-test.apk -Force -ErrorAction SilentlyContinue
 

@@ -33,7 +33,7 @@ if (-not $code) { Write-Host "STOP: no code issued - the token may be wrong. Not
 $payloadText = "SOVEREIGN BETA GATE DOWNLOAD RETEST PAYLOAD - not a real APK"
 [IO.File]::WriteAllText("$here\retest-build.apk", $payloadText, [Text.Encoding]::ASCII)
 $hash = (Get-FileHash .\retest-build.apk -Algorithm SHA256).Hash.ToLower()
-npx --yes wrangler@latest r2 object put sovereign-beta/sovereign-beta.apk --file=retest-build.apk | Out-Null
+npx --yes wrangler@latest r2 object put sovereign-beta/sovereign-beta.apk --remote --file=retest-build.apk | Out-Null
 Check "test payload uploaded to R2" ($LASTEXITCODE -eq 0)
 
 # 3. Latest points at the payload
@@ -79,7 +79,7 @@ $upd2 = (curl.exe -s "$base/beta/update?installId=founder-retest-install") | Con
 Check "update inactive after revoke" ($upd2.active -eq $false)
 
 # 8. Clean the payload out of the bucket no matter what
-npx --yes wrangler@latest r2 object delete sovereign-beta/sovereign-beta.apk | Out-Null
+npx --yes wrangler@latest r2 object delete sovereign-beta/sovereign-beta.apk --remote | Out-Null
 Check "test payload removed from R2" ($LASTEXITCODE -eq 0)
 if ($fails -eq 0) { Remove-Item .\retest-build.apk, .\retest-download.apk -Force -ErrorAction SilentlyContinue }
 else { Write-Host "  local retest files kept in this folder as evidence." }
