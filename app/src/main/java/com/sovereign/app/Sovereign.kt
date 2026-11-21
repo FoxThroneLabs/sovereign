@@ -349,6 +349,12 @@ suspend fun clearAdBlockHosts() {
     }
 }
 
+suspend fun applyChargeLimitToggle(context: Context, isOn: Boolean) {
+    val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+    val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
+    RootShell.execute("settings put global battery_charge_limit $limit")
+}
+
 
 fun getBatteryLevel(context: Context): Int {
     val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -2111,11 +2117,7 @@ fun StandardHomeContent(
                                             }
                                         }
                                         "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                                        "Charge" -> {
-                                            val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                                            val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-                                            RootShell.execute("settings put global battery_charge_limit $limit")
-                                        }
+                                        "Charge" -> applyChargeLimitToggle(context, isOn)
                                         "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                         else -> { }
                                     }
@@ -3831,11 +3833,7 @@ when (label) {
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                            "Charge" -> {
-                                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                                val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-                                RootShell.execute("settings put global battery_charge_limit $limit")
-                            }
+                            "Charge" -> applyChargeLimitToggle(context, isOn)
                             "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
@@ -4256,11 +4254,7 @@ fun SovereignAwakenedHome() {
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                            "Charge" -> {
-                                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                                val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-                                RootShell.execute("settings put global battery_charge_limit $limit")
-                            }
+                            "Charge" -> applyChargeLimitToggle(context, isOn)
                             "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
@@ -4554,11 +4548,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                                 }
                                             }
                                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                                            "Charge" -> {
-                                                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                                                val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-                                                RootShell.execute("settings put global battery_charge_limit $limit")
-                                            }
+                                            "Charge" -> applyChargeLimitToggle(context, isOn)
                                             "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                             else -> { /* 5G visual-only */ }
                                         }
@@ -4790,11 +4780,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                            "Charge" -> {
-                                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                                val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-                                RootShell.execute("settings put global battery_charge_limit $limit")
-                            }
+                            "Charge" -> applyChargeLimitToggle(context, isOn)
                             "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
@@ -5049,11 +5035,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                            "Charge" -> {
-                                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                                val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-                                RootShell.execute("settings put global battery_charge_limit $limit")
-                            }
+                            "Charge" -> applyChargeLimitToggle(context, isOn)
                             "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
