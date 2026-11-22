@@ -127,7 +127,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 
 var sovereignAccent by mutableStateOf(Color(0xFFF97316))
 
-enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal") }
+enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest") }
 data class SovereignThemeTokens(
     val id: String, val backgroundFill: Color?, val isGradientBackground: Boolean, val backgroundGradientColors: List<Color>,
     val cardFill: Color, val cardBorder: Color?, val cardRadius: androidx.compose.ui.unit.Dp, val accent: Color,
@@ -144,6 +144,7 @@ val AwakenedTheme = SovereignThemeTokens("awakened", null, true, listOf(Color(0x
 val StandardTheme = SovereignThemeTokens("standard", Color(0xFF121216), false, emptyList(), Color(0xFF1D1D23), Color(0xFF26262E), 16.dp, Color(0xFFFF7A1A), Color(0xFFFF7A1A), null, Color.White, Color(0xFFE8E6E3), Color(0xFFE8E6E3), Color(0xFF9A97A3), false, true, false)
 val NightwireTheme = SovereignThemeTokens("nightwire", Color(0xFF05060A), false, emptyList(), Color(0xFF0B0E14).copy(alpha = 0.92f), Color(0xFF00F0FF).copy(alpha = 0.40f), 0.dp, Color(0xFFFF2A6D), Color(0xFF00F0FF), null, Color.White, Color(0xFFE8F6FF), Color(0xFFE8F6FF), Color(0xFF8FB8C4), false, true, false, true)
 val GreenTerminalTheme = SovereignThemeTokens("greenterminal", Color(0xFF000000), false, emptyList(), Color(0xFF102217), Color(0xFF39714D), 0.dp, Color(0xFF14FB6D), Color(0xFF50DA8D), null, Color.Black, Color(0xFF14FB6D), Color(0xFFE8FFF2), Color(0xFF7FA88C), false, true, false, false)
+val CrestTheme = SovereignThemeTokens("crest", null, true, listOf(Color(0xFF07090F), Color(0xFF0A0E18), Color(0xFF05070D)), Color(0xFF101319).copy(alpha = 0.92f), Color(0xFF8A7A52).copy(alpha = 0.55f), 10.dp, Color(0xFFD4AF37), Color(0xFF22D3EE), null, Color.White, Color(0xFFE9CF87), Color(0xFFF0E7D3), Color(0xFF8A7A52), false, true, false)
 
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
@@ -155,6 +156,7 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "standard" -> StandardTheme
     "nightwire" -> NightwireTheme
     "greenterminal" -> GreenTerminalTheme
+    "crest" -> CrestTheme
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
@@ -2135,7 +2137,7 @@ fun StandardHomeContent(
                     "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
                     "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
                     "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                    "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Cam"
+                    "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
                 )
                 toggles.chunked(4).forEach { row ->
                     Row(
@@ -2202,7 +2204,7 @@ fun StandardHomeContent(
                                         }
                                         "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                                         "Charge" -> applyChargeLimitToggle(context, isOn)
-                                        "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                                        "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                         else -> { }
                                     }
                                 }
@@ -2751,6 +2753,8 @@ fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
             SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
         } else if (currentInterfaceStyle == "greenterminal") {
             SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "crest") {
+            SovereignCrestHome(onNavigateToTab = onNavigateToTab)
         } else {
             SovereignHomeContent(onNavigateToPatch = { isPatchScreen = true })
         }
@@ -4029,7 +4033,7 @@ when (label) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
                         }
@@ -4789,7 +4793,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                         "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
                         "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
                         "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                        "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Cam"
+                        "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
                     )
                     toggles.chunked(4).forEach { row ->
                         Row(
@@ -4857,7 +4861,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                             }
                                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                                            "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                             else -> { /* 5G visual-only */ }
                                         }
                                     }
@@ -5026,7 +5030,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                 "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
                 "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
                 "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Cam"
+                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
             )
             toggles.forEach { (icon, label) ->
                 SecureCodeQuickToggle(icon, label) { isOn ->
@@ -5089,7 +5093,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
                     }
@@ -5160,6 +5164,405 @@ fun CitadelQuickToggle(icon: String, label: String, onToggle: (Boolean) -> Unit 
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
         M3Text(text = label, color = if (isOn) Color(0xFFE9CF87) else Color(0xFF8A7A52), fontSize = 10.sp, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+fun CrestQuickToggle(icon: String, label: String, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit = {}) {
+    var isOn by remember { mutableStateOf(false) }
+    Column(
+        modifier = modifier
+            .height(72.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF101319))
+            .border(1.dp, if (isOn) Color(0xFF22D3EE) else Color(0xFF8A7A52).copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+            .clickable {
+                isOn = !isOn
+                onToggle(isOn)
+            }
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        M3Text(text = icon, fontSize = 20.sp)
+        Spacer(modifier = Modifier.height(4.dp))
+        M3Text(text = label, color = if (isOn) Color(0xFF22D3EE) else Color(0xFF8A7A52), fontSize = 10.sp, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+fun CrestToggleRow(label: String, onToggle: (Boolean) -> Unit = {}) {
+    var isOn by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                isOn = !isOn
+                onToggle(isOn)
+            }
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        M3Text(text = label, color = Color(0xFFF0E7D3), fontSize = 13.sp)
+        Box(
+            modifier = Modifier
+                .width(46.dp)
+                .height(26.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color(0xFF0A0E18))
+                .border(1.dp, if (isOn) Color(0xFF22D3EE) else Color(0xFF8A7A52), RoundedCornerShape(13.dp))
+                .padding(3.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .align(if (isOn) Alignment.CenterEnd else Alignment.CenterStart)
+                    .clip(CircleShape)
+                    .background(if (isOn) Color(0xFF22D3EE) else Color(0xFFC9A227))
+            )
+        }
+    }
+}
+
+@Composable
+fun CrestPanelHeader(title: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.horizontalGradient(listOf(Color(0xFF8A7A52), Color(0xFFC9A227), Color(0xFF8A7A52))))
+            .padding(vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        M3Text(text = title, color = Color(0xFF0A0E18), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+    }
+}
+
+@Composable
+fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
+    var rootStatus by remember { mutableStateOf("Checking...") }
+    var rootDetail by remember { mutableStateOf("") }
+    var rootGood by remember { mutableStateOf(false) }
+    var batteryText by remember { mutableStateOf("Loading...") }
+    var batteryLevel by remember { mutableStateOf(0) }
+    var chargingState by remember { mutableStateOf(false) }
+    var deckExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        val rooted = RootShell.isRooted()
+        val detection = RootProviders.detect(context)
+        rootStatus = detection.label
+        rootDetail = detection.detail
+        rootGood = rooted
+
+        val level = getBatteryLevel(context)
+        val charging = isCharging(context)
+        chargingState = charging
+        batteryLevel = level
+        batteryText = "$level%" + if (charging) " charging" else ""
+    }
+
+    val onToggleAction: (String, Boolean) -> Unit = { label, isOn ->
+        coroutineScope.launch {
+            when (label) {
+                            "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
+                            "AdBlock" -> {
+                                val moduleExists = withContext(Dispatchers.IO) {
+                                    adBlockModuleExists()
+                                }
+                                if (!moduleExists) {
+                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    if (isOn) {
+                                        val success = withContext(Dispatchers.IO) {
+                                            installAdBlockHosts()
+                                        }
+                                        if (success) {
+                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        withContext(Dispatchers.IO) {
+                                            clearAdBlockHosts()
+                                        }
+                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            "Perf" -> RootShell.execute(
+                                if (isOn) "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > \$p/scaling_governor; done"
+                                else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
+                            )
+                            "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
+                            "Hide Root" -> RootShell.execute(
+                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
+                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                            )
+                            "Freeze" -> {
+                                val action = if (isOn) "disable" else "enable"
+                                SAFE_BLOATWARE_LIST.forEach { pkg ->
+                                    RootShell.execute("pm $action $pkg")
+                                }
+                            }
+                            "Saver" -> RootShell.execute(if (isOn) "settings put global low_power 1" else "settings put global low_power 0")
+                            "Cooling" -> RootShell.execute(
+                                if (isOn) "am kill-all; for p in /sys/devices/system/cpu/cpufreq/policy*; do echo powersave > \$p/scaling_governor; done"
+                                else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
+                            )
+                            "DND" -> RootShell.execute(if (isOn) "settings put global zen_mode 2" else "settings put global zen_mode 0")
+                            "Sync" -> RootShell.execute(if (isOn) "settings put global auto_sync 1" else "settings put global auto_sync 0")
+                            "Location" -> RootShell.execute(if (isOn) "settings put secure location_mode 3" else "settings put secure location_mode 0")
+                            "Spaces" -> {
+                                if (!isOn) {
+                                    val spaces = loadVirtualSpaces(context)
+                                    val updated = spaces.map { it.copy(isActive = false) }
+                                    saveVirtualSpaces(context, updated)
+                                } else {
+                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
+                            "Charge" -> applyChargeLimitToggle(context, isOn)
+                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            else -> { /* 5G visual-only */ }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column {
+                M3Text(
+                    text = "SOVEREIGN · CREST",
+                    color = Color(0xFF22D3EE),
+                    fontSize = 10.sp,
+                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                M3Text(
+                    text = "Sovereign Crest",
+                    color = Color(0xFFE9CF87),
+                    fontSize = 21.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
+                )
+            }
+            HomePowerButton(accentColor = Color(0xFFD4AF37))
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Fox crest hero
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .border(3.dp, Color(0xFFC9A227), CircleShape)
+                    .padding(4.dp)
+                    .border(1.dp, Color(0xFF22D3EE), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.fox_logo),
+                    contentDescription = "Sovereign fox crest",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            M3Text(
+                text = "SOVEREIGN",
+                color = Color(0xFFE9CF87),
+                fontSize = 24.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                letterSpacing = 4.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                M3Text(
+                    text = rootStatus,
+                    color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFF22D3EE),
+                    fontSize = 13.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (rootDetail.isNotEmpty()) {
+                    M3Text(
+                        text = rootDetail,
+                        color = Color(0xFF8A7A52),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Battery gauge
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(modifier = Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = 10.dp.toPx()
+                    val inset = stroke / 2f + 2.dp.toPx()
+                    val arcSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+                    val arcTopLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+                    drawCircle(color = Color(0xFFC9A227), style = Stroke(width = 2.dp.toPx()))
+                    drawArc(color = Color(0xFF3A3220), startAngle = -90f, sweepAngle = 360f, useCenter = false, topLeft = arcTopLeft, size = arcSize, style = Stroke(width = stroke))
+                    drawArc(color = Color(0xFF22D3EE), startAngle = -90f, sweepAngle = 360f * (batteryLevel / 100f), useCenter = false, topLeft = arcTopLeft, size = arcSize, style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    M3Text(text = "BATTERY", color = Color(0xFFE9CF87), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    M3Text(text = "$batteryLevel%", color = Color(0xFF22D3EE), fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                    if (chargingState) {
+                        M3Text(text = "⚡ CHARGING", color = Color(0xFF22D3EE), fontSize = 10.sp, letterSpacing = 1.sp)
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // COMMAND + DECK panels
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF101319))
+                    .border(1.dp, Color(0xFF8A7A52).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            ) {
+                CrestPanelHeader("COMMAND")
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        M3Text(text = "ACCESS", color = Color(0xFF8A7A52), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        M3Text(text = if (rootGood) "ONLINE" else "OFFLINE", color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        M3Text(text = "CORE", color = Color(0xFF8A7A52), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        M3Text(text = if (rootGood) "ACTIVE" else "IDLE", color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        M3Text(text = "BATTERY", color = Color(0xFF8A7A52), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        M3Text(text = batteryText.uppercase(), color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF101319))
+                    .border(1.dp, Color(0xFF8A7A52).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            ) {
+                CrestPanelHeader("DECK")
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    listOf("Doze", "AdBlock", "Perf", "Spaces").forEach { label ->
+                        CrestToggleRow(label) { isOn -> onToggleAction(label, isOn) }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // FULL DECK collapsible — the remaining twelve toggles
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { deckExpanded = !deckExpanded }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            M3Text(text = "FULL DECK", color = Color(0xFFE9CF87), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(modifier = Modifier.weight(1f))
+            M3Text(text = if (deckExpanded) "▾" else "▸", color = Color(0xFF22D3EE), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        if (deckExpanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            val restToggles = listOf(
+                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G",
+                "🔋" to "Saver", "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync",
+                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                restToggles.chunked(4).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { (icon, label) ->
+                            CrestQuickToggle(icon, label, Modifier.weight(1f)) { isOn -> onToggleAction(label, isOn) }
+                        }
+                        repeat(4 - row.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // SECTION GRID
+        val sections = listOf(
+            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
+            Triple(2, "📦" to "Modules", "Manage system modifications"),
+            Triple(3, "👑" to "Throne", "Root access controls"),
+            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
+            Triple(5, "🔧" to "Tools", "Device utilities"),
+            Triple(6, "⚙️" to "Settings", "App preferences")
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            sections.chunked(2).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { (tabIndex, pair, desc) ->
+                        val (icon, title) = pair
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF101319))
+                                .border(1.dp, Color(0xFF8A7A52).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .clickable { onNavigateToTab(tabIndex) }
+                                .padding(16.dp)
+                        ) {
+                            Column {
+                                M3Text(text = icon, fontSize = 19.sp)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                M3Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF0E7D3))
+                                Spacer(modifier = Modifier.height(4.dp))
+                                M3Text(text = desc, fontSize = 10.sp, color = Color(0xFF8A7A52), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    if (row.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -5281,7 +5684,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                 "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
                 "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
                 "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Cam"
+                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
             )
             toggles.forEach { (icon, label) ->
                 CitadelQuickToggle(icon, label) { isOn ->
@@ -5344,7 +5747,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Cam" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
                     }
@@ -9973,6 +10376,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.CITADEL to ("Citadel" to "Bronze command deck."),
                 InterfaceStyle.CITADEL_SECURE_CODE to ("Citadel Secure Code" to "Crimson secure core."),
                 InterfaceStyle.AWAKENED to ("Awakened" to "A hunter's System window."),
+                InterfaceStyle.CREST to ("Crest" to "Gold crest, cyan fire."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
                 InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
