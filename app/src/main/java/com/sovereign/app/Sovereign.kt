@@ -316,6 +316,23 @@ object RootShell {
 }
 
 /** True when the systemless hosts module is present. Blocking; call from IO. */
+// Real CPU temperature: sysfs thermal zones are SELinux-blocked on this
+// device, but the thermal HAL reports live sensor values through
+// dumpsys thermalservice. CPU clusters are mType=0 in the HAL section;
+// the honest single number is the hottest cluster. Null when unreadable.
+// NOTE (2026-11-22, proven on-device): sovereignd's SELinux domain cannot
+// find the thermalservice in the service manager ("Can't find service:
+// thermalservice"), so this returns null until a future daemon policy
+// grants the lookup. Callers show an honest dash, never a fake number.
+suspend fun readCpuTempC(): Int? {
+    val out = RootShell.execute("dumpsys thermalservice")
+    if (out.isBlank() || out.startsWith("Error")) return null
+    val hal = out.substringAfter("Current temperatures from HAL:", out)
+    val re = Regex("""mValue=([0-9]+(?:\.[0-9]+)?),\s*mType=0,""")
+    val temps = re.findAll(hal).mapNotNull { it.groupValues[1].toFloatOrNull() }.toList()
+    return temps.maxOrNull()?.toInt()
+}
+
 suspend fun adBlockModuleExists(): Boolean =
     RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
 
@@ -4099,12 +4116,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
         batteryText = "$level%" + if (charging) " charging" else ""
 
         if (rooted) {
-            val therm = RootShell.execute("cat /sys/class/thermal/thermal_zone0/temp")
-            if (therm.isNotBlank() && !therm.startsWith("Error")) {
-                val t = therm.trim().toIntOrNull() ?: 0
-                val c = if (t > 1000) t / 1000 else t
-                cpuTemp = "${c}°C"
-            }
+            readCpuTempC()?.let { cpuTemp = "${it}°C" }
         }
     }
 
@@ -4294,18 +4306,11 @@ fun SovereignAwakenedHome() {
             if (gov.isNotBlank() && !gov.startsWith("Error")) {
                 cpuGovernor = gov.trim()
             }
-            val therm = RootShell.execute("cat /sys/class/thermal/thermal_zone0/temp")
-            if (therm.isNotBlank() && !therm.startsWith("Error")) {
-                val t = therm.trim().toIntOrNull() ?: 0
-                thermalLevel = if (t > 1000) t / 1000 else t
-            } else {
-                thermalLevel = 35
-            }
+            readCpuTempC()?.let { thermalLevel = it }
             val st = SovereignBridge.state(context)
             linkConnected = (st == SovereignBridge.State.READY)
         } else {
             cpuGovernor = "Unknown"
-            thermalLevel = 35
         }
     }
 
@@ -4514,7 +4519,7 @@ fun SovereignAwakenedHome() {
                     .padding(10.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AwakenedStatRow("PULSE", "${thermalLevel}°C", vitPct)
+                    AwakenedStatRow("PULSE", if (thermalLevel > 0) "${thermalLevel}°C" else "—", vitPct)
                     AwakenedStatRow("POWER", batteryText, batNum / 100f)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         M3Text(text = "[CAPACITY]", color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -5677,12 +5682,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
         batteryText = "$level%" + if (charging) " charging" else ""
 
         if (rooted) {
-            val therm = RootShell.execute("cat /sys/class/thermal/thermal_zone0/temp")
-            if (therm.isNotBlank() && !therm.startsWith("Error")) {
-                val t = therm.trim().toIntOrNull() ?: 0
-                val c = if (t > 1000) t / 1000 else t
-                cpuTemp = "${c}°C"
-            }
+            readCpuTempC()?.let { cpuTemp = "${it}°C" }
         }
     }
 
@@ -5986,12 +5986,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
         batteryText = "$level%" + if (charging) " charging" else ""
 
         if (rooted) {
-            val therm = RootShell.execute("cat /sys/class/thermal/thermal_zone0/temp")
-            if (therm.isNotBlank() && !therm.startsWith("Error")) {
-                val t = therm.trim().toIntOrNull() ?: 0
-                val c = if (t > 1000) t / 1000 else t
-                cpuTemp = "${c}°C"
-            }
+            readCpuTempC()?.let { cpuTemp = "${it}°C" }
         }
     }
 
@@ -6323,12 +6318,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
         batteryText = "$level%" + if (charging) " charging" else ""
 
         if (rooted) {
-            val therm = RootShell.execute("cat /sys/class/thermal/thermal_zone0/temp")
-            if (therm.isNotBlank() && !therm.startsWith("Error")) {
-                val t = therm.trim().toIntOrNull() ?: 0
-                val c = if (t > 1000) t / 1000 else t
-                cpuTemp = "${c}°C"
-            }
+            readCpuTempC()?.let { cpuTemp = "${it}°C" }
         }
     }
 
@@ -6690,12 +6680,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
         batteryText = "$level%" + if (charging) " charging" else ""
 
         if (rooted) {
-            val therm = RootShell.execute("cat /sys/class/thermal/thermal_zone0/temp")
-            if (therm.isNotBlank() && !therm.startsWith("Error")) {
-                val t = therm.trim().toIntOrNull() ?: 0
-                val c = if (t > 1000) t / 1000 else t
-                cpuTemp = "${c}°C"
-            }
+            readCpuTempC()?.let { cpuTemp = "${it}°C" }
         }
     }
 
