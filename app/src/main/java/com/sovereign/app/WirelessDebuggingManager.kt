@@ -12,7 +12,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
-import com.flyfishxu.kadb.Kadb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -222,22 +221,18 @@ object WirelessDebuggingManager {
         _status.value = WirelessStatus.Starting
         scope.launch(Dispatchers.IO) {
             try {
-                WirelessAdb.ensureIdentity(context)
-                Kadb.create(host, port).use { kadb ->
-                    val response = kadb.shell("echo SOVEREIGN_LANE_OK")
-                    val laneOk = response.exitCode == 0 &&
-                            response.output.contains("SOVEREIGN_LANE_OK")
-                    withContext(Dispatchers.Main) {
-                        if (laneOk) {
-                            _status.value = WirelessStatus.Connected
-                            onConnected()
-                        } else {
-                            val detail = response.output.trim()
-                            _status.value = WirelessStatus.Failed(
-                                "Lane test failed (exit ${response.exitCode})" +
-                                        if (detail.isNotBlank()) ": $detail" else ""
-                            )
-                        }
+                // FoxlinkLane verifies with the same echo, then KEEPS the
+                // session open so features can run through it — Connected
+                // now means a live lane, not a passed one-shot test.
+                val laneOk = FoxlinkLane.connect(context, host, port)
+                withContext(Dispatchers.Main) {
+                    if (laneOk) {
+                        _status.value = WirelessStatus.Connected
+                        onConnected()
+                    } else {
+                        _status.value = WirelessStatus.Failed(
+                            FoxlinkLane.lastError ?: "Lane test failed"
+                        )
                     }
                 }
             } catch (e: Exception) {
