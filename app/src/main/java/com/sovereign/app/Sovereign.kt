@@ -2058,6 +2058,11 @@ fun StandardHomeContent(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -2099,18 +2104,18 @@ fun StandardHomeContent(
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = rootStatus,
+                        text = displayStatus,
                         color = when {
-                            rootStatus.equals("SOVEREINED", ignoreCase = true) -> Color(0xFF4ADE80)
+                            (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane) -> Color(0xFF4ADE80)
                             rootGood -> Color(0xFFFF7A1A)
                             else -> Color(0xFFF87171)
                         },
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    if (rootDetail.isNotEmpty()) {
+                    if (displayDetail.isNotEmpty()) {
                         Text(
-                            text = rootDetail,
+                            text = displayDetail,
                             color = Color(0xFF9A97A3),
                             fontSize = 16.sp,
                             modifier = Modifier.padding(start = 8.dp)
@@ -3899,6 +3904,11 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
     var spiritAuthorizedText by remember { mutableStateOf("—") }
     var uptimeText by remember { mutableStateOf("T+ 00:00:00") }
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         while (true) {
             val totalSec = android.os.SystemClock.elapsedRealtime() / 1000
@@ -3928,7 +3938,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         }
     }
 
-    val systemWord = if (rootStatus.equals("SOVEREINED", ignoreCase = true) && selinuxText.equals("Enforcing", ignoreCase = true)) "SYSTEM NOMINAL" else rootStatus.uppercase()
+    val systemWord = if (rootStatus.equals("SOVEREINED", ignoreCase = true) && selinuxText.equals("Enforcing", ignoreCase = true)) "SYSTEM NOMINAL" else if (foxlinkLane) "CONNECTED BY FOXLINK" else rootStatus.uppercase()
 
     Column(
         modifier = Modifier
@@ -3963,9 +3973,9 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GreenTerminalStatusCard(
                 title = "ROOT STATUS",
-                value = rootStatus.uppercase(),
-                valueColor = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) GT_VERDICT_GREEN else GT_BODY,
-                subs = if (rootDetail.isNotEmpty()) listOf("DETAIL" to rootDetail) else emptyList(),
+                value = displayStatus.uppercase(),
+                valueColor = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) GT_VERDICT_GREEN else GT_BODY,
+                subs = if (displayDetail.isNotEmpty()) listOf("DETAIL" to displayDetail) else emptyList(),
                 modifier = Modifier.weight(1f)
             )
             GreenTerminalStatusCard(
@@ -4104,6 +4114,11 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
 
     val context = LocalContext.current
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -4139,7 +4154,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         M3Text(
-                            text = rootStatus,
+                            text = displayStatus,
                             color = Color(0xFFFF2A6D),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -4147,7 +4162,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                             modifier = Modifier.offset(x = (-1.5).dp)
                         )
                         M3Text(
-                            text = rootStatus,
+                            text = displayStatus,
                             color = Color(0xFF00F0FF),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -4155,16 +4170,16 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                             modifier = Modifier.offset(x = 1.5.dp)
                         )
                         M3Text(
-                            text = rootStatus,
-                            color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color.White,
+                            text = displayStatus,
+                            color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color.White,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 3.sp
                         )
                     }
-                    if (rootDetail.isNotEmpty()) {
+                    if (displayDetail.isNotEmpty()) {
                         M3Text(
-                            text = rootDetail,
+                            text = displayDetail,
                             color = Color(0xFF00F0FF),
                             fontSize = 16.sp,
                             modifier = Modifier.padding(start = 8.dp)
@@ -4173,7 +4188,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 M3Text(
-                    text = "Root: $rootStatus${if (rootDetail.isNotEmpty()) " ($rootDetail)" else ""} | Battery: $batteryText",
+                    text = "Root: $displayStatus${if (displayDetail.isNotEmpty()) " ($displayDetail)" else ""} | Battery: $batteryText",
                     color = Color(0xFFF5E663),
                     fontSize = 10.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
@@ -4284,6 +4299,11 @@ fun SovereignAwakenedHome() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "CONNECTED BY FOXLINK" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -4469,16 +4489,16 @@ fun SovereignAwakenedHome() {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 M3Text(
-                                    text = rootStatus,
+                                    text = displayStatus,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (rootGood) Color(0xFF4ADE80) else Color(0xFFE0F2FE),
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                                if (rootDetail.isNotEmpty()) {
+                                if (displayDetail.isNotEmpty()) {
                                     M3Text(
-                                        text = rootDetail,
+                                        text = displayDetail,
                                         fontSize = 8.sp,
                                         color = Color(0xFF7D8DB0),
                                         modifier = Modifier.padding(start = 5.dp),
@@ -4611,6 +4631,10 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     // is paired and auto-start is on, instead of waiting for the Spirit tab.
     val foxlinkPrefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
     val foxlinkScope = rememberCoroutineScope()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         if (foxlinkPrefs.getBoolean("shizuku_wireless_paired", false) &&
             foxlinkPrefs.getBoolean("auto_start", true) &&
@@ -4755,7 +4779,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             InfoCard("System Status") {
-                StatusRow("Root Access", if (rootDetail.isNotEmpty()) "$rootStatus · $rootDetail" else rootStatus, rootGood || rootStatus.equals("SOVEREINED", ignoreCase = true))
+                StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
                 StatusRow("Foxlink", when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
                     WirelessStatus.Paired -> "Paired"
@@ -4955,6 +4979,11 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
     var oledProtect by remember { mutableStateOf(prefs.getBoolean("oled_protect", false)) }
     LaunchedEffect(isOledProtect) { oledProtect = isOledProtect }
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -5010,16 +5039,16 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     M3Text(
-                        text = rootStatus,
-                        color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else SecureCodeAccent,
+                        text = displayStatus,
+                        color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else SecureCodeAccent,
                         fontSize = 17.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                         letterSpacing = 2.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    if (rootDetail.isNotEmpty()) {
+                    if (displayDetail.isNotEmpty()) {
                         M3Text(
-                            text = rootDetail,
+                            text = displayDetail,
                             color = SecureCodeTextDim,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(start = 8.dp)
@@ -5271,6 +5300,11 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -5418,15 +5452,15 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 M3Text(
-                    text = rootStatus,
-                    color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFF22D3EE),
+                    text = displayStatus,
+                    color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color(0xFF22D3EE),
                     fontSize = 13.sp,
                     letterSpacing = 2.sp,
                     fontWeight = FontWeight.Medium
                 )
-                if (rootDetail.isNotEmpty()) {
+                if (displayDetail.isNotEmpty()) {
                     M3Text(
-                        text = rootDetail,
+                        text = displayDetail,
                         color = Color(0xFF8A7A52),
                         fontSize = 11.sp,
                         modifier = Modifier.padding(start = 8.dp)
@@ -5478,7 +5512,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         M3Text(text = "ACCESS", color = Color(0xFF8A7A52), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        M3Text(text = if (rootGood) "ONLINE" else "OFFLINE", color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        M3Text(text = if (rootGood) "ONLINE" else if (foxlinkLane) "FOXLINK" else "OFFLINE", color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         M3Text(text = "CORE", color = Color(0xFF8A7A52), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -5668,6 +5702,11 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -5800,7 +5839,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
 
         // Status cards - real state only
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TacticalStatusCard("ROOT STATUS", rootStatus, rootDetail.ifEmpty { "—" }, Modifier.weight(1f))
+            TacticalStatusCard("ROOT STATUS", displayStatus, displayDetail.ifEmpty { "—" }, Modifier.weight(1f))
             TacticalStatusCard("CORE", if (rootGood) "ACTIVE" else "IDLE", "SOVEREIGN DAEMON", Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -5972,6 +6011,11 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6122,7 +6166,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     M3Text(text = "Root Access", color = Color(0xFFE8F6FF), fontSize = 13.sp)
-                    M3Text(text = rootStatus, color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    M3Text(text = displayStatus, color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     M3Text(text = "Daemon", color = Color(0xFFE8F6FF), fontSize = 13.sp)
@@ -6304,6 +6348,11 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6415,12 +6464,12 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             M3Text(text = "SOVEREIGN", color = Color(0xFFFF8A5C), fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(modifier = Modifier.height(4.dp))
-            M3Text(text = "CORE SYSTEM MONITOR • " + if (rootGood) "ONLINE" else "OFFLINE", color = Color(0xFFB08FB8), fontSize = 10.sp, letterSpacing = 2.sp)
+            M3Text(text = "CORE SYSTEM MONITOR • " + if (rootGood) "ONLINE" else if (foxlinkLane) "FOXLINK" else "OFFLINE", color = Color(0xFFB08FB8), fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                M3Text(text = rootStatus, color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFFFF7A59), fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
-                if (rootDetail.isNotEmpty()) {
-                    M3Text(text = rootDetail, color = Color(0xFFB08FB8), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                M3Text(text = displayStatus, color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color(0xFFFF7A59), fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
+                if (displayDetail.isNotEmpty()) {
+                    M3Text(text = displayDetail, color = Color(0xFFB08FB8), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -6457,7 +6506,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     M3Text(text = "ACCESS", color = Color(0xFFB08FB8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    M3Text(text = if (rootGood) "ONLINE" else "OFFLINE", color = Color(0xFFFF7A59), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    M3Text(text = if (rootGood) "ONLINE" else if (foxlinkLane) "FOXLINK" else "OFFLINE", color = Color(0xFFFF7A59), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     M3Text(text = "CORE", color = Color(0xFFB08FB8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -6666,6 +6715,11 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6778,9 +6832,9 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
             M3Text(text = "SOVEREIGN", color = Color(0xFFCFFAFE), fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                M3Text(text = rootStatus, color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFF22D3EE), fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
-                if (rootDetail.isNotEmpty()) {
-                    M3Text(text = rootDetail, color = Color(0xFF7D8DB0), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                M3Text(text = displayStatus, color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color(0xFF22D3EE), fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
+                if (displayDetail.isNotEmpty()) {
+                    M3Text(text = displayDetail, color = Color(0xFF7D8DB0), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -6805,7 +6859,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 M3Text(text = "ACCESS", color = Color(0xFF7D8DB0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                M3Text(text = if (rootGood) "ONLINE" else "OFFLINE", color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = if (rootGood) "ONLINE" else if (foxlinkLane) "FOXLINK" else "OFFLINE", color = Color(0xFF22D3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 M3Text(text = "CORE", color = Color(0xFF7D8DB0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -6920,6 +6974,11 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+    // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
+    val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
+    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
+    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6988,16 +7047,16 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     M3Text(
-                        text = rootStatus,
-                        color = if (rootStatus.equals("SOVEREINED", ignoreCase = true)) Color(0xFF4ADE80) else Color(0xFFE9CF87),
+                        text = displayStatus,
+                        color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color(0xFFE9CF87),
                         fontSize = 17.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
                         letterSpacing = 2.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    if (rootDetail.isNotEmpty()) {
+                    if (displayDetail.isNotEmpty()) {
                         M3Text(
-                            text = rootDetail,
+                            text = displayDetail,
                             color = Color(0xFFA5936A),
                             fontSize = 12.sp,
                             modifier = Modifier.padding(start = 8.dp)
