@@ -282,18 +282,27 @@ fun loadBitmapFromUri(context: Context, uriString: String?): ImageBitmap? {
 object RootShell {
 
     /**
-     * Root command execution, graduated (Phase 3 step 4): commands no
-     * longer spawn a `su` process from the app — under SELinux an app
-     * can neither find nor execute one. They run through SovereignSu,
-     * which asks sovereignd over its token-locked socket to run them
-     * as root. Public API and error-string contract unchanged:
-     * failures still come back as "Error: <word>".
+     * Command execution, graduated (Phase 3 step 4 + Foxlink lane):
+     * commands no longer spawn a `su` process from the app — under
+     * SELinux an app can neither find nor execute one. They run through
+     * SovereignSu, which asks sovereignd over its token-locked socket
+     * to run them as root.
+     *
+     * When sovereignd cannot answer (unrooted phone, daemon down), the
+     * command falls back to the Foxlink lane and runs as the adb shell
+     * user — the shell tier: reads and shell-writable settings work,
+     * root-only operations fail with the shell's own permission errors.
+     * The lane only answers when a verified session is live (or a
+     * reconnect from the paired endpoint succeeds); otherwise the
+     * original daemon error stands. Public API and error-string
+     * contract unchanged: failures still come back as "Error: <word>".
      */
 
     suspend fun execute(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
         if (r.daemonError != null) {
-            "Error: ${r.daemonError}"
+            FoxlinkLane.execute(command)?.output?.trim()
+                ?: "Error: ${r.daemonError}"
         } else {
             r.stdoutText.trim()
         }
@@ -302,7 +311,10 @@ object RootShell {
     suspend fun executeWithErr(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
         if (r.daemonError != null) {
-            "Error: ${r.daemonError}"
+            // The ADB shell protocol merges stderr into the lane output,
+            // so the lane result already carries both streams.
+            FoxlinkLane.execute(command)?.output?.trim()
+                ?: "Error: ${r.daemonError}"
         } else {
             listOf(r.stdoutText.trim(), r.stderrText.trim())
                 .filter { it.isNotEmpty() }
