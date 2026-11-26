@@ -83,8 +83,26 @@ object WirelessDebuggingManager {
     // user is in Settings. These entry points keep their signatures;
     // they only route to the service now.
 
+    // Android 17 gates local-network access behind ACCESS_LOCAL_NETWORK.
+    // Without it, NSD discovery silently hears nothing forever (proven
+    // 2026-11-25: denied prompt in the morning, discovery deaf until a
+    // manual pm grant). Every discovery entry point checks first and
+    // fails honestly, naming the permission, instead of a fake
+    // "Searching..." that can never succeed.
+    const val LOCAL_NETWORK_DENIED_REASON =
+        "Local network permission is off - Android hides wireless debugging from Foxlink without it. Allow Local network in Settings > Apps > Sovereign > Permissions, then try again."
+
+    fun localNetworkGranted(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 36 ||
+            context.checkSelfPermission(android.Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
     fun startPairingDiscovery(context: Context, scope: CoroutineScope) {
         appContext = context.applicationContext
+        if (!localNetworkGranted(context)) {
+            _status.value = WirelessStatus.Failed(LOCAL_NETWORK_DENIED_REASON)
+            return
+        }
         _status.value = WirelessStatus.Searching
         FoxlinkDiscoveryService.startPairing(context.applicationContext)
     }
@@ -95,6 +113,10 @@ object WirelessDebuggingManager {
 
     fun startConnectDiscovery(context: Context, scope: CoroutineScope, onConnected: () -> Unit) {
         appContext = context.applicationContext
+        if (!localNetworkGranted(context)) {
+            _status.value = WirelessStatus.Failed(LOCAL_NETWORK_DENIED_REASON)
+            return
+        }
         if (_status.value !is WirelessStatus.Starting) {
             _status.value = WirelessStatus.Searching
         }

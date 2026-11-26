@@ -9260,13 +9260,50 @@ fun FoxlinkGuidedStartCard(
     // part of arming, and surface a denial honestly (below).
     var nearbyDenied by remember { mutableStateOf(false) }
     var notifDenied by remember { mutableStateOf(false) }
+    var localNetDenied by remember { mutableStateOf(false) }
     var searchingLong by remember { mutableStateOf(false) }
+
+    // Android 17 (API 36+): ACCESS_LOCAL_NETWORK is a third, separate
+    // gate - without it discovery hears nothing at all, silently
+    // (proven 2026-11-25). It is the LAST link in the arm chain: ask
+    // for it right before discovery starts, never arm without it.
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            localNetDenied = false
+            WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
+        } else {
+            localNetDenied = true
+        }
+    }
+
+    // Same gate on the paired path: Retry Auto-Connect asks first,
+    // then starts connect discovery on grant.
+    val localNetworkConnectLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            localNetDenied = false
+            WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope, onRefreshState)
+        } else {
+            localNetDenied = true
+            WirelessDebuggingManager.setStatus(
+                WirelessStatus.Failed(WirelessDebuggingManager.LOCAL_NETWORK_DENIED_REASON)
+            )
+        }
+    }
+
     val nearbyPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) {
             nearbyDenied = false
-            WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
+            if (!WirelessDebuggingManager.localNetworkGranted(context)) {
+                localNetworkPermissionLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+            } else {
+                WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
+            }
         } else {
             nearbyDenied = true
         }
@@ -9280,6 +9317,8 @@ fun FoxlinkGuidedStartCard(
             context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             nearbyPermissionLauncher.launch(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        } else if (!WirelessDebuggingManager.localNetworkGranted(context)) {
+            localNetworkPermissionLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
         } else {
             WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
         }
@@ -9393,9 +9432,12 @@ fun FoxlinkGuidedStartCard(
                                 context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                             ) {
                                 notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            } else if (!WirelessDebuggingManager.localNetworkGranted(context)) {
+                                localNetworkPermissionLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
                             } else {
                                 nearbyDenied = false
                                 notifDenied = false
+                                localNetDenied = false
                                 WirelessDebuggingManager.startPairingDiscovery(context, coroutineScope)
                             }
                         },
@@ -9478,6 +9520,14 @@ fun FoxlinkGuidedStartCard(
                         fontSize = 11.sp
                     )
                 }
+                if (localNetDenied) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Local network permission is off \u2014 on Android 17, Foxlink cannot hear wireless debugging on your Wi-Fi without it, so searching would find nothing. Tap Arm Pairing to ask again, or allow Local network in App info \u2192 Permissions.",
+                        color = Color(0xFFF87171),
+                        fontSize = 11.sp
+                    )
+                }
             }
         } else {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -9495,7 +9545,12 @@ fun FoxlinkGuidedStartCard(
                 ) {
                     TextButton(
                         onClick = {
-                            WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope, onRefreshState)
+                            if (!WirelessDebuggingManager.localNetworkGranted(context)) {
+                                localNetworkConnectLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            } else {
+                                localNetDenied = false
+                                WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope, onRefreshState)
+                            }
                         }
                     ) {
                         Text(text = "Retry Auto-Connect", color = sovereignAccent, fontSize = 11.sp, maxLines = 1)
