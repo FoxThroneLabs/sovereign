@@ -1006,6 +1006,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {}
         }
         currentInterfaceStyle = prefs.getString("interface_style", "classic") ?: "classic"
+        Stage3Shizuku.onAppLaunch(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
         captureOtpAuthIntent(intent)
@@ -9241,6 +9242,14 @@ fun Stage3ShizukuCard() {
     var status by remember { mutableStateOf(Stage3Shizuku.statusText()) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    var selfTest by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(status) {
+        if (status.startsWith("Running") && selfTest == null) {
+            selfTest = "running..."
+            selfTest = Stage3Shizuku.selfTestNewProcess()
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -9251,7 +9260,7 @@ fun Stage3ShizukuCard() {
 
     InfoCard("Shizuku Server - Stage 3") {
         Text(
-            "Apps that speak the Shizuku API can use Sovereign as their provider - no Shizuku app needed. Starts through the Foxlink lane on stock, or the daemon when rooted.",
+            "Apps that speak the Shizuku API can use Sovereign as their provider - no Shizuku app needed. Auto-starts when the Foxlink lane connects, or through the daemon when rooted; the button forces a start.",
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -9280,6 +9289,10 @@ fun Stage3ShizukuCard() {
         note?.let {
             Spacer(modifier = Modifier.height(6.dp))
             Text(it, color = Color(0xFFF59E0B), fontSize = 11.sp)
+        }
+        selfTest?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Self-test (newProcess): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         }
     }
 }

@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
+import com.sovereign.app.shizuku.Stage3Shizuku
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -145,6 +146,9 @@ object WirelessDebuggingManager {
                     if (laneOk) {
                         _status.value = WirelessStatus.Connected
                         onConnected()
+                        // Stage 3: a live lane is the server's cue to
+                        // auto-start (no-op when it is already running).
+                        Stage3Shizuku.onLaneReady(context)
                     } else {
                         _status.value = WirelessStatus.Failed(
                             FoxlinkLane.lastError ?: "Lane test failed"

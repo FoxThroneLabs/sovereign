@@ -2,6 +2,13 @@ package com.sovereign.app.shizuku
 
 import android.content.Context
 import com.sovereign.app.RootShell
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 /**
@@ -43,6 +50,75 @@ object Stage3Shizuku {
      * Launch the server through the current shell lane. Returns the lane's
      * reply; the server detaches (setsid) so it survives the lane session.
      */
+    private val autoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val startInFlight = AtomicBoolean(false)
+
+    /**
+     * Auto-start hook, fired when the Foxlink lane connects: if the
+     * server is not already alive, bootstrap it through the new lane.
+     * This is what makes Stage 3 survive reboots without a manual tap -
+     * once Sovereign runs and its lane comes up, the server follows.
+     */
+    fun onLaneReady(context: Context) {
+        autoScope.launch {
+            delay(600)
+            ensureStarted(context)
+        }
+    }
+
+    /**
+     * Auto-start hook for app launch: covers the rooted/daemon path and
+     * the case where the lane is already up. Harmless when no shell
+     * path exists yet - the launch simply fails, and the lane hook
+     * retries when the lane connects.
+     */
+    fun onAppLaunch(context: Context) {
+        autoScope.launch { ensureStarted(context) }
+    }
+
+    private suspend fun ensureStarted(context: Context) {
+        if (isServerAlive()) return
+        if (!startInFlight.compareAndSet(false, true)) return
+        try {
+            startServer(context.applicationContext)
+            repeat(10) {
+                delay(700)
+                if (isServerAlive()) return
+            }
+        } catch (e: Exception) {
+            // No shell path yet - the lane hook will retry on connect.
+        } finally {
+            startInFlight.set(false)
+        }
+    }
+
+    /**
+     * Live proof that the deep API works: run a process through the
+     * server (IShizukuService.newProcess) and return its first output
+     * line - for the shell server that reads uid=2000(shell).
+     */
+    suspend fun selfTestNewProcess(): String = withContext(Dispatchers.IO) {
+        try {
+            // Shizuku.newProcess is private in the upstream client API
+            // (clients are expected to work through binder wrappers);
+            // for a self-test we call it reflectively - it is our own
+            // vendored copy, so the signature is pinned.
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            )
+            method.isAccessible = true
+            val process = method.invoke(null, arrayOf("id"), null, null) as Process
+            val out = process.inputStream.bufferedReader().readText().trim()
+            process.waitFor()
+            out.lineSequence().firstOrNull()?.take(90) ?: "no output"
+        } catch (e: Exception) {
+            "failed: " + (e.message ?: e.javaClass.simpleName)
+        }
+    }
+
     suspend fun startServer(context: Context): String {
         val apk = context.applicationInfo.sourceDir
         val libDir = context.applicationInfo.nativeLibraryDir
