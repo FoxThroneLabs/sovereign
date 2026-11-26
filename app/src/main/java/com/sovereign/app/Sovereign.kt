@@ -1,4 +1,5 @@
 package com.sovereign.app
+import com.sovereign.app.shizuku.Stage3Shizuku
 import android.os.Build
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.text.style.TextOverflow
@@ -9234,6 +9235,56 @@ suspend fun applyBulkSpiritPolicy(
 
 
 @Composable
+fun Stage3ShizukuCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var status by remember { mutableStateOf(Stage3Shizuku.statusText()) }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            status = Stage3Shizuku.statusText()
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+
+    InfoCard("Shizuku Server - Stage 3") {
+        Text(
+            "Apps that speak the Shizuku API can use Sovereign as their provider - no Shizuku app needed. Starts through the Foxlink lane on stock, or the daemon when rooted.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        StatusRow("Server", status, status.startsWith("Running"))
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                busy = true
+                note = null
+                coroutineScope.launch {
+                    val reply = Stage3Shizuku.startServer(context)
+                    kotlinx.coroutines.delay(2500)
+                    status = Stage3Shizuku.statusText()
+                    if (!status.startsWith("Running")) {
+                        note = "Launch sent (" + reply.trim() + ") but the server is not up yet - it may need the Foxlink lane connected first."
+                    }
+                    busy = false
+                }
+            },
+            enabled = !busy && !status.startsWith("Running"),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(if (busy) "Starting..." else "Start Shizuku Server", fontSize = 12.sp, color = Color.White)
+        }
+        note?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(it, color = Color(0xFFF59E0B), fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
 fun FoxlinkGuidedStartCard(
     isRooted: Boolean,
     onRefreshState: () -> Unit
@@ -9968,6 +10019,8 @@ fun SovereignSpiritLink() {
             isRooted = rootModeGood,
             onRefreshState = {}
         )
+
+        Stage3ShizukuCard()
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
