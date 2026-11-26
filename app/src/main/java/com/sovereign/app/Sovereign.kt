@@ -11813,11 +11813,43 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
     var isCheckingUpdates by remember { mutableStateOf(false) }
     var magiskVersionText by remember { mutableStateOf("—") }
     var daemonVersionText by remember { mutableStateOf("—") }
+    var slotText by remember { mutableStateOf<String?>(null) }
+    val settingsWirelessStatus by WirelessDebuggingManager.status.collectAsState()
+
+    // The one-shot slot read in the load effect below can fire before the
+    // Foxlink lane connects on stock; re-read when the lane comes up so the
+    // Slot row still appears without leaving the tab.
+    LaunchedEffect(settingsWirelessStatus) {
+        if (slotText == null && settingsWirelessStatus == WirelessStatus.Connected) {
+            try {
+                val suffix = RootShell.execute("getprop ro.boot.slot_suffix").trim()
+                slotText = when (suffix) {
+                    "_a" -> "A"
+                    "_b" -> "B"
+                    else -> null
+                }
+            } catch (e: Exception) {
+                // Lane raced us; the row simply stays hidden.
+            }
+        }
+    }
 
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+
+    // Settings may be the first tab opened after launch, before the Spirit
+    // screen ever arms the Foxlink lane. When the device is paired, arm
+    // connect discovery here too (same call the Foxlink card makes), so the
+    // Slot read below can succeed without a Spirit visit first.
+    LaunchedEffect(Unit) {
+        if (prefs.getBoolean("shizuku_wireless_paired", false) &&
+            settingsWirelessStatus != WirelessStatus.Connected
+        ) {
+            WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope) {}
+        }
+    }
 
     val appVersionText = remember {
         try {
@@ -11878,6 +11910,20 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     }
                 }
             }
+        }
+
+        // Current A/B slot (founder addition, 2026-11-25): read through
+        // RootShell, which falls back to the Foxlink lane on stock. Null on
+        // devices without slots - the Versions card then shows no Slot row.
+        try {
+            val suffix = RootShell.execute("getprop ro.boot.slot_suffix").trim()
+            slotText = when (suffix) {
+                "_a" -> "A"
+                "_b" -> "B"
+                else -> null
+            }
+        } catch (e: Exception) {
+            slotText = null
         }
 
         val cached = loadWallCache(context)
@@ -12522,6 +12568,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             StatusRow("Daemon", daemonVersionText, daemonVersionText != "—")
             StatusRow("Android", androidText, true)
             StatusRow("Build", android.os.Build.ID, true)
+            if (slotText != null) {
+                StatusRow("Slot", slotText!!, true)
+            }
         }
         InfoCard("Founders") {
             StatusRow("Nathanael Myers", "Founder", true)
