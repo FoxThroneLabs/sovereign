@@ -9246,7 +9246,7 @@ fun FoxlinkGuidedStartCard(
 
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
 
-    var showManualFallback by remember { mutableStateOf(false) }
+    var showManualFallback by remember { mutableStateOf(true) }
     var pairingPort by remember { mutableStateOf("") }
     var pairingCode by remember { mutableStateOf("") }
     var connectPort by remember { mutableStateOf("") }
@@ -9561,7 +9561,7 @@ fun FoxlinkGuidedStartCard(
             }
         }
 
-        // Manual Fallback Section (Collapsed by default)
+        // Manual Fallback Section (shown by default - pairing must never depend on discovery alone)
         if (showManualFallback) {
             Spacer(modifier = Modifier.height(8.dp))
             Column(

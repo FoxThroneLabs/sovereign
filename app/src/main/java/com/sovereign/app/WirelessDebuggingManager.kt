@@ -5,8 +5,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -33,7 +31,12 @@ sealed class WirelessStatus {
 
 object WirelessDebuggingManager {
 
-    private const val CHANNEL_ID = "sovereign_wireless_pairing"
+    // v2 channel: the original channel was created with vibration locked
+    // OFF, and Android never lets an app change a channel's settings after
+    // creation - and without sound or vibration a HIGH-importance
+    // notification sits in the shade instead of dropping down as a banner
+    // the way Shizuku's does. A fresh channel id escapes the old settings.
+    private const val CHANNEL_ID = "sovereign_wireless_pairing_v2"
     private const val NOTIF_ID = 1001
 
     const val SERVICE_PAIRING = "_adb-tls-pairing._tcp"
@@ -43,10 +46,9 @@ object WirelessDebuggingManager {
     val status: StateFlow<WirelessStatus> = _status
 
     private var multicastLock: WifiManager.MulticastLock? = null
-    private var nsdManager: NsdManager? = null
 
-    private var pairingDiscoveryListener: NsdManager.DiscoveryListener? = null
-    private var connectDiscoveryListener: NsdManager.DiscoveryListener? = null
+    @Volatile
+    private var appContext: Context? = null
 
     var lastDiscoveredPairingHost: String? = null
     var lastDiscoveredPairingPort: Int? = null
@@ -76,139 +78,31 @@ object WirelessDebuggingManager {
         }
     }
 
+    // Discovery itself lives in FoxlinkDiscoveryService (foreground
+    // service, Shizuku-style) so the search is not throttled while the
+    // user is in Settings. These entry points keep their signatures;
+    // they only route to the service now.
+
     fun startPairingDiscovery(context: Context, scope: CoroutineScope) {
-        acquireMulticastLock(context)
+        appContext = context.applicationContext
         _status.value = WirelessStatus.Searching
-
-        nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-
-        stopPairingDiscovery()
-
-        pairingDiscoveryListener = object : NsdManager.DiscoveryListener {
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                _status.value = WirelessStatus.Failed("Pairing mDNS discovery start failed: $errorCode")
-                releaseMulticastLock()
-            }
-
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-                releaseMulticastLock()
-            }
-
-            override fun onDiscoveryStarted(serviceType: String) {}
-
-            override fun onDiscoveryStopped(serviceType: String) {
-                releaseMulticastLock()
-            }
-
-            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                nsdManager?.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                        // Retry resolve or ignore
-                    }
-
-                    override fun onServiceResolved(resolvedInfo: NsdServiceInfo) {
-                        val host = resolvedInfo.host?.hostAddress ?: "127.0.0.1"
-                        val port = resolvedInfo.port
-                        lastDiscoveredPairingHost = host
-                        lastDiscoveredPairingPort = port
-                        _status.value = WirelessStatus.FoundPairing(host, port)
-                        postPairingNotification(context, host, port)
-                    }
-                })
-            }
-
-            override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
-        }
-
-        try {
-            nsdManager?.discoverServices(
-                "$SERVICE_PAIRING.",
-                NsdManager.PROTOCOL_DNS_SD,
-                pairingDiscoveryListener
-            )
-        } catch (e: Exception) {
-            _status.value = WirelessStatus.Failed("mDNS error: ${e.message}")
-        }
+        FoxlinkDiscoveryService.startPairing(context.applicationContext)
     }
 
     fun stopPairingDiscovery() {
-        pairingDiscoveryListener?.let {
-            try {
-                nsdManager?.stopServiceDiscovery(it)
-            } catch (ignored: Exception) {}
-        }
-        pairingDiscoveryListener = null
+        appContext?.let { FoxlinkDiscoveryService.stopPairing(it) }
     }
 
     fun startConnectDiscovery(context: Context, scope: CoroutineScope, onConnected: () -> Unit) {
-        acquireMulticastLock(context)
+        appContext = context.applicationContext
         if (_status.value !is WirelessStatus.Starting) {
             _status.value = WirelessStatus.Searching
         }
-
-        if (nsdManager == null) {
-            nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-        }
-
-        stopConnectDiscovery()
-
-        connectDiscoveryListener = object : NsdManager.DiscoveryListener {
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                _status.value = WirelessStatus.Failed("Connect mDNS discovery start failed: $errorCode")
-                releaseMulticastLock()
-            }
-
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-                releaseMulticastLock()
-            }
-
-            override fun onDiscoveryStarted(serviceType: String) {}
-
-            override fun onDiscoveryStopped(serviceType: String) {
-                releaseMulticastLock()
-            }
-
-            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                nsdManager?.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                        // Ignore
-                    }
-
-                    override fun onServiceResolved(resolvedInfo: NsdServiceInfo) {
-                        val host = resolvedInfo.host?.hostAddress ?: "127.0.0.1"
-                        val port = resolvedInfo.port
-                        lastDiscoveredConnectHost = host
-                        lastDiscoveredConnectPort = port
-                        _status.value = WirelessStatus.FoundConnect(host, port)
-                        stopConnectDiscovery()
-
-                        // Trigger auto-connect and lane verification
-                        connectAndVerifyLane(context, host, port, scope, onConnected)
-                    }
-                })
-            }
-
-            override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
-        }
-
-        try {
-            nsdManager?.discoverServices(
-                "$SERVICE_CONNECT.",
-                NsdManager.PROTOCOL_DNS_SD,
-                connectDiscoveryListener
-            )
-        } catch (e: Exception) {
-            _status.value = WirelessStatus.Failed("Connect mDNS error: ${e.message}")
-        }
+        FoxlinkDiscoveryService.startConnect(context.applicationContext)
     }
 
     fun stopConnectDiscovery() {
-        connectDiscoveryListener?.let {
-            try {
-                nsdManager?.stopServiceDiscovery(it)
-            } catch (ignored: Exception) {}
-        }
-        connectDiscoveryListener = null
+        appContext?.let { FoxlinkDiscoveryService.stopConnect(it) }
     }
 
     fun connectAndVerifyLane(
@@ -252,6 +146,17 @@ object WirelessDebuggingManager {
                 "Wireless Debugging Pairing",
                 NotificationManager.IMPORTANCE_HIGH
             )
+            // Sound + vibration are what make a HIGH-importance
+            // notification actually drop down as a heads-up banner.
+            channel.setSound(
+                android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            channel.enableVibration(true)
+            channel.vibrationPattern = longArrayOf(0, 180, 120, 180)
             val manager = context.getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
         }
@@ -288,6 +193,7 @@ object WirelessDebuggingManager {
             .setContentTitle("Wireless Debugging Discovered")
             .setContentText("Pairing service found on port $port. Tap to enter 6-digit code.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .addAction(action)
 
