@@ -9961,6 +9961,9 @@ fun SovereignSpiritLink() {
         var pingReplyText by remember { mutableStateOf<String?>(null) }
         var isPinging by remember { mutableStateOf(false) }
 
+        // Foxlink lane state, for the Spirit Link Status card below (2026-11-25).
+        val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
+
         LaunchedEffect(Unit) {
             if (RootShell.isRooted()) {
                 val st = SovereignBridge.state(context)
@@ -10037,8 +10040,12 @@ fun SovereignSpiritLink() {
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
-            val primaryStatus = if (nativeConnected) "Running (Sovereign)" else "Not Running"
-            StatusRow("Status", primaryStatus, nativeConnected)
+            // Spirit Link is bigger than the daemon (founder call, 2026-11-25):
+            // no daemon but the Foxlink lane is up = Spirit Link is Running.
+            // Version and Mode below keep reporting the daemon/root facts.
+            val foxlinkUp = !rootModeGood && wirelessStatus == WirelessStatus.Connected
+            val primaryStatus = if (nativeConnected) "Running (Sovereign)" else if (foxlinkUp) "Running" else "Not Running"
+            StatusRow("Status", primaryStatus, nativeConnected || foxlinkUp)
             StatusRow("Mode", rootModeText, rootModeGood)
         }
         InfoCard("App Access") {
