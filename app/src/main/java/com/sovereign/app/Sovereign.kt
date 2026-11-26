@@ -9466,6 +9466,69 @@ fun Stage3ShizukuCard() {
 }
 
 @Composable
+fun ShizukuAppsCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<Stage3Shizuku.ClientApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
+
+    fun refresh() {
+        scanning = true
+        coroutineScope.launch {
+            apps = Stage3Shizuku.listClientApps(context)
+            loaded = true
+            scanning = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    InfoCard("Shizuku Apps") {
+        Text(
+            "Installed apps that speak the Shizuku API, and whether each one is granted through Sovereign. Grants are decided in the app itself - its own Request Permission raises Sovereign's dialog. This list only reads the same grant store the server uses.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!loaded || scanning) {
+            Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+        } else if (apps.isEmpty()) {
+            Text("No Shizuku apps installed.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+        } else {
+            apps.forEach { app ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(app.label, color = Color.White, fontSize = 13.sp)
+                        Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    }
+                    val stateColor = when (app.state) {
+                        "Granted" -> Color(0xFF4ADE80)
+                        "Denied" -> Color(0xFFF87171)
+                        "Unknown" -> Color(0xFFF59E0B)
+                        else -> Color(0xFF9CA3AF)
+                    }
+                    Text(app.state, color = stateColor, fontSize = 12.sp)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = { refresh() },
+            enabled = !scanning,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+        }
+    }
+}
+
+@Composable
 fun FoxlinkGuidedStartCard(
     isRooted: Boolean,
     onRefreshState: () -> Unit
@@ -10205,6 +10268,8 @@ fun SovereignSpiritLink() {
         )
 
         Stage3ShizukuCard()
+
+        ShizukuAppsCard()
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)

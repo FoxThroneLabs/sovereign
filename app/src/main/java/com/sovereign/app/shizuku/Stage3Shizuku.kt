@@ -1,7 +1,13 @@
 package com.sovereign.app.shizuku
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import com.google.gson.Gson
 import com.sovereign.app.RootShell
+import rikka.shizuku.server.ConfigManager
+import rikka.shizuku.server.ServerConstants
+import rikka.shizuku.server.SovereignConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,5 +143,101 @@ object Stage3Shizuku {
         val cmd = "app_process -Djava.class.path=$apk -Dshizuku.library.path=$libDir " +
             "/system/bin --nice-name=sovereign_shizuku_server $SERVER_CLASS >$SERVER_LOG 2>&1 </dev/null & echo LAUNCHED"
         return RootShell.execute(cmd)
+    }
+
+    /**
+     * One installed Shizuku client app and its grant state in Sovereign's
+     * Stage 3 store: "Granted", "Denied", "Never asked", or "Unknown"
+     * when the store could not be read (no shell lane yet).
+     */
+    data class ClientApp(
+        val packageName: String,
+        val label: String,
+        val uid: Int,
+        val state: String
+    )
+
+    /**
+     * The Shizuku-app checker: enumerate installed apps that request the
+     * API_V23 permission (the same filter the server pushes its binder
+     * to), then read each one's grant state from the server's own store
+     * at /data/user_de/0/com.android.shell/sovereign_shizuku.json through
+     * the shell lane. A view over that store - never a second store.
+     */
+    suspend fun listClientApps(context: Context): List<ClientApp> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val infos = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                pm.getInstalledPackages(
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+
+        var storeKnown = true
+        var flagsByUid: Map<Int, Int> = emptyMap()
+        // The store read rides the shell lane; on a cold open the lane may
+        // still be connecting when the card first scans, so one retry after
+        // a short wait before falling back to "Unknown" states.
+        var attempt = 0
+        while (true) {
+            try {
+                val out = RootShell.execute(
+                    "if [ -f /data/user_de/0/com.android.shell/sovereign_shizuku.json ]; then " +
+                        "echo SOV_HAVE; cat /data/user_de/0/com.android.shell/sovereign_shizuku.json; " +
+                        "else echo SOV_NONE; fi"
+                )
+                when {
+                    out.contains("SOV_NONE") -> {
+                        // No store file yet = no grant decisions recorded.
+                        storeKnown = true
+                        flagsByUid = emptyMap()
+                    }
+                    out.contains("SOV_HAVE") -> {
+                        storeKnown = true
+                        val json = out.substringAfter("SOV_HAVE").trim()
+                        val cfg = Gson().fromJson(json, SovereignConfig::class.java)
+                        if (cfg?.packages != null) {
+                            flagsByUid = cfg.packages.associate { it.uid to it.flags }
+                        }
+                    }
+                    else -> storeKnown = false
+                }
+            } catch (e: Exception) {
+                storeKnown = false
+            }
+            if (storeKnown || attempt >= 1) break
+            attempt++
+            delay(1500)
+        }
+
+        val result = ArrayList<ClientApp>()
+        for (pi in infos) {
+            val perms = pi.requestedPermissions ?: continue
+            if (!perms.contains(ServerConstants.PERMISSION)) continue
+            val ai = pi.applicationInfo ?: continue
+            if (pi.packageName == context.packageName) continue
+            val flags = flagsByUid[ai.uid]
+            val state = when {
+                !storeKnown -> "Unknown"
+                flags == null -> "Never asked"
+                (flags and ConfigManager.FLAG_ALLOWED) != 0 -> "Granted"
+                (flags and ConfigManager.FLAG_DENIED) != 0 -> "Denied"
+                else -> "Never asked"
+            }
+            val label = try {
+                pm.getApplicationLabel(ai).toString()
+            } catch (e: Exception) {
+                pi.packageName
+            }
+            result.add(ClientApp(pi.packageName, label, ai.uid, state))
+        }
+        result.sortBy { it.label.lowercase() }
+        result
     }
 }
