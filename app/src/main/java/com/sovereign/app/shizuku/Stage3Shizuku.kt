@@ -52,6 +52,7 @@ object Stage3Shizuku {
      */
     private val autoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startInFlight = AtomicBoolean(false)
+    private val retryRequested = AtomicBoolean(false)
 
     /**
      * Auto-start hook, fired when the Foxlink lane connects: if the
@@ -78,7 +79,15 @@ object Stage3Shizuku {
 
     private suspend fun ensureStarted(context: Context) {
         if (isServerAlive()) return
-        if (!startInFlight.compareAndSet(false, true)) return
+        if (!startInFlight.compareAndSet(false, true)) {
+            // Another attempt is already running (e.g. the app-launch
+            // hook fired just before the lane came up, and its attempt
+            // is still walking the slow daemon-first path). Ask it to
+            // run once more when it finishes instead of losing this
+            // trigger - that race cost one auto-start on 2026-11-25.
+            retryRequested.set(true)
+            return
+        }
         try {
             startServer(context.applicationContext)
             repeat(10) {
@@ -89,6 +98,9 @@ object Stage3Shizuku {
             // No shell path yet - the lane hook will retry on connect.
         } finally {
             startInFlight.set(false)
+            if (retryRequested.compareAndSet(true, false) && !isServerAlive()) {
+                ensureStarted(context)
+            }
         }
     }
 

@@ -71,6 +71,16 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    packaging {
+        jniLibs {
+            // Stage 3: librish.so must exist as a real file in the
+            // native lib dir - Sovereign's Shizuku server loads it by
+            // absolute path (System.load), which fails when the .so
+            // stays compressed inside the APK.
+            useLegacyPackaging = true
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

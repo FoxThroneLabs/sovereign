@@ -36,10 +36,11 @@ public class RishConfig {
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     private static void loadLibrary() {
         // Sovereign deviation (Stage 3, 2026-11-25): upstream loads librish.so
-        // uncaught, which kills the server process when the native rish host is
-        // not built. Sovereign does not ship librish yet (no NDK build); the
-        // rish shell protocol is out of scope for the AIDL compatibility layer,
-        // so tolerate the missing library and let the AIDL service run.
+        // uncaught. Sovereign ships librish.so for arm64-v8a (built from the
+        // Shizuku-API rish sources with NDK r27c), so the load succeeds on
+        // target devices; the try/catch stays as a safety net so an install
+        // without the native library (other ABIs) degrades to AIDL-only
+        // instead of killing the server process.
         try {
             if (libraryPath == null) {
                 System.loadLibrary("rish");
