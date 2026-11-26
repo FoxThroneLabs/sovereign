@@ -18,6 +18,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -70,7 +73,19 @@ class ShizukuGrantActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme {
+            // Sovereign's own dark palette - the stock Material light
+            // theme this dialog shipped with in P1 clashed with the app.
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFE0B84F),
+                    onPrimary = Color(0xFF1A1405),
+                    background = Color(0xFF0B0E14),
+                    surface = Color(0xFF161B26),
+                    onSurface = Color(0xFFE8E4D8),
+                    onBackground = Color(0xFFE8E4D8)
+                )
+            ) {
+              Surface(color = Color(0xFF0B0E14)) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -115,6 +130,7 @@ class ShizukuGrantActivity : ComponentActivity() {
                         }
                     }
                 }
+              }
             }
         }
     }
