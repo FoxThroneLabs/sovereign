@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("dev.rikka.tools.refine")
 }
 
 val keystoreProperties = Properties().apply {
@@ -100,4 +101,9 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Stage 3 - Shizuku compatibility (vendored contract module + server deps)
+    implementation(project(":shizuku-compat"))
+    implementation("com.google.code.gson:gson:2.13.1")
+    implementation("dev.rikka.rikkax.parcelablelist:parcelablelist:2.0.1")
+    compileOnly("dev.rikka.hidden:stub:4.4.0")
 }

@@ -1,4 +1,7 @@
 pluginManagement {
+    plugins {
+        id("dev.rikka.tools.refine") version "4.4.0"
+    }
     repositories {
         google {
             content {
@@ -26,3 +29,4 @@ dependencyResolutionManagement {
 rootProject.name = "Sovereign"
 include(":app")
 include(":probe")
+include(":shizuku-compat")

@@ -18,6 +18,24 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
+    <!-- Stage 3: Sovereign defines the Shizuku API permissions so client
+         apps' declarations resolve with Sovereign as the provider. -->
+    <permission-group
+        android:name="moe.shizuku.manager.permission-group.API"
+        android:description="@string/shizuku_permission_group_description"
+        android:label="Sovereign Shizuku API" />
+    <permission
+        android:name="moe.shizuku.manager.permission.MANAGER"
+        android:protectionLevel="signature" />
+    <permission
+        android:name="moe.shizuku.manager.permission.API_V23"
+        android:description="@string/shizuku_permission_description"
+        android:label="Sovereign Shizuku access"
+        android:permissionGroup="moe.shizuku.manager.permission-group.API"
+        android:protectionLevel="dangerous" />
+    <uses-permission android:name="moe.shizuku.manager.permission.MANAGER" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -99,6 +117,27 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Stage 3: receives the binder push from Sovereign's own Shizuku server. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="com.sovereign.app.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Stage 3: permission confirmation for Shizuku client apps. -->
+        <activity
+            android:name=".shizuku.ShizukuGrantActivity"
+            android:directBootAware="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            android:theme="@style/Theme.Sovereign">
+            <intent-filter>
+                <action android:name="com.sovereign.app.intent.action.REQUEST_PERMISSION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

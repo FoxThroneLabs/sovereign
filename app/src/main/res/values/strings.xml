@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Sovereign</string>
+    <string name="shizuku_permission_group_description">Access to Sovereign\'s Shizuku-compatible service</string>
+    <string name="shizuku_permission_description">Allows the app to run commands through Sovereign\'s Shizuku-compatible service</string>
 </resources>
