@@ -8704,6 +8704,174 @@ fun SovereignSuperuser() {
             StatusRow("Request Timeout", "60s", true)
             StatusRow("Biometric Auth", "ON", true)
         }
+        // Boot Slot (founder addition, 2026-11-25): the Throne is where root
+        // lives, so the slot switch lives here. Reading the current slot
+        // works on any tier; SWITCHING is root-only by Android's design -
+        // the button wakes up only when the daemon itself answers as uid=0,
+        // and the switch goes daemon-direct (never the shell lane).
+        var throneSlot by remember { mutableStateOf<String?>(null) }
+        var throneRooted by remember { mutableStateOf(false) }
+        var slotSwitchNote by remember { mutableStateOf<String?>(null) }
+        var slotSwitchGood by remember { mutableStateOf(false) }
+        var showSlotSwitchDialog by remember { mutableStateOf(false) }
+        val throneWirelessStatus by WirelessDebuggingManager.status.collectAsState()
+        LaunchedEffect(Unit) {
+            val idRes = withContext(Dispatchers.IO) { SovereignSu.execShell("id") }
+            throneRooted = idRes.daemonError == null && idRes.stdoutText.contains("uid=0")
+            // Same arming as Settings: if this tab is the first one opened
+            // after launch, start the lane so the slot label can read.
+            val paired = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+                .getBoolean("shizuku_wireless_paired", false)
+            if (paired && throneWirelessStatus != WirelessStatus.Connected) {
+                WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope) {}
+            }
+            val suffix = RootShell.execute("getprop ro.boot.slot_suffix").trim()
+            throneSlot = when (suffix) {
+                "_a" -> "A"
+                "_b" -> "B"
+                else -> null
+            }
+        }
+        // If the lane connects after this card first composes, read then.
+        LaunchedEffect(throneWirelessStatus) {
+            if (throneSlot == null && throneWirelessStatus == WirelessStatus.Connected) {
+                val suffix = RootShell.execute("getprop ro.boot.slot_suffix").trim()
+                throneSlot = when (suffix) {
+                    "_a" -> "A"
+                    "_b" -> "B"
+                    else -> null
+                }
+            }
+        }
+        InfoCard("Boot Slot") {
+            if (throneSlot != null) {
+                StatusRow("Current Slot", throneSlot!!, true)
+            } else {
+                StatusRow("Current Slot", "\u2014", false)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (throneRooted && throneSlot != null) {
+                val otherSlot = if (throneSlot == "A") "B" else "A"
+                Button(
+                    onClick = { showSlotSwitchDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2A2A35),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(text = "Switch to Slot $otherSlot", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+                }
+            } else {
+                Button(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2A2A35),
+                        disabledContainerColor = Color(0xFF2A2A35),
+                        contentColor = Color.White,
+                        disabledContentColor = Color.Gray
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(text = "Switch Slot (Root Only)", fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Switching the active slot needs root - Android won't allow it on a stock phone. This button wakes up when Sovereign is running with root.",
+                    color = Color.Gray,
+                    fontSize = 12.sp
+                )
+            }
+            if (slotSwitchNote != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                StatusRow("Last Switch", slotSwitchNote!!, slotSwitchGood)
+            }
+            if (slotSwitchGood && throneSlot != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) { SovereignSu.execShell("reboot") }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(text = "Reboot into Slot ${if (throneSlot == "A") "B" else "A"}", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (showSlotSwitchDialog && throneSlot != null) {
+            val otherSlot = if (throneSlot == "A") "B" else "A"
+            AlertDialog(
+                onDismissRequest = { showSlotSwitchDialog = false },
+                title = {
+                    Text(text = "Switch to Slot $otherSlot?", color = Color.White, fontWeight = FontWeight.Bold)
+                },
+                text = {
+                    Text(
+                        text = "Slot $otherSlot holds the other Android build on this phone. After a security update, rollback protection may refuse to boot an older build - if that happens, the bootloader falls back to the current slot on its own after a few tries. Sovereign sets the slot marker and verifies it; nothing reboots until you say so.",
+                        color = Color.Gray,
+                        fontSize = 14.sp
+                    )
+                },
+                containerColor = Color(0xFF1A1A24),
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showSlotSwitchDialog = false
+                            coroutineScope.launch {
+                                val targetIdx = if (otherSlot == "A") 0 else 1
+                                val setRes = withContext(Dispatchers.IO) {
+                                    SovereignSu.execShell("bootctl set-active-boot-slot $targetIdx")
+                                }
+                                if (setRes.daemonError != null) {
+                                    slotSwitchNote = "Failed - daemon unreachable"
+                                    slotSwitchGood = false
+                                } else {
+                                    val verify = withContext(Dispatchers.IO) {
+                                        SovereignSu.execShell("bootctl get-active-boot-slot")
+                                    }
+                                    val activeIdx = verify.stdoutText.trim().toIntOrNull()
+                                    if (verify.daemonError == null && activeIdx == targetIdx) {
+                                        slotSwitchNote = "Slot $otherSlot set - boots next"
+                                        slotSwitchGood = true
+                                    } else {
+                                        val err = setRes.stderrText.trim()
+                                        slotSwitchNote = if (err.isNotBlank()) "Failed - $err" else "Failed - switch did not verify"
+                                        slotSwitchGood = false
+                                    }
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFDC2626),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Switch", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    Button(
+                        onClick = { showSlotSwitchDialog = false },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2A2A35),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
         InfoCard("Unroot") {
             StatusRow("Check Backup", backupStatus, backupGood)
             StatusRow("Patched Backup", patchedBackupStatus, patchedBackupGood)
