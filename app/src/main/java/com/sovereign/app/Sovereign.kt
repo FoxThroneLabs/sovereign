@@ -12075,7 +12075,31 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
         )
     }
 
+    var colorWheelExpanded by remember { mutableStateOf(false) }
     InfoCard("Pick a Color") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { colorWheelExpanded = !colorWheelExpanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (colorWheelExpanded) "v" else ">", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Color Wheel", color = currentTheme().bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Current pick: " + hexStr, color = currentTheme().mutedText, fontSize = 12.sp)
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(selectedColor)
+            )
+        }
+        if (colorWheelExpanded) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             ColorWheel(
                 hue = hue,
@@ -12288,6 +12312,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
             ) {
                 Text("Default", color = sovereignAccent, fontSize = 12.sp)
             }
+        }
         }
     }
 }
