@@ -51,6 +51,41 @@ object SageAI {
         }
     }
 
+    suspend fun testProvider(context: Context, which: String): String = withContext(Dispatchers.IO) {
+        when (which) {
+            "gemini" -> {
+                val key = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
+                when {
+                    key.isBlank() -> "Gemini: no key saved"
+                    callGemini(key, "Reply with exactly: OK") != null -> "Gemini: WORKING"
+                    else -> "Gemini: FAILED - check the key"
+                }
+            }
+            "claude" -> {
+                val key = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
+                when {
+                    key.isBlank() -> "Claude: no key saved"
+                    callClaude(key, "Reply with exactly: OK") != null -> "Claude: WORKING"
+                    else -> "Claude: FAILED - check the key"
+                }
+            }
+            "local" -> {
+                val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+                val chatUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: ""
+                val modelsUrl = chatUrl.removeSuffix("/chat/completions") + "/models"
+                try {
+                    val conn = URL(modelsUrl).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 4000
+                    conn.readTimeout = 4000
+                    if (conn.responseCode == 200) "Local: WORKING" else "Local: FAILED - server answered " + conn.responseCode
+                } catch (e: Exception) {
+                    "Local: FAILED - not reachable (is LM Studio running?)"
+                }
+            }
+            else -> ""
+        }
+    }
+
     private fun callClaude(apiKey: String, prompt: String): String? {
         return try {
             val url = URL("https://api.anthropic.com/v1/messages")
