@@ -125,13 +125,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 
 var sovereignAccent by mutableStateOf(Color(0xFFF97316))
 
-enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight"), NEWSPRINT("newsprint"), CUSTOM("custom") }
+enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight"), NEWSPRINT("newsprint"), CLARITY("clarity"), CUSTOM("custom") }
 data class SovereignThemeTokens(
     val id: String, val backgroundFill: Color?, val isGradientBackground: Boolean, val backgroundGradientColors: List<Color>,
     val cardFill: Color, val cardBorder: Color?, val cardRadius: androidx.compose.ui.unit.Dp, val accent: Color,
     val secondaryAccent: Color, val primaryButtonGradient: androidx.compose.ui.graphics.Brush?, val buttonText: Color,
     val headingText: Color, val bodyText: Color, val mutedText: Color, val navPill: Boolean, val overridesCustomBackground: Boolean,
-    val isCutCorner: Boolean = false, val isNightwirePanel: Boolean = false
+    val isCutCorner: Boolean = false, val isNightwirePanel: Boolean = false, val bigType: Boolean = false
 )
 val ClassicTheme = SovereignThemeTokens("classic", null, false, emptyList(), Color(0xFF1A1A24), null, 12.dp, Color(0xFFF97316), Color(0xFFF97316), null, Color.White, Color(0xFFF97316), Color.White, Color.Gray, false, false, false)
 val AuroraTheme = SovereignThemeTokens("aurora", null, true, listOf(Color(0xFF0D1030), Color(0xFF131A3A), Color(0xFF0A0E24)), Color.White.copy(alpha=0.055f), Color.White.copy(alpha=0.10f), 18.dp, Color(0xFF22D3EE), Color(0xFFA78BFA), androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF22D3EE), Color(0xFFA78BFA))), Color(0xFF0B1026), Color(0xFFA5B4FC), Color(0xFFE0E7FF), Color(0xFFC7D2FE), true, true, false)
@@ -152,6 +152,8 @@ val DaylightTheme = SovereignThemeTokens("daylight", Color(0xFFF5F0E8), false, e
 
 val NewsprintTheme = SovereignThemeTokens("newsprint", Color(0xFFFBF9F4), false, emptyList(), Color(0xFFFBF9F4), Color(0xFF1C1917), 0.dp, Color(0xFFC81E1E), Color(0xFF1C1917), null, Color.White, Color(0xFF1C1917), Color(0xFF292524), Color(0xFF78716C), false, true, false)
 
+val ClarityTheme = SovereignThemeTokens("clarity", Color(0xFF000000), false, emptyList(), Color(0xFF0A0A0A), Color(0xFFFFFFFF), 0.dp, Color(0xFFFFD600), Color(0xFFFFFFFF), null, Color.Black, Color(0xFFFFD600), Color.White, Color(0xFFD9D9D9), true, true, false, false, true)
+
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
 fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
@@ -169,12 +171,13 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "prism" -> PrismTheme
     "daylight" -> DaylightTheme
     "newsprint" -> NewsprintTheme
+    "clarity" -> ClarityTheme
     "custom" -> CustomUiStore.tokens
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
 @Composable
-fun Card(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = if (currentTheme().isCutCorner) CutCornerShape(currentTheme().cardRadius) else RoundedCornerShape(currentTheme().cardRadius), colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(containerColor = currentTheme().cardFill), elevation: androidx.compose.material3.CardElevation = CardDefaults.cardElevation(), border: androidx.compose.foundation.BorderStroke? = currentTheme().cardBorder?.let { androidx.compose.foundation.BorderStroke(1.dp, it) }, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun Card(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = if (currentTheme().isCutCorner) CutCornerShape(currentTheme().cardRadius) else RoundedCornerShape(currentTheme().cardRadius), colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(containerColor = currentTheme().cardFill), elevation: androidx.compose.material3.CardElevation = CardDefaults.cardElevation(), border: androidx.compose.foundation.BorderStroke? = currentTheme().cardBorder?.let { androidx.compose.foundation.BorderStroke(if (currentTheme().bigType) 2.dp else 1.dp, it) }, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     if (currentInterfaceStyle == "citadel_secure_code") {
         SecureCodeCard(modifier = modifier, contentPadding = PaddingValues(16.dp)) {
             Column {
@@ -241,7 +244,9 @@ fun Text(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspe
         Color.White -> theme.bodyText
         else -> color
     }
-    M3Text(text = text, modifier = modifier, color = finalColor, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style)
+    val scaledFontSize = if (theme.bigType) fontSize * 1.3f else fontSize
+    val scaledLineHeight = if (theme.bigType) lineHeight * 1.3f else lineHeight
+    M3Text(text = text, modifier = modifier, color = finalColor, fontSize = scaledFontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = scaledLineHeight, overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style)
 }
 
 fun loadBitmapFromUri(context: Context, uriString: String?): ImageBitmap? {
@@ -12391,6 +12396,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.PRISM to ("Prism" to "Glass gauges, violet light."),
                 InterfaceStyle.DAYLIGHT to ("Daylight" to "The first light look. Warm paper, white cards, dark ink."),
                 InterfaceStyle.NEWSPRINT to ("Newsprint" to "Editorial ink-and-paper. Flat, sharp corners, hairline rules, press red."),
+                InterfaceStyle.CLARITY to ("Clarity" to "Built to be read. High contrast black and white, yellow accent, bigger type, no decoration."),
                 InterfaceStyle.CUSTOM to ("Custom" to "Your own UI - build it with the Customize button below, or wear a community pack."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
