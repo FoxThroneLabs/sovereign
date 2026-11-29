@@ -128,7 +128,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 
 var sovereignAccent by mutableStateOf(Color(0xFFF97316))
 
-enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism") }
+enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight") }
 data class SovereignThemeTokens(
     val id: String, val backgroundFill: Color?, val isGradientBackground: Boolean, val backgroundGradientColors: List<Color>,
     val cardFill: Color, val cardBorder: Color?, val cardRadius: androidx.compose.ui.unit.Dp, val accent: Color,
@@ -151,6 +151,8 @@ val NetrunnerTheme = SovereignThemeTokens("netrunner", Color(0xFF000000), false,
 val SunsetTheme = SovereignThemeTokens("sunset", null, true, listOf(Color(0xFF0B0620), Color(0xFF140A2E), Color(0xFF07040F)), Color(0xFF1B1430).copy(alpha = 0.92f), Color(0xFFFF8A5C).copy(alpha = 0.35f), 18.dp, Color(0xFFFF7A59), Color(0xFFA855F7), null, Color.White, Color(0xFFFFC4A8), Color(0xFFF5EEFF), Color(0xFFB08FB8), true, true, false)
 val PrismTheme = SovereignThemeTokens("prism", null, true, listOf(Color(0xFF020208), Color(0xFF050514), Color(0xFF02020A)), Color.White.copy(alpha = 0.05f), Color(0xFF22D3EE).copy(alpha = 0.35f), 16.dp, Color(0xFF22D3EE), Color(0xFFA855F7), null, Color.White, Color(0xFFCFFAFE), Color(0xFFE0F2FE), Color(0xFF7D8DB0), true, true, false)
 
+val DaylightTheme = SovereignThemeTokens("daylight", Color(0xFFF5F0E8), false, emptyList(), Color(0xFFFFFFFF), Color(0xFFE2D9C8), 20.dp, Color(0xFFC2410C), Color(0xFF0F766E), null, Color.White, Color(0xFF9A3412), Color(0xFF292524), Color(0xFF78716C), true, true, false)
+
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
 fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
@@ -166,6 +168,7 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "netrunner" -> NetrunnerTheme
     "sunset" -> SunsetTheme
     "prism" -> PrismTheme
+    "daylight" -> DaylightTheme
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
@@ -1390,7 +1393,7 @@ fun SovereignApp() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(theme.backgroundFill.copy(alpha = 0.78f))
+                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight") 0.97f else 0.78f))
                     )
                 }
             }
@@ -1453,7 +1456,7 @@ fun SovereignApp() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(theme.backgroundFill.copy(alpha = 0.78f))
+                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight") 0.97f else 0.78f))
                         )
                     }
                 }
@@ -1723,7 +1726,50 @@ fun SovereignApp() {
                                 }
                             }
                         }
-                    } else if (currentInterfaceStyle == "standard") {
+                                        } else if (currentInterfaceStyle == "daylight") {
+                        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+                            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    when (selectedTab) {
+                                        0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
+                                        1 -> SovereignBoost()
+                                        2 -> SovereignModules()
+                                        3 -> SovereignSuperuser()
+                                        4 -> SovereignSpiritLink()
+                                        5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
+                                        6 -> SovereignSettings(onWallpaperChanged = {
+                                            wallpaperUriStr = getStyleWallpaperUri()
+                                            bgColorHex = prefs.getString("app_bg_color_hex", null)
+                                        })
+                                    }
+                                }
+                                Column(modifier = Modifier.fillMaxWidth().background(Color(0xFFFFFFFF))) {
+                                    Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE2D9C8)))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS")
+                                        tabs.forEachIndexed { index, (_, iconEmoji) ->
+                                            val isSelected = selectedTab == index
+                                            val cellMod = if (isSelected) {
+                                                Modifier.background(Color(0xFFFFE3D3), RoundedCornerShape(999.dp))
+                                            } else Modifier
+                                            Column(
+                                                modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).then(cellMod)
+                                                    .clickable { selectedTab = index },
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C))
+                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C), maxLines = 1, softWrap = false)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+} else if (currentInterfaceStyle == "standard") {
                         val standardTabs = listOf(
                             "Home" to "🏠",
                             "Throne" to "👑",
@@ -12203,6 +12249,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.NETRUNNER to ("Netrunner" to "Yellow wire, cyan edge."),
                 InterfaceStyle.SUNSET to ("Sunset" to "Dusk gradient deck."),
                 InterfaceStyle.PRISM to ("Prism" to "Glass gauges, violet light."),
+                InterfaceStyle.DAYLIGHT to ("Daylight" to "The first light look. Warm paper, white cards, dark ink."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
                 InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
