@@ -268,7 +268,7 @@ object SageAI {
 
             val bodyJson = JSONObject().apply {
                 put("model", modelName.ifBlank { "local" })
-                put("max_tokens", 500)
+                put("max_tokens", 2048)
                 put("messages", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "system")
@@ -299,7 +299,11 @@ object SageAI {
                 if (choices != null && choices.length() > 0) {
                     val choice = choices.optJSONObject(0)
                     val message = choice?.optJSONObject("message")
-                    message?.optString("content")
+                    val content = message?.optString("content")
+                    if (content.isNullOrBlank()) {
+                        lastError = "Model returned an empty reply (reasoning models can burn the token limit thinking - limit raised, try again)"
+                        null
+                    } else content
                 } else null
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
