@@ -12995,20 +12995,50 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 )
             }
         }
-        InfoCard("Wall of Sovereign") {
-            val currentPatrons = patrons
-            if (currentPatrons == null) {
-                StatusRow("Wall", "Loading...", true)
-            } else if (fetchFailed) {
-                StatusRow("Wall", "Check connection", false)
-            } else {
-                currentPatrons.take(20).forEach { name ->
-                    StatusRow(name, "Founder", true)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Wall of Sovereign",
+                        color = sovereignAccent,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val headerPatrons = patrons
+                    if (headerPatrons != null && !fetchFailed) {
+                        val headerRemaining = maxOf(0, 20 - headerPatrons.size)
+                        Text(
+                            text = "$headerRemaining spots left",
+                            color = Color(0xFF4ADE80),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-                val remaining = maxOf(0, 20 - currentPatrons.size)
-                StatusRow("Spots Remaining", "$remaining", true)
+                Spacer(modifier = Modifier.height(8.dp))
+                val currentPatrons = patrons
+                if (currentPatrons == null) {
+                    StatusRow("Wall", "Loading...", true)
+                } else if (fetchFailed) {
+                    StatusRow("Wall", "Check connection", false)
+                } else {
+                    currentPatrons.take(20).forEach { name ->
+                        StatusRow(name, "Founder", true)
+                    }
+                    if (currentPatrons.isEmpty()) {
+                        StatusRow("Spots Remaining", "20", true)
+                    }
+                }
             }
         }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
