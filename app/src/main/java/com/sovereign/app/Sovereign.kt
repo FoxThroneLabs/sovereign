@@ -4817,7 +4817,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 .fillMaxSize()
                 .background(Color.Transparent)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             MascotEggs(
@@ -7323,7 +7324,8 @@ fun SovereignBoost() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚡", "BOOST", "Tune your phone to the max.")
@@ -8054,7 +8056,8 @@ fun SovereignModules() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
@@ -10274,7 +10277,8 @@ fun SovereignSpiritLink() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("✨", "SPIRIT LINK", "System API bridge.")
@@ -10883,7 +10887,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 .fillMaxSize()
                 .background(Color.Transparent)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TabHeader("🔧", "TOOLS", "Power tools for power users.")
@@ -12282,7 +12287,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
