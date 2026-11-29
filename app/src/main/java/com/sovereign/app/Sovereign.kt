@@ -244,8 +244,13 @@ fun Text(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspe
         Color.White -> theme.bodyText
         else -> color
     }
-    val scaledFontSize = if (theme.bigType) fontSize * 1.3f else fontSize
-    val scaledLineHeight = if (theme.bigType) lineHeight * 1.3f else lineHeight
+    val scaledFontSize = when {
+        !theme.bigType -> fontSize
+        fontSize.type == androidx.compose.ui.unit.TextUnitType.Sp -> fontSize * 1.3f
+        style.fontSize.type == androidx.compose.ui.unit.TextUnitType.Sp -> style.fontSize * 1.3f
+        else -> 20.sp
+    }
+    val scaledLineHeight = if (theme.bigType && lineHeight.type == androidx.compose.ui.unit.TextUnitType.Sp) lineHeight * 1.3f else lineHeight
     M3Text(text = text, modifier = modifier, color = finalColor, fontSize = scaledFontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = scaledLineHeight, overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style)
 }
 
