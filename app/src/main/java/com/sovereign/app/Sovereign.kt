@@ -7594,6 +7594,8 @@ fun SovereignBoost() {
             var showSageDialog by remember { mutableStateOf(false) }
             var userPrompt by remember { mutableStateOf("") }
             var sageResponse by remember { mutableStateOf<String?>(null) }
+            var chatTurns by remember { mutableStateOf(SageAI.loadHistory(context)) }
+            LaunchedEffect(showSageDialog) { if (showSageDialog) { chatTurns = SageAI.loadHistory(context) } }
             var isThinking by remember { mutableStateOf(false) }
             var sageVoiceEnabled by remember { mutableStateOf(prefs.getBoolean("sage_voice_enabled", false)) }
 
@@ -7701,18 +7703,30 @@ fun SovereignBoost() {
                     },
                     text = {
                         Column {
-                            if (sageResponse != null) {
-                                Text(
-                                    text = sageResponse!!,
-                                    color = Color.White,
-                                    fontSize = 14.sp,
+                                                        if (chatTurns.isNotEmpty()) {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFF2A2A35), RoundedCornerShape(8.dp))
-                                        .padding(12.dp)
-                                )
+                                        .height(280.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    chatTurns.forEach { turn ->
+                                        val isUserTurn = turn.role == "user"
+                                        Text(
+                                            text = (if (isUserTurn) "You: " else "Sage: ") + turn.text,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(if (isUserTurn) Color(0xFF3A2A20) else Color(0xFF2A2A35), RoundedCornerShape(8.dp))
+                                                .padding(10.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(12.dp))
-                            } else if (isThinking) {
+                            }
+                            if (isThinking) {
                                 Text("Thinking...", color = sovereignAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
@@ -7746,11 +7760,13 @@ fun SovereignBoost() {
                                 enabled = !isThinking && userPrompt.isNotBlank(),
                                 onClick = {
                                     val promptToSend = userPrompt
+                                    userPrompt = ""
                                     isThinking = true
                                     sageResponse = null
                                     coroutineScope.launch {
                                         val res = SageAI.askSage(context, promptToSend)
                                         sageResponse = res
+                                        chatTurns = SageAI.loadHistory(context)
                                         isThinking = false
                                         if (sageVoiceEnabled && res.isNotBlank()) {
                                             ttsManager.speak(res)
@@ -7762,15 +7778,27 @@ fun SovereignBoost() {
                             }
                         }
                     },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                ttsManager.stop()
-                                showSageDialog = false
-                            },
-                            enabled = !isThinking
-                        ) {
-                            Text("Close", color = Color.Gray)
+                                        dismissButton = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    SageAI.clearHistory(context)
+                                    chatTurns = emptyList()
+                                    sageResponse = null
+                                },
+                                enabled = !isThinking
+                            ) {
+                                Text("Forget", color = Color.Gray)
+                            }
+                            TextButton(
+                                onClick = {
+                                    ttsManager.stop()
+                                    showSageDialog = false
+                                },
+                                enabled = !isThinking
+                            ) {
+                                Text("Close", color = Color.Gray)
+                            }
                         }
                     }
                 )
