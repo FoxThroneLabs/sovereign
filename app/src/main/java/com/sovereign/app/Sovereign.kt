@@ -11401,17 +11401,6 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { uriHandler.openUri("https://developers.google.com/android/images") }
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "Download Factory Image", color = Color.Gray, fontSize = 14.sp)
-                    Text(text = "→", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
                 RomHubContent()
             }
             if (android.os.Build.MANUFACTURER.contains("samsung", ignoreCase = true)) {
