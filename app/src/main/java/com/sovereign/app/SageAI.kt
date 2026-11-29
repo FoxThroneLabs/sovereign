@@ -137,6 +137,17 @@ object SageAI {
     }
 
     private fun callGemini(apiKey: String, prompt: String): String? {
+        var result = callGeminiOnce(apiKey, prompt)
+        var attempt = 0
+        while (result == null && attempt < 2 && (lastError.startsWith("HTTP 503") || lastError.startsWith("HTTP 429"))) {
+            attempt++
+            try { Thread.sleep(if (attempt == 1) 2000L else 5000L) } catch (e: InterruptedException) { break }
+            result = callGeminiOnce(apiKey, prompt)
+        }
+        return result
+    }
+
+    private fun callGeminiOnce(apiKey: String, prompt: String): String? {
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
             val conn = url.openConnection() as HttpURLConnection
