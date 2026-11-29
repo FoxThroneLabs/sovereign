@@ -7732,6 +7732,19 @@ fun SovereignBoost() {
                                 Text("Thinking...", color = sovereignAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
+                            val lastSageText = chatTurns.lastOrNull { it.role == "sage" }?.text
+                            if (sageResponse != null && sageResponse != lastSageText) {
+                                Text(
+                                    text = "Sage: " + sageResponse,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFF2A2A35), RoundedCornerShape(8.dp))
+                                        .padding(10.dp)
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
 
                             OutlinedTextField(
                                 value = userPrompt,
