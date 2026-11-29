@@ -13310,14 +13310,15 @@ fun StatusRow(label: String, value: String, good: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f, fill = false))
+        Text(text = label, color = Color.Gray, fontSize = 14.sp, softWrap = false, maxLines = 1)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,
             color = if (good) Color(0xFF4ADE80) else Color(0xFFF87171),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f)
         )
     }
 }
