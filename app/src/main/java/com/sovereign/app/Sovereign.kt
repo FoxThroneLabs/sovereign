@@ -8854,6 +8854,55 @@ fun SovereignSuperuser() {
                 }
             }
         }
+        InfoCard("OTA Survival") {
+            StatusRow("Assistant", if (throneRooted) "Ready" else "Waiting for root", throneRooted)
+            if (throneSlot != null) {
+                StatusRow("Current Slot", throneSlot!!, true)
+                StatusRow("Update Lands On", if (throneSlot == "A") "Slot B" else "Slot A", true)
+            } else {
+                StatusRow("Current Slot", "\u2014", false)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "How Sovereign keeps root across a Google update:",
+                color = currentTheme().bodyText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "1. The update downloads onto the inactive slot - the one you are not running.\n2. Before you reboot, Sovereign patches that slot with the hash-checked rooted image.\n3. The patch is verified by reading it back - a bad write never gets booted.\n4. You reboot once, straight into the new build, already rooted.",
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Safety rule: Sovereign only ever writes the slot that is NOT running. The running system is never touched.",
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2A2A35),
+                    disabledContainerColor = Color(0xFF2A2A35),
+                    contentColor = Color.White,
+                    disabledContentColor = Color.Gray
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(text = "Patch Inactive Slot (Root Only)", fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (throneRooted) "The patch action itself ships after it is proven end-to-end on a rooted test device - this screen never guesses with your boot image." else "On a stock phone there is no root to protect yet, so the assistant waits. It wakes up when Sovereign runs with root.",
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
+        }
         if (showSlotSwitchDialog && throneSlot != null) {
             val otherSlot = if (throneSlot == "A") "B" else "A"
             AlertDialog(
