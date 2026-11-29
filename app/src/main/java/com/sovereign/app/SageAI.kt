@@ -12,6 +12,42 @@ object SageAI {
     @Volatile var lastError: String = ""
     private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
 
+    data class Turn(val role: String, val text: String)
+
+    private const val HISTORY_KEY = "sage_history_json"
+    private const val MAX_TURNS = 20
+
+    fun loadHistory(context: Context): List<Turn> {
+        val raw = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).getString(HISTORY_KEY, "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val out = mutableListOf<Turn>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(Turn(o.optString("r"), o.optString("t")))
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun clearHistory(context: Context) {
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().remove(HISTORY_KEY).apply()
+    }
+
+    private fun recordTurns(context: Context, userText: String, sageText: String) {
+        val turns = loadHistory(context).toMutableList()
+        turns.add(Turn("user", userText))
+        turns.add(Turn("sage", sageText))
+        val arr = JSONArray()
+        turns.takeLast(MAX_TURNS).forEach { t ->
+            arr.put(JSONObject().apply { put("r", t.role); put("t", t.text) })
+        }
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().putString(HISTORY_KEY, arr.toString()).apply()
+    }
+
     suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
@@ -20,36 +56,31 @@ object SageAI {
         val geminiKey = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
+        val history = loadHistory(context)
 
         val errorMsg = "Sage is taking a nap! Check your API keys in Settings. 😴"
 
-        when {
+        val reply: String = when {
             provider.startsWith("Claude", ignoreCase = true) -> {
-                if (claudeKey.isNotBlank()) {
-                    callClaude(claudeKey, prompt) ?: errorMsg
-                } else errorMsg
+                if (claudeKey.isNotBlank()) callClaude(claudeKey, history, prompt) ?: errorMsg else errorMsg
             }
             provider.startsWith("Gemini", ignoreCase = true) -> {
-                if (geminiKey.isNotBlank()) {
-                    callGemini(geminiKey, prompt) ?: errorMsg
-                } else errorMsg
+                if (geminiKey.isNotBlank()) callGemini(geminiKey, history, prompt) ?: errorMsg else errorMsg
             }
             provider.startsWith("Local", ignoreCase = true) -> {
-                callLocalLLM(localUrl, localModel, prompt) ?: errorMsg
+                callLocalLLM(localUrl, localModel, history, prompt) ?: errorMsg
             }
             else -> {
-                // Auto (Claude -> OpenAI -> Local)
-                if (claudeKey.isNotBlank()) {
-                    val res = callClaude(claudeKey, prompt)
-                    if (res != null) return@withContext res
-                }
-                if (geminiKey.isNotBlank()) {
-                    val res = callGemini(geminiKey, prompt)
-                    if (res != null) return@withContext res
-                }
-                callLocalLLM(localUrl, localModel, prompt) ?: errorMsg
+                // Auto (Claude -> Gemini -> Local)
+                var res: String? = null
+                if (claudeKey.isNotBlank()) res = callClaude(claudeKey, history, prompt)
+                if (res == null && geminiKey.isNotBlank()) res = callGemini(geminiKey, history, prompt)
+                if (res == null) res = callLocalLLM(localUrl, localModel, history, prompt)
+                res ?: errorMsg
             }
         }
+        if (reply != errorMsg) recordTurns(context, prompt, reply)
+        reply
     }
 
     suspend fun testProvider(context: Context, which: String): String = withContext(Dispatchers.IO) {
@@ -58,7 +89,7 @@ object SageAI {
                 val key = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
                 when {
                     key.isBlank() -> "Gemini: no key saved"
-                    callGemini(key, "Reply with exactly: OK") != null -> "Gemini: WORKING"
+                    callGemini(key, emptyList(), "Reply with exactly: OK") != null -> "Gemini: WORKING"
                     else -> "Gemini: FAILED - " + lastError.ifBlank { "check the key" }
                 }
             }
@@ -66,7 +97,7 @@ object SageAI {
                 val key = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
                 when {
                     key.isBlank() -> "Claude: no key saved"
-                    callClaude(key, "Reply with exactly: OK") != null -> "Claude: WORKING"
+                    callClaude(key, emptyList(), "Reply with exactly: OK") != null -> "Claude: WORKING"
                     else -> "Claude: FAILED - " + lastError.ifBlank { "check the key" }
                 }
             }
@@ -87,7 +118,7 @@ object SageAI {
         }
     }
 
-    private fun callClaude(apiKey: String, prompt: String): String? {
+    private fun callClaude(apiKey: String, history: List<Turn>, prompt: String): String? {
         return try {
             val url = URL("https://api.anthropic.com/v1/messages")
             val conn = url.openConnection() as HttpURLConnection
@@ -104,6 +135,12 @@ object SageAI {
                 put("max_tokens", 500)
                 put("system", SYSTEM_PROMPT)
                 put("messages", JSONArray().apply {
+                    history.forEach { t ->
+                        put(JSONObject().apply {
+                            put("role", if (t.role == "user") "user" else "assistant")
+                            put("content", t.text)
+                        })
+                    }
                     put(JSONObject().apply {
                         put("role", "user")
                         put("content", prompt)
@@ -136,18 +173,18 @@ object SageAI {
         }
     }
 
-    private fun callGemini(apiKey: String, prompt: String): String? {
-        var result = callGeminiOnce(apiKey, prompt)
+    private fun callGemini(apiKey: String, history: List<Turn>, prompt: String): String? {
+        var result = callGeminiOnce(apiKey, history, prompt)
         var attempt = 0
         while (result == null && attempt < 2 && (lastError.startsWith("HTTP 503") || lastError.startsWith("HTTP 429"))) {
             attempt++
             try { Thread.sleep(if (attempt == 1) 2000L else 5000L) } catch (e: InterruptedException) { break }
-            result = callGeminiOnce(apiKey, prompt)
+            result = callGeminiOnce(apiKey, history, prompt)
         }
         return result
     }
 
-    private fun callGeminiOnce(apiKey: String, prompt: String): String? {
+    private fun callGeminiOnce(apiKey: String, history: List<Turn>, prompt: String): String? {
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
             val conn = url.openConnection() as HttpURLConnection
@@ -165,6 +202,14 @@ object SageAI {
                     })
                 })
                 put("contents", JSONArray().apply {
+                    history.forEach { t ->
+                        put(JSONObject().apply {
+                            put("role", if (t.role == "user") "user" else "model")
+                            put("parts", JSONArray().apply {
+                                put(JSONObject().apply { put("text", t.text) })
+                            })
+                        })
+                    }
                     put(JSONObject().apply {
                         put("role", "user")
                         put("parts", JSONArray().apply {
@@ -203,7 +248,7 @@ object SageAI {
         }
     }
 
-    private fun callLocalLLM(urlStr: String, modelName: String, prompt: String): String? {
+    private fun callLocalLLM(urlStr: String, modelName: String, history: List<Turn>, prompt: String): String? {
         return try {
             val targetUrl = if (urlStr.isBlank()) "http://10.0.2.2:1234/v1/chat/completions" else urlStr
             val url = URL(targetUrl)
@@ -222,6 +267,12 @@ object SageAI {
                         put("role", "system")
                         put("content", SYSTEM_PROMPT)
                     })
+                    history.forEach { t ->
+                        put(JSONObject().apply {
+                            put("role", if (t.role == "user") "user" else "assistant")
+                            put("content", t.text)
+                        })
+                    }
                     put(JSONObject().apply {
                         put("role", "user")
                         put("content", prompt)
