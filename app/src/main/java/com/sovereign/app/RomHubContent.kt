@@ -27,10 +27,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * Real ROM Hub catalog -- lists the curated ROMs for THIS device from
- * RomRepositoryClient (roms.json in the sovereign-roms repo) and downloads
- * them in-app via RomDownloader, verifying SHA-256 against the catalog
- * entry before reporting success. NO flashing -- download + verify only.
+ * Real ROM Hub catalog -- detects THIS phone's ROM (device codename +
+ * running build) and lists ONLY the matching catalog entries from
+ * RomRepositoryClient (roms.json in the sovereign-roms repo). Downloads
+ * happen in-app via RomDownloader, verifying SHA-256 against the catalog
+ * entry before reporting success. No links out, no catalog browsing.
+ * NO flashing -- download + verify only.
  *
  * Drop RomHubContent() inside the "Pixel ROM Hub" InfoCard in the Tools tab.
  */
@@ -45,6 +47,7 @@ fun RomHubContent() {
 
     LaunchedEffect(Unit) {
         roms = RomRepositoryClient.fetchRomsForDevice(Build.DEVICE)
+            .filter { it.build.equals(Build.ID, ignoreCase = true) }
         loading = false
     }
 
@@ -55,7 +58,7 @@ fun RomHubContent() {
             }
             roms.isEmpty() -> {
                 Text(
-                    "Catalog is live — no ROMs listed for ${Build.DEVICE} yet.",
+                    "No catalog entry for this build (${Build.ID}) yet — the hub lists only the ROM this phone is running.",
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -69,7 +72,7 @@ fun RomHubContent() {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "${rom.version} — ${rom.build}",
-                                color = Color.White,
+                                color = currentTheme().bodyText,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
