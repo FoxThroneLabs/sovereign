@@ -128,7 +128,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 
 var sovereignAccent by mutableStateOf(Color(0xFFF97316))
 
-enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight") }
+enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight"), NEWSPRINT("newsprint") }
 data class SovereignThemeTokens(
     val id: String, val backgroundFill: Color?, val isGradientBackground: Boolean, val backgroundGradientColors: List<Color>,
     val cardFill: Color, val cardBorder: Color?, val cardRadius: androidx.compose.ui.unit.Dp, val accent: Color,
@@ -153,6 +153,8 @@ val PrismTheme = SovereignThemeTokens("prism", null, true, listOf(Color(0xFF0202
 
 val DaylightTheme = SovereignThemeTokens("daylight", Color(0xFFF5F0E8), false, emptyList(), Color(0xFFFFFFFF), Color(0xFFE2D9C8), 20.dp, Color(0xFFC2410C), Color(0xFF0F766E), null, Color.White, Color(0xFF9A3412), Color(0xFF292524), Color(0xFF78716C), true, true, false)
 
+val NewsprintTheme = SovereignThemeTokens("newsprint", Color(0xFFFBF9F4), false, emptyList(), Color(0xFFFBF9F4), Color(0xFF1C1917), 0.dp, Color(0xFFC81E1E), Color(0xFF1C1917), null, Color.White, Color(0xFF1C1917), Color(0xFF292524), Color(0xFF78716C), false, true, false)
+
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
 fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
@@ -169,6 +171,7 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "sunset" -> SunsetTheme
     "prism" -> PrismTheme
     "daylight" -> DaylightTheme
+    "newsprint" -> NewsprintTheme
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
@@ -1393,7 +1396,7 @@ fun SovereignApp() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight") 0.97f else 0.78f))
+                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint") 0.97f else 0.78f))
                     )
                 }
             }
@@ -1456,7 +1459,7 @@ fun SovereignApp() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight") 0.97f else 0.78f))
+                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint") 0.97f else 0.78f))
                         )
                     }
                 }
@@ -1769,6 +1772,49 @@ fun SovereignApp() {
                                 }
                             }
                         }
+} else if (currentInterfaceStyle == "newsprint") {
+        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (selectedTab) {
+                        0 -> SovereignHome(onNavigateToTab = { selectedTab = it })
+                        1 -> SovereignBoost()
+                        2 -> SovereignModules()
+                        3 -> SovereignSuperuser()
+                        4 -> SovereignSpiritLink()
+                        5 -> SovereignTools(onOpenVault = { isVaultOpen = true })
+                        6 -> SovereignSettings(onWallpaperChanged = {
+                            wallpaperUriStr = getStyleWallpaperUri()
+                            bgColorHex = prefs.getString("app_bg_color_hex", null)
+                        })
+                    }
+                }
+                Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF111110))) {
+                    Spacer(modifier = Modifier.fillMaxWidth().height(2.dp).background(Color(0xFFC81E1E)))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS")
+                        tabs.forEachIndexed { index, (_, iconEmoji) ->
+                            val isSelected = selectedTab == index
+                            val cellMod = if (isSelected) {
+                                Modifier.background(Color(0xFFFFFFFF))
+                            } else Modifier
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight().then(cellMod)
+                                    .clickable { selectedTab = index },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E))
+                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
 } else if (currentInterfaceStyle == "standard") {
                         val standardTabs = listOf(
                             "Home" to "🏠",
@@ -2037,6 +2083,19 @@ fun TabHeader(icon: String, title: String, subtitle: String) {
 
 @Composable
 fun InfoCard(title: String, content: @Composable () -> Unit) {
+    if (currentInterfaceStyle == "newsprint") {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Text(text = title.uppercase(), color = Color(0xFF1C1917), fontSize = 20.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 1.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(Color(0xFFC81E1E)))
+            Spacer(modifier = Modifier.height(10.dp))
+            content()
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFD6CFC2)))
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        return
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
@@ -2825,6 +2884,80 @@ fun StandardModules() {
 }
 
 @Composable
+fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
+    val ink = Color(0xFF1C1917)
+    val red = Color(0xFFC81E1E)
+    val muted = Color(0xFF78716C)
+    val rule = Color(0xFFD6CFC2)
+    val today = remember { java.text.SimpleDateFormat("EEEE, MMMM d, yyyy", java.util.Locale.US).format(java.util.Date()) }
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp).verticalScroll(rememberScrollState()).padding(bottom = 96.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = "THE SOVEREIGN DAILY", color = red, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = "SOVEREIGN", color = ink, fontSize = 42.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 2.sp)
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(ink))
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(text = today, color = muted, fontSize = 11.sp)
+            Text(text = "Beta Edition", color = muted, fontSize = 11.sp)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ink))
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "Your phone, your rules.", color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = "The root toolkit that answers to its owner - printed fresh every morning, no retractions.", color = muted, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(16.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = "ANDROID", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(text = Build.VERSION.RELEASE, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = "CHANNEL", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(text = BuildConfig.CHANNEL.uppercase(), color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = "VERSION", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(text = BuildConfig.VERSION_NAME, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "INSIDE THIS EDITION", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.fillMaxWidth())
+        Spacer(modifier = Modifier.height(8.dp))
+        val sections = listOf(
+            Triple("Boost", "Tune the phone to the max", 1),
+            Triple("Modules", "Extend its powers", 2),
+            Triple("Throne", "Root, slots and survival", 3),
+            Triple("Spirit Link", "The system bridge", 4),
+            Triple("Tools", "Power tools for power users", 5),
+            Triple("Settings", "Make it yours", 6)
+        )
+        sections.forEach { (name, desc, tab) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onNavigateToTab(tab) }.padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = name, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                    Text(text = desc, color = muted, fontSize = 12.sp)
+                }
+                Text(text = "p. ${tab + 1}", color = red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "Printed by Sovereign Labs. AI help credited openly - no exceptions.", color = muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
 fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
     var isPatchScreen by remember { mutableStateOf(false) }
 
@@ -2851,6 +2984,8 @@ fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
             SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
         } else if (currentInterfaceStyle == "sunset") {
             SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "newsprint") {
+            SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
         } else if (currentInterfaceStyle == "prism") {
             SovereignPrismHome(onNavigateToTab = onNavigateToTab)
         } else {
@@ -12305,6 +12440,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.SUNSET to ("Sunset" to "Dusk gradient deck."),
                 InterfaceStyle.PRISM to ("Prism" to "Glass gauges, violet light."),
                 InterfaceStyle.DAYLIGHT to ("Daylight" to "The first light look. Warm paper, white cards, dark ink."),
+                InterfaceStyle.NEWSPRINT to ("Newsprint" to "Editorial ink-and-paper. Flat, sharp corners, hairline rules, press red."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
                 InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
