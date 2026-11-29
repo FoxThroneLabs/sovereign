@@ -16,7 +16,7 @@ object SageAI {
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val provider = prefs.getString("sage_provider", "Auto (Claude → OpenAI → Local)") ?: "Auto (Claude → OpenAI → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
-        val openAiKey = SageKeyStore.get(context, SageKeyStore.OPENAI_KEY)
+        val geminiKey = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
 
@@ -28,9 +28,9 @@ object SageAI {
                     callClaude(claudeKey, prompt) ?: errorMsg
                 } else errorMsg
             }
-            provider.startsWith("OpenAI", ignoreCase = true) -> {
-                if (openAiKey.isNotBlank()) {
-                    callOpenAI(openAiKey, prompt) ?: errorMsg
+            provider.startsWith("Gemini", ignoreCase = true) -> {
+                if (geminiKey.isNotBlank()) {
+                    callGemini(geminiKey, prompt) ?: errorMsg
                 } else errorMsg
             }
             provider.startsWith("Local", ignoreCase = true) -> {
@@ -42,8 +42,8 @@ object SageAI {
                     val res = callClaude(claudeKey, prompt)
                     if (res != null) return@withContext res
                 }
-                if (openAiKey.isNotBlank()) {
-                    val res = callOpenAI(openAiKey, prompt)
+                if (geminiKey.isNotBlank()) {
+                    val res = callGemini(geminiKey, prompt)
                     if (res != null) return@withContext res
                 }
                 callLocalLLM(localUrl, localModel, prompt) ?: errorMsg
@@ -97,29 +97,33 @@ object SageAI {
         }
     }
 
-    private fun callOpenAI(apiKey: String, prompt: String): String? {
+    private fun callGemini(apiKey: String, prompt: String): String? {
         return try {
-            val url = URL("https://api.openai.com/v1/chat/completions")
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            conn.setRequestProperty("x-goog-api-key", apiKey)
             conn.setRequestProperty("Content-Type", "application/json")
             conn.connectTimeout = 10000
-            conn.readTimeout = 10000
+            conn.readTimeout = 30000
             conn.doOutput = true
 
             val bodyJson = JSONObject().apply {
-                put("model", "gpt-4o-mini")
-                put("max_tokens", 500)
-                put("messages", JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("role", "system")
-                        put("content", SYSTEM_PROMPT)
+                put("system_instruction", JSONObject().apply {
+                    put("parts", JSONArray().apply {
+                        put(JSONObject().apply { put("text", SYSTEM_PROMPT) })
                     })
+                })
+                put("contents", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "user")
-                        put("content", prompt)
+                        put("parts", JSONArray().apply {
+                            put(JSONObject().apply { put("text", prompt) })
+                        })
                     })
+                })
+                put("generationConfig", JSONObject().apply {
+                    put("maxOutputTokens", 500)
                 })
             }
 
@@ -131,12 +135,12 @@ object SageAI {
                 val responseText = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
                 val json = JSONObject(responseText)
-                val choices = json.optJSONArray("choices")
-                if (choices != null && choices.length() > 0) {
-                    val choice = choices.optJSONObject(0)
-                    val message = choice?.optJSONObject("message")
-                    message?.optString("content")
-                } else null
+                val candidates = json.optJSONArray("candidates")
+                val first = candidates?.optJSONObject(0)
+                val content = first?.optJSONObject("content")
+                val parts = content?.optJSONArray("parts")
+                val text = parts?.optJSONObject(0)?.optString("text")
+                if (text.isNullOrBlank()) null else text
             } else {
                 conn.disconnect()
                 null
