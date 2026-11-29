@@ -7648,7 +7648,7 @@ fun SovereignBoost() {
             }
 
             val selectedProvider = remember {
-                prefs.getString("sage_provider", "Auto (Claude → OpenAI → Local)") ?: "Auto (Claude → OpenAI → Local)"
+                prefs.getString("sage_provider", "Auto (Claude → Gemini → Local)") ?: "Auto (Claude → Gemini → Local)"
             }
 
             StatusRow("Provider", selectedProvider, true)
@@ -12475,18 +12475,18 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
         InfoCard("Sage AI Keys") {
             var claudeKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)) }
-            var openAiKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.OPENAI_KEY)) }
+            var geminiKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)) }
             var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "") }
             var localModel by remember { mutableStateOf(prefs.getString("local_llm_model", "") ?: "") }
 
             val providerOptions = listOf(
-                "Auto (Claude → OpenAI → Local)",
+                "Auto (Claude → Gemini → Local)",
                 "Claude only",
-                "OpenAI only",
+                "Gemini only (free tier)",
                 "Local only"
             )
             var selectedProvider by remember {
-                mutableStateOf(prefs.getString("sage_provider", "Auto (Claude → OpenAI → Local)") ?: "Auto (Claude → OpenAI → Local)")
+                mutableStateOf(prefs.getString("sage_provider", "Auto (Claude → Gemini → Local)") ?: "Auto (Claude → Gemini → Local)")
             }
             var dropdownExpanded by remember { mutableStateOf(false) }
 
@@ -12551,15 +12551,15 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("OpenAI API Key", color = Color.Gray, fontSize = 12.sp)
+                Text("Gemini API Key", color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
-                    value = openAiKey,
+                    value = geminiKey,
                     onValueChange = { newKey ->
-                        openAiKey = newKey
-                        SageKeyStore.put(context, SageKeyStore.OPENAI_KEY, newKey)
+                        geminiKey = newKey
+                        SageKeyStore.put(context, SageKeyStore.GEMINI_KEY, newKey)
                     },
-                    placeholder = { Text("sk-...", color = Color.Gray, fontSize = 12.sp) },
+                    placeholder = { Text("AIza...", color = Color.Gray, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -12570,6 +12570,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         unfocusedTextColor = Color.White
                     )
                 )
+                Text("Free key at aistudio.google.com \u2014 no card needed.", color = Color.Gray, fontSize = 11.sp)
 
                 Spacer(modifier = Modifier.height(8.dp))
 
