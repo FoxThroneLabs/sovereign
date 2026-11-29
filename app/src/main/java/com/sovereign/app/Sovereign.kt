@@ -13032,9 +13032,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     currentPatrons.take(20).forEach { name ->
                         StatusRow(name, "Founder", true)
                     }
-                    if (currentPatrons.isEmpty()) {
-                        StatusRow("Spots Remaining", "20", true)
-                    }
                 }
             }
         }
