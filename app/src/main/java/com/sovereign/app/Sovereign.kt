@@ -128,7 +128,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 
 var sovereignAccent by mutableStateOf(Color(0xFFF97316))
 
-enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight"), NEWSPRINT("newsprint") }
+enum class InterfaceStyle(val id: String) { CLASSIC("classic"), AURORA("aurora"), CITADEL("citadel"), CITADEL_SECURE_CODE("citadel_secure_code"), AWAKENED("awakened"), STANDARD("standard"), NIGHTWIRE("nightwire"), GREEN_TERMINAL("greenterminal"), CREST("crest"), TACTICAL("tactical"), NETRUNNER("netrunner"), SUNSET("sunset"), PRISM("prism"), DAYLIGHT("daylight"), NEWSPRINT("newsprint"), CUSTOM("custom") }
 data class SovereignThemeTokens(
     val id: String, val backgroundFill: Color?, val isGradientBackground: Boolean, val backgroundGradientColors: List<Color>,
     val cardFill: Color, val cardBorder: Color?, val cardRadius: androidx.compose.ui.unit.Dp, val accent: Color,
@@ -172,6 +172,7 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "prism" -> PrismTheme
     "daylight" -> DaylightTheme
     "newsprint" -> NewsprintTheme
+    "custom" -> CustomUiStore.tokens
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
@@ -1012,6 +1013,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {}
         }
         currentInterfaceStyle = prefs.getString("interface_style", "classic") ?: "classic"
+        CustomUiStore.load(applicationContext)
         Stage3Shizuku.onAppLaunch(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
@@ -1396,7 +1398,7 @@ fun SovereignApp() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint") 0.97f else 0.78f))
+                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint" || currentInterfaceStyle == "custom") 0.97f else 0.78f))
                     )
                 }
             }
@@ -1459,7 +1461,7 @@ fun SovereignApp() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint") 0.97f else 0.78f))
+                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint" || currentInterfaceStyle == "custom") 0.97f else 0.78f))
                         )
                     }
                 }
@@ -1883,7 +1885,7 @@ fun SovereignApp() {
                                 val theme = currentTheme()
                                 val isPill = theme.navPill
                                 androidx.compose.material3.NavigationBar(
-                                    containerColor = if (isPill) Color(0xFF0A0D20).copy(alpha = 0.75f) else Color(0xFF1A1A24),
+                                    containerColor = if (currentInterfaceStyle == "custom") theme.cardFill else if (isPill) Color(0xFF0A0D20).copy(alpha = 0.75f) else Color(0xFF1A1A24),
                                     modifier = Modifier
                                         .height(80.dp)
                                         .then(
@@ -2083,15 +2085,15 @@ fun TabHeader(icon: String, title: String, subtitle: String) {
 
 @Composable
 fun InfoCard(title: String, content: @Composable () -> Unit) {
-    if (currentInterfaceStyle == "newsprint") {
+    if (currentInterfaceStyle == "newsprint" || (currentInterfaceStyle == "custom" && CustomUiStore.serif)) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            Text(text = title.uppercase(), color = Color(0xFF1C1917), fontSize = 20.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 1.sp)
+            Text(text = title.uppercase(), color = if (currentInterfaceStyle == "newsprint") Color(0xFF1C1917) else currentTheme().bodyText, fontSize = 20.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 1.sp)
             Spacer(modifier = Modifier.height(6.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(Color(0xFFC81E1E)))
+            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(if (currentInterfaceStyle == "newsprint") Color(0xFFC81E1E) else currentTheme().accent))
             Spacer(modifier = Modifier.height(10.dp))
             content()
             Spacer(modifier = Modifier.height(14.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFD6CFC2)))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(if (currentInterfaceStyle == "newsprint") Color(0xFFD6CFC2) else currentTheme().mutedText.copy(alpha = 0.4f)))
         }
         Spacer(modifier = Modifier.height(16.dp))
         return
@@ -12445,6 +12447,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
         InfoCard("Interface Style") {
+            var stylesExpanded by remember { mutableStateOf(false) }
+            var showCustomizeUi by remember { mutableStateOf(false) }
             val styles = listOf(
                 InterfaceStyle.CLASSIC to ("Classic" to "The original Sovereign look."),
                 InterfaceStyle.AURORA to ("Aurora" to "Glass and indigo, light on dark."),
@@ -12458,10 +12462,28 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.PRISM to ("Prism" to "Glass gauges, violet light."),
                 InterfaceStyle.DAYLIGHT to ("Daylight" to "The first light look. Warm paper, white cards, dark ink."),
                 InterfaceStyle.NEWSPRINT to ("Newsprint" to "Editorial ink-and-paper. Flat, sharp corners, hairline rules, press red."),
+                InterfaceStyle.CUSTOM to ("Custom" to "Your own UI - build it with the Customize button below, or wear a community pack."),
                 InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
                 InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
             )
+            val currentStyleName = styles.firstOrNull { it.first.id == currentInterfaceStyle }?.second?.first ?: currentInterfaceStyle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .clickable { stylesExpanded = !stylesExpanded }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = if (stylesExpanded) "v" else ">", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(text = "All Styles", color = currentTheme().bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Current: " + currentStyleName, color = currentTheme().mutedText, fontSize = 12.sp)
+                }
+            }
+            if (stylesExpanded) {
             styles.forEach { (style, pair) ->
                 val (name, desc) = pair
                 val isSelected = currentInterfaceStyle == style.id
@@ -12497,6 +12519,24 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     isOledProtect = newState
                     prefs.edit().putBoolean("oled_protect", newState).apply()
                 }
+            }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = { showCustomizeUi = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Customize Your Own UI", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                text = "Build your own colors and layout, save it as a pack, and share packs with the community. A pack is a small text file - no code, nothing that can break your phone.",
+                color = currentTheme().mutedText,
+                fontSize = 11.sp
+            )
+            if (showCustomizeUi) {
+                CustomizeUiDialog(onDismiss = { showCustomizeUi = false })
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
