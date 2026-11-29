@@ -49,6 +49,7 @@ object SageAI {
     }
 
     suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
+        lastError = ""
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val provider = prefs.getString("sage_provider", "Auto (Claude → Gemini → Local)") ?: "Auto (Claude → Gemini → Local)"
@@ -79,8 +80,14 @@ object SageAI {
                 res ?: errorMsg
             }
         }
-        if (reply != errorMsg) recordTurns(context, prompt, reply)
-        reply
+        if (reply != errorMsg) {
+            recordTurns(context, prompt, reply)
+            reply
+        } else if (lastError.isNotBlank()) {
+            errorMsg + "\n\nDetails: " + lastError
+        } else {
+            reply
+        }
     }
 
     suspend fun testProvider(context: Context, which: String): String = withContext(Dispatchers.IO) {
@@ -295,10 +302,13 @@ object SageAI {
                     message?.optString("content")
                 } else null
             } else {
+                val errText = try { conn.errorStream?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
+                lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
                 conn.disconnect()
                 null
             }
         } catch (e: Exception) {
+            lastError = "Error: " + (e.message ?: e.javaClass.simpleName)
             null
         }
     }
