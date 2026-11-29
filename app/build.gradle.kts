@@ -114,6 +114,7 @@ dependencies {
     // Stage 3 - Shizuku compatibility (vendored contract module + server deps)
     implementation(project(":shizuku-compat"))
     implementation("com.google.code.gson:gson:2.13.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("dev.rikka.rikkax.parcelablelist:parcelablelist:2.0.1")
     compileOnly("dev.rikka.hidden:stub:4.4.0")
 }

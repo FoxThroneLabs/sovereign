@@ -48,6 +48,17 @@ object SageAI {
         context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().putString(HISTORY_KEY, arr.toString()).apply()
     }
 
+    /** Records a message Sage initiated (an alert) into the chat history. */
+    fun noteProactive(context: Context, text: String) {
+        val turns = loadHistory(context).toMutableList()
+        turns.add(Turn("sage", text))
+        val arr = JSONArray()
+        turns.takeLast(MAX_TURNS).forEach { t ->
+            arr.put(JSONObject().apply { put("r", t.role); put("t", t.text) })
+        }
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().putString(HISTORY_KEY, arr.toString()).apply()
+    }
+
     suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
         lastError = ""
         sovereignEggReply(prompt)?.let { return@withContext it }
