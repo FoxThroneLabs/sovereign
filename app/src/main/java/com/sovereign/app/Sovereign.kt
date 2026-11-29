@@ -92,10 +92,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import java.util.Locale
@@ -245,34 +242,6 @@ fun Text(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspe
         else -> color
     }
     M3Text(text = text, modifier = modifier, color = finalColor, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style)
-}
-
-class SageTtsManager(context: Context) : TextToSpeech.OnInitListener {
-    private var tts: TextToSpeech? = TextToSpeech(context, this)
-    private var isInitialized = false
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.US
-            isInitialized = true
-        }
-    }
-
-    fun speak(text: String) {
-        if (isInitialized && tts != null) {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SageTTS")
-        }
-    }
-
-    fun stop() {
-        tts?.stop()
-    }
-
-    fun shutdown() {
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
-    }
 }
 
 fun loadBitmapFromUri(context: Context, uriString: String?): ImageBitmap? {
@@ -7602,58 +7571,6 @@ fun SovereignBoost() {
             var chatTurns by remember { mutableStateOf(SageAI.loadHistory(context)) }
             LaunchedEffect(showSageDialog) { if (showSageDialog) { chatTurns = SageAI.loadHistory(context) } }
             var isThinking by remember { mutableStateOf(false) }
-            var sageVoiceEnabled by remember { mutableStateOf(prefs.getBoolean("sage_voice_enabled", false)) }
-
-            val ttsManager = remember(context) { SageTtsManager(context) }
-            DisposableEffect(Unit) {
-                onDispose {
-                    ttsManager.shutdown()
-                }
-            }
-
-            val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                if (result.resultCode == ComponentActivity.RESULT_OK && result.data != null) {
-                    val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                    if (!matches.isNullOrEmpty()) {
-                        userPrompt = matches[0]
-                    }
-                }
-            }
-
-            val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-                if (isGranted) {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Sage...")
-                    }
-                    try {
-                        speechLauncher.launch(intent)
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Speech recognition not available", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    Toast.makeText(context, "Audio permission required for speech recognition", Toast.LENGTH_SHORT).show()
-                }
-            }
-
-            val launchSpeechToText = {
-                if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Sage...")
-                    }
-                    try {
-                        speechLauncher.launch(intent)
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Speech recognition not available", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    permissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                }
-            }
-
             val selectedProvider = remember {
                 prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
             }
@@ -7682,30 +7599,11 @@ fun SovereignBoost() {
                 AlertDialog(
                     onDismissRequest = {
                         if (!isThinking) {
-                            ttsManager.stop()
                             showSageDialog = false
                         }
                     },
                     title = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Sage AI Assistant 🧙‍♂️", color = Color.White, fontSize = 16.sp)
-                            IconButton(
-                                onClick = {
-                                    val newVoice = !sageVoiceEnabled
-                                    sageVoiceEnabled = newVoice
-                                    prefs.edit().putBoolean("sage_voice_enabled", newVoice).apply()
-                                    if (!newVoice) {
-                                        ttsManager.stop()
-                                    }
-                                }
-                            ) {
-                                Text(text = if (sageVoiceEnabled) "🔊" else "🔇", fontSize = 18.sp)
-                            }
-                        }
+                        Text("Sage AI Assistant 🧙‍♂️", color = Color.White, fontSize = 16.sp)
                     },
                     text = {
                         Column {
@@ -7768,13 +7666,6 @@ fun SovereignBoost() {
                     containerColor = Color(0xFF1A1A24),
                     confirmButton = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { launchSpeechToText() },
-                                enabled = !isThinking
-                            ) {
-                                Text(text = "🎤", fontSize = 18.sp)
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
                             TextButton(
                                 enabled = !isThinking && userPrompt.isNotBlank(),
                                 onClick = {
@@ -7787,9 +7678,6 @@ fun SovereignBoost() {
                                         sageResponse = res
                                         chatTurns = SageAI.loadHistory(context)
                                         isThinking = false
-                                        if (sageVoiceEnabled && res.isNotBlank()) {
-                                            ttsManager.speak(res)
-                                        }
                                     }
                                 }
                             ) {
@@ -7811,7 +7699,6 @@ fun SovereignBoost() {
                             }
                             TextButton(
                                 onClick = {
-                                    ttsManager.stop()
                                     showSageDialog = false
                                 },
                                 enabled = !isThinking
