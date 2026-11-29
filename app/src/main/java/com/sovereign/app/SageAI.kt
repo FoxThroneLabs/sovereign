@@ -52,9 +52,10 @@ object SageAI {
         lastError = ""
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-        val provider = prefs.getString("sage_provider", "Auto (Claude → Gemini → Local)") ?: "Auto (Claude → Gemini → Local)"
+        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
         val geminiKey = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
+        val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
         val history = loadHistory(context)
@@ -68,13 +69,17 @@ object SageAI {
             provider.startsWith("Gemini", ignoreCase = true) -> {
                 if (geminiKey.isNotBlank()) callGemini(geminiKey, history, prompt) ?: errorMsg else errorMsg
             }
+            provider.startsWith("Groq", ignoreCase = true) -> {
+                if (groqKey.isNotBlank()) callGroq(groqKey, history, prompt) ?: errorMsg else errorMsg
+            }
             provider.startsWith("Local", ignoreCase = true) -> {
                 callLocalLLM(localUrl, localModel, history, prompt) ?: errorMsg
             }
             else -> {
-                // Auto (Claude -> Gemini -> Local)
+                // Auto (Claude -> Groq -> Gemini -> Local)
                 var res: String? = null
                 if (claudeKey.isNotBlank()) res = callClaude(claudeKey, history, prompt)
+                if (res == null && groqKey.isNotBlank()) res = callGroq(groqKey, history, prompt)
                 if (res == null && geminiKey.isNotBlank()) res = callGemini(geminiKey, history, prompt)
                 if (res == null) res = callLocalLLM(localUrl, localModel, history, prompt)
                 res ?: errorMsg
@@ -98,6 +103,14 @@ object SageAI {
                     key.isBlank() -> "Gemini: no key saved"
                     callGemini(key, emptyList(), "Reply with exactly: OK") != null -> "Gemini: WORKING"
                     else -> "Gemini: FAILED - " + lastError.ifBlank { "check the key" }
+                }
+            }
+            "groq" -> {
+                val key = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
+                when {
+                    key.isBlank() -> "Groq: no key saved"
+                    callGroq(key, emptyList(), "Reply with exactly: OK") != null -> "Groq: WORKING"
+                    else -> "Groq: FAILED - " + lastError.ifBlank { "check the key" }
                 }
             }
             "claude" -> {
@@ -245,6 +258,66 @@ object SageAI {
                 if (text.isNullOrBlank()) null else text
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
+                lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
+                conn.disconnect()
+                null
+            }
+        } catch (e: Exception) {
+            lastError = "Error: " + (e.message ?: e.javaClass.simpleName)
+            null
+        }
+    }
+
+    private fun callGroq(apiKey: String, history: List<Turn>, prompt: String): String? {
+        return try {
+            val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.connectTimeout = 10000
+            conn.readTimeout = 60000
+            conn.doOutput = true
+
+            val bodyJson = JSONObject().apply {
+                put("model", "openai/gpt-oss-120b")
+                put("max_tokens", 2048)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("role", "system")
+                        put("content", SYSTEM_PROMPT)
+                    })
+                    history.forEach { t ->
+                        put(JSONObject().apply {
+                            put("role", if (t.role == "user") "user" else "assistant")
+                            put("content", t.text)
+                        })
+                    }
+                    put(JSONObject().apply {
+                        put("role", "user")
+                        put("content", prompt)
+                    })
+                })
+            }
+
+            conn.outputStream.use { os ->
+                os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
+            }
+
+            if (conn.responseCode == 200) {
+                val responseText = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val json = JSONObject(responseText)
+                val choices = json.optJSONArray("choices")
+                if (choices != null && choices.length() > 0) {
+                    val message = choices.optJSONObject(0)?.optJSONObject("message")
+                    val content = message?.optString("content")
+                    if (content.isNullOrBlank()) {
+                        lastError = "Groq returned an empty reply"
+                        null
+                    } else content
+                } else null
+            } else {
+                val errText = try { conn.errorStream?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
                 conn.disconnect()
                 null
