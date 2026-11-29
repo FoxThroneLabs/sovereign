@@ -1014,6 +1014,9 @@ class MainActivity : ComponentActivity() {
         }
         currentInterfaceStyle = prefs.getString("interface_style", "classic") ?: "classic"
         CustomUiStore.load(applicationContext)
+        if (getSharedPreferences("sovereign_prefs", MODE_PRIVATE).getBoolean("sage_alerts_enabled", true)) {
+            SageAlerts.schedule(applicationContext)
+        }
         Stage3Shizuku.onAppLaunch(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
@@ -7659,6 +7662,7 @@ fun SovereignBoost() {
             StatusRow("Auto-Diagnose", "ON", true)
             StatusRow("Auto-Fix", "ON", true)
             StatusRow("Predictions", "ON", true)
+            StatusRow("Sage Alerts", if (prefs.getBoolean("sage_alerts_enabled", true)) "ON" else "OFF", prefs.getBoolean("sage_alerts_enabled", true))
             StatusRow("Battery Forecast", "6h 23m", true)
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -12754,6 +12758,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 var sageTestResult by remember { mutableStateOf("") }
+                var sageAlertsOn by remember { mutableStateOf(prefs.getBoolean("sage_alerts_enabled", true)) }
                 Button(
                     onClick = {
                         sageTestResult = "Testing..."
@@ -12781,6 +12786,52 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Sage Alerts", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Sage taps your shoulder when something needs you (low battery, low storage, a crash report waiting). At most one alert per issue per day.",
+                            color = Color.Gray,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = sageAlertsOn,
+                        onCheckedChange = { on ->
+                            sageAlertsOn = on
+                            prefs.edit().putBoolean("sage_alerts_enabled", on).apply()
+                            if (on) {
+                                SageAlerts.ensurePermission(context)
+                                SageAlerts.schedule(context)
+                            } else {
+                                SageAlerts.cancel(context)
+                            }
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        if (SageAlerts.canPost(context)) {
+                            SageAlerts.postTestAlert(context)
+                            Toast.makeText(context, "Test alert sent - check your notifications", Toast.LENGTH_SHORT).show()
+                        } else {
+                            SageAlerts.ensurePermission(context)
+                            Toast.makeText(context, "Allow notifications for Sovereign, then tap again", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Send Test Alert", color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
         }
         ColorPickerCard(
