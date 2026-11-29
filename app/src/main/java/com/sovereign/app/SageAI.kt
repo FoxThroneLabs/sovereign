@@ -9,12 +9,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object SageAI {
+    @Volatile var lastError: String = ""
     private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
 
     suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-        val provider = prefs.getString("sage_provider", "Auto (Claude → OpenAI → Local)") ?: "Auto (Claude → OpenAI → Local)"
+        val provider = prefs.getString("sage_provider", "Auto (Claude → Gemini → Local)") ?: "Auto (Claude → Gemini → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
         val geminiKey = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
@@ -58,7 +59,7 @@ object SageAI {
                 when {
                     key.isBlank() -> "Gemini: no key saved"
                     callGemini(key, "Reply with exactly: OK") != null -> "Gemini: WORKING"
-                    else -> "Gemini: FAILED - check the key"
+                    else -> "Gemini: FAILED - " + lastError.ifBlank { "check the key" }
                 }
             }
             "claude" -> {
@@ -66,7 +67,7 @@ object SageAI {
                 when {
                     key.isBlank() -> "Claude: no key saved"
                     callClaude(key, "Reply with exactly: OK") != null -> "Claude: WORKING"
-                    else -> "Claude: FAILED - check the key"
+                    else -> "Claude: FAILED - " + lastError.ifBlank { "check the key" }
                 }
             }
             "local" -> {
@@ -124,10 +125,13 @@ object SageAI {
                     firstContent?.optString("text")
                 } else null
             } else {
+                val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
+                lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
                 conn.disconnect()
                 null
             }
         } catch (e: Exception) {
+            lastError = "Error: " + (e.message ?: e.javaClass.simpleName)
             null
         }
     }
@@ -177,10 +181,13 @@ object SageAI {
                 val text = parts?.optJSONObject(0)?.optString("text")
                 if (text.isNullOrBlank()) null else text
             } else {
+                val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
+                lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
                 conn.disconnect()
                 null
             }
         } catch (e: Exception) {
+            lastError = "Error: " + (e.message ?: e.javaClass.simpleName)
             null
         }
     }
