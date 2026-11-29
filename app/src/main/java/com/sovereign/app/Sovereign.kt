@@ -12619,6 +12619,36 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                var sageTestResult by remember { mutableStateOf("") }
+                Button(
+                    onClick = {
+                        sageTestResult = "Testing..."
+                        coroutineScope.launch {
+                            val lines = listOf(
+                                SageAI.testProvider(context, "gemini"),
+                                SageAI.testProvider(context, "claude"),
+                                SageAI.testProvider(context, "local")
+                            )
+                            sageTestResult = lines.joinToString("\n")
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Test API Keys", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                if (sageTestResult.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(sageTestResult, color = Color(0xFF4ADE80), fontSize = 12.sp)
+                }
+                Text(
+                    text = "Tests each saved key with a tiny request, so you know it works before you chat.",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
             }
         }
         ColorPickerCard(
