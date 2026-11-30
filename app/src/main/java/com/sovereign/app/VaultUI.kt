@@ -251,7 +251,9 @@ fun VaultListScreen(
                 text = "🔐 Password Vault",
                 color = currentTheme().headingText,
                 fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
             )
             Row {
                 Button(
@@ -263,7 +265,7 @@ fun VaultListScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Settings", fontSize = 12.sp)
+                    Text("Settings", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -275,7 +277,7 @@ fun VaultListScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Lock", fontSize = 12.sp, color = Color(0xFFF87171))
+                    Text("Logout", fontSize = 12.sp, color = Color(0xFFF87171), maxLines = 1, softWrap = false)
                 }
             }
         }
