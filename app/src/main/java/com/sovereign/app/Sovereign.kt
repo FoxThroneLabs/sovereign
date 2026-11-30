@@ -11752,6 +11752,13 @@ fun BatteryHealthCard() {
 
 data class BigFile(val name: String, val path: String, val size: Long)
 data class DupGroup(val name: String, val size: Long, val count: Int)
+data class BigFilesResult(val big: List<BigFile>, val dups: List<DupGroup>, val indexed: Int, val oversizedGroups: Int)
+
+// Duplicate hashing caps (v46 polish): hashing reads whole files, so a few
+// multi-GB files used to make the scan take minutes. Files over 512 MB are
+// listed but never hash-checked, and hashing stops after 2 GB read total.
+const val BIGFILES_MAX_HASH_FILE_BYTES = 512_000_000L
+const val BIGFILES_MAX_HASH_TOTAL_BYTES = 2_000_000_000L
 
 fun allFilesAccessGranted(): Boolean {
     return if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -11759,7 +11766,7 @@ fun allFilesAccessGranted(): Boolean {
     } else false
 }
 
-fun scanBigFilesWalk(): Triple<List<BigFile>, List<DupGroup>, Int> {
+fun scanBigFilesWalk(): BigFilesResult {
     val root = android.os.Environment.getExternalStorageDirectory()
     val big = ArrayList<BigFile>()
     val bySize = HashMap<Long, MutableList<java.io.File>>()
@@ -11782,11 +11789,14 @@ fun scanBigFilesWalk(): Triple<List<BigFile>, List<DupGroup>, Int> {
     }
     val dups = ArrayList<DupGroup>()
     var hashed = 0
+    var hashedBytes = 0L
+    var oversizedGroups = 0
     for ((size, files) in bySize) {
         if (files.size < 2) continue
+        if (size > BIGFILES_MAX_HASH_FILE_BYTES) { oversizedGroups++; continue }
         val byHash = HashMap<String, MutableList<String>>()
         for (file in files) {
-            if (hashed >= 80) break
+            if (hashed >= 80 || hashedBytes + size > BIGFILES_MAX_HASH_TOTAL_BYTES) break
             val hash = try {
                 val md = java.security.MessageDigest.getInstance("MD5")
                 java.io.FileInputStream(file).use { input ->
@@ -11798,6 +11808,7 @@ fun scanBigFilesWalk(): Triple<List<BigFile>, List<DupGroup>, Int> {
                     }
                 }
                 hashed++
+                hashedBytes += size
                 md.digest().joinToString("") { "%02x".format(it) }
             } catch (e: Exception) { null }
             if (hash != null) byHash.getOrPut(hash) { ArrayList() }.add(file.name)
@@ -11806,10 +11817,10 @@ fun scanBigFilesWalk(): Triple<List<BigFile>, List<DupGroup>, Int> {
             if (names.size >= 2) dups.add(DupGroup(names.first(), size, names.size))
         }
     }
-    return Triple(big.sortedByDescending { it.size }.take(30), dups.sortedByDescending { it.size * (it.count - 1) }, indexed)
+    return BigFilesResult(big.sortedByDescending { it.size }.take(30), dups.sortedByDescending { it.size * (it.count - 1) }, indexed, oversizedGroups)
 }
 
-fun scanBigFiles(context: Context): Triple<List<BigFile>, List<DupGroup>, Int> {
+fun scanBigFiles(context: Context): BigFilesResult {
     if (allFilesAccessGranted()) return scanBigFilesWalk()
     val cr = context.contentResolver
     val uri = android.provider.MediaStore.Files.getContentUri("external")
@@ -11841,11 +11852,14 @@ fun scanBigFiles(context: Context): Triple<List<BigFile>, List<DupGroup>, Int> {
     } catch (e: Exception) { }
     val dups = ArrayList<DupGroup>()
     var hashed = 0
+    var hashedBytes = 0L
+    var oversizedGroups = 0
     for ((size, entries) in bySize) {
         if (entries.size < 2) continue
+        if (size > BIGFILES_MAX_HASH_FILE_BYTES) { oversizedGroups++; continue }
         val byHash = HashMap<String, MutableList<String>>()
         for ((id, name, _) in entries) {
-            if (hashed >= 80) break
+            if (hashed >= 80 || hashedBytes + size > BIGFILES_MAX_HASH_TOTAL_BYTES) break
             val hash = try {
                 val md = java.security.MessageDigest.getInstance("MD5")
                 cr.openInputStream(android.content.ContentUris.withAppendedId(uri, id))?.use { input ->
@@ -11857,6 +11871,7 @@ fun scanBigFiles(context: Context): Triple<List<BigFile>, List<DupGroup>, Int> {
                     }
                 }
                 hashed++
+                hashedBytes += size
                 md.digest().joinToString("") { "%02x".format(it) }
             } catch (e: Exception) { null }
             if (hash != null) byHash.getOrPut(hash) { ArrayList() }.add(name)
@@ -11865,7 +11880,7 @@ fun scanBigFiles(context: Context): Triple<List<BigFile>, List<DupGroup>, Int> {
             if (names.size >= 2) dups.add(DupGroup(names.first(), size, names.size))
         }
     }
-    return Triple(big.sortedByDescending { it.size }.take(30), dups.sortedByDescending { it.size * (it.count - 1) }, indexed)
+    return BigFilesResult(big.sortedByDescending { it.size }.take(30), dups.sortedByDescending { it.size * (it.count - 1) }, indexed, oversizedGroups)
 }
 
 @Composable
@@ -11875,6 +11890,7 @@ fun BigFilesCard() {
     var big by remember { mutableStateOf<List<BigFile>>(emptyList()) }
     var dups by remember { mutableStateOf<List<DupGroup>>(emptyList()) }
     var indexed by remember { mutableStateOf(-1) }
+    var oversizedGroups by remember { mutableStateOf(0) }
     var scanning by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val reclaimable = dups.sumOf { it.size * (it.count - 1) }
@@ -11931,7 +11947,7 @@ fun BigFilesCard() {
                 scanning = true
                 coroutineScope.launch {
                     val r = withContext(Dispatchers.Default) { scanBigFiles(context) }
-                    big = r.first; dups = r.second; indexed = r.third
+                    big = r.big; dups = r.dups; indexed = r.indexed; oversizedGroups = r.oversizedGroups
                     scanning = false
                 }
             }) { Text(if (indexed < 0) "Scan storage" else "Scan again") }
@@ -11965,6 +11981,13 @@ fun BigFilesCard() {
                         Text(fmtBytes(g.size) + " each", color = Color(0xFF9CA3AF), fontSize = 13.sp)
                     }
                 }
+            }
+            if (oversizedGroups > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "$oversizedGroups same-size group(s) over 512 MB were not hash-checked - too large to verify without a long scan. They still appear under Largest files if you want to compare them yourself.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
             }
         }
     }
@@ -12624,6 +12647,17 @@ fun SettingsBackupCard() {
 
 
 @Composable
+fun SpiritSectionHeader(title: String) {
+    Text(
+        text = title,
+        color = sovereignAccent,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
 fun SovereignSpiritLink() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -12797,6 +12831,7 @@ fun SovereignSpiritLink() {
             }
         }
 
+        SpiritSectionHeader("CONNECTION")
         InfoCard("Sovereign Native") {
             StatusRow("Native Bridge", if (nativeConnected) "Connected" else "Not running", nativeConnected)
             if (nativeConnected) {
@@ -12848,11 +12883,13 @@ fun SovereignSpiritLink() {
 
         ShizukuAppsCard()
 
+        SpiritSectionHeader("PRIVACY & SECURITY")
         PermissionAuditorCard()
         OpenDoorsCard()
         SideloadWatchCard()
         NotificationCatcherCard()
         ClipboardGuardCard()
+        SpiritSectionHeader("USAGE & STORAGE")
         DataUsageCard()
         CacheSizesCard()
         ScreenTimeCard()
@@ -12862,10 +12899,12 @@ fun SovereignSpiritLink() {
         StorageForecastCard()
         BigFilesCard()
         ConnectionDoctorCard()
+        SpiritSectionHeader("APP HEALTH")
         NotificationHealthCard()
         SmartFreezeCard()
         AbandonedAppsCard()
 
+        SpiritSectionHeader("SPIRIT LINK CONTROL")
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
             // Spirit Link is bigger than the daemon (founder call, 2026-11-25):
