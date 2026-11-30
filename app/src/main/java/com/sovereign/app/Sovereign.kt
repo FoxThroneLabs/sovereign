@@ -426,6 +426,35 @@ fun getBatteryForecast(context: Context): String {
     return "≈ ${totalMin / 60}h ${totalMin % 60}m left"
 }
 
+fun getChargingState(context: Context): Pair<String, Boolean> {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    val sticky = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+    val plugged = sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+    if (plugged == 0) return "Unplugged" to false
+    val status = sticky?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+    if (status == BatteryManager.BATTERY_STATUS_FULL) return "Fully charged" to true
+    val currentUa = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
+    val flowingIn = status == BatteryManager.BATTERY_STATUS_CHARGING || currentUa > 50000
+    if (!flowingIn) return "On charger · not charging" to false
+    var watts: Double? = null
+    if (android.os.Build.VERSION.SDK_INT >= 34) {
+        val maxUa = sticky?.getIntExtra("max_charging_current", -1) ?: -1
+        val maxUv = sticky?.getIntExtra("max_charging_voltage", -1) ?: -1
+        if (maxUa > 0 && maxUv > 0) watts = maxUa.toDouble() * maxUv.toDouble() / 1_000_000_000_000.0
+    }
+    if (watts == null) {
+        val voltageMv = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+        if (voltageMv > 0 && currentUa > 50000) watts = voltageMv / 1000.0 * (currentUa / 1_000_000.0)
+    }
+    val w = watts
+    return if (w != null) {
+        val label = if (w >= 7.5) "Charging rapidly" else "Charging slowly"
+        "$label · ~${w.roundToInt()}W" to true
+    } else {
+        "Charging" to true
+    }
+}
+
 // Round 6: ask the daemon. The app domain is refused the selinuxfs status
 // read outright (proven on-device 2026-10-28: "getenforce: Couldn't get
 // enforcing status: Permission denied"); sovereignd holds the Stage A.17
@@ -7566,7 +7595,23 @@ fun SovereignBoost() {
                 steps = 39,
                 modifier = Modifier.fillMaxWidth()
             )
-            StatusRow("Fast Charging", "ON", true)
+            var chargeState by remember { mutableStateOf(getChargingState(context)) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(30000)
+                    chargeState = getChargingState(context)
+                }
+            }
+            DisposableEffect(Unit) {
+                val chargeReceiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                        chargeState = getChargingState(context)
+                    }
+                }
+                try { context.registerReceiver(chargeReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (e: Exception) { }
+                onDispose { try { context.unregisterReceiver(chargeReceiver) } catch (e: Exception) { } }
+            }
+            StatusRow("Fast Charging", chargeState.first, chargeState.second)
         }
         InfoCard("Thermal") {
             StatusRow("CPU Temp", "42°C", true)
