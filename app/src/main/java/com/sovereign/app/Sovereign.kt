@@ -625,46 +625,31 @@ suspend fun getCpuInfo(): Map<String, String> = withContext(Dispatchers.IO) {
     }
 }
 
-suspend fun checkForUpdates(): String = withContext(Dispatchers.IO) {
-    try {
-        val deviceCodename = android.os.Build.DEVICE.lowercase()
-        val url = java.net.URL("https://developers.google.com/android/images")
-        val connection = url.openConnection() as java.net.HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 10000
-        connection.readTimeout = 10000
-
-        if (connection.responseCode != 200) {
-            return@withContext "Check failed"
-        }
-
-        val html = connection.inputStream.bufferedReader().readText()
-        connection.disconnect()
-
-        val lowerHtml = html.lowercase()
-        val index = lowerHtml.indexOf(deviceCodename)
-        if (index == -1) {
-            return@withContext "Check failed"
-        }
-
-        val subHtml = html.substring(index, minOf(html.length, index + 2000))
-        val regex = Regex("""[A-Z0-9]{4}\.[0-9]{6}\.[0-9]{3}(?:\.[A-Z0-9]+)?""")
-        val match = regex.find(subHtml)
-        val latestBuild = match?.value
-
-        if (latestBuild.isNullOrBlank()) {
-            return@withContext "Check failed"
-        }
-
-        val currentBuild = android.os.Build.DISPLAY
-        if (latestBuild.equals(currentBuild, ignoreCase = true)) {
-            "Up to date"
+suspend fun checkForUpdates(): String {
+    // The check runs against Sovereign's own ROM catalog (roms.json in the
+    // sovereign-roms repo) - the same source the ROM Hub below lists from.
+    // It used to scrape Google's factory-images page; when that page's
+    // markup shifted, the scrape found nothing and reported "Check failed"
+    // on phones that were fully up to date. "Check failed" now means the
+    // catalog itself could not be reached.
+    val roms = RomRepositoryClient.fetchRomsForDevice(android.os.Build.DEVICE)
+    if (roms.isEmpty()) return "Check failed"
+    fun buildKey(build: String): Pair<Long, Long> {
+        // Pixel build IDs carry their release date: CP4A.261105.040.A1
+        // -> (261105, 40). Compare date first, then the increment.
+        val m = Regex("""^[A-Z0-9]{4}\.(\d{6})\.(\d{3})""").find(build.uppercase())
+        return if (m != null) {
+            (m.groupValues[1].toLongOrNull() ?: 0L) to (m.groupValues[2].toLongOrNull() ?: 0L)
         } else {
-            "Update available"
+            0L to 0L
         }
-    } catch (e: Exception) {
-        "Check failed"
     }
+    val currentKey = buildKey(android.os.Build.ID)
+    val hasNewer = roms.any { rom ->
+        val k = buildKey(rom.build)
+        k.first > currentKey.first || (k.first == currentKey.first && k.second > currentKey.second)
+    }
+    return if (hasNewer) "Update available" else "Up to date"
 }
 
 suspend fun detectCustomRom(): String? = withContext(Dispatchers.IO) {
