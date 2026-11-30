@@ -336,7 +336,12 @@ object SageAI {
                 val content = first?.optJSONObject("content")
                 val parts = content?.optJSONArray("parts")
                 val text = parts?.optJSONObject(0)?.optString("text")
-                if (text.isNullOrBlank()) null else text
+                if (text.isNullOrBlank()) {
+                    val reason = first?.optString("finishReason")?.takeIf { it.isNotBlank() }
+                        ?: json.optJSONObject("promptFeedback")?.optString("blockReason")?.takeIf { it.isNotBlank() }
+                    lastError = "Gemini answered with no text" + if (reason != null) " (reason: $reason)" else " - the model returned an empty answer"
+                    null
+                } else text
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
