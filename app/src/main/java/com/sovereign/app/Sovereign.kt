@@ -13758,11 +13758,44 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 )
             }
             InfoCard("Network Security") {
-                StatusRow("Firewall", "ON", true)
-                StatusRow("Blocked Apps", "8", true)
-                StatusRow("Sovereign VPN", "Connected", true)
-                StatusRow("Spy Catcher", "ON", true)
-                StatusRow("Leaks Blocked Today", "23", true)
+                var vpnState by remember { mutableStateOf<String?>(null) }
+                var dnsState by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+                            vpnState = if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true) "Connected" else "Not connected"
+                        } catch (e: Exception) { vpnState = null }
+                        try {
+                            val mode = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode")
+                            val host = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_specifier")
+                            dnsState = when (mode) {
+                                "hostname" -> if (!host.isNullOrBlank()) "On - $host" else "On"
+                                "off" -> "Off"
+                                else -> "Automatic"
+                            }
+                        } catch (e: Exception) { dnsState = null }
+                    }
+                }
+                StatusRow("VPN", vpnState ?: "-", vpnState == "Connected")
+                StatusRow("Private DNS", dnsState ?: "-", dnsState != null && dnsState != "Off")
+                StatusRow("Firewall", "Not active", false)
+                StatusRow("Spy Catcher", "Arrives in v2", false)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "VPN and Private DNS are read live from Android. The firewall and Spy Catcher are not running yet, so this card says so instead of inventing numbers.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+            var otaSlot by remember { mutableStateOf<String?>(null) }
+            var otaRooted by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                try {
+                    val suffix = RootShell.execute("getprop ro.boot.slot_suffix").trim()
+                    otaSlot = when (suffix) { "_a" -> "A"; "_b" -> "B"; else -> null }
+                } catch (e: Exception) { otaSlot = null }
+                otaRooted = RootShell.isRooted()
             }
             InfoCard("OTA Updates") {
                 StatusRow("ROM Type", if (detectedRom != null) "Custom" else "Stock", true)
@@ -13786,10 +13819,9 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                 } else {
                     StatusRow("Device", "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
-                    StatusRow("Active Slot", "A", true)
-                    StatusRow("Update Available", "Android 17.1", true)
-                    StatusRow("Root Survival", "ON", true)
-                    StatusRow("SHA-256", "Verified", true)
+                    StatusRow("Active Slot", otaSlot ?: "-", otaSlot != null)
+                    StatusRow("Update Check", "In the ROM Hub below", true)
+                    StatusRow("Root Survival", if (otaRooted) "Ready - rooted" else "Waiting for root", otaRooted)
                 }
             }
             InfoCard("Pixel ROM Hub") {
