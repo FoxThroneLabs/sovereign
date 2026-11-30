@@ -1,6 +1,14 @@
 package com.sovereign.app
 
+import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -13,6 +21,67 @@ object SageAI {
     private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
 
     data class Turn(val role: String, val text: String)
+
+    // Sage Diagnostics (founder pick, Nov 30, 2026): a live snapshot of
+    // THIS phone, rebuilt on every ask and folded into the system prompt,
+    // so Sage answers battery / storage / memory / health questions from
+    // real readings instead of generic advice.
+    fun buildDeviceSnapshot(context: Context): String {
+        val lines = ArrayList<String>()
+        try {
+            lines.add("Device: " + Build.MANUFACTURER + " " + Build.MODEL + " - Android " + Build.VERSION.RELEASE + " (build " + Build.ID + ")")
+        } catch (e: Exception) { }
+        try {
+            val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
+            val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+                BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+                BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "On charger, not charging"
+                else -> "Unknown"
+            }
+            val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
+                BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
+                BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+                BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+                else -> "Unknown"
+            }
+            val tempRaw = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            val temp = if (tempRaw >= 0) " - temp " + (tempRaw / 10.0) + "C" else ""
+            lines.add("Battery: " + pct + "% - " + status + " - forecast: " + getBatteryForecast(context) + " - charge state: " + getChargingState(context).first + " - health " + health + temp)
+        } catch (e: Exception) { }
+        try {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            lines.add("Storage: " + fmtGb(stat.availableBytes) + " free of " + fmtGb(stat.totalBytes))
+        } catch (e: Exception) { }
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mi)
+            lines.add("Memory: " + fmtGb(mi.availMem) + " free of " + fmtGb(mi.totalMem))
+        } catch (e: Exception) { }
+        try {
+            val upMs = SystemClock.elapsedRealtime()
+            lines.add("Uptime: " + (upMs / 3600000) + "h " + ((upMs % 3600000) / 60000) + "m")
+        } catch (e: Exception) { }
+        try {
+            val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+            val crashes = try { CrashReporter.getQueuedReports(context).size } catch (e: Exception) { 0 }
+            lines.add("Sovereign: version " + pi.versionName + " - crash reports queued: " + crashes)
+        } catch (e: Exception) { }
+        return lines.joinToString("\n")
+    }
+
+    private fun fmtGb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f GB", bytes / 1000000000.0)
+
+    fun diagnosticsSystemPrompt(context: Context): String {
+        return SYSTEM_PROMPT + "\n\nLIVE SNAPSHOT OF THIS PHONE (taken just now - when the user asks about battery, storage, memory, speed, health or problems, answer from THESE numbers, never generic advice; if a reading is not listed here, say you do not have it):\n" + buildDeviceSnapshot(context)
+    }
 
     private const val HISTORY_KEY = "sage_history_json"
     private const val MAX_TURNS = 20
@@ -70,29 +139,30 @@ object SageAI {
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
         val history = loadHistory(context)
+        val system = diagnosticsSystemPrompt(context)
 
         val errorMsg = "Sage is taking a nap! Check your API keys in Settings. 😴"
 
         val reply: String = when {
             provider.startsWith("Claude", ignoreCase = true) -> {
-                if (claudeKey.isNotBlank()) callClaude(claudeKey, history, prompt) ?: errorMsg else errorMsg
+                if (claudeKey.isNotBlank()) callClaude(claudeKey, history, prompt, system) ?: errorMsg else errorMsg
             }
             provider.startsWith("Gemini", ignoreCase = true) -> {
-                if (geminiKey.isNotBlank()) callGemini(geminiKey, history, prompt) ?: errorMsg else errorMsg
+                if (geminiKey.isNotBlank()) callGemini(geminiKey, history, prompt, system) ?: errorMsg else errorMsg
             }
             provider.startsWith("Groq", ignoreCase = true) -> {
-                if (groqKey.isNotBlank()) callGroq(groqKey, history, prompt) ?: errorMsg else errorMsg
+                if (groqKey.isNotBlank()) callGroq(groqKey, history, prompt, system) ?: errorMsg else errorMsg
             }
             provider.startsWith("Local", ignoreCase = true) -> {
-                callLocalLLM(localUrl, localModel, history, prompt) ?: errorMsg
+                callLocalLLM(localUrl, localModel, history, prompt, system) ?: errorMsg
             }
             else -> {
                 // Auto (Claude -> Groq -> Gemini -> Local)
                 var res: String? = null
-                if (claudeKey.isNotBlank()) res = callClaude(claudeKey, history, prompt)
-                if (res == null && groqKey.isNotBlank()) res = callGroq(groqKey, history, prompt)
-                if (res == null && geminiKey.isNotBlank()) res = callGemini(geminiKey, history, prompt)
-                if (res == null) res = callLocalLLM(localUrl, localModel, history, prompt)
+                if (claudeKey.isNotBlank()) res = callClaude(claudeKey, history, prompt, system)
+                if (res == null && groqKey.isNotBlank()) res = callGroq(groqKey, history, prompt, system)
+                if (res == null && geminiKey.isNotBlank()) res = callGemini(geminiKey, history, prompt, system)
+                if (res == null) res = callLocalLLM(localUrl, localModel, history, prompt, system)
                 res ?: errorMsg
             }
         }
@@ -149,7 +219,7 @@ object SageAI {
         }
     }
 
-    private fun callClaude(apiKey: String, history: List<Turn>, prompt: String): String? {
+    private fun callClaude(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
         return try {
             val url = URL("https://api.anthropic.com/v1/messages")
             val conn = url.openConnection() as HttpURLConnection
@@ -164,7 +234,7 @@ object SageAI {
             val bodyJson = JSONObject().apply {
                 put("model", "claude-sonnet-4-20250514")
                 put("max_tokens", 500)
-                put("system", SYSTEM_PROMPT)
+                put("system", system)
                 put("messages", JSONArray().apply {
                     history.forEach { t ->
                         put(JSONObject().apply {
@@ -204,18 +274,18 @@ object SageAI {
         }
     }
 
-    private fun callGemini(apiKey: String, history: List<Turn>, prompt: String): String? {
-        var result = callGeminiOnce(apiKey, history, prompt)
+    private fun callGemini(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
+        var result = callGeminiOnce(apiKey, history, prompt, system)
         var attempt = 0
         while (result == null && attempt < 2 && (lastError.startsWith("HTTP 503") || lastError.startsWith("HTTP 429"))) {
             attempt++
             try { Thread.sleep(if (attempt == 1) 2000L else 5000L) } catch (e: InterruptedException) { break }
-            result = callGeminiOnce(apiKey, history, prompt)
+            result = callGeminiOnce(apiKey, history, prompt, system)
         }
         return result
     }
 
-    private fun callGeminiOnce(apiKey: String, history: List<Turn>, prompt: String): String? {
+    private fun callGeminiOnce(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
             val conn = url.openConnection() as HttpURLConnection
@@ -229,7 +299,7 @@ object SageAI {
             val bodyJson = JSONObject().apply {
                 put("system_instruction", JSONObject().apply {
                     put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", SYSTEM_PROMPT) })
+                        put(JSONObject().apply { put("text", system) })
                     })
                 })
                 put("contents", JSONArray().apply {
@@ -279,7 +349,7 @@ object SageAI {
         }
     }
 
-    private fun callGroq(apiKey: String, history: List<Turn>, prompt: String): String? {
+    private fun callGroq(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
         return try {
             val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
@@ -295,7 +365,7 @@ object SageAI {
                 put("messages", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "system")
-                        put("content", SYSTEM_PROMPT)
+                        put("content", system)
                     })
                     history.forEach { t ->
                         put(JSONObject().apply {
@@ -339,7 +409,7 @@ object SageAI {
         }
     }
 
-    private fun callLocalLLM(urlStr: String, modelName: String, history: List<Turn>, prompt: String): String? {
+    private fun callLocalLLM(urlStr: String, modelName: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
         return try {
             val targetUrl = if (urlStr.isBlank()) "http://10.0.2.2:1234/v1/chat/completions" else urlStr
             val url = URL(targetUrl)
@@ -356,7 +426,7 @@ object SageAI {
                 put("messages", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "system")
-                        put("content", SYSTEM_PROMPT)
+                        put("content", system)
                     })
                     history.forEach { t ->
                         put(JSONObject().apply {

@@ -1079,6 +1079,7 @@ class MainActivity : ComponentActivity() {
         if (getSharedPreferences("sovereign_prefs", MODE_PRIVATE).getBoolean("sage_alerts_enabled", true)) {
             SageAlerts.schedule(applicationContext)
         }
+        captureWidgetIntent(intent)
         Stage3Shizuku.onAppLaunch(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
@@ -1092,6 +1093,17 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureOtpAuthIntent(intent)
+        captureWidgetIntent(intent)
+    }
+
+    // Home-screen widgets (Nov 30, 2026): a widget tap lands here with a
+    // target extra; raise the matching flag and SovereignApp / the Boost
+    // Sage card act on it.
+    private fun captureWidgetIntent(intent: Intent?) {
+        when (intent?.getStringExtra("sovereign_widget_target")) {
+            "vault" -> WidgetLaunch.vaultRequested = true
+            "sage" -> WidgetLaunch.sageRequested = true
+        }
     }
 
     // Native-camera door: an otpauth:// link (the user scanned a 2FA QR
@@ -1409,6 +1421,22 @@ fun SovereignApp() {
         if (OtpAuthInbox.openRequested) {
             isVaultOpen = true
             OtpAuthInbox.openRequested = false
+        }
+    }
+
+    // Widget door: the Vault widget asks for the Vault directly.
+    LaunchedEffect(WidgetLaunch.vaultRequested) {
+        if (WidgetLaunch.vaultRequested) {
+            isVaultOpen = true
+            WidgetLaunch.vaultRequested = false
+        }
+    }
+
+    // Widget door: the Sage widget routes to the Boost tab; the Sage
+    // card there sees the flag and opens the dialog.
+    LaunchedEffect(WidgetLaunch.sageRequested) {
+        if (WidgetLaunch.sageRequested) {
+            selectedTab = 1
         }
     }
 
@@ -7700,6 +7728,12 @@ fun SovereignBoost() {
             var sageResponse by remember { mutableStateOf<String?>(null) }
             var chatTurns by remember { mutableStateOf(SageAI.loadHistory(context)) }
             LaunchedEffect(showSageDialog) { if (showSageDialog) { chatTurns = SageAI.loadHistory(context) } }
+            LaunchedEffect(WidgetLaunch.sageRequested) {
+                if (WidgetLaunch.sageRequested) {
+                    showSageDialog = true
+                    WidgetLaunch.sageRequested = false
+                }
+            }
             var isThinking by remember { mutableStateOf(false) }
             val selectedProvider = remember {
                 prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
@@ -7856,6 +7890,21 @@ fun SovereignBoost() {
                     },
                                         dismissButton = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    isThinking = true
+                                    sageResponse = null
+                                    coroutineScope.launch {
+                                        val res = SageAI.askSage(context, "Run a full health check on my phone using your live snapshot: battery, storage, memory, uptime, and anything that needs my attention. Use the real numbers.")
+                                        sageResponse = res
+                                        chatTurns = SageAI.loadHistory(context)
+                                        isThinking = false
+                                    }
+                                },
+                                enabled = !isThinking
+                            ) {
+                                Text("Diagnose", color = sovereignAccent, fontWeight = FontWeight.Bold)
+                            }
                             TextButton(
                                 onClick = {
                                     SageAI.clearHistory(context)
@@ -9801,6 +9850,538 @@ fun Stage3ShizukuCard() {
     }
 }
 
+
+// Notification Catcher (Anon pick, Nov 30, 2026): keeps a local copy of
+// every notification other apps post, so a sender deleting their message
+// or an app expiring its alert cannot take it back out of the user's
+// hands. Stored only on this phone, newest first, capped at 100.
+data class CaughtNotification(val appLabel: String, val packageName: String, val title: String, val text: String, val time: Long)
+
+object NotificationCatcherStore {
+    private const val PREFS = "notification_catcher"
+    private const val KEY = "caught"
+    private const val CAP = 100
+    private val lock = Any()
+
+    fun add(context: Context, item: CaughtNotification) {
+        synchronized(lock) {
+            val arr = readRaw(context)
+            val out = org.json.JSONArray()
+            out.put(toJson(item))
+            for (i in 0 until minOf(arr.length(), CAP - 1)) out.put(arr.get(i))
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, out.toString()).apply()
+        }
+    }
+
+    fun list(context: Context): List<CaughtNotification> {
+        val arr = readRaw(context)
+        val out = ArrayList<CaughtNotification>()
+        for (i in 0 until arr.length()) {
+            try {
+                val o = arr.getJSONObject(i)
+                out.add(CaughtNotification(o.optString("app"), o.optString("pkg"), o.optString("title"), o.optString("text"), o.optLong("time")))
+            } catch (e: Exception) { }
+        }
+        return out
+    }
+
+    fun clear(context: Context) {
+        synchronized(lock) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
+        }
+    }
+
+    private fun readRaw(context: Context): org.json.JSONArray {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        return try { if (raw == null) org.json.JSONArray() else org.json.JSONArray(raw) } catch (e: Exception) { org.json.JSONArray() }
+    }
+
+    private fun toJson(item: CaughtNotification): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        o.put("app", item.appLabel)
+        o.put("pkg", item.packageName)
+        o.put("title", item.title)
+        o.put("text", item.text)
+        o.put("time", item.time)
+        return o
+    }
+}
+
+class SovereignNotificationCatcher : android.service.notification.NotificationListenerService() {
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {
+        val n = sbn ?: return
+        try {
+            if (n.packageName == packageName) return
+            val notif = n.notification ?: return
+            if ((notif.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0) return
+            val extras = notif.extras
+            val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+            val text = (extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
+            if (title.isEmpty() && text.isEmpty()) return
+            val label = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString()
+            } catch (e: Exception) { n.packageName }
+            NotificationCatcherStore.add(applicationContext, CaughtNotification(label, n.packageName, title, text, n.postTime))
+        } catch (e: Exception) { }
+    }
+}
+
+@Composable
+fun NotificationCatcherCard() {
+    val context = LocalContext.current
+    var caught by remember { mutableStateOf<List<CaughtNotification>>(emptyList()) }
+    var granted by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+
+    fun refresh() {
+        caught = NotificationCatcherStore.list(context)
+        granted = try {
+            val flat = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: ""
+            flat.contains(context.packageName)
+        } catch (e: Exception) { false }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    InfoCard("Notification Catcher") {
+        Text(
+            "A copy of every notification your apps post, kept on this phone - even after the sender deletes it or the app takes it back. Sovereign's own alerts are not logged, and nothing here ever leaves the phone.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Caught", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        !granted -> "Needs notification access"
+                        caught.isEmpty() -> "Nothing caught yet"
+                        else -> "${caught.size} notification${if (caught.size == 1) "" else "s"} kept"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            if (!granted) {
+                Button(
+                    onClick = {
+                        try {
+                            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (e: Exception) { }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Grant Notification Access", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (caught.isEmpty()) {
+                Text(
+                    if (granted) "Nothing caught yet. New notifications will land here." else "Grant access above, then new notifications will land here.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            } else {
+                val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US)
+                caught.forEach { item ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(item.appLabel, color = sovereignAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(fmt.format(java.util.Date(item.time)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        }
+                        if (item.title.isNotEmpty()) {
+                            Text(item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (item.text.isNotEmpty()) {
+                            Text(item.text, color = Color(0xFFD1D5DB), fontSize = 12.sp, maxLines = 3)
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { refresh() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Refresh", fontSize = 12.sp, color = Color.White)
+                }
+                if (caught.isNotEmpty()) {
+                    Button(
+                        onClick = {
+                            NotificationCatcherStore.clear(context)
+                            refresh()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Clear", fontSize = 12.sp, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+// Usage-access helpers shared by the Data and Cache cards. Both read Android's
+// usage-stats service, which only answers after the user grants Usage access in
+// Settings - until then the cards say so and offer the button.
+fun usageAccessGranted(context: Context): Boolean {
+    return try {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 29) {
+            appOps.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName)
+        }
+        mode == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) { false }
+}
+
+fun sovereignInstalledPackages(context: Context): List<android.content.pm.PackageInfo> {
+    val pm = context.packageManager
+    return try {
+        if (android.os.Build.VERSION.SDK_INT >= 33) pm.getInstalledPackages(android.content.pm.PackageManager.PackageInfoFlags.of(0))
+        else @Suppress("DEPRECATION") pm.getInstalledPackages(0)
+    } catch (e: Exception) { emptyList() }
+}
+
+fun fmtBytes(bytes: Long): String {
+    return when {
+        bytes >= 1_000_000_000L -> String.format(java.util.Locale.US, "%.1f GB", bytes / 1_000_000_000.0)
+        bytes >= 1_000_000L -> String.format(java.util.Locale.US, "%.0f MB", bytes / 1_000_000.0)
+        bytes >= 1_000L -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1_000.0)
+        else -> "$bytes B"
+    }
+}
+
+data class DataApp(val label: String, val pkg: String, val mobile: Long, val wifi: Long)
+
+fun scanDataUsage(context: Context): List<DataApp> {
+    val pm = context.packageManager
+    val byUid = HashMap<Int, LongArray>()
+    val cal = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val start = cal.timeInMillis
+    val end = System.currentTimeMillis()
+    val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as android.app.usage.NetworkStatsManager
+    fun collect(type: Int, idx: Int) {
+        try {
+            val stats = nsm.querySummary(type, null, start, end)
+            val bucket = android.app.usage.NetworkStats.Bucket()
+            while (stats.hasNextBucket()) {
+                stats.getNextBucket(bucket)
+                val arr = byUid.getOrPut(bucket.uid) { LongArray(2) }
+                arr[idx] += bucket.rxBytes + bucket.txBytes
+            }
+            stats.close()
+        } catch (e: Exception) { }
+    }
+    @Suppress("DEPRECATION")
+    collect(android.net.ConnectivityManager.TYPE_MOBILE, 0)
+    @Suppress("DEPRECATION")
+    collect(android.net.ConnectivityManager.TYPE_WIFI, 1)
+    val out = ArrayList<DataApp>()
+    for ((uid, arr) in byUid) {
+        if (arr[0] + arr[1] <= 0L) continue
+        val pkgs = try { pm.getPackagesForUid(uid) } catch (e: Exception) { null }
+        val pkg = pkgs?.firstOrNull()
+        val label = when {
+            pkg == null -> if (uid == 1000) "Android system" else "System ($uid)"
+            else -> try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+        }
+        out.add(DataApp(label, pkg ?: "uid:$uid", arr[0], arr[1]))
+    }
+    return out.sortedByDescending { it.mobile + it.wifi }
+}
+
+@Composable
+fun DataUsageCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var expanded by remember { mutableStateOf(false) }
+    var granted by remember { mutableStateOf(usageAccessGranted(context)) }
+    var apps by remember { mutableStateOf<List<DataApp>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    fun load() {
+        granted = usageAccessGranted(context)
+        if (!granted) return
+        loading = true
+        scope.launch {
+            apps = withContext(Dispatchers.Default) { scanDataUsage(context) }
+            loading = false
+        }
+    }
+    LaunchedEffect(expanded) { if (expanded) load() }
+    val total = apps.sumOf { it.mobile + it.wifi }
+    InfoCard("Data Hogs") {
+        Text(
+            "Which apps used your data this month, mobile and Wi-Fi, read live from Android. Nothing leaves the phone.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable {
+                expanded = !expanded
+                if (expanded) load()
+            }.padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        !granted -> "Needs Usage access to read per-app data"
+                        loading -> "Reading this month..."
+                        apps.isEmpty() -> "No data recorded this month"
+                        else -> "${fmtBytes(total)} this month across ${apps.size} apps"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            if (!granted) {
+                Text("Android only shares per-app data use after you grant Usage access.", color = Color.White, fontSize = 13.sp)
+                TextButton(onClick = {
+                    try { context.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+                }) { Text("Grant Usage access", color = sovereignAccent) }
+            } else if (!loading && apps.isEmpty()) {
+                Text("Android has no per-app data recorded for this month yet.", color = Color.White, fontSize = 13.sp)
+            } else {
+                apps.take(12).forEach { a ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Mobile ${fmtBytes(a.mobile)} - Wi-Fi ${fmtBytes(a.wifi)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        }
+                        Text(fmtBytes(a.mobile + a.wifi), color = sovereignAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class CacheApp(val label: String, val pkg: String, val cacheBytes: Long, val dataBytes: Long)
+
+fun scanCacheSizes(context: Context): List<CacheApp> {
+    val pm = context.packageManager
+    val ssm = context.getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
+    val out = ArrayList<CacheApp>()
+    for (pkgInfo in sovereignInstalledPackages(context)) {
+        try {
+            val appInfo = pkgInfo.applicationInfo ?: continue
+            val stats = ssm.queryStatsForUid(android.os.storage.StorageManager.UUID_DEFAULT, appInfo.uid)
+            if (stats.cacheBytes > 1024 * 1024) {
+                val label = try { pm.getApplicationLabel(appInfo).toString() } catch (e: Exception) { pkgInfo.packageName }
+                out.add(CacheApp(label, pkgInfo.packageName, stats.cacheBytes, stats.dataBytes))
+            }
+        } catch (e: Exception) { }
+    }
+    return out.sortedByDescending { it.cacheBytes }
+}
+
+@Composable
+fun CacheSizesCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var expanded by remember { mutableStateOf(false) }
+    var granted by remember { mutableStateOf(usageAccessGranted(context)) }
+    var apps by remember { mutableStateOf<List<CacheApp>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    fun load() {
+        granted = usageAccessGranted(context)
+        if (!granted) return
+        loading = true
+        scope.launch {
+            apps = withContext(Dispatchers.Default) { scanCacheSizes(context) }
+            loading = false
+        }
+    }
+    LaunchedEffect(expanded) { if (expanded) load() }
+    val totalCache = apps.sumOf { it.cacheBytes }
+    InfoCard("Cache Hogs") {
+        Text(
+            "Which apps are sitting on the biggest caches, read live from Android. Tap an app to open its system page, where Android lets you clear it.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable {
+                expanded = !expanded
+                if (expanded) load()
+            }.padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        !granted -> "Needs Usage access to read cache sizes"
+                        loading -> "Measuring caches..."
+                        apps.isEmpty() -> "No app caches over 1 MB"
+                        else -> "${fmtBytes(totalCache)} of cache across ${apps.size} apps"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            if (!granted) {
+                Text("Android only shares app storage sizes after you grant Usage access.", color = Color.White, fontSize = 13.sp)
+                TextButton(onClick = {
+                    try { context.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+                }) { Text("Grant Usage access", color = sovereignAccent) }
+            } else if (!loading && apps.isEmpty()) {
+                Text("Nothing over 1 MB right now.", color = Color.White, fontSize = 13.sp)
+            } else {
+                apps.take(12).forEach { a ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
+                            try {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + a.pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (e: Exception) { }
+                        },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Data ${fmtBytes(a.dataBytes)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        }
+                        Text(fmtBytes(a.cacheBytes), color = sovereignAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Clipboard Guard (founder list, Nov 30, 2026): shows what is on the clipboard -
+// the thing any app could read - and wipes it 30 seconds after it lands. Honest
+// limit, stated in the card: Android only lets an app touch the clipboard while
+// that app is open, so the Guard watches while Sovereign is open.
+@Composable
+fun ClipboardGuardCard() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    var expanded by remember { mutableStateOf(false) }
+    var autoClear by remember { mutableStateOf(prefs.getBoolean("clipboard_guard_autoclear", true)) }
+    var clipText by remember { mutableStateOf<String?>(null) }
+    var clipSince by remember { mutableStateOf(0L) }
+    var note by remember { mutableStateOf("") }
+    val cm = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
+    fun readClip(): String? {
+        return try {
+            val clip = cm.primaryClip ?: return null
+            if (clip.itemCount == 0) return null
+            clip.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null }
+    }
+    fun clearClip() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip()
+            else cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+        } catch (e: Exception) { }
+        clipText = null
+        clipSince = 0L
+    }
+    LaunchedEffect(autoClear) {
+        while (true) {
+            val current = readClip()
+            if (current != clipText) {
+                clipText = current
+                clipSince = if (current != null) System.currentTimeMillis() else 0L
+                if (current != null) note = ""
+            }
+            if (autoClear && current != null && clipSince > 0 && System.currentTimeMillis() - clipSince >= 30_000L) {
+                clearClip()
+                note = "Clipboard auto-cleared."
+            }
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+    val secondsLeft = if (clipText != null && clipSince > 0 && autoClear)
+        (30 - (System.currentTimeMillis() - clipSince) / 1000).coerceAtLeast(0) else -1L
+    InfoCard("Clipboard Guard") {
+        Text(
+            "Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it 30 seconds after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Clipboard", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        note.isNotEmpty() -> note
+                        clipText == null -> "Clipboard is empty"
+                        autoClear && secondsLeft >= 0 -> "Clipboard has text - wiping in ${secondsLeft}s"
+                        else -> "Clipboard has text"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            if (clipText != null) {
+                Text("On the clipboard now:", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                Text(clipText!!.take(160), color = Color.White, fontSize = 13.sp, maxLines = 3)
+                Spacer(modifier = Modifier.height(6.dp))
+            } else {
+                Text("Nothing on the clipboard right now.", color = Color.White, fontSize = 13.sp)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Auto-clear after 30 seconds", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Wipes copied text half a minute after it lands", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                }
+                Switch(checked = autoClear, onCheckedChange = {
+                    autoClear = it
+                    prefs.edit().putBoolean("clipboard_guard_autoclear", it).apply()
+                })
+            }
+            if (clipText != null) {
+                TextButton(onClick = { clearClip(); note = "Clipboard cleared." }) { Text("Clear now", color = sovereignAccent) }
+            }
+        }
+    }
+}
+
 // Permission Auditor (founder pick, Nov 30, 2026): every app holding a
 // dangerous (runtime) permission right now, read live from PackageManager.
 // Grouped by permission; tapping an app opens its system details page,
@@ -10805,6 +11386,10 @@ fun SovereignSpiritLink() {
         ShizukuAppsCard()
 
         PermissionAuditorCard()
+        NotificationCatcherCard()
+        ClipboardGuardCard()
+        DataUsageCard()
+        CacheSizesCard()
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
