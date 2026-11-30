@@ -9809,7 +9809,7 @@ fun Stage3ShizukuCard() {
 data class AuditApp(val label: String, val packageName: String)
 data class AuditGroup(val title: String, val apps: List<AuditApp>)
 
-fun scanDangerousPermissions(context: Context): List<AuditGroup> {
+fun scanDangerousPermissions(context: Context, includeSystem: Boolean): List<AuditGroup> {
     val pm = context.packageManager
     val groups: List<Pair<String, List<String>>> = listOf(
         "Camera" to listOf(android.Manifest.permission.CAMERA),
@@ -9848,6 +9848,10 @@ fun scanDangerousPermissions(context: Context): List<AuditGroup> {
         emptyList()
     }
     for (pkg in packages) {
+        if (!includeSystem) {
+            val ai = pkg.applicationInfo
+            if (ai != null && (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue
+        }
         val requested = pkg.requestedPermissions ?: continue
         val flags = pkg.requestedPermissionsFlags ?: continue
         val granted = HashSet<String>()
@@ -9880,11 +9884,12 @@ fun PermissionAuditorCard() {
     var auditGroups by remember { mutableStateOf<List<AuditGroup>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var showSystem by remember { mutableStateOf(false) }
 
-    fun refresh() {
+    fun refresh(includeSystem: Boolean = showSystem) {
         scanning = true
         coroutineScope.launch {
-            auditGroups = withContext(Dispatchers.Default) { scanDangerousPermissions(context) }
+            auditGroups = withContext(Dispatchers.Default) { scanDangerousPermissions(context, includeSystem) }
             loaded = true
             scanning = false
         }
@@ -9897,6 +9902,24 @@ fun PermissionAuditorCard() {
             "Apps holding dangerous permissions right now, read live from Android. Tap an app to open its system page, where you can take the permission back. Sovereign only reads - it never changes another app's permissions.",
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Include system apps", color = Color.White, fontSize = 13.sp)
+                Text("Off: only apps you installed. On: everything, including Android itself.", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+            }
+            Switch(
+                checked = showSystem,
+                onCheckedChange = { v ->
+                    showSystem = v
+                    refresh(v)
+                }
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         if (!loaded || scanning) {
             Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
