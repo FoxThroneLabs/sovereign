@@ -1,11 +1,14 @@
 package com.sovereign.app
 
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +35,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,13 +45,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -194,6 +207,123 @@ object CustomUiStore {
     }
 }
 
+object GalleryStore {
+    const val WORKER_BASE = "https://sovereign-worker.natemyers137.workers.dev"
+    private const val SHARING_KEY = "community_sharing"
+
+    fun sharingOn(context: Context): Boolean =
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+            .getBoolean(SHARING_KEY, true)
+
+    fun setSharing(context: Context, on: Boolean) {
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+            .edit().putBoolean(SHARING_KEY, on).apply()
+    }
+
+    fun installId(context: Context): String =
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+            .getString("install_id", "") ?: ""
+}
+
+data class GalleryWallpaper(val id: String, val name: String, val author: String, val url: String)
+
+object UiPackGallery {
+    suspend fun fetchPacks(): List<UiPack> = withContext(Dispatchers.IO) {
+        val conn = URL(GalleryStore.WORKER_BASE + "/gallery/packs").openConnection() as HttpURLConnection
+        conn.connectTimeout = 10000
+        conn.readTimeout = 10000
+        try {
+            val text = conn.inputStream.bufferedReader().readText()
+            val arr = JSONObject(text).optJSONArray("packs") ?: JSONArray()
+            val out = mutableListOf<UiPack>()
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { out.add(UiPack.fromJson(it)) }
+            }
+            out
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun fetchWallpapers(): List<GalleryWallpaper> = withContext(Dispatchers.IO) {
+        val conn = URL(GalleryStore.WORKER_BASE + "/gallery/wallpapers").openConnection() as HttpURLConnection
+        conn.connectTimeout = 10000
+        conn.readTimeout = 10000
+        try {
+            val text = conn.inputStream.bufferedReader().readText()
+            val arr = JSONObject(text).optJSONArray("wallpapers") ?: JSONArray()
+            val out = mutableListOf<GalleryWallpaper>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(
+                    GalleryWallpaper(
+                        o.optString("id", ""),
+                        o.optString("name", "Untitled"),
+                        o.optString("author", ""),
+                        o.optString("url", "")
+                    )
+                )
+            }
+            out
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun downloadBytes(urlStr: String): ByteArray = withContext(Dispatchers.IO) {
+        val conn = URL(urlStr).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        try {
+            conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun submitPack(context: Context, pack: UiPack): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL(GalleryStore.WORKER_BASE + "/gallery/submit-pack").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Content-Type", "application/json")
+            val body = JSONObject()
+            body.put("installId", GalleryStore.installId(context))
+            body.put("pack", pack.toJson())
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun submitWallpaper(
+        context: Context,
+        bytes: ByteArray,
+        contentType: String,
+        name: String,
+        author: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL(GalleryStore.WORKER_BASE + "/gallery/submit-wallpaper").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 15000
+            conn.readTimeout = 60000
+            conn.setRequestProperty("Content-Type", contentType)
+            conn.setRequestProperty("x-install-id", GalleryStore.installId(context))
+            conn.setRequestProperty("x-name", name)
+            conn.setRequestProperty("x-author", author)
+            conn.outputStream.use { it.write(bytes) }
+            conn.responseCode in 200..299
+        } catch (e: Exception) {
+            false
+        }
+    }
+}
+
 private val PALETTE = listOf(
     "#0B0B10", "#14141C", "#1E1E28", "#2A2A35", "#FFFFFF", "#F5F0E8", "#F97316", "#C2410C",
     "#C81E1E", "#C9A227", "#14FB6D", "#0F766E", "#38BDF8", "#A78BFA", "#FF8A5C", "#78716C"
@@ -238,6 +368,29 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
     var pill by remember { mutableStateOf(start.navPill) }
     var serif by remember { mutableStateOf(start.serif) }
     var packList by remember { mutableStateOf(CustomUiStore.savedPacks(context)) }
+    var sharingOn by remember { mutableStateOf(GalleryStore.sharingOn(context)) }
+    var galleryPacks by remember { mutableStateOf<List<UiPack>?>(null) }
+    var galleryError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(sharingOn) {
+        if (sharingOn && galleryPacks == null && !galleryError) {
+            try {
+                galleryPacks = UiPackGallery.fetchPacks()
+            } catch (e: Exception) {
+                galleryError = true
+            }
+        }
+    }
+
+    fun wearPack(pack: UiPack) {
+        CustomUiStore.applyPack(context, pack)
+        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+            .edit().putString("interface_style", "custom").apply()
+        currentInterfaceStyle = "custom"
+        Toast.makeText(context, "Now wearing: " + pack.name, Toast.LENGTH_SHORT).show()
+        onDismiss()
+    }
 
     fun editorPack() = UiPack(
         name.ifBlank { "My UI" }, author, background, card, accent, secondary, textC, muted, radius, pill, serif
@@ -457,6 +610,20 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                             Toast.makeText(context, "Now wearing: " + pack.name, Toast.LENGTH_SHORT).show()
                             onDismiss()
                         }) { Text("Use", color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                        if (sharingOn && packList.any { it.name == pack.name }) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    val sent = UiPackGallery.submitPack(context, pack)
+                                    if (sent) {
+                                        Toast.makeText(context, "Shared! It goes live after a quick review.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        val cm = context.getSystemService(ClipboardManager::class.java)
+                                        cm?.setPrimaryClip(ClipData.newPlainText("Sovereign UI Pack", pack.toJson().toString()))
+                                        Toast.makeText(context, "Could not reach the gallery - pack copied instead, paste it anywhere to share.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }) { Text("Share", color = Color(0xFF38BDF8)) }
+                        }
                         if (packList.any { it.name == pack.name }) {
                             TextButton(onClick = {
                                 CustomUiStore.deletePack(context, pack.name)
@@ -465,8 +632,266 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(18.dp))
+                Text("Community Gallery", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Packs other makers shared, checked before they list. Get saves a pack to this phone - it stays yours until you switch, even if the maker revokes it later.", color = Color.Gray, fontSize = 11.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Community Sharing", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("On: browse the gallery and share your packs. Off: the gallery closes and your packs stay private.", color = Color.Gray, fontSize = 11.sp)
+                    }
+                    Switch(checked = sharingOn, onCheckedChange = { v ->
+                        sharingOn = v
+                        GalleryStore.setSharing(context, v)
+                    })
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                if (!sharingOn) {
+                    Text("Sharing is off. Turn it on to see packs from the community.", color = Color.Gray, fontSize = 12.sp)
+                } else if (galleryError) {
+                    Text("Could not load the gallery. Check your connection and reopen this screen.", color = Color(0xFFF87171), fontSize = 12.sp)
+                } else if (galleryPacks == null) {
+                    Text("Loading gallery...", color = Color.Gray, fontSize = 12.sp)
+                } else if (galleryPacks!!.isEmpty()) {
+                    Text("No packs in the gallery yet - yours could be the first.", color = Color.Gray, fontSize = 12.sp)
+                } else {
+                    galleryPacks!!.forEach { pack ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(hexToColor(pack.accent))
+                                    .border(4.dp, hexToColor(pack.background), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(pack.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (pack.author.isNotBlank()) {
+                                    Text("by " + pack.author, color = Color.Gray, fontSize = 11.sp)
+                                }
+                            }
+                            if ((CustomUiStore.builtIns + packList).any { it.name == pack.name }) {
+                                Text("On this phone", color = Color.Gray, fontSize = 11.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                TextButton(onClick = { wearPack(pack) }) { Text("Use", color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                            } else {
+                                TextButton(onClick = {
+                                    CustomUiStore.savePack(context, pack)
+                                    packList = CustomUiStore.savedPacks(context)
+                                    Toast.makeText(context, "Saved: " + pack.name + " - find it under Community Packs.", Toast.LENGTH_SHORT).show()
+                                }) { Text("Get", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+}
+
+
+@Composable
+fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    var sharingOn by remember { mutableStateOf(GalleryStore.sharingOn(context)) }
+    var wallpapers by remember { mutableStateOf<List<GalleryWallpaper>?>(null) }
+    var loadError by remember { mutableStateOf(false) }
+    var thumbs by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+    var wpName by remember { mutableStateOf("") }
+    var wpAuthor by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(sharingOn) {
+        if (sharingOn && wallpapers == null && !loadError) {
+            try {
+                val list = UiPackGallery.fetchWallpapers()
+                wallpapers = list
+                list.forEach { wp ->
+                    scope.launch {
+                        try {
+                            val bytes = UiPackGallery.downloadBytes(wp.url)
+                            val opts = BitmapFactory.Options().apply { inSampleSize = 6 }
+                            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                            if (bmp != null) {
+                                thumbs = thumbs + (wp.id to bmp.asImageBitmap())
+                            }
+                        } catch (e: Exception) {
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                loadError = true
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Text("Wallpaper Gallery", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Wallpapers shared by the community, checked before they list. Use saves the image to this phone - it stays yours until you switch, even if the maker revokes it later.",
+            color = Color.Gray, fontSize = 11.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Community Sharing", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("On: browse and share wallpapers. Off: the gallery closes and sharing stops.", color = Color.Gray, fontSize = 11.sp)
+            }
+            Switch(checked = sharingOn, onCheckedChange = { v ->
+                sharingOn = v
+                GalleryStore.setSharing(context, v)
+            })
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!sharingOn) {
+            Text("Sharing is off. Turn it on to see community wallpapers.", color = Color.Gray, fontSize = 12.sp)
+            return@Column
+        }
+        if (loadError) {
+            Text("Could not load the wallpaper gallery. Check your connection and reopen Settings.", color = Color(0xFFF87171), fontSize = 12.sp)
+        } else if (wallpapers == null) {
+            Text("Loading gallery...", color = Color.Gray, fontSize = 12.sp)
+        } else if (wallpapers!!.isEmpty()) {
+            Text("No wallpapers in the gallery yet - yours could be the first.", color = Color.Gray, fontSize = 12.sp)
+        } else {
+            wallpapers!!.forEach { wp ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val bmp = thumbs[wp.id]
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = wp.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 64.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 64.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF2A2A35))
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(wp.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        if (wp.author.isNotBlank()) {
+                            Text("by " + wp.author, color = Color.Gray, fontSize = 11.sp)
+                        }
+                    }
+                    TextButton(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val bytes = UiPackGallery.downloadBytes(wp.url)
+                                val dir = File(context.filesDir, "wallpapers")
+                                dir.mkdirs()
+                                val safeId = wp.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                val file = File(dir, safeId + ".img")
+                                file.writeBytes(bytes)
+                                prefs.edit().putString("custom_wallpaper_uri_" + currentInterfaceStyle, Uri.fromFile(file).toString()).apply()
+                                onWallpaperChanged()
+                                Toast.makeText(context, "Wallpaper set: " + wp.name, Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not download that wallpaper.", Toast.LENGTH_SHORT).show()
+                            }
+                            busy = false
+                        }
+                    }) { Text("Use", color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text("Share My Wallpaper", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text("Shares the wallpaper this style is wearing right now. It goes live after a quick review.", color = Color.Gray, fontSize = 11.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = wpName,
+            onValueChange = { wpName = it },
+            label = { Text("Wallpaper name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFFF97316),
+                unfocusedBorderColor = Color.Gray,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            )
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = wpAuthor,
+            onValueChange = { wpAuthor = it },
+            label = { Text("Your name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFFF97316),
+                unfocusedBorderColor = Color.Gray,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            )
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            enabled = !busy,
+            onClick = {
+                val uriStr = prefs.getString("custom_wallpaper_uri_" + currentInterfaceStyle, null)
+                if (uriStr.isNullOrBlank()) {
+                    Toast.makeText(context, "Pick a wallpaper for this style first (Choose above).", Toast.LENGTH_LONG).show()
+                } else if (wpName.isBlank()) {
+                    Toast.makeText(context, "Give your wallpaper a name first.", Toast.LENGTH_SHORT).show()
+                } else {
+                    busy = true
+                    scope.launch {
+                        var ok = false
+                        try {
+                            val bytes = context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { it.readBytes() }
+                            if (bytes != null && bytes.isNotEmpty() && bytes.size <= 6 * 1024 * 1024) {
+                                val ct = when {
+                                    bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
+                                    bytes.size >= 2 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() -> "image/png"
+                                    bytes.size >= 12 && String(bytes.sliceArray(0..3), Charsets.US_ASCII) == "RIFF" -> "image/webp"
+                                    else -> "image/jpeg"
+                                }
+                                ok = UiPackGallery.submitWallpaper(context, bytes, ct, wpName.trim(), wpAuthor.trim())
+                            }
+                        } catch (e: Exception) {
+                            ok = false
+                        }
+                        busy = false
+                        if (ok) {
+                            Toast.makeText(context, "Shared! It goes live after a quick review.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "Could not share - the gallery takes shares from active beta testers, and the image must be under 6 MB.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
+        ) {
+            Text("Share My Wallpaper", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
