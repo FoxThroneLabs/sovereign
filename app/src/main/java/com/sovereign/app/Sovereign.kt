@@ -393,6 +393,31 @@ fun isCharging(context: Context): Boolean {
     return batteryManager.isCharging
 }
 
+fun getBatteryForecast(context: Context): String {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    if (bm.isCharging) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val ms = try { bm.computeChargeTimeRemaining() } catch (e: Exception) { -1L }
+            if (ms > 0) {
+                val totalMin = ms / 60000
+                return "≈ ${totalMin / 60}h ${totalMin % 60}m to full"
+            }
+        }
+        return "Charging"
+    }
+    val sticky = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+    val plugged = (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+    if (plugged) return "On charger · holding"
+    val chargeUah = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+    val currentUa = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
+    if (chargeUah <= 0 || currentUa == Long.MIN_VALUE) return "—"
+    val drainUa = kotlin.math.abs(currentUa)
+    if (drainUa < 10000) return "—"
+    val totalMin = chargeUah * 60 / drainUa
+    if (totalMin <= 0 || totalMin > 60 * 72) return "—"
+    return "≈ ${totalMin / 60}h ${totalMin % 60}m left"
+}
+
 // Round 6: ask the daemon. The app domain is refused the selinuxfs status
 // read outright (proven on-device 2026-10-28: "getenforce: Couldn't get
 // enforcing status: Permission denied"); sovereignd holds the Stage A.17
@@ -7590,7 +7615,14 @@ fun SovereignBoost() {
             StatusRow("Auto-Fix", "ON", true)
             StatusRow("Predictions", "ON", true)
             StatusRow("Sage Alerts", if (prefs.getBoolean("sage_alerts_enabled", true)) "ON" else "OFF", prefs.getBoolean("sage_alerts_enabled", true))
-            StatusRow("Battery Forecast", "6h 23m", true)
+            var batteryForecast by remember { mutableStateOf(getBatteryForecast(context)) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(60000)
+                    batteryForecast = getBatteryForecast(context)
+                }
+            }
+            StatusRow("Battery Forecast", batteryForecast, true)
 
             Spacer(modifier = Modifier.height(8.dp))
             Button(
