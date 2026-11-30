@@ -1462,7 +1462,7 @@ fun SovereignApp() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint" || currentInterfaceStyle == "custom") 0.97f else 0.78f))
+                            .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint") 0.97f else 0.78f))
                     )
                 }
             }
@@ -1525,7 +1525,7 @@ fun SovereignApp() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint" || currentInterfaceStyle == "custom") 0.97f else 0.78f))
+                                .background(theme.backgroundFill.copy(alpha = if (currentInterfaceStyle == "daylight" || currentInterfaceStyle == "newsprint") 0.97f else 0.78f))
                         )
                     }
                 }
