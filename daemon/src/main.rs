@@ -149,6 +149,15 @@
 //!   staging-copy chain. The path is gated to shared-storage
 //!   prefixes so the app peer cannot point the root daemon
 //!   at arbitrary files.
+//! - v0.8.4 (November 2026 maintenance pass): no new verbs.
+//!   Source reviewed end to end; the full test suite (101
+//!   tests) and the live smoke test pass. The smoke test's
+//!   status assertion had been frozen at the rehearsal-era
+//!   version (0.1.0); it now reads the expected version from
+//!   Cargo.toml, so it stays true across bumps. The app
+//!   bundle is brought back in step: the app had been
+//!   carrying a v0.6.0 daemon asset and now ships this
+//!   build.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
