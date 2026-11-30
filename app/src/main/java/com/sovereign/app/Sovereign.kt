@@ -9885,6 +9885,7 @@ fun PermissionAuditorCard() {
     var loaded by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var showSystem by remember { mutableStateOf(false) }
+    var auditorExpanded by remember { mutableStateOf(false) }
 
     fun refresh(includeSystem: Boolean = showSystem) {
         scanning = true
@@ -9903,76 +9904,95 @@ fun PermissionAuditorCard() {
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
+        val totalApps = auditGroups.flatMap { g -> g.apps.map { it.packageName } }.toSet().size
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { auditorExpanded = !auditorExpanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Include system apps", color = Color.White, fontSize = 13.sp)
-                Text("Off: only apps you installed. On: everything, including Android itself.", color = Color(0xFF9CA3AF), fontSize = 11.sp)
-            }
-            Switch(
-                checked = showSystem,
-                onCheckedChange = { v ->
-                    showSystem = v
-                    refresh(v)
-                }
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        if (!loaded || scanning) {
-            Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
-        } else if (auditGroups.isEmpty()) {
-            Text("No app holds a dangerous permission. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
-        } else {
-            val totalApps = auditGroups.flatMap { g -> g.apps.map { it.packageName } }.toSet().size
-            Text(
-                "$totalApps apps hold dangerous permissions:",
-                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            auditGroups.forEach { group ->
+            Text(text = if (auditorExpanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "${group.title} - ${group.apps.size} app${if (group.apps.size == 1) "" else "s"}",
-                    color = sovereignAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    text = when {
+                        !loaded || scanning -> "Scanning..."
+                        auditGroups.isEmpty() -> "No dangerous permissions held"
+                        else -> "$totalApps apps hold dangerous permissions"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                group.apps.forEach { app ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                try {
-                                    val intent = android.content.Intent(
-                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        android.net.Uri.parse("package:${app.packageName}")
-                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    context.startActivity(intent)
-                                } catch (e: Exception) { }
-                            }
-                            .padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(app.label, color = Color.White, fontSize = 13.sp)
-                            Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
-                        }
-                        Text("Open >", color = Color(0xFF9CA3AF), fontSize = 12.sp)
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Button(
-            onClick = { refresh() },
-            enabled = !scanning,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-            Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+        if (auditorExpanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Include system apps", color = Color.White, fontSize = 13.sp)
+                    Text("Off: only apps you installed. On: everything, including Android itself.", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                }
+                Switch(
+                    checked = showSystem,
+                    onCheckedChange = { v ->
+                        showSystem = v
+                        refresh(v)
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (!loaded || scanning) {
+                Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            } else if (auditGroups.isEmpty()) {
+                Text("No app holds a dangerous permission. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+            } else {
+                auditGroups.forEach { group ->
+                    Text(
+                        "${group.title} - ${group.apps.size} app${if (group.apps.size == 1) "" else "s"}",
+                        color = sovereignAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    group.apps.forEach { app ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    try {
+                                        val intent = android.content.Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.parse("package:${app.packageName}")
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) { }
+                                }
+                                .padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, color = Color.White, fontSize = 13.sp)
+                                Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                            }
+                            Text("Open >", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = { refresh() },
+                enabled = !scanning,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+            }
         }
     }
 }
