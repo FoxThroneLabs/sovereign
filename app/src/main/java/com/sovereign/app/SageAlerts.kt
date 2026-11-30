@@ -143,8 +143,12 @@ object SageAlerts {
     fun runChecks(context: Context) {
         if (!isEnabled(context) || !canPost(context)) return
 
-        // Battery: low and not charging.
-        try {
+        val gatePrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val predictionsOn = gatePrefs.getBoolean("sage_predictions", true)
+        val diagnoseOn = gatePrefs.getBoolean("sage_auto_diagnose", true)
+
+        // Battery: low and not charging. (Predictions gate)
+        if (predictionsOn) try {
             val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             if (batteryIntent != null) {
                 val level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -164,8 +168,8 @@ object SageAlerts {
             // A failed check stays silent; the next run tries again.
         }
 
-        // Crashes: a real crash report is sitting in the queue unsent.
-        try {
+        // Crashes: a real crash report is sitting in the queue unsent. (Auto-Diagnose gate)
+        if (diagnoseOn) try {
             val queued = CrashReporter.getQueuedReports(context)
             val hasRealCrash = queued.any { file ->
                 try {
@@ -186,8 +190,8 @@ object SageAlerts {
             // Same: silent, retry next run.
         }
 
-        // Storage: internal space nearly gone.
-        try {
+        // Storage: internal space nearly gone. (Predictions gate)
+        if (predictionsOn) try {
             val stat = StatFs(Environment.getDataDirectory().path)
             val freeGb = stat.availableBytes / 1_000_000_000.0
             if (freeGb < 2.0 && !sentToday(context, "storage")) {

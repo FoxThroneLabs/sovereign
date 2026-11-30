@@ -455,6 +455,26 @@ fun getChargingState(context: Context): Pair<String, Boolean> {
     }
 }
 
+fun getFrozenState(context: Context): Triple<Int, Int, String> {
+    val pm = context.packageManager
+    var installed = 0
+    var frozen = 0
+    for (pkg in SAFE_BLOATWARE_LIST) {
+        try {
+            val info = pm.getApplicationInfo(pkg, 0)
+            installed++
+            if (!info.enabled) frozen++
+        } catch (e: Exception) { }
+    }
+    val label = when {
+        installed == 0 -> "No targets"
+        frozen == installed -> "ON"
+        frozen > 0 -> "Partial"
+        else -> "OFF"
+    }
+    return Triple(frozen, installed, label)
+}
+
 // Round 6: ask the daemon. The app domain is refused the selinuxfs status
 // read outright (proven on-device 2026-10-28: "getenforce: Couldn't get
 // enforcing status: Permission denied"); sovereignd holds the Stage A.17
@@ -7644,9 +7664,15 @@ fun SovereignBoost() {
             )
         }
         InfoCard("App Hibernation") {
-            StatusRow("Deep Sleeping", "8 apps", true)
-            StatusRow("Smart Freeze", "ON", true)
-            StatusRow("Schedules", "3 active", true)
+            var frozenState by remember { mutableStateOf(getFrozenState(context)) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(30000)
+                    frozenState = getFrozenState(context)
+                }
+            }
+            StatusRow("Deep Sleeping", "${frozenState.first} apps", frozenState.first > 0)
+            StatusRow("Smart Freeze", frozenState.third, frozenState.third == "ON" || frozenState.third == "Partial")
         }
         InfoCard("Ghost Display") {
             StatusRow("Status", "Ready", true)
@@ -7664,9 +7690,32 @@ fun SovereignBoost() {
             }
 
             StatusRow("Provider", selectedProvider, true)
-            StatusRow("Auto-Diagnose", "ON", true)
-            StatusRow("Auto-Fix", "ON", true)
-            StatusRow("Predictions", "ON", true)
+            var autoDiagnose by remember { mutableStateOf(prefs.getBoolean("sage_auto_diagnose", true)) }
+            var predictions by remember { mutableStateOf(prefs.getBoolean("sage_predictions", true)) }
+            var crashQueueCount by remember { mutableStateOf(CrashReporter.getQueuedReports(context).size) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(30000)
+                    crashQueueCount = CrashReporter.getQueuedReports(context).size
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Auto-Diagnose", color = Color.Gray, fontSize = 14.sp)
+                Switch(checked = autoDiagnose, onCheckedChange = { v -> autoDiagnose = v; prefs.edit().putBoolean("sage_auto_diagnose", v).apply() })
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Predictions", color = Color.Gray, fontSize = 14.sp)
+                Switch(checked = predictions, onCheckedChange = { v -> predictions = v; prefs.edit().putBoolean("sage_predictions", v).apply() })
+            }
+            StatusRow("Crash Reports", if (crashQueueCount == 0) "None queued" else "$crashQueueCount queued", crashQueueCount == 0)
             StatusRow("Sage Alerts", if (prefs.getBoolean("sage_alerts_enabled", true)) "ON" else "OFF", prefs.getBoolean("sage_alerts_enabled", true))
             var batteryForecast by remember { mutableStateOf(getBatteryForecast(context)) }
             LaunchedEffect(Unit) {
