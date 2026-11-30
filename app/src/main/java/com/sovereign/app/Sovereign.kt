@@ -11160,6 +11160,523 @@ fun FoxlinkGuidedStartCard(
     }
 }
 
+// ---------- Stock-tier cards (v41, 2026-11-30): Screen Time, App Timeline,
+// ---------- Battery Health, Big Files + Duplicates, Connection Doctor.
+// All read-only, all work on a locked stock phone - no root, no Foxlink.
+
+fun fmtDurationMs(ms: Long): String {
+    val totalMin = ms / 60000
+    return when {
+        totalMin >= 60 -> "${totalMin / 60}h ${totalMin % 60}m"
+        totalMin >= 1 -> "${totalMin}m"
+        ms > 0 -> "<1m"
+        else -> "0m"
+    }
+}
+
+data class UsageApp(val label: String, val pkg: String, val fgMs: Long, val lastUsed: Long)
+
+fun scanUsageToday(context: Context): List<UsageApp> {
+    val pm = context.packageManager
+    val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+    val cal = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val stats = try {
+        usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, cal.timeInMillis, System.currentTimeMillis())
+    } catch (e: Exception) { null } ?: return emptyList()
+    val byPkg = HashMap<String, UsageApp>()
+    for (s in stats) {
+        val pkg = s.packageName ?: continue
+        val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { continue }
+        val prev = byPkg[pkg]
+        byPkg[pkg] = UsageApp(
+            label, pkg,
+            (prev?.fgMs ?: 0L) + s.totalTimeInForeground,
+            maxOf(prev?.lastUsed ?: 0L, s.lastTimeUsed)
+        )
+    }
+    return byPkg.values.toList()
+}
+
+@Composable
+fun ScreenTimeCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<UsageApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    val granted = usageAccessGranted(context)
+
+    fun refresh() {
+        coroutineScope.launch {
+            apps = withContext(Dispatchers.Default) { scanUsageToday(context) }
+            loaded = true
+        }
+    }
+    LaunchedEffect(Unit) { if (granted) refresh() }
+
+    val shown = apps.filter { it.fgMs >= 60000 }.sortedByDescending { it.fgMs }
+    val totalMs = shown.sumOf { it.fgMs }
+    InfoCard("Screen Time") {
+        Text(
+            "How long each app has been on screen today, from Android's own usage stats. Read-only - Sovereign never changes another app's data.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!granted) {
+            Text("Needs Usage Access to read screen time.", color = Color.White, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(onClick = {
+                try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+            }) { Text("Grant Usage Access") }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(text = "Today", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = when {
+                            !loaded -> "Reading..."
+                            shown.isEmpty() -> "No app time recorded yet today"
+                            else -> "${fmtDurationMs(totalMs)} on screen across ${shown.size} apps"
+                        },
+                        color = Color(0xFF9CA3AF), fontSize = 12.sp
+                    )
+                }
+            }
+            if (expanded) {
+                for (app in shown.take(15)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(app.label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(fmtDurationMs(app.fgMs), color = Color(0xFF9CA3AF), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppTimelineCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<UsageApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    val granted = usageAccessGranted(context)
+
+    fun refresh() {
+        coroutineScope.launch {
+            apps = withContext(Dispatchers.Default) { scanUsageToday(context) }
+            loaded = true
+        }
+    }
+    LaunchedEffect(Unit) { if (granted) refresh() }
+
+    val shown = apps.filter { it.lastUsed > 0 }.sortedByDescending { it.lastUsed }
+    InfoCard("App Timeline") {
+        Text(
+            "When each app was last opened today and how long it ran - the other half of the Permission Auditor's picture: what an app can do, next to how much it actually runs.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!granted) {
+            Text("Needs Usage Access to read the timeline.", color = Color.White, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(onClick = {
+                try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+            }) { Text("Grant Usage Access") }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(text = "Recent apps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = when {
+                            !loaded -> "Reading..."
+                            shown.isEmpty() -> "Nothing opened yet today"
+                            else -> "Last opened: ${shown.first().label}"
+                        },
+                        color = Color(0xFF9CA3AF), fontSize = 12.sp
+                    )
+                }
+            }
+            if (expanded) {
+                val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US)
+                for (app in shown.take(20)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.label, color = Color.White, fontSize = 13.sp)
+                            Text(app.pkg, color = Color(0xFF9CA3AF), fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(fmt.format(java.util.Date(app.lastUsed)), color = Color.White, fontSize = 13.sp)
+                            Text(fmtDurationMs(app.fgMs) + " today", color = Color(0xFF9CA3AF), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class BatteryHealthInfo(
+    val levelPct: Int, val health: String, val cycles: String, val chargeNowMah: String,
+    val estFullMah: String, val tempC: String, val voltageV: String, val chargeState: String
+)
+
+fun readBatteryHealth(context: Context): BatteryHealthInfo {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    val sticky = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+    val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    val healthCode = sticky?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0) ?: 0
+    val health = when (healthCode) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failing"
+        BatteryManager.BATTERY_HEALTH_COLD -> "Too cold"
+        else -> "Unknown"
+    }
+    val cycles = if (android.os.Build.VERSION.SDK_INT >= 34) {
+        val c = sticky?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1) ?: -1
+        if (c >= 0) c.toString() else "Not reported"
+    } else "Not reported"
+    val counterUah = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+    val chargeNow = if (counterUah > 0) "${counterUah / 1000} mAh" else "-"
+    val estFull = if (counterUah > 0 && level in 1..99) "~${counterUah * 100 / level / 1000} mAh (estimate)"
+        else if (counterUah > 0 && level == 100) "${counterUah / 1000} mAh"
+        else "-"
+    val tempRaw = sticky?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+    val temp = if (tempRaw > 0) String.format(java.util.Locale.US, "%.1f C", tempRaw / 10.0) else "-"
+    val voltRaw = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+    val volt = if (voltRaw > 0) String.format(java.util.Locale.US, "%.2f V", voltRaw / 1000.0) else "-"
+    return BatteryHealthInfo(level, health, cycles, chargeNow, estFull, temp, volt, getChargingState(context).first)
+}
+
+@Composable
+fun BatteryHealthCard() {
+    val context = LocalContext.current
+    var info by remember { mutableStateOf<BatteryHealthInfo?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { info = readBatteryHealth(context) }
+    val i = info
+    InfoCard("Battery Health") {
+        Text(
+            "The battery facts Android buries: health, charge cycles and an estimated full capacity worked out from the charge counter. Estimates are labelled - nothing here is invented.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Details", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (i == null) "Reading..." else "Health: ${i.health} - ${i.levelPct}% - ${i.chargeState}",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded && i != null) {
+            StatusRow("Health", i.health, i.health == "Good")
+            StatusRow("Charge cycles", i.cycles, true)
+            StatusRow("Charge right now", i.chargeNowMah, true)
+            StatusRow("Full capacity", i.estFullMah, true)
+            StatusRow("Temperature", i.tempC, true)
+            StatusRow("Voltage", i.voltageV, true)
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(onClick = { info = readBatteryHealth(context) }) { Text("Refresh") }
+        }
+    }
+}
+
+data class BigFile(val name: String, val path: String, val size: Long)
+data class DupGroup(val name: String, val size: Long, val count: Int)
+
+fun scanBigFiles(context: Context): Triple<List<BigFile>, List<DupGroup>, Int> {
+    val cr = context.contentResolver
+    val uri = android.provider.MediaStore.Files.getContentUri("external")
+    val proj = arrayOf(
+        android.provider.MediaStore.MediaColumns._ID,
+        android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+        android.provider.MediaStore.MediaColumns.SIZE,
+        android.provider.MediaStore.MediaColumns.RELATIVE_PATH
+    )
+    val big = ArrayList<BigFile>()
+    val bySize = HashMap<Long, MutableList<Triple<Long, String, String>>>()
+    var indexed = 0
+    try {
+        cr.query(uri, proj, null, null, android.provider.MediaStore.MediaColumns.SIZE + " DESC")?.use { c ->
+            val idI = c.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID)
+            val nameI = c.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+            val sizeI = c.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.SIZE)
+            val pathI = c.getColumnIndex(android.provider.MediaStore.MediaColumns.RELATIVE_PATH)
+            while (c.moveToNext()) {
+                indexed++
+                val size = c.getLong(sizeI)
+                if (size <= 0) continue
+                val name = c.getString(nameI) ?: "file"
+                val rel = if (pathI >= 0) c.getString(pathI) ?: "" else ""
+                if (size >= 10_000_000L) big.add(BigFile(name, rel + name, size))
+                if (size >= 1_000_000L) bySize.getOrPut(size) { ArrayList() }.add(Triple(c.getLong(idI), name, rel))
+            }
+        }
+    } catch (e: Exception) { }
+    val dups = ArrayList<DupGroup>()
+    var hashed = 0
+    for ((size, entries) in bySize) {
+        if (entries.size < 2) continue
+        val byHash = HashMap<String, MutableList<String>>()
+        for ((id, name, _) in entries) {
+            if (hashed >= 80) break
+            val hash = try {
+                val md = java.security.MessageDigest.getInstance("MD5")
+                cr.openInputStream(android.content.ContentUris.withAppendedId(uri, id))?.use { input ->
+                    val buf = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        md.update(buf, 0, n)
+                    }
+                }
+                hashed++
+                md.digest().joinToString("") { "%02x".format(it) }
+            } catch (e: Exception) { null }
+            if (hash != null) byHash.getOrPut(hash) { ArrayList() }.add(name)
+        }
+        for ((_, names) in byHash) {
+            if (names.size >= 2) dups.add(DupGroup(names.first(), size, names.size))
+        }
+    }
+    return Triple(big.sortedByDescending { it.size }.take(30), dups.sortedByDescending { it.size * (it.count - 1) }, indexed)
+}
+
+@Composable
+fun BigFilesCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var big by remember { mutableStateOf<List<BigFile>>(emptyList()) }
+    var dups by remember { mutableStateOf<List<DupGroup>>(emptyList()) }
+    var indexed by remember { mutableStateOf(-1) }
+    var scanning by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    val reclaimable = dups.sumOf { it.size * (it.count - 1) }
+    InfoCard("Big Files + Duplicates") {
+        Text(
+            "The largest files in your storage index, plus true duplicates - same size and same content hash, not just the same name. Scanning reads only; deleting is always your tap in your file app.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Scan results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        scanning -> "Scanning..."
+                        indexed < 0 -> "Not scanned yet"
+                        else -> "${big.size} large files - ${fmtBytes(reclaimable)} in duplicates - $indexed files indexed"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            Button(onClick = {
+                scanning = true
+                coroutineScope.launch {
+                    val r = withContext(Dispatchers.Default) { scanBigFiles(context) }
+                    big = r.first; dups = r.second; indexed = r.third
+                    scanning = false
+                }
+            }) { Text(if (indexed < 0) "Scan storage" else "Scan again") }
+            if (big.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Largest files", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                for (f in big.take(15)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(f.name, color = Color.White, fontSize = 13.sp)
+                            Text(f.path, color = Color(0xFF9CA3AF), fontSize = 10.sp)
+                        }
+                        Text(fmtBytes(f.size), color = Color(0xFF9CA3AF), fontSize = 13.sp)
+                    }
+                }
+            }
+            if (dups.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Duplicates - ${fmtBytes(reclaimable)} reclaimable", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                for (g in dups.take(10)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("${g.name} x${g.count}", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(fmtBytes(g.size) + " each", color = Color(0xFF9CA3AF), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class DocRow(val label: String, val value: String, val good: Boolean)
+
+fun runConnectionChecks(context: Context): List<DocRow> {
+    val rows = ArrayList<DocRow>()
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    val network = cm.activeNetwork
+    val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+    val transport = when {
+        caps == null -> "None"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+        else -> "Other"
+    }
+    val validated = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    rows.add(DocRow("Connection", transport, caps != null))
+    rows.add(DocRow("Internet confirmed by Android", if (validated) "Yes" else "Not yet", validated))
+    if (transport == "Wi-Fi") {
+        try {
+            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+            @Suppress("DEPRECATION")
+            val wi = wifi.connectionInfo
+            if (wi != null && wi.networkId != -1) {
+                rows.add(DocRow("Wi-Fi signal", "${wi.rssi} dBm", wi.rssi >= -75))
+                rows.add(DocRow("Wi-Fi link speed", "${wi.linkSpeed} Mbps", wi.linkSpeed >= 25))
+                if (wi.frequency > 0) rows.add(DocRow("Wi-Fi band", if (wi.frequency >= 4900) "5 GHz" else "2.4 GHz", true))
+            }
+        } catch (e: Exception) { }
+    }
+    var dnsMs = -1L
+    try {
+        val t0 = System.nanoTime()
+        java.net.InetAddress.getByName("dns.google")
+        dnsMs = (System.nanoTime() - t0) / 1_000_000
+    } catch (e: Exception) { }
+    rows.add(DocRow("DNS lookup", if (dnsMs >= 0) "$dnsMs ms" else "Failed", dnsMs >= 0))
+    var pingAvg = -1.0
+    try {
+        val proc = Runtime.getRuntime().exec(arrayOf("/system/bin/ping", "-c", "3", "-W", "2", "1.1.1.1"))
+        val text = proc.inputStream.bufferedReader().readText()
+        proc.waitFor()
+        val m = Regex("""=\s*[\d.]+/([\d.]+)/[\d.]+/""").find(text)
+        if (m != null) pingAvg = m.groupValues[1].toDouble()
+    } catch (e: Exception) { }
+    if (pingAvg < 0) {
+        try {
+            val t0 = System.nanoTime()
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress("1.1.1.1", 53), 2000) }
+            pingAvg = ((System.nanoTime() - t0) / 1_000_000).toDouble()
+        } catch (e: Exception) { }
+    }
+    rows.add(DocRow("Latency to 1.1.1.1", if (pingAvg >= 0) "${pingAvg.toInt()} ms" else "Unreachable", pingAvg >= 0))
+    return rows
+}
+
+@Composable
+fun ConnectionDoctorCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var rows by remember { mutableStateOf<List<DocRow>>(emptyList()) }
+    var checking by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+
+    fun run() {
+        checking = true
+        coroutineScope.launch {
+            rows = withContext(Dispatchers.IO) { runConnectionChecks(context) }
+            checking = false
+        }
+    }
+    LaunchedEffect(Unit) { run() }
+    InfoCard("Connection Doctor") {
+        Text(
+            "A real checkup, growing out of the Ping Daemon: what you are connected to, whether Android itself trusts the internet on it, DNS speed and latency - all measured live.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Checks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        checking -> "Checking..."
+                        rows.isEmpty() -> "No results yet"
+                        else -> rows.joinToString(" - ") { it.value }.take(60)
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            for (r in rows) StatusRow(r.label, r.value, r.good)
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(onClick = { run() }) { Text("Run again") }
+        }
+    }
+}
+
 @Composable
 fun SovereignSpiritLink() {
     val context = LocalContext.current
@@ -11390,6 +11907,11 @@ fun SovereignSpiritLink() {
         ClipboardGuardCard()
         DataUsageCard()
         CacheSizesCard()
+        ScreenTimeCard()
+        AppTimelineCard()
+        BatteryHealthCard()
+        BigFilesCard()
+        ConnectionDoctorCard()
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
