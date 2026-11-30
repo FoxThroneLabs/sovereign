@@ -42,6 +42,7 @@ object SageAlerts {
     private const val ID_STORAGE = 7302
     private const val ID_TEST = 7303
     private const val ID_CRASH = 7304
+    private const val ID_BATTERYFULL = 7305
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ENABLED_KEY, true)
@@ -161,6 +162,12 @@ object SageAlerts {
                     if (!charging && pct <= 25 && !sentToday(context, "battery")) {
                         postAlert(context, ID_BATTERY, "Battery at " + pct + "% and not charging — plug in when you can.")
                         stampToday(context, "battery")
+                    }
+                    // Battery Coach: the other end of the charge window. Sitting
+                    // at 100% plugged in wears the battery; nudge at 85%+ (once a day).
+                    if (charging && pct >= 85 && !sentToday(context, "batteryfull")) {
+                        postAlert(context, ID_BATTERYFULL, "Battery at " + pct + "% and still plugged in — the gentle zone for this battery is roughly 20-85%, so unplug when you can.")
+                        stampToday(context, "batteryfull")
                     }
                 }
             }

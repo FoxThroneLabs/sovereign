@@ -7511,6 +7511,53 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
 }
 
 @Composable
+fun OneTapCleanupCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    InfoCard("One-Tap Cleanup") {
+        Text(
+            "One tap: clears Sovereign's own cache, then asks Android to trim app caches the same way Settings' free-up-space does. That second part needs the Spirit Link lane or root. Free space is measured before and after - the number shown is the real change, nothing padded.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = {
+            if (!running) {
+                running = true
+                result = null
+                coroutineScope.launch {
+                    val before = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes } catch (e: Exception) { -1L }
+                    var ownBytes = 0L
+                    withContext(Dispatchers.IO) {
+                        try {
+                            fun dirSize(f: java.io.File): Long = if (f.isDirectory) f.listFiles()?.sumOf { dirSize(it) } ?: 0L else f.length()
+                            ownBytes = dirSize(context.cacheDir)
+                            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                        } catch (e: Exception) { }
+                    }
+                    val trimOut = RootShell.executeWithErr("pm trim-caches 999999999999")
+                    val laneOk = !trimOut.startsWith("Error") && !trimOut.contains("Exception") && !trimOut.contains("refused")
+                    try { kotlinx.coroutines.delay(600) } catch (e: Exception) { }
+                    val after = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes } catch (e: Exception) { -1L }
+                    val freed = if (before >= 0 && after >= 0) maxOf(0L, after - before) else -1L
+                    result = buildString {
+                        append("Done. Sovereign's own cache cleared (" + fmtBytes(ownBytes) + "). ")
+                        if (laneOk) append("Android cache trim ran. ") else append("The Android-wide cache trim needs the Spirit Link lane or root - skipped this time. ")
+                        if (freed >= 0) append("Free space changed by " + fmtBytes(freed) + " (now " + fmtBytes(after) + " free).") else append("Free space could not be measured.")
+                    }
+                    running = false
+                }
+            }
+        }) { Text(if (running) "Cleaning..." else "Clean up now") }
+        if (result != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(result!!, color = Color.White, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
 fun SovereignBoost() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -7724,6 +7771,7 @@ fun SovereignBoost() {
             StatusRow("Status", "Ready", true)
             StatusRow("AI Agent", "Sage", true)
         }
+        OneTapCleanupCard()
         InfoCard("Sage AI") {
             var showSageDialog by remember { mutableStateOf(false) }
             var userPrompt by remember { mutableStateOf("") }
