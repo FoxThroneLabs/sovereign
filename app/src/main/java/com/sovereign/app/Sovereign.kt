@@ -9073,7 +9073,6 @@ fun SovereignSuperuser() {
         InfoCard("Root Settings") {
             StatusRow("Auto-response", "Ask", true)
             StatusRow("Request Timeout", "60s", true)
-            StatusRow("Biometric Auth", "ON", true)
         }
         // Boot Slot (founder addition, 2026-11-25): the Throne is where root
         // lives, so the slot switch lives here. Reading the current slot
@@ -13644,7 +13643,6 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Caution", "0 apps", true)
                 StatusRow("Don't Touch", "Protected", false)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -13654,15 +13652,21 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 )
             }
             InfoCard("Full Device Backup") {
-                StatusRow("Last Backup", "Oct 18, 2026", true)
-                StatusRow("Size", "8.2 GB", true)
-                StatusRow("Auto Backup", "Weekly", true)
-                StatusRow("Backup Before OTA", "ON", true)
+                StatusRow("Full Backup", "Not built yet", false)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "A full device backup isn't built yet, so there is no last-backup date to show. What exists today: Sovereign's settings export in the Settings tab, and the Vault's own export.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
             }
             InfoCard("Rescue Mode") {
-                StatusRow("Bootloop Guard", "ON", true)
-                StatusRow("Failed Boots", "0", true)
-                StatusRow("Auto-Unroot on Error", "ON", true)
+                StatusRow("Bootloop Guard", "Not active", false)
+                StatusRow("Auto-Unroot on Error", "Not active", false)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Rescue Mode arrives with the root modules. Nothing here is running yet, so this card says so.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
             }
             InfoCard("Power Menu") {
                 val buttons = listOf(
@@ -15363,7 +15367,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 }
             }
             WallpaperGallerySection(onWallpaperChanged = onWallpaperChanged)
-            StatusRow("Auto-start on Boot", "ON", true)
+            StatusRow("Background Checks", "Resume after reboot", true)
             var crashMode by remember { mutableStateOf(prefs.getString("crash_mode", "ask") ?: "ask") }
             val crashLabel = if (crashMode == "always") "Always send" else "Ask each time"
 
@@ -15466,11 +15470,12 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             )
         }
         InfoCard("ROM Tweaks") {
-            StatusRow("Status Bar Clock", "Center", true)
-            StatusRow("Battery Icon", "Circle", true)
-            StatusRow("QS Rows/Columns", "3x4", true)
-            StatusRow("Nav Bar Style", "Gestures", true)
-            StatusRow("Double Tap to Sleep", "ON", true)
+            StatusRow("Applied", "None - needs root", false)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Planned tweaks: status bar clock position, battery icon style, quick-settings layout, nav bar style, double-tap to sleep. None of them are applied right now - they land with root.",
+                color = Color(0xFF9CA3AF), fontSize = 12.sp
+            )
         }
         InfoCard("About") {
             WinkingFoxEgg()
