@@ -9801,6 +9801,159 @@ fun Stage3ShizukuCard() {
     }
 }
 
+// Permission Auditor (founder pick, Nov 30, 2026): every app holding a
+// dangerous (runtime) permission right now, read live from PackageManager.
+// Grouped by permission; tapping an app opens its system details page,
+// where the user revokes it themselves. Read-only - Sovereign never
+// changes another app's permissions.
+data class AuditApp(val label: String, val packageName: String)
+data class AuditGroup(val title: String, val apps: List<AuditApp>)
+
+fun scanDangerousPermissions(context: Context): List<AuditGroup> {
+    val pm = context.packageManager
+    val groups: List<Pair<String, List<String>>> = listOf(
+        "Camera" to listOf(android.Manifest.permission.CAMERA),
+        "Microphone" to listOf(android.Manifest.permission.RECORD_AUDIO),
+        "Location" to listOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION
+        ),
+        "Contacts" to listOf(android.Manifest.permission.READ_CONTACTS),
+        "Text messages" to listOf(
+            android.Manifest.permission.READ_SMS,
+            android.Manifest.permission.RECEIVE_SMS,
+            android.Manifest.permission.SEND_SMS
+        ),
+        "Call log" to listOf(android.Manifest.permission.READ_CALL_LOG),
+        "Phone" to listOf(
+            android.Manifest.permission.READ_PHONE_STATE,
+            android.Manifest.permission.CALL_PHONE
+        ),
+        "Photos & files" to listOf(
+            android.Manifest.permission.READ_MEDIA_IMAGES,
+            android.Manifest.permission.READ_MEDIA_VIDEO,
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        ),
+        "Body sensors" to listOf(android.Manifest.permission.BODY_SENSORS)
+    )
+    val byGroup = groups.associate { it.first to mutableListOf<AuditApp>() }
+    val packages = try {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            pm.getInstalledPackages(android.content.pm.PackageManager.PackageInfoFlags.of(android.content.pm.PackageManager.GET_PERMISSIONS.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(android.content.pm.PackageManager.GET_PERMISSIONS)
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+    for (pkg in packages) {
+        val requested = pkg.requestedPermissions ?: continue
+        val flags = pkg.requestedPermissionsFlags ?: continue
+        val granted = HashSet<String>()
+        for (i in requested.indices) {
+            if (flags[i] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0) {
+                granted.add(requested[i])
+            }
+        }
+        if (granted.isEmpty()) continue
+        val label = try {
+            pm.getApplicationLabel(pkg.applicationInfo!!).toString()
+        } catch (e: Exception) {
+            pkg.packageName
+        }
+        for ((title, perms) in groups) {
+            if (perms.any { it in granted }) {
+                byGroup[title]?.add(AuditApp(label, pkg.packageName))
+            }
+        }
+    }
+    return groups.map { (title, _) ->
+        AuditGroup(title, byGroup[title]!!.sortedBy { it.label.lowercase() })
+    }.filter { it.apps.isNotEmpty() }
+}
+
+@Composable
+fun PermissionAuditorCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var auditGroups by remember { mutableStateOf<List<AuditGroup>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
+
+    fun refresh() {
+        scanning = true
+        coroutineScope.launch {
+            auditGroups = withContext(Dispatchers.Default) { scanDangerousPermissions(context) }
+            loaded = true
+            scanning = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    InfoCard("Permission Auditor") {
+        Text(
+            "Apps holding dangerous permissions right now, read live from Android. Tap an app to open its system page, where you can take the permission back. Sovereign only reads - it never changes another app's permissions.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!loaded || scanning) {
+            Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+        } else if (auditGroups.isEmpty()) {
+            Text("No app holds a dangerous permission. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+        } else {
+            val totalApps = auditGroups.flatMap { g -> g.apps.map { it.packageName } }.toSet().size
+            Text(
+                "$totalApps apps hold dangerous permissions:",
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            auditGroups.forEach { group ->
+                Text(
+                    "${group.title} - ${group.apps.size} app${if (group.apps.size == 1) "" else "s"}",
+                    color = sovereignAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                group.apps.forEach { app ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                try {
+                                    val intent = android.content.Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse("package:${app.packageName}")
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                } catch (e: Exception) { }
+                            }
+                            .padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.label, color = Color.White, fontSize = 13.sp)
+                            Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        }
+                        Text("Open >", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = { refresh() },
+            enabled = !scanning,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+        }
+    }
+}
+
 @Composable
 fun ShizukuAppsCard() {
     val context = LocalContext.current
@@ -10607,6 +10760,8 @@ fun SovereignSpiritLink() {
         Stage3ShizukuCard()
 
         ShizukuAppsCard()
+
+        PermissionAuditorCard()
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
