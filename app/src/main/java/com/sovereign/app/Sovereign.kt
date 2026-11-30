@@ -12983,6 +12983,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     }
                 }
             }
+            WallpaperGallerySection(onWallpaperChanged = onWallpaperChanged)
             StatusRow("Auto-start on Boot", "ON", true)
             var crashMode by remember { mutableStateOf(prefs.getString("crash_mode", "ask") ?: "ask") }
             val crashLabel = if (crashMode == "always") "Always send" else "Ask each time"
