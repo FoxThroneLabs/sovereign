@@ -41,11 +41,14 @@ the design doc's clean-room rules apply to every future change here too.
   socket cleanup, 0660 mode check)
 - `sovereignd-aarch64-musl` — prebuilt static ARM64 binary (see below)
 
-## Verification (2026-10-21, host build)
+## Verification (2026-11-30, v0.8.4 maintenance pass, host build)
 
-- `cargo test --release`: 5/5 pass (SHA-256 FIPS vectors, HMAC RFC 4231
-  cases 1–2, 1M-byte streaming hash).
-- `tests/smoke_test.py`: ALL PASS against the release binary.
+- `cargo test --release`: 101/101 pass (SHA-256 FIPS vectors, HMAC
+  RFC 4231 cases, zip reader round-trips and slip rejection, the
+  watched-wait grant tests, and the rest of the suite).
+- `tests/smoke_test.py`: ALL PASS against the release binary. The
+  smoke test reads its expected version from Cargo.toml (it had
+  been frozen at the rehearsal-era 0.1.0).
 
 ## Builds
 

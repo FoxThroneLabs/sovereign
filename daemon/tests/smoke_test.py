@@ -59,7 +59,11 @@ try:
 
     r = session(b"status", token)
     print("status ->", r.decode())
-    assert r.startswith(b"ok version=0.1.0 protocol=1 mode=full"), r
+    import re
+    cargo_toml = os.path.join(os.path.dirname(__file__), "..", "Cargo.toml")
+    with open(cargo_toml) as f:
+        expected_version = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.M).group(1)
+    assert r.startswith(("ok version=" + expected_version + " protocol=1 mode=full").encode()), r
 
     r = session(b"ping", token)
     print("ping ->", r.decode())
