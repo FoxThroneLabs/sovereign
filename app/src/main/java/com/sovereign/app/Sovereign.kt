@@ -11430,7 +11430,64 @@ fun BatteryHealthCard() {
 data class BigFile(val name: String, val path: String, val size: Long)
 data class DupGroup(val name: String, val size: Long, val count: Int)
 
+fun allFilesAccessGranted(): Boolean {
+    return if (android.os.Build.VERSION.SDK_INT >= 30) {
+        try { android.os.Environment.isExternalStorageManager() } catch (e: Exception) { false }
+    } else false
+}
+
+fun scanBigFilesWalk(): Triple<List<BigFile>, List<DupGroup>, Int> {
+    val root = android.os.Environment.getExternalStorageDirectory()
+    val big = ArrayList<BigFile>()
+    val bySize = HashMap<Long, MutableList<java.io.File>>()
+    var indexed = 0
+    val stack = ArrayDeque<java.io.File>()
+    stack.add(root)
+    while (stack.isNotEmpty()) {
+        val dir = stack.removeLast()
+        val children = try { dir.listFiles() } catch (e: Exception) { null } ?: continue
+        for (f in children) {
+            if (f.isDirectory) {
+                if (f.name != ".thumbnails") stack.add(f)
+            } else {
+                indexed++
+                val size = f.length()
+                if (size >= 10_000_000L) big.add(BigFile(f.name, f.absolutePath.removePrefix("/storage/emulated/0/"), size))
+                if (size >= 1_000_000L) bySize.getOrPut(size) { ArrayList() }.add(f)
+            }
+        }
+    }
+    val dups = ArrayList<DupGroup>()
+    var hashed = 0
+    for ((size, files) in bySize) {
+        if (files.size < 2) continue
+        val byHash = HashMap<String, MutableList<String>>()
+        for (file in files) {
+            if (hashed >= 80) break
+            val hash = try {
+                val md = java.security.MessageDigest.getInstance("MD5")
+                java.io.FileInputStream(file).use { input ->
+                    val buf = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        md.update(buf, 0, n)
+                    }
+                }
+                hashed++
+                md.digest().joinToString("") { "%02x".format(it) }
+            } catch (e: Exception) { null }
+            if (hash != null) byHash.getOrPut(hash) { ArrayList() }.add(file.name)
+        }
+        for ((_, names) in byHash) {
+            if (names.size >= 2) dups.add(DupGroup(names.first(), size, names.size))
+        }
+    }
+    return Triple(big.sortedByDescending { it.size }.take(30), dups.sortedByDescending { it.size * (it.count - 1) }, indexed)
+}
+
 fun scanBigFiles(context: Context): Triple<List<BigFile>, List<DupGroup>, Int> {
+    if (allFilesAccessGranted()) return scanBigFilesWalk()
     val cr = context.contentResolver
     val uri = android.provider.MediaStore.Files.getContentUri("external")
     val proj = arrayOf(
@@ -11527,6 +11584,26 @@ fun BigFilesCard() {
             }
         }
         if (expanded) {
+            if (!allFilesAccessGranted()) {
+                Text(
+                    "Without file access, Sovereign can only see its own files in the storage index. Grant All Files Access and the scan walks your whole storage - still read-only.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(onClick = {
+                    try {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                android.net.Uri.parse("package:" + context.packageName)
+                            )
+                        )
+                    } catch (e: Exception) {
+                        try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } catch (e2: Exception) { }
+                    }
+                }) { Text("Grant file access") }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             Button(onClick = {
                 scanning = true
                 coroutineScope.launch {
@@ -11592,9 +11669,9 @@ fun runConnectionChecks(context: Context): List<DocRow> {
             val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
             @Suppress("DEPRECATION")
             val wi = wifi.connectionInfo
-            if (wi != null && wi.networkId != -1) {
+            if (wi != null && wi.rssi > -127) {
                 rows.add(DocRow("Wi-Fi signal", "${wi.rssi} dBm", wi.rssi >= -75))
-                rows.add(DocRow("Wi-Fi link speed", "${wi.linkSpeed} Mbps", wi.linkSpeed >= 25))
+                if (wi.linkSpeed > 0) rows.add(DocRow("Wi-Fi link speed", "${wi.linkSpeed} Mbps", wi.linkSpeed >= 25))
                 if (wi.frequency > 0) rows.add(DocRow("Wi-Fi band", if (wi.frequency >= 4900) "5 GHz" else "2.4 GHz", true))
             }
         } catch (e: Exception) { }
