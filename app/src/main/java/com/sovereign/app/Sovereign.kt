@@ -403,6 +403,14 @@ fun getBatteryForecast(context: Context): String {
                 return "≈ ${totalMin / 60}h ${totalMin % 60}m to full"
             }
         }
+        val levelPct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val chargeUahC = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        val currentUaC = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
+        if (levelPct in 1..99 && chargeUahC > 0 && currentUaC > 10000) {
+            val remainingUah = chargeUahC * (100 - levelPct) / levelPct
+            val totalMin = remainingUah * 60 / currentUaC
+            if (totalMin in 1..(60 * 24)) return "≈ ${totalMin / 60}h ${totalMin % 60}m to full"
+        }
         return "Charging"
     }
     val sticky = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
