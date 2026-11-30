@@ -10295,6 +10295,7 @@ fun ClipboardGuardCard() {
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
     var expanded by remember { mutableStateOf(false) }
     var autoClear by remember { mutableStateOf(prefs.getBoolean("clipboard_guard_autoclear", true)) }
+    var delaySec by remember { mutableStateOf(prefs.getInt("clipboard_guard_delay_sec", 30)) }
     var clipText by remember { mutableStateOf<String?>(null) }
     var clipSince by remember { mutableStateOf(0L) }
     var note by remember { mutableStateOf("") }
@@ -10322,7 +10323,7 @@ fun ClipboardGuardCard() {
                 clipSince = if (current != null) System.currentTimeMillis() else 0L
                 if (current != null) note = ""
             }
-            if (autoClear && current != null && clipSince > 0 && System.currentTimeMillis() - clipSince >= 30_000L) {
+            if (autoClear && current != null && clipSince > 0 && System.currentTimeMillis() - clipSince >= delaySec * 1000L) {
                 clearClip()
                 note = "Clipboard auto-cleared."
             }
@@ -10330,10 +10331,11 @@ fun ClipboardGuardCard() {
         }
     }
     val secondsLeft = if (clipText != null && clipSince > 0 && autoClear)
-        (30 - (System.currentTimeMillis() - clipSince) / 1000).coerceAtLeast(0) else -1L
+        (delaySec - (System.currentTimeMillis() - clipSince) / 1000).coerceAtLeast(0) else -1L
+    val delayLabel = when (delaySec) { 30 -> "30 seconds"; 60 -> "1 minute"; 300 -> "5 minutes"; else -> "$delaySec seconds" }
     InfoCard("Clipboard Guard") {
         Text(
-            "Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it 30 seconds after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.",
+            "Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it $delayLabel after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.",
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -10367,13 +10369,29 @@ fun ClipboardGuardCard() {
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Auto-clear after 30 seconds", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Wipes copied text half a minute after it lands", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    Text("Auto-clear clipboard", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Wipes copied text $delayLabel after it lands", color = Color(0xFF9CA3AF), fontSize = 11.sp)
                 }
                 Switch(checked = autoClear, onCheckedChange = {
                     autoClear = it
                     prefs.edit().putBoolean("clipboard_guard_autoclear", it).apply()
                 })
+            }
+            if (autoClear) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Wipe after:", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    for (sec in listOf(30, 60, 300)) {
+                        val lbl = when (sec) { 30 -> "30s"; 60 -> "1m"; else -> "5m" }
+                        TextButton(onClick = {
+                            delaySec = sec
+                            prefs.edit().putInt("clipboard_guard_delay_sec", sec).apply()
+                        }) {
+                            Text(lbl, color = if (delaySec == sec) sovereignAccent else Color(0xFF9CA3AF), fontWeight = if (delaySec == sec) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
             }
             if (clipText != null) {
                 TextButton(onClick = { clearClip(); note = "Clipboard cleared." }) { Text("Clear now", color = sovereignAccent) }
@@ -11159,6 +11177,294 @@ fun FoxlinkGuidedStartCard(
         }
     }
 }
+
+// ---------- v44 cards (2026-11-30): Open Doors, Sideload Watch,
+// ---------- Storage Breakdown. Plus the Clipboard Guard delay choice.
+
+data class DoorCheck(val title: String, val detail: String, val holders: List<String>, val warn: Boolean)
+
+fun scanOpenDoors(context: Context): List<DoorCheck> {
+    val pm = context.packageManager
+    fun label(pkg: String): String = try {
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) { pkg }
+    fun isSystem(pkg: String): Boolean = try {
+        (pm.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+    } catch (e: Exception) { false }
+    val doors = ArrayList<DoorCheck>()
+    val accRaw = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+    val accPkgs = accRaw.split(':').mapNotNull { it.substringBefore('/').takeIf { s -> s.isNotEmpty() } }.distinct()
+    doors.add(DoorCheck("Accessibility services", "Can read your screen and tap for you - the door spyware wants most.", accPkgs.map { label(it) }, accPkgs.any { !isSystem(it) }))
+    val adminPkgs = try {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+        dpm.activeAdmins?.map { it.packageName }?.distinct() ?: emptyList()
+    } catch (e: Exception) { emptyList() }
+    doors.add(DoorCheck("Device admins", "Can lock the phone, wipe it, and block their own uninstall.", adminPkgs.map { label(it) }, adminPkgs.any { !isSystem(it) }))
+    val userPkgs = try {
+        pm.getInstalledApplications(0).filter { (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 }.map { it.packageName }
+    } catch (e: Exception) { emptyList() }
+    val overlay = ArrayList<String>()
+    val unknown = ArrayList<String>()
+    try {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        for (pkg in userPkgs) {
+            try {
+                val uid = pm.getApplicationInfo(pkg, 0).uid
+                if (appOps.unsafeCheckOpNoThrow("android:system_alert_window", uid, pkg) == android.app.AppOpsManager.MODE_ALLOWED) overlay.add(pkg)
+                if (appOps.unsafeCheckOpNoThrow("android:request_install_packages", uid, pkg) == android.app.AppOpsManager.MODE_ALLOWED) unknown.add(pkg)
+            } catch (e: Exception) { }
+        }
+    } catch (e: Exception) { }
+    doors.add(DoorCheck("Draw over other apps", "Can float windows over anything - including fake login screens.", overlay.map { label(it) }, overlay.isNotEmpty()))
+    doors.add(DoorCheck("Install unknown apps", "Allowed to install apps that come from no store at all.", unknown.map { label(it) }, unknown.isNotEmpty()))
+    val nlRaw = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: ""
+    val nlPkgs = nlRaw.split(':').mapNotNull { it.substringBefore('/').takeIf { s -> s.isNotEmpty() } }.distinct()
+    doors.add(DoorCheck("Notification listeners", "Can read every notification you get - including sign-in codes.", nlPkgs.map { label(it) }, nlPkgs.any { !isSystem(it) }))
+    return doors
+}
+
+@Composable
+fun OpenDoorsCard() {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var doors by remember { mutableStateOf<List<DoorCheck>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        doors = withContext(Dispatchers.Default) { scanOpenDoors(context) }
+    }
+    val openCount = doors.count { it.warn }
+    InfoCard("Open Doors") {
+        Text(
+            "The five powers spyware and scam apps reach for first - who holds them on this phone right now. Read live from Android. Sovereign only reads; closing a door is your tap in that app's settings.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Watch points", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        doors.isEmpty() -> "Checking..."
+                        openCount == 0 -> "All quiet - nothing you installed holds these powers"
+                        else -> "$openCount of 5 doors open to apps you installed"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            for (door in doors) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(door.title, color = if (door.warn) sovereignAccent else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(door.detail, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                if (door.holders.isEmpty()) {
+                    Text("None", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                } else {
+                    for (h in door.holders) {
+                        Text(h, color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class SideloadApp(val label: String, val packageName: String, val installer: String, val installed: Long, val updated: Long)
+
+fun fmtDateShort(ms: Long): String {
+    return try { java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US).format(java.util.Date(ms)) } catch (e: Exception) { "" }
+}
+
+fun scanSideloads(context: Context): List<SideloadApp> {
+    val pm = context.packageManager
+    val out = ArrayList<SideloadApp>()
+    val pkgs = try { pm.getInstalledPackages(0) } catch (e: Exception) { emptyList() }
+    for (info in pkgs) {
+        val appInfo = info.applicationInfo ?: continue
+        if ((appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue
+        val installer = try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(info.packageName).installingPackageName
+            else @Suppress("DEPRECATION") pm.getInstallerPackageName(info.packageName)
+        } catch (e: Exception) { null }
+        if (installer == "com.android.vending") continue
+        val installerLabel = when (installer) {
+            null -> "No store recorded (sideloaded)"
+            "com.google.android.packageinstaller" -> "Package installer (sideloaded)"
+            else -> try { pm.getApplicationLabel(pm.getApplicationInfo(installer, 0)).toString() } catch (e: Exception) { installer }
+        }
+        val lbl = try { pm.getApplicationLabel(appInfo).toString() } catch (e: Exception) { info.packageName }
+        out.add(SideloadApp(lbl, info.packageName, installerLabel, info.firstInstallTime, info.lastUpdateTime))
+    }
+    return out.sortedBy { it.updated }
+}
+
+@Composable
+fun SideloadWatchCard() {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var apps by remember { mutableStateOf<List<SideloadApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.Default) { scanSideloads(context) }
+        loaded = true
+    }
+    val now = System.currentTimeMillis()
+    InfoCard("Sideload Watch") {
+        Text(
+            "Apps that did not come from the Play Store, and how stale they are. The Auditor shows what an app can do - this shows where it came from. Read-only.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Origins", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        !loaded -> "Checking..."
+                        apps.isEmpty() -> "Every app came from the Play Store"
+                        else -> "${apps.size} apps did not come from the Play Store"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            for (app in apps.take(40)) {
+                val staleDays = (now - app.updated) / 86_400_000L
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(app.label, color = Color.White, fontSize = 13.sp)
+                        Text(app.installer, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        Text("Installed ${fmtDateShort(app.installed)} - Updated ${fmtDateShort(app.updated)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    }
+                    if (staleDays >= 180) {
+                        Text("STALE", color = sovereignAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (apps.size > 40) {
+                Text("...and ${apps.size - 40} more", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+data class StorageSlice(val label: String, val bytes: Long, val color: Color)
+
+fun scanStorageBreakdown(context: Context): List<StorageSlice> {
+    val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+    val total = stat.totalBytes
+    val free = stat.availableBytes
+    val used = total - free
+    var appsBytes = 0L
+    var images = 0L
+    var video = 0L
+    var audio = 0L
+    if (usageAccessGranted(context)) {
+        try {
+            val ssm = context.getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
+            val uuid = android.os.storage.StorageManager.UUID_DEFAULT
+            try {
+                val ext = ssm.queryExternalStatsForUser(uuid, android.os.Process.myUserHandle())
+                images = ext.imageBytes
+                video = ext.videoBytes
+                audio = ext.audioBytes
+            } catch (e: Exception) { }
+            val pm = context.packageManager
+            val installed = try { pm.getInstalledApplications(0) } catch (e: Exception) { emptyList() }
+            for (app in installed) {
+                try { val st = ssm.queryStatsForUid(uuid, app.uid); appsBytes += st.appBytes + st.dataBytes + st.cacheBytes } catch (e: Exception) { }
+            }
+        } catch (e: Exception) { }
+    }
+    val other = (used - appsBytes - images - video - audio).coerceAtLeast(0)
+    return listOf(
+        StorageSlice("Apps", appsBytes, Color(0xFF2DD4BF)),
+        StorageSlice("Photos & images", images, Color(0xFFFFB454)),
+        StorageSlice("Video", video, Color(0xFF82AAFF)),
+        StorageSlice("Audio", audio, Color(0xFFC792EA)),
+        StorageSlice("Everything else", other, Color(0xFF5C6773)),
+        StorageSlice("Free", free, Color(0xFF39424E))
+    )
+}
+
+@Composable
+fun StorageBreakdownCard() {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var slices by remember { mutableStateOf<List<StorageSlice>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        slices = withContext(Dispatchers.Default) { scanStorageBreakdown(context) }
+        loaded = true
+    }
+    val granted = usageAccessGranted(context)
+    val totalBytes = slices.sumOf { it.bytes }
+    val usedBytes = slices.filter { it.label != "Free" }.sumOf { it.bytes }
+    InfoCard("Storage Breakdown") {
+        Text(
+            "Where the whole storage goes, in one look - the totals behind Big Files. Read live from Android's storage stats.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Breakdown", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (!loaded) "Checking..." else "${fmtBytes(usedBytes)} used of ${fmtBytes(totalBytes)}",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            if (!granted) {
+                Text(
+                    "Sovereign needs Usage access to read per-app and media totals.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(onClick = {
+                    try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+                }) { Text("Grant usage access") }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            if (totalBytes > 0) {
+                Row(modifier = Modifier.fillMaxWidth().height(14.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(7.dp))) {
+                    for (slice in slices) {
+                        val frac = slice.bytes.toFloat() / totalBytes.toFloat()
+                        if (frac > 0.001f) {
+                            Box(modifier = Modifier.weight(frac).fillMaxHeight().background(slice.color))
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                for (slice in slices) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Box(modifier = Modifier.size(10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(slice.color))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(slice.label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(fmtBytes(slice.bytes), color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
 
 // ---------- Stock-tier cards (v41, 2026-11-30): Screen Time, App Timeline,
 // ---------- Battery Health, Big Files + Duplicates, Connection Doctor.
@@ -11980,6 +12286,8 @@ fun SovereignSpiritLink() {
         ShizukuAppsCard()
 
         PermissionAuditorCard()
+        OpenDoorsCard()
+        SideloadWatchCard()
         NotificationCatcherCard()
         ClipboardGuardCard()
         DataUsageCard()
@@ -11987,6 +12295,7 @@ fun SovereignSpiritLink() {
         ScreenTimeCard()
         AppTimelineCard()
         BatteryHealthCard()
+        StorageBreakdownCard()
         BigFilesCard()
         ConnectionDoctorCard()
 
