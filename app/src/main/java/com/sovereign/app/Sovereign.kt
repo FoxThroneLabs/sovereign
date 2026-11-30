@@ -7626,9 +7626,18 @@ fun SovereignBoost() {
             var batteryForecast by remember { mutableStateOf(getBatteryForecast(context)) }
             LaunchedEffect(Unit) {
                 while (true) {
-                    kotlinx.coroutines.delay(60000)
+                    kotlinx.coroutines.delay(30000)
                     batteryForecast = getBatteryForecast(context)
                 }
+            }
+            DisposableEffect(Unit) {
+                val forecastReceiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                        batteryForecast = getBatteryForecast(context)
+                    }
+                }
+                try { context.registerReceiver(forecastReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (e: Exception) { }
+                onDispose { try { context.unregisterReceiver(forecastReceiver) } catch (e: Exception) { } }
             }
             StatusRow("Battery Forecast", batteryForecast, true)
 
