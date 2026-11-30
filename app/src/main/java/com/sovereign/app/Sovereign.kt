@@ -1079,6 +1079,8 @@ class MainActivity : ComponentActivity() {
         if (getSharedPreferences("sovereign_prefs", MODE_PRIVATE).getBoolean("sage_alerts_enabled", true)) {
             SageAlerts.schedule(applicationContext)
         }
+        StorageForecast.schedule(applicationContext)
+        StorageForecast.recordSnapshot(applicationContext)
         captureWidgetIntent(intent)
         Stage3Shizuku.onAppLaunch(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
@@ -11656,7 +11658,8 @@ fun AppTimelineCard() {
 
 data class BatteryHealthInfo(
     val levelPct: Int, val health: String, val cycles: String, val chargeNowMah: String,
-    val estFullMah: String, val tempC: String, val voltageV: String, val chargeState: String
+    val estFullMah: String, val tempC: String, val voltageV: String, val chargeState: String,
+    val thermal: String = "Unknown"
 )
 
 fun readBatteryHealth(context: Context): BatteryHealthInfo {
@@ -11686,7 +11689,20 @@ fun readBatteryHealth(context: Context): BatteryHealthInfo {
     val temp = if (tempRaw > 0) String.format(java.util.Locale.US, "%.1f C", tempRaw / 10.0) else "-"
     val voltRaw = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
     val volt = if (voltRaw > 0) String.format(java.util.Locale.US, "%.2f V", voltRaw / 1000.0) else "-"
-    return BatteryHealthInfo(level, health, cycles, chargeNow, estFull, temp, volt, getChargingState(context).first)
+    val thermal = try {
+        val powerMgr = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        when (powerMgr.getCurrentThermalStatus()) {
+            android.os.PowerManager.THERMAL_STATUS_NONE -> "None"
+            android.os.PowerManager.THERMAL_STATUS_LIGHT -> "Light"
+            android.os.PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
+            android.os.PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
+            android.os.PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
+            android.os.PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
+            android.os.PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown imminent"
+            else -> "Unknown"
+        }
+    } catch (e: Exception) { "Unknown" }
+    return BatteryHealthInfo(level, health, cycles, chargeNow, estFull, temp, volt, getChargingState(context).first, thermal)
 }
 
 @Composable
@@ -11726,6 +11742,7 @@ fun BatteryHealthCard() {
             StatusRow("Charge right now", i.chargeNowMah, true)
             StatusRow("Full capacity", i.estFullMah, true)
             StatusRow("Temperature", i.tempC, true)
+            StatusRow("Thermal status", i.thermal, i.thermal == "None" || i.thermal == "Light")
             StatusRow("Voltage", i.voltageV, true)
             Spacer(modifier = Modifier.height(6.dp))
             Button(onClick = { info = readBatteryHealth(context) }) { Text("Refresh") }
@@ -12005,6 +12022,16 @@ fun runConnectionChecks(context: Context): List<DocRow> {
         } catch (e: Exception) { }
     }
     rows.add(DocRow("Latency to 1.1.1.1", if (pingAvg >= 0) "${pingAvg.toInt()} ms" else "Unreachable", pingAvg >= 0))
+    try {
+        val dnsMode = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode")
+        val dnsHost = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_specifier")
+        val dnsText = when (dnsMode) {
+            "off" -> "Off"
+            "hostname" -> "On - " + (dnsHost ?: "custom host")
+            else -> "Automatic"
+        }
+        rows.add(DocRow("Private DNS", dnsText, dnsMode != "off"))
+    } catch (e: Exception) { }
     return rows
 }
 
@@ -12059,6 +12086,542 @@ fun ConnectionDoctorCard() {
         }
     }
 }
+
+// ---- v45: Notification Health / Smart Freeze / Abandoned Apps / Storage Forecast / Settings Backup ----
+
+data class NotifHealthApp(
+    val label: String, val packageName: String, val notificationsOff: Boolean,
+    val batteryThrottled: Boolean, val lastUsedText: String, val daysSinceUse: Int
+) {
+    // At risk: notifications are off outright, or the app has not been
+    // opened in a month AND battery optimization can delay it - the pair
+    // Android parks hardest. (Per-app standby buckets are a system-only
+    // API, so recency stands in for them, labelled as what it is.)
+    val atRisk: Boolean get() = notificationsOff || (daysSinceUse >= 30 && batteryThrottled)
+}
+
+fun scanNotificationHealth(context: Context): List<NotifHealthApp> {
+    val pm = context.packageManager
+    val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+    val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+    val lastUsed = HashMap<String, Long>()
+    try {
+        val endMs = System.currentTimeMillis()
+        val stats = usm.queryUsageStats(
+            android.app.usage.UsageStatsManager.INTERVAL_MONTHLY,
+            endMs - 400L * 86_400_000L, endMs
+        )
+        for (s in stats) {
+            val cur = lastUsed[s.packageName] ?: 0L
+            if (s.lastTimeUsed > cur) lastUsed[s.packageName] = s.lastTimeUsed
+        }
+    } catch (e: Exception) { }
+    val nowMs = System.currentTimeMillis()
+    val out = ArrayList<NotifHealthApp>()
+    for (ai in pm.getInstalledApplications(0)) {
+        if (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) continue
+        val pkg = ai.packageName
+        val label = try { pm.getApplicationLabel(ai).toString() } catch (e: Exception) { pkg }
+        val notifOff = try {
+            val mode = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                appOps.unsafeCheckOpNoThrow("android:post_notification", ai.uid, pkg)
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow("android:post_notification", ai.uid, pkg)
+            }
+            mode != android.app.AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) { false }
+        val throttled = try { !power.isIgnoringBatteryOptimizations(pkg) } catch (e: Exception) { false }
+        val last = lastUsed[pkg] ?: 0L
+        val daysSince = if (last <= 0L) 9999 else ((nowMs - last) / 86_400_000L).toInt()
+        val lastUsedText = when {
+            last <= 0L -> "Not opened in over a year"
+            daysSince <= 0 -> "Opened today"
+            daysSince == 1 -> "Opened yesterday"
+            else -> "Last opened $daysSince days ago"
+        }
+        out.add(NotifHealthApp(label, pkg, notifOff, throttled, lastUsedText, daysSince))
+    }
+    return out.sortedWith(
+        compareByDescending<NotifHealthApp> { it.atRisk }
+            .thenByDescending { it.daysSinceUse }
+            .thenBy { it.label.lowercase() }
+    )
+}
+
+@Composable
+fun NotificationHealthCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<NotifHealthApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    val granted = usageAccessGranted(context)
+
+    fun refresh() {
+        coroutineScope.launch {
+            apps = withContext(Dispatchers.Default) { scanNotificationHealth(context) }
+            loaded = true
+        }
+    }
+    LaunchedEffect(Unit) { if (granted) refresh() }
+
+    val atRisk = apps.filter { it.atRisk }
+    InfoCard("Notification Health") {
+        Text(
+            "Why did that notification never show up? The usual culprits: the app's notifications are off, or it has not been opened in ages and battery optimization is delaying what it does send. Read live - tap an app to open its system page and fix it there.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!granted) {
+            Text("Sovereign needs Usage Access to read when each app was last opened.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = {
+                    try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("Grant Usage Access", fontSize = 12.sp, color = Color.White) }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = when {
+                            !loaded -> "Scanning..."
+                            atRisk.isEmpty() -> "Nothing at risk across ${apps.size} apps"
+                            else -> "${atRisk.size} app${if (atRisk.size == 1) "" else "s"} at risk of late or silent notifications"
+                        },
+                        color = Color(0xFF9CA3AF), fontSize = 12.sp
+                    )
+                }
+            }
+            if (expanded && loaded) {
+                if (atRisk.isEmpty()) {
+                    Text("Every app you installed can notify you on time. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+                } else {
+                    atRisk.forEach { app ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    try {
+                                        val intent = android.content.Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.parse("package:${app.packageName}")
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) { }
+                                }
+                                .padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, color = Color.White, fontSize = 13.sp)
+                                Text(
+                                    text = listOfNotNull(
+                                        if (app.notificationsOff) "Notifications OFF" else null,
+                                        app.lastUsedText,
+                                        if (app.batteryThrottled) "Battery: optimized" else "Battery: unrestricted"
+                                    ).joinToString(" - "),
+                                    color = Color(0xFFF87171), fontSize = 11.sp
+                                )
+                            }
+                            Text("Open >", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = { refresh() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                    shape = RoundedCornerShape(8.dp)
+                ) { Text("Refresh", fontSize = 12.sp, color = Color.White) }
+            }
+        }
+    }
+}
+
+data class FreezeApp(val label: String, val packageName: String, val frozen: Boolean)
+
+fun scanFreezeApps(context: Context): List<FreezeApp> {
+    val pm = context.packageManager
+    val homePkg = try {
+        val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_HOME)
+        pm.resolveActivity(homeIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+    } catch (e: Exception) { null }
+    val out = ArrayList<FreezeApp>()
+    for (ai in pm.getInstalledApplications(0)) {
+        if (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) continue
+        val pkg = ai.packageName
+        if (pkg == context.packageName) continue
+        if (pkg == homePkg) continue
+        if (pm.getLaunchIntentForPackage(pkg) == null) continue
+        val label = try { pm.getApplicationLabel(ai).toString() } catch (e: Exception) { pkg }
+        // ApplicationInfo.enabled is false exactly when the app sits in a
+        // disabled state (including disabled-by-user, which is what Freeze
+        // sets) - the public way to read it; getApplicationEnabledState
+        // is not in the public SDK.
+        out.add(FreezeApp(label, pkg, !ai.enabled))
+    }
+    return out.sortedWith(compareByDescending<FreezeApp> { it.frozen }.thenBy { it.label.lowercase() })
+}
+
+@Composable
+fun SmartFreezeCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<FreezeApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    var busyPkg by remember { mutableStateOf<String?>(null) }
+    var actionMessage by remember { mutableStateOf<String?>(null) }
+    var pendingAction by remember { mutableStateOf<Pair<FreezeApp, Boolean>?>(null) }
+
+    fun refresh() {
+        coroutineScope.launch {
+            apps = withContext(Dispatchers.Default) { scanFreezeApps(context) }
+            loaded = true
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    val frozenCount = apps.count { it.frozen }
+    InfoCard("Smart Freeze") {
+        Text(
+            "Freeze apps you rarely use so they stop running, updating and phoning home - without uninstalling them. Freezing runs through Spirit Link (root, or the Foxlink shell lane on stock). A frozen app's icon disappears until you unfreeze it here.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Apps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        !loaded -> "Scanning..."
+                        frozenCount == 0 -> "${apps.size} freezable apps - none frozen"
+                        else -> "$frozenCount of ${apps.size} apps frozen"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded) {
+            actionMessage?.let {
+                Text(it, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            apps.forEach { app ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(app.label, color = Color.White, fontSize = 13.sp)
+                        Text(
+                            text = if (app.frozen) "Frozen" else app.packageName,
+                            color = if (app.frozen) sovereignAccent else Color(0xFF9CA3AF), fontSize = 11.sp
+                        )
+                    }
+                    Button(
+                        onClick = { pendingAction = app to !app.frozen },
+                        enabled = busyPkg == null,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                busyPkg == app.packageName -> "Working..."
+                                app.frozen -> "Unfreeze"
+                                else -> "Freeze"
+                            },
+                            fontSize = 12.sp, color = Color.White
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = { refresh() },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("Refresh", fontSize = 12.sp, color = Color.White) }
+        }
+    }
+
+    pendingAction?.let { (app, freeze) ->
+        AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = {
+                Text(
+                    text = if (freeze) "Freeze ${app.label}?" else "Unfreeze ${app.label}?",
+                    color = Color.White, fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = if (freeze) {
+                        "The app stops running and its icon disappears. Nothing is uninstalled and no data is deleted - unfreeze it here any time to bring it back."
+                    } else {
+                        "The app comes back exactly as it was, icon and data included."
+                    },
+                    color = Color.Gray, fontSize = 14.sp
+                )
+            },
+            containerColor = Color(0xFF1A1A24),
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingAction = null
+                    busyPkg = app.packageName
+                    actionMessage = null
+                    coroutineScope.launch {
+                        val out = RootShell.executeWithErr(
+                            if (freeze) "pm disable-user --user 0 ${app.packageName}" else "pm enable ${app.packageName}"
+                        )
+                        actionMessage = when {
+                            out.startsWith("Error") -> out
+                            out.contains("new state") -> if (freeze) "Froze ${app.label}." else "Unfroze ${app.label}."
+                            out.isBlank() -> "No answer from Spirit Link - is it connected?"
+                            else -> out
+                        }
+                        apps = withContext(Dispatchers.Default) { scanFreezeApps(context) }
+                        busyPkg = null
+                    }
+                }) { Text(if (freeze) "Freeze" else "Unfreeze", color = sovereignAccent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAction = null }) { Text("Cancel", color = Color.Gray) }
+            }
+        )
+    }
+}
+
+data class AbandonedApp(val label: String, val packageName: String, val lastUpdateMs: Long, val daysAgo: Int)
+
+fun scanAbandonedApps(context: Context): List<AbandonedApp> {
+    val pm = context.packageManager
+    val now = System.currentTimeMillis()
+    val out = ArrayList<AbandonedApp>()
+    for (ai in pm.getInstalledApplications(0)) {
+        if (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) continue
+        val pi = try { pm.getPackageInfo(ai.packageName, 0) } catch (e: Exception) { continue }
+        val days = ((now - pi.lastUpdateTime) / 86_400_000L).toInt()
+        if (days < 180) continue
+        val label = try { pm.getApplicationLabel(ai).toString() } catch (e: Exception) { ai.packageName }
+        out.add(AbandonedApp(label, ai.packageName, pi.lastUpdateTime, days))
+    }
+    return out.sortedByDescending { it.daysAgo }
+}
+
+@Composable
+fun AbandonedAppsCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<AbandonedApp>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.Default) { scanAbandonedApps(context) }
+        loaded = true
+    }
+    InfoCard("Abandoned Apps") {
+        Text(
+            "Apps that have not been updated in six months or more. Abandoned apps stop getting security fixes - worth a second look, or the bin.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when {
+                        !loaded -> "Scanning..."
+                        apps.isEmpty() -> "Every app you installed is still maintained"
+                        else -> "${apps.size} app${if (apps.size == 1) "" else "s"} untouched for 6+ months"
+                    },
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
+        }
+        if (expanded && loaded) {
+            if (apps.isEmpty()) {
+                Text("Nothing abandoned. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+            } else {
+                val fmt = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
+                apps.forEach { app ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                try {
+                                    val intent = android.content.Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse("package:${app.packageName}")
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                } catch (e: Exception) { }
+                            }
+                            .padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.label, color = Color.White, fontSize = 13.sp)
+                            Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        }
+                        Text(
+                            "Updated ${fmt.format(java.util.Date(app.lastUpdateMs))}",
+                            color = Color(0xFFF87171), fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StorageForecastCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var history by remember { mutableStateOf(StorageForecast.readHistory(context)) }
+    var snapMessage by remember { mutableStateOf<String?>(null) }
+    val proj = StorageForecast.projection(history)
+    val freeNow = StorageForecast.freeBytesNow()
+    InfoCard("Storage Forecast") {
+        Text(
+            "Sovereign snapshots your free space once a day and projects the trend, so a filling phone warns you weeks ahead instead of the night before a trip.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (freeNow >= 0) {
+            StatusRow(
+                "Free right now",
+                String.format(java.util.Locale.US, "%.1f GB", freeNow / 1_000_000_000.0),
+                freeNow > 2_000_000_000L
+            )
+        }
+        StatusRow("Snapshots recorded", "${history.size}", history.size >= 2)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(proj.text, color = if (proj.good) Color(0xFF4ADE80) else Color(0xFFF87171), fontSize = 12.sp)
+        snapMessage?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(it, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Button(
+            onClick = {
+                coroutineScope.launch {
+                    withContext(Dispatchers.IO) { StorageForecast.recordSnapshot(context) }
+                    history = StorageForecast.readHistory(context)
+                    snapMessage = "Snapshot saved for today."
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) { Text("Snapshot now", fontSize = 12.sp, color = Color.White) }
+    }
+}
+
+@Composable
+fun SettingsBackupCard() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val json = withContext(Dispatchers.IO) { SettingsBackup.exportJson(context) }
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        true
+                    } catch (e: Exception) { false }
+                }
+                message = if (ok) "Settings backup saved." else "Could not write that file."
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
+                    } catch (e: Exception) { null }
+                }
+                message = if (text == null) {
+                    "Could not read that file."
+                } else {
+                    withContext(Dispatchers.IO) { SettingsBackup.importJson(context, text) }
+                }
+            }
+        }
+    }
+    InfoCard("Settings Backup") {
+        Text(
+            "Save Sovereign's own setup - theme, style packs, toggles and card settings - to one file, and bring it back after a reinstall or a wipe. Sage API keys and beta-period state are never included, and the Vault is separate and untouched.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { exportLauncher.launch("sovereign-settings-backup.json") },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("Export settings", fontSize = 12.sp, color = Color.White) }
+            Button(
+                onClick = { importLauncher.launch(arrayOf("application/json")) },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("Import settings", fontSize = 12.sp, color = Color.White) }
+        }
+        message?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(it, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+        }
+    }
+}
+
 
 @Composable
 fun SovereignSpiritLink() {
@@ -12296,8 +12859,12 @@ fun SovereignSpiritLink() {
         AppTimelineCard()
         BatteryHealthCard()
         StorageBreakdownCard()
+        StorageForecastCard()
         BigFilesCard()
         ConnectionDoctorCard()
+        NotificationHealthCard()
+        SmartFreezeCard()
+        AbandonedAppsCard()
 
         InfoCard("Spirit Link Status") {
             StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
@@ -14235,6 +14802,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
+        SettingsBackupCard()
         InfoCard("Interface Style") {
             var stylesExpanded by remember { mutableStateOf(false) }
             var showCustomizeUi by remember { mutableStateOf(false) }
