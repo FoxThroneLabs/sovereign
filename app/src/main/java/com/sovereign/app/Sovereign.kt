@@ -115,6 +115,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -1297,6 +1298,7 @@ fun SovereignApp() {
     }
 
     val uiVisible = activity?.uiVisible ?: fallbackUiVisible
+    val idleContentAlpha by animateFloatAsState(targetValue = if (uiVisible) 1f else 0f, animationSpec = tween(300), label = "idleContentFade")
 
     if (showCrashDialog && queuedReports.isNotEmpty()) {
         AlertDialog(
@@ -1535,11 +1537,10 @@ fun SovereignApp() {
                 SleepingFoxIdleEgg()
             }
 
-            AnimatedVisibility(
-                visible = uiVisible,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
+            // Idle View keeps the UI composed (only faded out) so scroll
+            // positions and tab state survive a wake tap. Disposing the
+            // content here used to reset every scroll position to the top.
+            Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = idleContentAlpha }) {
                 SecureCodeRoot(
                     styleIsSecureCode = currentInterfaceStyle == "citadel_secure_code",
                     oledProtect = isOledProtect
@@ -2017,6 +2018,21 @@ fun SovereignApp() {
                         }
                     }
                 }
+            }
+            if (!uiVisible) {
+                // Absorb the wake tap so it cannot also press whatever sits
+                // under the finger in the faded-out UI beneath.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                )
             }
             if (uiVisible && !TabJumperGate.hidden) {
                 val jumperTabs = if (currentInterfaceStyle == "standard") {
