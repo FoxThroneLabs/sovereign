@@ -2,4 +2,7 @@
     <string name="app_name">Sovereign</string>
     <string name="shizuku_permission_group_description">Access to Sovereign\'s Shizuku-compatible service</string>
     <string name="shizuku_permission_description">Allows the app to run commands through Sovereign\'s Shizuku-compatible service</string>
+    <string name="widget_vault_desc">Opens your Sovereign Vault</string>
+    <string name="widget_sage_desc">Ask Sage anything</string>
+    <string name="widget_status_desc">Battery and storage at a glance</string>
 </resources>
