@@ -231,20 +231,25 @@ object SecondSpace {
         null
     } catch (e: Exception) { "${e.javaClass.simpleName}: ${e.message}" }
 
-    fun sendToSpace(context: Context, action: String, pkg: String? = null) {
+    fun sendToSpace(context: Context, action: String, pkg: String? = null): Boolean {
         // IMPLICIT on purpose: an explicit component resolves in the
         // CALLING profile (main), where Sovereign is not the profile
         // owner and every action fails with a SecurityException. With
-        // no component set, the only match for the action is the
-        // cross-profile intent filter registered in the space, so the
-        // system forwards it and the activity runs IN the space.
+        // no component set, the intent resolves through the manifest
+        // filter + cross-profile filter and lands IN the space.
         val intent = Intent(action).apply {
             setPackage(context.packageName)
             addCategory(Intent.CATEGORY_DEFAULT)
             if (pkg != null) putExtra(EXTRA_PKG, pkg)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            recordResult(context, "Could not reach the space for $action: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
     }
 
     fun openSovereignInSpace(context: Context) {
@@ -432,11 +437,12 @@ fun SecondSpaceCard() {
                     checked = spaceOn,
                     onCheckedChange = { on ->
                         spaceOn = on
-                        SecondSpace.sendToSpace(
+                        val sent = SecondSpace.sendToSpace(
                             context,
                             if (on) SecondSpace.ACTION_UNFREEZE else SecondSpace.ACTION_FREEZE
                         )
-                        note = if (on) "Space on - its apps are back."
+                        note = if (!sent) "Couldn't reach the space - open it once, then try again."
+                        else if (on) "Space on - its apps are back."
                         else "Space off - its apps are hidden until you turn it back on. Sovereign stays reachable inside so you can always get back in."
                     }
                 )
@@ -475,8 +481,9 @@ fun SecondSpaceCard() {
                         Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Button(
                             onClick = {
-                                SecondSpace.sendToSpace(context, SecondSpace.ACTION_CLONE, pkg)
-                                note = "Sent $label to the space - watch for its toast there."
+                                val sent = SecondSpace.sendToSpace(context, SecondSpace.ACTION_CLONE, pkg)
+                                note = if (sent) "Sent $label to the space - watch for its toast there."
+                                else "Couldn't reach the space - open it once, then try again."
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
                         ) { Text("Clone", fontSize = 11.sp) }
@@ -497,9 +504,10 @@ fun SecondSpaceCard() {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
-                            SecondSpace.sendToSpace(context, SecondSpace.ACTION_WIPE)
+                            val sent = SecondSpace.sendToSpace(context, SecondSpace.ACTION_WIPE)
                             confirmDelete = false
-                            note = "Delete sent to the space."
+                            note = if (sent) "Delete sent to the space."
+                            else "Couldn't reach the space - open it once, then try again."
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White)
