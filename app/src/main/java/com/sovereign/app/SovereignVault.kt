@@ -615,10 +615,20 @@ object SovereignVault {
         }
     }
 
-    fun exportBackup(passphrase: String): ByteArray {
+    fun exportBackup(context: Context, passphrase: String): ByteArray {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
-            val jsonStr = payloadToJson()
+            // v59: the backup also carries Sage's API keys, inside the same
+            // passphrase-encrypted envelope as the vault payload itself.
+            val wrapper = JSONObject()
+            wrapper.put("vaultPayload", payloadToJson())
+            val keysObj = JSONObject()
+            for (name in listOf(SageKeyStore.CLAUDE_KEY, SageKeyStore.GEMINI_KEY, SageKeyStore.GROQ_KEY)) {
+                val v = SageKeyStore.get(context, name)
+                if (v.isNotBlank()) keysObj.put(name, v)
+            }
+            wrapper.put("sageKeys", keysObj)
+            val jsonStr = wrapper.toString()
             val salt = ByteArray(16)
             secureRandom.nextBytes(salt)
             val kek = deriveKey(passphrase, salt)
@@ -649,7 +659,19 @@ object SovereignVault {
             val kek = deriveKey(passphrase, salt)
             try {
                 val decrypted = decrypt(ct, kek, iv)
-                val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                // v59 backups wrap the vault payload together with the Sage
+                // keys; older backups are the bare payload. Read both.
+                val plainText = String(decrypted, Charsets.UTF_8)
+                var payloadText = plainText
+                var sageKeys: JSONObject? = null
+                try {
+                    val w = JSONObject(plainText)
+                    if (w.has("vaultPayload")) {
+                        payloadText = w.getString("vaultPayload")
+                        sageKeys = w.optJSONObject("sageKeys")
+                    }
+                } catch (e: Exception) { /* legacy bare payload */ }
+                val (entriesList, passkeyList, totpList) = parsePayload(payloadText)
 
                 val mk = ByteArray(32)
                 secureRandom.nextBytes(mk)
@@ -672,6 +694,14 @@ object SovereignVault {
                 currentMetadata = metadata
                 unlocked = true
                 saveVaultV2(context)
+                if (sageKeys != null) {
+                    val keyNames = sageKeys.keys()
+                    while (keyNames.hasNext()) {
+                        val n = keyNames.next()
+                        val v = sageKeys.optString(n)
+                        if (v.isNotBlank()) SageKeyStore.put(context, n, v)
+                    }
+                }
                 return true
             } catch (e: Exception) {
                 return false

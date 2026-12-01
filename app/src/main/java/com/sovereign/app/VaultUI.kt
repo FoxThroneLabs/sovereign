@@ -822,6 +822,11 @@ fun VaultSettingsScreen(
                     }
                 }
 
+                Text(
+                    text = "The backup file holds your entries, passkeys, 2FA codes and Sage API keys, all encrypted under a passphrase you choose at export. It does not have to match your vault password - and if you forget it, the file cannot be opened.",
+                    color = currentTheme().mutedText, fontSize = 12.sp
+                )
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Row 4: Auto-backup status

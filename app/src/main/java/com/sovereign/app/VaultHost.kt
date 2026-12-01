@@ -587,7 +587,7 @@ fun VaultHost(
                 onRestoreBackup = {
                     restoreLauncher.launch(arrayOf("*/*"))
                 },
-                autoBackupStatus = "Never", // You could read real auto-backup status here if implemented
+                autoBackupStatus = "Not available",
                 onBack = {
                     currentScreen = VaultScreenState.List
                 }
@@ -666,7 +666,7 @@ fun VaultHost(
                 TextButton(onClick = {
                     showExportPasswordDialog = false
                     try {
-                        val backupData = SovereignVault.exportBackup(pwd)
+                        val backupData = SovereignVault.exportBackup(context, pwd)
                         context.contentResolver.openOutputStream(exportUri!!)?.use { out ->
                             out.write(backupData)
                         }

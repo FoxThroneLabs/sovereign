@@ -13048,7 +13048,7 @@ fun SettingsBackupCard() {
     }
     InfoCard("Settings Backup") {
         Text(
-            "Save Sovereign's own setup - theme, style packs, toggles and card settings - to one file, and bring it back after a reinstall or a wipe. Sage API keys and beta-period state are never included, and the Vault is separate and untouched.",
+            "Save Sovereign's own setup - theme, style packs, toggles and card settings - to one file, and bring it back after a reinstall or a wipe. Sage API keys are not in this file: they travel inside the Vault's encrypted backup (Vault - Settings - Backup). Beta-period state is never included, and the Vault itself is separate and untouched.",
             color = currentTheme().mutedText, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
