@@ -9487,6 +9487,8 @@ fun SovereignSuperuser() {
                 }
             }
         }
+        SecondSpaceCard()
+        Spacer(modifier = Modifier.height(16.dp))
         InfoCard("OTA Survival") {
             StatusRow("Assistant", if (throneRooted) "Ready" else "Waiting for root", throneRooted)
             if (throneSlot != null) {
