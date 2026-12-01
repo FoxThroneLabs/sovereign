@@ -11539,6 +11539,118 @@ fun scanOpenDoors(context: Context): List<DoorCheck> {
     return doors
 }
 
+// BREACH WATCH (v58): checks a password against the public breach records
+// (Have I Been Pwned's Pwned Passwords) with k-anonymity: the password is
+// hashed on this phone, only the first 5 characters of the hash are sent,
+// and the match is made here - the password itself never leaves the phone.
+// Free service, no key, no account. Returns how many times the password has
+// appeared in known breaches, 0 when absent, null when the check failed.
+fun pwnedPasswordCount(password: String): Long? {
+    return try {
+        val digest = java.security.MessageDigest.getInstance("SHA-1")
+        val hash = digest.digest(password.toByteArray(Charsets.UTF_8)).joinToString("") { "%02X".format(it) }
+        val prefix = hash.substring(0, 5)
+        val suffix = hash.substring(5)
+        val conn = java.net.URL("https://api.pwnedpasswords.com/range/" + prefix).openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 10000
+        conn.readTimeout = 10000
+        conn.setRequestProperty("Add-Padding", "true")
+        if (conn.responseCode != 200) { conn.disconnect(); return null }
+        val body = conn.inputStream.bufferedReader().readText()
+        conn.disconnect()
+        var found = 0L
+        for (line in body.lineSequence()) {
+            val parts = line.trim().split(":")
+            if (parts.size == 2 && parts[0].equals(suffix, ignoreCase = true)) {
+                found = parts[1].trim().toLongOrNull() ?: 0L
+            }
+        }
+        found
+    } catch (e: Exception) { null }
+}
+
+@Composable
+fun BreachWatchCard() {
+    val theme = currentTheme()
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    var resultCount by remember { mutableStateOf<Long?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    InfoCard("Breach Watch") {
+        Text(
+            "Has a password you use already leaked in a data breach? Type it here and Sovereign checks it against the known breach records. If it shows up, that password is burned - change it everywhere you use it and turn on 2-step verification.",
+            color = theme.mutedText, fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            placeholder = { Text("A password you use", color = theme.mutedText, fontSize = 12.sp) },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = theme.accent,
+                unfocusedBorderColor = theme.mutedText,
+                focusedTextColor = theme.bodyText,
+                unfocusedTextColor = theme.bodyText
+            )
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                val pw = password
+                if (pw.isNotEmpty() && !checking) {
+                    checking = true
+                    failed = false
+                    resultCount = null
+                    scope.launch {
+                        val count = withContext(Dispatchers.IO) { pwnedPasswordCount(pw) }
+                        if (count == null) failed = true else resultCount = count
+                        password = ""
+                        checking = false
+                    }
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText),
+            enabled = password.isNotEmpty() && !checking
+        ) { Text(if (checking) "Checking..." else "Check this password") }
+        if (failed) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Could not reach the breach records - check your connection and try again.", color = Color(0xFFEF5350), fontSize = 12.sp)
+        }
+        val count = resultCount
+        if (count != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            if (count > 0) {
+                Text(
+                    "This password has appeared " + String.format("%,d", count) + " times in known breaches.",
+                    color = Color(0xFFEF5350), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Anyone can download those breach lists, so treat this password as public. Change it on every account that uses it - and anywhere you reused it - and turn on 2-step verification there.",
+                    color = theme.bodyText, fontSize = 12.sp
+                )
+            } else {
+                Text(
+                    "Not found in the known breach records.",
+                    color = Color(0xFF66BB6A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "That only means it is not in the public breach data this checks - not a promise it never leaked anywhere.",
+                    color = theme.bodyText, fontSize = 12.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "How it works: the password is hashed on this phone and only the first 5 characters of the hash are sent; the match happens here, and the field clears after each check. Nothing is stored. Checking an email address against the breach records needs the paid side of that service - that part is planned for later, and this card does not pretend to do it.",
+            color = theme.mutedText, fontSize = 11.sp
+        )
+    }
+}
+
 @Composable
 fun OpenDoorsCard() {
     val context = LocalContext.current
@@ -13200,6 +13312,7 @@ fun SovereignSpiritLink() {
         SpiritSectionHeader("PRIVACY & SECURITY")
         PermissionAuditorCard()
         OpenDoorsCard()
+        BreachWatchCard()
         SideloadWatchCard()
         NotificationCatcherCard()
         ClipboardGuardCard()
