@@ -187,6 +187,18 @@ object SecondSpace {
             }
             dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
             try {
+                // The bridge back: without a MANAGED_CAN_ACCESS_PARENT
+                // filter for ACTION_MAIN, the in-space Exit button
+                // (LauncherApps start into the parent profile) is
+                // refused and the space can only be left through the
+                // launcher's profile tab.
+                val exitFilter = IntentFilter(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    addCategory(Intent.CATEGORY_DEFAULT)
+                }
+                dpm.addCrossProfileIntentFilter(admin, exitFilter, DevicePolicyManager.FLAG_MANAGED_CAN_ACCESS_PARENT)
+            } catch (e: Exception) { }
+            try {
                 // The action activity ships DISABLED (manifest) so an
                 // implicit order from the main profile cannot resolve
                 // locally and fall into the main instance, where every
