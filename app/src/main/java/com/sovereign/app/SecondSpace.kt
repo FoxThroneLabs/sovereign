@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,20 +53,8 @@ import kotlinx.coroutines.withContext
 class SecondSpaceAdminReceiver : DeviceAdminReceiver() {
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         super.onProfileProvisioningComplete(context, intent)
-        // Runs INSIDE the new profile, as its profile owner: allow the main
-        // instance to send clone/wipe requests across, and name the profile.
-        try {
-            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val admin = ComponentName(context, SecondSpaceAdminReceiver::class.java)
-            val filter = IntentFilter().apply {
-                addAction(SecondSpace.ACTION_CLONE)
-                addAction(SecondSpace.ACTION_WIPE)
-                addCategory(Intent.CATEGORY_DEFAULT)
-            }
-            dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
-            dpm.setProfileName(admin, "Second Space")
-            dpm.setProfileEnabled(admin)
-        } catch (e: Exception) { }
+        // Runs INSIDE the new profile, as its profile owner.
+        SecondSpace.ensureSpaceSetup(context)
     }
 }
 
@@ -91,6 +80,14 @@ class SecondSpaceActionActivity : Activity() {
                     Toast.makeText(this, "Deleting Second Space...", Toast.LENGTH_SHORT).show()
                     SecondSpace.wipeSpace(this)
                 }
+                SecondSpace.ACTION_FREEZE -> {
+                    val n = SecondSpace.setAllAppsHidden(this, true)
+                    Toast.makeText(this, "Second Space off - $n apps hidden", Toast.LENGTH_SHORT).show()
+                }
+                SecondSpace.ACTION_UNFREEZE -> {
+                    val n = SecondSpace.setAllAppsHidden(this, false)
+                    Toast.makeText(this, "Second Space on - $n apps back", Toast.LENGTH_SHORT).show()
+                }
             }
         } catch (e: Exception) { }
         finish()
@@ -100,6 +97,8 @@ class SecondSpaceActionActivity : Activity() {
 object SecondSpace {
     const val ACTION_CLONE = "com.sovereign.app.SECONDSPACE_CLONE"
     const val ACTION_WIPE = "com.sovereign.app.SECONDSPACE_WIPE"
+    const val ACTION_FREEZE = "com.sovereign.app.SECONDSPACE_FREEZE"
+    const val ACTION_UNFREEZE = "com.sovereign.app.SECONDSPACE_UNFREEZE"
     const val EXTRA_PKG = "pkg"
 
     fun adminComponent(context: Context): ComponentName =
@@ -135,6 +134,41 @@ object SecondSpace {
             putExtra(DevicePolicyManager.EXTRA_PROVISIONING_SKIP_ENCRYPTION, true)
         }
 
+    /**
+     * In-space setup, safe to re-run: (re)registers the cross-profile
+     * intent filters for every main-to-space action, names the profile,
+     * enables it, and makes Sovereign Space Home the space's home
+     * screen. Runs at provisioning, and again whenever Sovereign opens
+     * inside the space, so spaces created by older builds pick up the
+     * newer actions without being recreated.
+     */
+    fun ensureSpaceSetup(context: Context) {
+        try {
+            val dpm = dpm(context)
+            val admin = adminComponent(context)
+            val filter = IntentFilter().apply {
+                addAction(ACTION_CLONE)
+                addAction(ACTION_WIPE)
+                addAction(ACTION_FREEZE)
+                addAction(ACTION_UNFREEZE)
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+            dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
+            dpm.setProfileName(admin, "Second Space")
+            dpm.setProfileEnabled(admin)
+            try {
+                val homeFilter = IntentFilter(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addCategory(Intent.CATEGORY_DEFAULT)
+                }
+                dpm.addPersistentPreferredActivity(
+                    admin, homeFilter,
+                    ComponentName(context.packageName, SecondSpaceHomeActivity::class.java.name)
+                )
+            } catch (e: Exception) { }
+        } catch (e: Exception) { }
+    }
+
     /** Profile-owner call - only works from the in-space instance. */
     fun installExisting(context: Context, pkg: String): Boolean = try {
         dpm(context).installExistingPackage(adminComponent(context), pkg)
@@ -162,9 +196,60 @@ object SecondSpace {
         try {
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
             val activities = launcherApps.getActivityList(context.packageName, handle)
-            val first = activities.firstOrNull() ?: return
-            launcherApps.startMainActivity(first.componentName, handle, null, null)
+            // Land on Sovereign Space Home - the Sovereign-built front door
+            // of the space - falling back to any Sovereign activity.
+            val target = activities.firstOrNull {
+                it.componentName.className == SecondSpaceHomeActivity::class.java.name
+            } ?: activities.firstOrNull() ?: return
+            launcherApps.startMainActivity(target.componentName, handle, null, null)
         } catch (e: Exception) { }
+    }
+
+    /** The main (parent) profile's handle, seen from inside the space. */
+    fun parentHandle(context: Context): UserHandle? = try {
+        val um = context.getSystemService(Context.USER_SERVICE) as UserManager
+        val me = Process.myUserHandle()
+        um.userProfiles.firstOrNull { it != me }
+    } catch (e: Exception) { null }
+
+    /**
+     * The way OUT: jump from inside the space back to main-space Sovereign.
+     * Returns false when the main instance could not be reached, so the UI
+     * can fall back to telling the user about the launcher's profile tab.
+     */
+    fun openSovereignInMain(context: Context): Boolean {
+        val handle = parentHandle(context) ?: return false
+        return try {
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val activities = launcherApps.getActivityList(context.packageName, handle)
+            val first = activities.firstOrNull() ?: return false
+            launcherApps.startMainActivity(first.componentName, handle, null, null)
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /**
+     * Profile-owner call - only works from the in-space instance. Hides or
+     * unhides every app in the space except Sovereign itself (Sovereign
+     * stays reachable so the space can always be turned back on). This is
+     * the space's on/off switch: Android gives profile owners no API to
+     * disable the whole profile, so off = its apps vanish from the
+     * launcher, Shelter-style. Returns how many apps changed state.
+     */
+    fun setAllAppsHidden(context: Context, hidden: Boolean): Int {
+        var changed = 0
+        try {
+            val dpm = dpm(context)
+            val admin = adminComponent(context)
+            val apps = context.packageManager.getInstalledApplications(0)
+            for (app in apps) {
+                if (app.packageName == context.packageName) continue
+                try {
+                    if (dpm.setApplicationHidden(admin, app.packageName, hidden)) changed++
+                } catch (e: Exception) { }
+            }
+        } catch (e: Exception) { }
+        return changed
     }
 }
 
@@ -173,10 +258,17 @@ fun SecondSpaceCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val inSpace = remember { SecondSpace.runningInSpace(context) }
+    LaunchedEffect(inSpace) {
+        // Spaces created by older builds re-register here, so new
+        // main-to-space actions (freeze/unfreeze) and the Space Home
+        // preference reach spaces that already exist.
+        if (inSpace) SecondSpace.ensureSpaceSetup(context)
+    }
     var spaceExists by remember { mutableStateOf(false) }
     var oursInSpace by remember { mutableStateOf(false) }
     var storageText by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var spaceOn by remember { mutableStateOf(true) }
     var cloneApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var showCloneList by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -211,8 +303,18 @@ fun SecondSpaceCard() {
                 color = Color(0xFFF59E0B), fontSize = 13.sp, fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    if (!SecondSpace.openSovereignInMain(context)) {
+                        Toast.makeText(context, "Couldn't reach Main Space from here - use your launcher's Second Space tab.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White)
+            ) { Text("Exit to Main Space", fontWeight = FontWeight.Bold) }
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                "Use the app switcher or your launcher's profile tab to get back to Main Space.",
+                "Or use the app switcher or your launcher's profile tab.",
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         }
@@ -254,6 +356,30 @@ fun SecondSpaceCard() {
                     colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White)
                 ) { Text("Open", fontWeight = FontWeight.Bold) }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "Space on/off",
+                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = spaceOn,
+                    onCheckedChange = { on ->
+                        spaceOn = on
+                        SecondSpace.sendToSpace(
+                            context,
+                            if (on) SecondSpace.ACTION_UNFREEZE else SecondSpace.ACTION_FREEZE
+                        )
+                        note = if (on) "Space on - its apps are back."
+                        else "Space off - its apps are hidden until you turn it back on. Sovereign stays reachable inside so you can always get back in."
+                    }
+                )
+            }
+            Text(
+                "Off hides every app in the space from the launcher. Nothing is deleted.",
+                color = Color(0xFF9CA3AF), fontSize = 11.sp
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = {
