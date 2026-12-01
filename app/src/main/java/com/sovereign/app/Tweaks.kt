@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,7 @@ fun SovereignTweaks() {
     var immersive by remember { mutableStateOf(false) }
     var dt2w by remember { mutableStateOf<Boolean?>(null) }
     var qsTiles by remember { mutableStateOf<String?>(null) }
+    var qsLabels by remember { mutableStateOf<List<String>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
 
@@ -76,6 +78,16 @@ fun SovereignTweaks() {
         }
         val qs = RootShell.execute("settings get secure sysui_qs_tiles")
         qsTiles = if (qs.startsWith("Error") || qs == "null") null else qs
+        qsLabels = qsTiles?.split(",")?.map { tile ->
+            qsTileLabel(tile) { pkg ->
+                try {
+                    val pm = context.packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        } ?: emptyList()
     }
 
     LaunchedEffect(Unit) { readAll() }
@@ -231,15 +243,29 @@ fun SovereignTweaks() {
                 }
 
                 InfoCard("Quick Settings") {
-                    if (qsTiles != null) {
-                        Text(
-                            qsTiles!!.split(",").joinToString(" · "),
-                            color = theme.bodyText,
-                            fontSize = 13.sp
-                        )
+                    if (qsLabels.isNotEmpty()) {
+                        qsLabels.forEachIndexed { i, label ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                Text(
+                                    "${i + 1}",
+                                    color = theme.mutedText,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.width(28.dp)
+                                )
+                                Text(
+                                    label,
+                                    color = theme.bodyText,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            "Your current tiles, read live. Tile editing lands in a later pass.",
+                            "Your current tiles, in order, read live from this phone. Tile editing lands in a later pass.",
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )
@@ -269,6 +295,69 @@ fun SovereignTweaks() {
             }
         }
     }
+}
+
+private val QS_TILE_LABELS = mapOf(
+    "wifi" to "Wi-Fi",
+    "cell" to "Mobile data",
+    "bt" to "Bluetooth",
+    "dnd" to "Do Not Disturb",
+    "flashlight" to "Flashlight",
+    "airplane" to "Airplane mode",
+    "hotspot" to "Hotspot",
+    "wallet" to "Wallet",
+    "rotation" to "Auto-rotate",
+    "controls" to "Device controls",
+    "qr_code_scanner" to "Scan QR code",
+    "alarm" to "Alarm",
+    "battery" to "Battery Saver",
+    "night" to "Night Light",
+    "cast" to "Cast",
+    "screenrecord" to "Screen record",
+    "mictoggle" to "Microphone access",
+    "cameratoggle" to "Camera access",
+    "reverse" to "Color inversion",
+    "inversion" to "Color inversion",
+    "dark" to "Dark theme",
+    "reduce_brightness" to "Extra dim",
+    "location" to "Location",
+    "nfc" to "NFC",
+    "data" to "Data Saver",
+    "saver" to "Data Saver",
+    "sync" to "Sync",
+    "vibrate" to "Vibrate",
+    "work" to "Work profile",
+    "screenshot" to "Screenshot",
+    "onehanded" to "One-handed mode",
+    "font_scaling" to "Font size",
+    "color_correction" to "Color correction",
+    "screen_timeout" to "Screen timeout"
+)
+
+/**
+ * Turn one raw sysui_qs_tiles entry into a human label. Stock tiles use
+ * the name map; custom(pkg/class) tiles resolve to the owning app's
+ * label, with class-name hints for the tiles whose app label alone
+ * would not say what the tile does. Unknown ids fall back to a
+ * prettified id - never the raw custom(...) component string.
+ */
+private fun qsTileLabel(raw: String, appLabel: (String) -> String?): String {
+    val t = raw.trim()
+    if (t.startsWith("custom(") && t.endsWith(")")) {
+        val comp = t.substring(7, t.length - 1)
+        val pkg = comp.substringBefore("/")
+        val cls = comp.substringAfter("/", "")
+        return when {
+            cls.contains("AdbWireless") -> "Wireless debugging"
+            cls.contains("SharingTile") -> "Nearby Share"
+            cls.contains("SafetyCenter") -> "Safety Center"
+            cls.contains("WildlifeVpn") -> "Wildlife VPN"
+            else -> appLabel(pkg) ?: pkg.substringAfterLast('.')
+                .replaceFirstChar { c -> c.uppercase() }
+        }
+    }
+    return QS_TILE_LABELS[t] ?: t.replace('_', ' ')
+        .replaceFirstChar { c -> c.uppercase() }
 }
 
 private fun parseCsvSet(raw: String): Set<String> =
