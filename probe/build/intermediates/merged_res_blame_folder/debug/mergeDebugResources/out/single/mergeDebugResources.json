@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "com.sovereignlabs.probe-debug-3:/drawable_probe_icon_launcher.webp.flat",
+        "source": "com.sovereignlabs.probe-main-5:/drawable/probe_icon_launcher.webp"
+    },
+    {
+        "merged": "C:\\Users\\natha\\.gradle\\daemon\\9.8.0\\com.sovereignlabs.probe-debug-3:\\drawable_probe_icon.webp.flat",
+        "source": "C:\\Users\\natha\\.gradle\\daemon\\9.8.0\\com.sovereignlabs.probe-main-5:\\drawable\\probe_icon.webp"
+    },
+    {
+        "merged": "com.sovereignlabs.probe-debug-3:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.sovereignlabs.probe-main-5:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "C:\\Users\\natha\\.gradle\\daemon\\9.8.0\\com.sovereignlabs.probe-debug-3:\\mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "C:\\Users\\natha\\.gradle\\daemon\\9.8.0\\com.sovereignlabs.probe-main-5:\\mipmap-anydpi-v26\\ic_launcher.xml"
+    },
+    {
+        "merged": "C:\\Users\\natha\\.gradle\\daemon\\9.8.0\\com.sovereignlabs.probe-debug-3:\\mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "C:\\Users\\natha\\.gradle\\daemon\\9.8.0\\com.sovereignlabs.probe-main-5:\\mipmap-anydpi-v26\\ic_launcher_round.xml"
+    },
+    {
+        "merged": "com.sovereignlabs.probe-debug-3:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "com.sovereignlabs.probe-main-5:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    }
+]

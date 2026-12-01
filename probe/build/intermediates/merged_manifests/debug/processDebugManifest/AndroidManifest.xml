@@ -26,12 +26,14 @@
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:debuggable="true"
         android:extractNativeLibs="false"
-        android:label="Sovereign Root Probe"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Probe"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar" >
         <activity
             android:name="com.sovereignlabs.probe.MainActivity"
             android:exported="true"
-            android:label="Sovereign Root Probe" >
+            android:label="Probe" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
