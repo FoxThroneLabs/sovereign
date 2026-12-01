@@ -80,7 +80,9 @@ data class UiPack(
     val muted: String,
     val radiusDp: Int,
     val navPill: Boolean,
-    val serif: Boolean
+    val serif: Boolean,
+    val textScale: Float = 1.0f,
+    val hiddenCards: Set<String> = emptySet()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("name", name)
@@ -94,6 +96,8 @@ data class UiPack(
         put("radius", radiusDp)
         put("navPill", navPill)
         put("serif", serif)
+        put("textScale", textScale.toDouble())
+        put("hiddenCards", JSONArray(hiddenCards.toList()))
     }
 
     fun toTokens(): SovereignThemeTokens {
@@ -132,10 +136,23 @@ data class UiPack(
             muted = o.optString("muted", "#9A97A3"),
             radiusDp = o.optInt("radius", 16),
             navPill = o.optBoolean("navPill", false),
-            serif = o.optBoolean("serif", false)
+            serif = o.optBoolean("serif", false),
+            textScale = o.optDouble("textScale", 1.0).toFloat(),
+            hiddenCards = o.optJSONArray("hiddenCards")?.let { arr ->
+                (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+            } ?: emptySet()
         )
     }
 }
+
+/** Home cards a layout pack can hide (main Home layout, SovereignHomeContent). */
+val HOME_CARD_OPTIONS: List<Pair<String, String>> = listOf(
+    "system_status" to "System Status",
+    "alpha_core" to "Alpha Core",
+    "spirit_link" to "Spirit Link",
+    "battery" to "Battery",
+    "community" to "Community"
+)
 
 object CustomUiStore {
     private const val ACTIVE_KEY = "custom_ui_pack_json"
@@ -152,6 +169,8 @@ object CustomUiStore {
     var tokens by mutableStateOf(defaultPack.toTokens())
     var serif by mutableStateOf(false)
     var activePack by mutableStateOf(defaultPack)
+    var textScale by mutableStateOf(1.0f)
+    var hiddenHomeCards by mutableStateOf<Set<String>>(emptySet())
 
     fun load(context: Context) {
         val raw = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).getString(ACTIVE_KEY, null)
@@ -161,6 +180,8 @@ object CustomUiStore {
                 activePack = pack
                 tokens = pack.toTokens()
                 serif = pack.serif
+                textScale = pack.textScale
+                hiddenHomeCards = pack.hiddenCards
             } catch (e: Exception) {
             }
         }
@@ -172,6 +193,8 @@ object CustomUiStore {
         activePack = pack
         tokens = pack.toTokens()
         serif = pack.serif
+        textScale = pack.textScale
+        hiddenHomeCards = pack.hiddenCards
     }
 
     fun savedPacks(context: Context): List<UiPack> {
@@ -367,6 +390,8 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
     var radius by remember { mutableStateOf(start.radiusDp) }
     var pill by remember { mutableStateOf(start.navPill) }
     var serif by remember { mutableStateOf(start.serif) }
+    var textScale by remember { mutableStateOf(start.textScale) }
+    var hiddenCards by remember { mutableStateOf(start.hiddenCards) }
     var packList by remember { mutableStateOf(CustomUiStore.savedPacks(context)) }
     var sharingOn by remember { mutableStateOf(GalleryStore.sharingOn(context)) }
     var galleryPacks by remember { mutableStateOf<List<UiPack>?>(null) }
@@ -393,7 +418,8 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
     }
 
     fun editorPack() = UiPack(
-        name.ifBlank { "My UI" }, author, background, card, accent, secondary, textC, muted, radius, pill, serif
+        name.ifBlank { "My UI" }, author, background, card, accent, secondary, textC, muted, radius, pill, serif,
+        textScale, hiddenCards
     )
 
     fun loadIntoEditor(pack: UiPack) {
@@ -408,6 +434,8 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
         radius = pack.radiusDp
         pill = pack.navPill
         serif = pack.serif
+        textScale = pack.textScale
+        hiddenCards = pack.hiddenCards
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -547,6 +575,62 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                     Switch(checked = serif, onCheckedChange = { serif = it })
                 }
                 Spacer(modifier = Modifier.height(14.dp))
+
+                Text("Layout", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Text size applies everywhere in the app. Card hiding applies to the main Home layout.",
+                    color = Color.Gray, fontSize = 11.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Text Size", color = Color.Gray, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row {
+                    listOf(0.9f to "Compact", 1.0f to "Normal", 1.15f to "Large", 1.3f to "Extra large").forEach { (scale, label) ->
+                        val selected = textScale == scale
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) Color(0xFFF97316) else Color(0xFF2A2A35))
+                                .clickable { textScale = scale }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text("Home Cards (tap to hide or show)", color = Color.Gray, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                HOME_CARD_OPTIONS.chunked(3).forEach { rowCards ->
+                    Row {
+                        rowCards.forEach { (id, label) ->
+                            val hidden = id in hiddenCards
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (hidden) Color(0xFF2A2A35) else Color(0xFFF97316))
+                                    .clickable {
+                                        hiddenCards = if (hidden) hiddenCards - id else hiddenCards + id
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    (if (hidden) "Hidden: " else "") + label,
+                                    color = Color.White, fontSize = 11.sp, maxLines = 1
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        repeat(3 - rowCards.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Text("Preview", color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
