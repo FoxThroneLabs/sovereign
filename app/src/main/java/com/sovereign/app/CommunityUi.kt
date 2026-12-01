@@ -469,6 +469,43 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
+                Text("Start from a built-in style", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Load any style Sovereign already has into the editor, then change its colors and save it as your own pack. The original style is never changed.",
+                    color = Color.Gray, fontSize = 11.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                builtInStylePacks().chunked(3).forEach { rowPacks ->
+                    Row {
+                        rowPacks.forEach { (styleName, pack) ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF2A2A35))
+                                    .clickable {
+                                        loadIntoEditor(pack)
+                                        Toast.makeText(context, "$styleName loaded - make it yours.", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(hexToColor(pack.accent)))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(styleName, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        repeat(3 - rowPacks.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+
                 ColorField("Background", background) { background = it }
                 ColorField("Cards", card) { card = it }
                 ColorField("Accent", accent) { accent = it }

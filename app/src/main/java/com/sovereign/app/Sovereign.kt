@@ -206,6 +206,66 @@ fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
 }
 
+/** "#RRGGBB" for an opaque snapshot of this color. */
+fun Color.toHexString(): String {
+    val r = (red * 255).toInt().coerceIn(0, 255)
+    val g = (green * 255).toInt().coerceIn(0, 255)
+    val b = (blue * 255).toInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(r, g, b)
+}
+
+/**
+ * A built-in style expressed as an editable UiPack, so the Custom UI
+ * editor can start from any style Sovereign already ships. Translucent
+ * card fills are composited over the style's background (packs store
+ * opaque hex); gradient backgrounds contribute their first color.
+ */
+fun SovereignThemeTokens.toUiPack(styleName: String): UiPack {
+    val bg = backgroundFill ?: backgroundGradientColors.firstOrNull() ?: Color(0xFF121218)
+    val cardOpaque = if (cardFill.alpha >= 0.99f) {
+        cardFill
+    } else {
+        Color(
+            red = cardFill.red * cardFill.alpha + bg.red * (1f - cardFill.alpha),
+            green = cardFill.green * cardFill.alpha + bg.green * (1f - cardFill.alpha),
+            blue = cardFill.blue * cardFill.alpha + bg.blue * (1f - cardFill.alpha)
+        )
+    }
+    return UiPack(
+        name = "$styleName Remix",
+        author = "Sovereign",
+        background = bg.toHexString(),
+        card = cardOpaque.toHexString(),
+        accent = accent.toHexString(),
+        secondary = secondaryAccent.toHexString(),
+        text = bodyText.toHexString(),
+        muted = mutedText.toHexString(),
+        radiusDp = cardRadius.value.toInt(),
+        navPill = navPill,
+        serif = id == "newsprint"
+    )
+}
+
+/** Every built-in style (except Custom itself) as an editor-ready pack. */
+fun builtInStylePacks(): List<Pair<String, UiPack>> = listOf(
+    "Classic" to ClassicTheme,
+    "Aurora" to AuroraTheme,
+    "Citadel" to CitadelTheme,
+    "Citadel Secure Code" to SecureCodeTheme,
+    "Awakened" to AwakenedTheme,
+    "Standard" to StandardTheme,
+    "Nightwire" to NightwireTheme,
+    "Green Terminal" to GreenTerminalTheme,
+    "Crest" to CrestTheme,
+    "Tactical" to TacticalTheme,
+    "Netrunner" to NetrunnerTheme,
+    "Sunset" to SunsetTheme,
+    "Prism" to PrismTheme,
+    "Daylight" to DaylightTheme,
+    "Newsprint" to NewsprintTheme,
+    "Clarity" to ClarityTheme
+).map { (name, tokens) -> name to tokens.toUiPack(name) }
+
 @Composable
 fun Card(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = if (currentTheme().isCutCorner) CutCornerShape(currentTheme().cardRadius) else RoundedCornerShape(currentTheme().cardRadius), colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(containerColor = currentTheme().cardFill), elevation: androidx.compose.material3.CardElevation = CardDefaults.cardElevation(), border: androidx.compose.foundation.BorderStroke? = currentTheme().cardBorder?.let { androidx.compose.foundation.BorderStroke(if (currentTheme().bigType) 2.dp else 1.dp, it) }, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     if (currentInterfaceStyle == "citadel_secure_code") {
