@@ -186,6 +186,19 @@ object SecondSpace {
                 addCategory(Intent.CATEGORY_DEFAULT)
             }
             dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
+            try {
+                // The action activity ships DISABLED (manifest) so an
+                // implicit order from the main profile cannot resolve
+                // locally and fall into the main instance, where every
+                // owner call is powerless. In here - the space - we
+                // switch it ON, making this profile the only place the
+                // orders can land.
+                context.packageManager.setComponentEnabledSetting(
+                    ComponentName(context.packageName, SecondSpaceActionActivity::class.java.name),
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+            } catch (e: Exception) { }
             dpm.setProfileName(admin, "Second Space")
             dpm.setProfileEnabled(admin)
             try {
