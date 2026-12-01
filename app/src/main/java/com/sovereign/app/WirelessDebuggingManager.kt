@@ -27,6 +27,14 @@ sealed class WirelessStatus {
     data class FoundConnect(val host: String, val port: Int) : WirelessStatus()
     object Starting : WirelessStatus()
     object Connected : WirelessStatus()
+    /** The phone answered but refused Foxlink's key: the debugging
+     *  authorization was revoked. Only re-pairing fixes this, so no
+     *  automatic retry is ever started from this state. */
+    object PairingLost : WirelessStatus()
+    /** The lane or the phone is unreachable right now (Wi-Fi drop,
+     *  phone rebooting, wireless debugging off). Transient: opening
+     *  Sovereign or tapping Retry tries again. */
+    object Interrupted : WirelessStatus()
     data class Failed(val reason: String) : WirelessStatus()
 }
 
@@ -114,6 +122,11 @@ object WirelessDebuggingManager {
 
     fun startConnectDiscovery(context: Context, scope: CoroutineScope, onConnected: () -> Unit) {
         appContext = context.applicationContext
+        // PairingLost is terminal until the user acts: an automatic
+        // retry would be refused again and would stomp the honest
+        // status with a fake "Searching". The Spirit card's Retry
+        // button clears PairingLost to Idle first when tapped.
+        if (_status.value is WirelessStatus.PairingLost) return
         if (!localNetworkGranted(context)) {
             _status.value = WirelessStatus.Failed(LOCAL_NETWORK_DENIED_REASON)
             return
@@ -150,9 +163,16 @@ object WirelessDebuggingManager {
                         // auto-start (no-op when it is already running).
                         Stage3Shizuku.onLaneReady(context)
                     } else {
-                        _status.value = WirelessStatus.Failed(
-                            FoxlinkLane.lastError ?: "Lane test failed"
-                        )
+                        _status.value = when (FoxlinkLane.lastFailureKind) {
+                            FoxlinkLane.LaneFailureKind.AUTH_REFUSED ->
+                                WirelessStatus.PairingLost
+                            FoxlinkLane.LaneFailureKind.UNREACHABLE,
+                            FoxlinkLane.LaneFailureKind.TIMEOUT ->
+                                WirelessStatus.Interrupted
+                            else -> WirelessStatus.Failed(
+                                FoxlinkLane.lastError ?: "Lane test failed"
+                            )
+                        }
                     }
                 }
             } catch (e: Exception) {
