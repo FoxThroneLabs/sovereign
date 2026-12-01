@@ -69,6 +69,8 @@ class SecondSpaceActionActivity : Activity() {
                     val pkg = intent.getStringExtra(SecondSpace.EXTRA_PKG)
                     if (pkg != null) {
                         val err = SecondSpace.installExistingDetailed(this, pkg)
+                        SecondSpace.recordResult(this,
+                            if (err == null) "Clone of $pkg worked." else "Clone of $pkg failed: $err")
                         Toast.makeText(
                             this,
                             if (err == null) "Cloned into Second Space" else "Clone failed: $err",
@@ -78,6 +80,8 @@ class SecondSpaceActionActivity : Activity() {
                 }
                 SecondSpace.ACTION_WIPE -> {
                     val err = SecondSpace.wipeSpace(this)
+                    SecondSpace.recordResult(this,
+                        if (err == null) "Delete started." else "Delete failed: $err")
                     Toast.makeText(
                         this,
                         if (err == null) "Deleting Second Space..." else "Delete failed: $err",
@@ -104,6 +108,23 @@ object SecondSpace {
     const val ACTION_FREEZE = "com.sovereign.app.SECONDSPACE_FREEZE"
     const val ACTION_UNFREEZE = "com.sovereign.app.SECONDSPACE_UNFREEZE"
     const val EXTRA_PKG = "pkg"
+
+    /**
+     * The last space action's FULL result, kept in this profile's own
+     * prefs so it can be read on screen - toasts cut long error text
+     * off, and a truncated SecurityException cost a whole round once.
+     */
+    fun recordResult(context: Context, text: String) {
+        try {
+            context.getSharedPreferences("second_space_local", Context.MODE_PRIVATE)
+                .edit().putString("last_action", text).apply()
+        } catch (e: Exception) { }
+    }
+
+    fun lastResult(context: Context): String? = try {
+        context.getSharedPreferences("second_space_local", Context.MODE_PRIVATE)
+            .getString("last_action", null)
+    } catch (e: Exception) { null }
 
     fun adminComponent(context: Context): ComponentName =
         ComponentName(context, SecondSpaceAdminReceiver::class.java)
@@ -160,6 +181,13 @@ object SecondSpace {
             dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
             dpm.setProfileName(admin, "Second Space")
             dpm.setProfileEnabled(admin)
+            try {
+                // Android gates some profile-owner powers (installing
+                // existing apps, wiping) on the profile being AFFILIATED
+                // with the device. Setting our affiliation id is the
+                // documented lever a profile owner has for that.
+                dpm.setAffiliationIds(admin, setOf("sovereign.secondspace"))
+            } catch (e: Exception) { }
             try {
                 val homeFilter = IntentFilter(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_HOME)
@@ -317,6 +345,15 @@ fun SecondSpaceCard() {
                 "You are in Second Space. Everything here - apps, accounts, files - lives in the space, separate from your main phone.",
                 color = Color(0xFFF59E0B), fontSize = 13.sp, fontWeight = FontWeight.Bold
             )
+            val last = remember { SecondSpace.lastResult(context) }
+            if (!last.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "Last space action: $last",
+                    color = if (last.contains("failed")) Color(0xFFEF4444) else Color(0xFF22C55E),
+                    fontSize = 12.sp
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = {
