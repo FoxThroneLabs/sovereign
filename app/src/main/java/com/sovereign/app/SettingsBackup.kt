@@ -11,7 +11,8 @@ import java.io.File
  * Scope is every SharedPreferences section the app keeps, with two hard
  * exclusions that never leave the phone in a backup and are never
  * restored from one:
- *  - the "sage_keys_secure" section (Sage's encrypted API keys), and
+ *  - the "sage_keys_secure" section (Sage's encrypted API keys - those
+ *    travel inside the Vault's passphrase-encrypted backup instead), and
  *  - any key starting with "beta_" (the beta expiry lock's state — a
  *    backup must never become a way to rewind a tester's clock).
  *
