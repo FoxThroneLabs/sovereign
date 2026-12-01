@@ -40,14 +40,19 @@ import kotlinx.coroutines.launch
 fun RomHubContent() {
     var roms by remember { mutableStateOf<List<RemoteRom>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var loadFailed by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var downloadingId by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        roms = RomRepositoryClient.fetchRomsForDevice(Build.DEVICE)
-            .filter { it.build.equals(Build.ID, ignoreCase = true) }
+        val fetched = RomRepositoryClient.fetchRomsForDeviceOrNull(Build.DEVICE)
+        if (fetched == null) {
+            loadFailed = true
+        } else {
+            roms = fetched.filter { it.build.equals(Build.ID, ignoreCase = true) }
+        }
         loading = false
     }
 
@@ -55,6 +60,13 @@ fun RomHubContent() {
         when {
             loading -> {
                 Text("Loading catalog...", color = Color.Gray, fontSize = 14.sp)
+            }
+            loadFailed -> {
+                Text(
+                    "Couldn't load the catalog — check your connection and reopen this tab.",
+                    color = Color.Gray,
+                    fontSize = 14.sp
+                )
             }
             roms.isEmpty() -> {
                 Text(
@@ -102,6 +114,8 @@ fun RomHubContent() {
                                         rom.sha256 != null && result.sha256 != null &&
                                             !rom.sha256.equals(result.sha256, ignoreCase = true) ->
                                             "Downloaded but SHA-256 MISMATCH — do not flash!"
+                                        rom.sha256 != null && result.sha256 == null ->
+                                            "Downloaded — SHA-256 could not be computed, so it is NOT verified"
                                         rom.sha256 != null ->
                                             "Downloaded + SHA-256 verified ✓"
                                         else ->

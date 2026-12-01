@@ -132,31 +132,12 @@ class SovereignCredentialProviderService : CredentialProviderService() {
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>
     ) {
-        // Step 4: sign-in. If the Vault is locked, its passkeys are
-        // encrypted and cannot even be listed — offer the unlock
-        // action instead, per the provider contract. The system
-        // attaches this request to the unlock activity's intent.
-        if (!SovereignVault.isUnlocked()) {
-            val intent = Intent(this, SovereignPasskeyActivity::class.java)
-                .putExtra(PasskeyIntents.EXTRA_MODE, PasskeyIntents.MODE_UNLOCK_GET)
-            val pendingIntent = PendingIntent.getActivity(
-                this,
-                PasskeyIntents.UNLOCK_GET_REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            )
-            callback.onResult(
-                BeginGetCredentialResponse.Builder()
-                    .addAuthenticationAction(AuthenticationAction("Unlock Sovereign Vault", pendingIntent))
-                    .build()
-            )
-            return
-        }
-        val builder = BeginGetCredentialResponse.Builder()
-        for (entry in PasskeyGetEntries.build(this, request)) {
-            builder.addCredentialEntry(entry)
-        }
-        callback.onResult(builder.build())
+        // Step 4 (sign-in / assertion) is NOT built yet - the activity
+        // can only create passkeys. Until Step 4 lands, advertise
+        // nothing here: offering entries or an unlock action would
+        // present sign-ins that always fail with a misleading error.
+        // Android simply won't list Sovereign passkeys at sign-in yet.
+        callback.onResult(BeginGetCredentialResponse.Builder().build())
     }
 
     override fun onClearCredentialStateRequest(

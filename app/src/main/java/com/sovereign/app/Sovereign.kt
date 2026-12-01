@@ -289,8 +289,22 @@ object RootShell {
     suspend fun execute(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
         if (r.daemonError != null) {
-            FoxlinkLane.execute(command)?.output?.trim()
-                ?: "Error: ${r.daemonError}"
+            val lane = FoxlinkLane.execute(command)
+            when {
+                lane == null -> "Error: ${r.daemonError}"
+                lane.exitCode != 0 -> "Error: exit ${lane.exitCode}: ${lane.output.trim()}"
+                else -> lane.output.trim()
+            }
+        } else if (!r.ok) {
+            // The daemon ran the command and it FAILED (nonzero exit,
+            // signal, timeout). Until v54 this returned the stdout -
+            // usually empty - so callers read failure as success.
+            // Honor the contract: failures come back as "Error: ...",
+            // with stderr kept in the string so existing contains()
+            // checks ("No such file", "Permission denied") still match.
+            val errText = r.stderrText.trim()
+            if (errText.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $errText"
+            else "Error: exit ${r.exitCode ?: "signal"}"
         } else {
             r.stdoutText.trim()
         }
@@ -301,12 +315,22 @@ object RootShell {
         if (r.daemonError != null) {
             // The ADB shell protocol merges stderr into the lane output,
             // so the lane result already carries both streams.
-            FoxlinkLane.execute(command)?.output?.trim()
-                ?: "Error: ${r.daemonError}"
+            val lane = FoxlinkLane.execute(command)
+            when {
+                lane == null -> "Error: ${r.daemonError}"
+                lane.exitCode != 0 -> "Error: exit ${lane.exitCode}: ${lane.output.trim()}"
+                else -> lane.output.trim()
+            }
         } else {
-            listOf(r.stdoutText.trim(), r.stderrText.trim())
+            val merged = listOf(r.stdoutText.trim(), r.stderrText.trim())
                 .filter { it.isNotEmpty() }
                 .joinToString(separator = "\n")
+            if (!r.ok) {
+                if (merged.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $merged"
+                else "Error: exit ${r.exitCode ?: "signal"}"
+            } else {
+                merged
+            }
         }
     }
 
@@ -354,8 +378,8 @@ suspend fun installAdBlockHosts(): Boolean {
             targetFile.outputStream().use { output -> input.copyTo(output) }
         }
         RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-        RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-        true
+        val cpRes = RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+        !cpRes.startsWith("Error")
     } catch (e: Exception) {
         e.printStackTrace()
         false
@@ -610,8 +634,8 @@ suspend fun getCpuInfo(): Map<String, String> = withContext(Dispatchers.IO) {
             return@withContext emptyMap()
         }
 
-        val bigKhz = bigFreqStr.trim().toLongOrNull() ?: 0L
-        val littleKhz = littleFreqStr.trim().toLongOrNull() ?: 0L
+        val bigKhz = bigFreqStr.trim().toLongOrNull() ?: return@withContext emptyMap()
+        val littleKhz = littleFreqStr.trim().toLongOrNull() ?: return@withContext emptyMap()
 
         val bigGhz = String.format(java.util.Locale.US, "%.2f GHz", bigKhz / 1000000.0)
         val littleGhz = String.format(java.util.Locale.US, "%.2f GHz", littleKhz / 1000000.0)
@@ -1401,7 +1425,20 @@ fun SovereignApp() {
 
     var isVaultOpen by remember { mutableStateOf(false) }
 
-    val betaLockState = remember { computeBetaLockState(prefs) }
+    var betaLockState by remember { mutableStateOf(computeBetaLockState(prefs)) }
+
+    // Re-evaluate the beta lock on every resume - a session left open
+    // across the end date used to stay unlocked until the process died.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                betaLockState = computeBetaLockState(prefs)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Native-camera door: MainActivity raises openRequested when an
     // otpauth link arrives; open the Vault so VaultHost can consume it.
@@ -2409,6 +2446,8 @@ fun StandardHomeContent(
                                                     }
                                                     if (success) {
                                                         Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                                     }
                                                 } else {
                                                     val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -2691,8 +2730,12 @@ fun StandardModules() {
                                     onCheckedChange = { checked ->
                                         coroutineScope.launch {
                                             if (mod.id in sovereignEngineModuleIds) {
-                                                withContext(Dispatchers.IO) { ModuleEngine.setEnabled(mod.id, checked) }
-                                                Toast.makeText(context, "${mod.name} ${if (checked) "enabled" else "disabled"} — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                val ok = withContext(Dispatchers.IO) { ModuleEngine.setEnabled(mod.id, checked) }
+                                                if (ok) {
+                                                    Toast.makeText(context, "${mod.name} ${if (checked) "enabled" else "disabled"} — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "Couldn't ${if (checked) "enable" else "disable"} ${mod.name}", Toast.LENGTH_SHORT).show()
+                                                }
                                             } else if (!checked) {
                                                 val disRes = RootShell.execute("touch /data/adb/modules/${mod.id}/disable")
                                                 if (disRes.startsWith("Error")) {
@@ -2739,10 +2782,16 @@ fun StandardModules() {
                                                             val installRes = ModuleEngine.installZip(context, res.file)
                                                             Toast.makeText(context, if (installRes == mod.id) "${mod.name} updated — reboot to activate" else installRes, Toast.LENGTH_LONG).show()
                                                         } else {
-                                                            RootShell.execute("magisk --install-module ${res.file.absolutePath}")
-                                                            Toast.makeText(context, "${mod.name} updated — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                            val installOut = RootShell.execute("magisk --install-module ${res.file.absolutePath}")
+                                                            if (installOut.contains("Success") || installOut.contains("Done")) {
+                                                                Toast.makeText(context, "${mod.name} updated — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                            } else {
+                                                                Toast.makeText(context, "Update failed for ${mod.name}", Toast.LENGTH_LONG).show()
+                                                            }
                                                         }
                                                         reloadModules()
+                                                    } else {
+                                                        Toast.makeText(context, "Update download failed for ${mod.name}", Toast.LENGTH_LONG).show()
                                                     }
                                                 }
                                             }
@@ -2755,8 +2804,7 @@ fun StandardModules() {
                                     onClick = {
                                         coroutineScope.launch {
                                             val removeFailed = if (mod.id in sovereignEngineModuleIds) {
-                                                withContext(Dispatchers.IO) { ModuleEngine.markRemove(mod.id) }
-                                                false
+                                                !withContext(Dispatchers.IO) { ModuleEngine.markRemove(mod.id) }
                                             } else {
                                                 RootShell.execute("touch /data/adb/modules/${mod.id}/remove").startsWith("Error")
                                             }
@@ -4345,6 +4393,8 @@ when (label) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -4669,6 +4719,8 @@ fun SovereignAwakenedHome() {
                                                 }
                                                 if (success) {
                                                     Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                                 }
                                             } else {
                                                 val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -5184,6 +5236,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                                         }
                                                         if (success) {
                                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                                         }
                                                     } else {
                                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -5425,6 +5479,8 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -5665,6 +5721,8 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -6075,6 +6133,8 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -6388,6 +6448,8 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -6729,6 +6791,8 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -7100,6 +7164,8 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -7456,6 +7522,8 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                                         }
                                         if (success) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
@@ -8343,6 +8411,15 @@ suspend fun applyRootSpace(
         }
     }
 
+    if (space.suPolicies.isNotEmpty()) {
+        val currentPolicies = fetchCurrentSuPolicies()
+        for ((uid, policy) in space.suPolicies) {
+            val actual = currentPolicies[uid]
+            val applied = if (policy == 2 || policy == 1) actual == policy else actual == null
+            if (!applied) mismatches++
+        }
+    }
+
     if (mismatches == 0) {
         val updatedSpaces = spaces.mapIndexed { idx, s ->
             s.copy(isActive = (idx == spaceIndex))
@@ -8352,7 +8429,7 @@ suspend fun applyRootSpace(
         onUpdateModules(verifiedInstalled)
         onSuccess()
     } else {
-        Toast.makeText(context, "Apply failed — $mismatches module(s) did not change", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Apply failed — $mismatches setting(s) did not change", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -8412,7 +8489,11 @@ suspend fun applyShizukuSpace(
         }
     }
 
-    SovereignBridge.policyWrite(context, rootObj.toString())
+    val writeRes = SovereignBridge.policyWrite(context, rootObj.toString())
+    if (!writeRes.startsWith("ok")) {
+        Toast.makeText(context, "Couldn't apply '${space.name}' — the Spirit policy write failed", Toast.LENGTH_LONG).show()
+        return
+    }
 
     val liveGrants = fetchLiveShizukuGrants(context)
     val missingGrants = space.shizukuGrants.filter { it !in liveGrants }
@@ -8644,8 +8725,12 @@ fun SovereignModules() {
                             .clickable {
                                 coroutineScope.launch {
                                     if (name in sovereignEngineModuleIds) {
-                                        withContext(Dispatchers.IO) { ModuleEngine.setEnabled(name, !isEnabled) }
-                                        android.widget.Toast.makeText(context, "$name ${if (isEnabled) "disabled" else "enabled"} — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                        val ok = withContext(Dispatchers.IO) { ModuleEngine.setEnabled(name, !isEnabled) }
+                                        if (ok) {
+                                            android.widget.Toast.makeText(context, "$name ${if (isEnabled) "disabled" else "enabled"} — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            android.widget.Toast.makeText(context, "Couldn't ${if (isEnabled) "disable" else "enable"} $name", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                     } else if (isEnabled) {
                                         val disRes = RootShell.execute("touch /data/adb/modules/$name/disable")
                                         if (disRes.startsWith("Error")) {
@@ -9064,8 +9149,8 @@ fun SovereignSuperuser() {
             backupGood = false
         }
 
-        val hasInit = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
-        val hasBoot = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
+        val hasInit = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
+        val hasBoot = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
         if (hasInit || hasBoot) {
             patchedBackupStatus = "Found"
             patchedBackupGood = true
@@ -9410,8 +9495,8 @@ fun SovereignSuperuser() {
                         val res2 = RootShell.execute("dd if=/dev/block/by-name/boot$(getprop ro.boot.slot_suffix) of=/sdcard/Sovereign/backups/patched_boot.img bs=4096")
                         val res3 = RootShell.execute("sha256sum /sdcard/Sovereign/backups/patched_init_boot.img /sdcard/Sovereign/backups/patched_boot.img > /sdcard/Sovereign/backups/manifest.txt")
 
-                        val hasInit = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
-                        val hasBoot = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
+                        val hasInit = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
+                        val hasBoot = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
                         val hasError = res1.contains("Error") || res1.contains("No such file") ||
                                 res2.contains("Error") || res2.contains("No such file") ||
                                 res3.contains("Error") || res3.contains("No such file")
@@ -9452,8 +9537,8 @@ fun SovereignSuperuser() {
             Button(
                 onClick = {
                     coroutineScope.launch {
-                        val hasInit = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
-                        val hasBoot = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
+                        val hasInit = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
+                        val hasBoot = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
                         if (hasInit || hasBoot) {
                             showRestoreDialog = true
                         } else {
@@ -9589,11 +9674,11 @@ fun SovereignSuperuser() {
                     onClick = {
                         showRestoreDialog = false
                         coroutineScope.launch {
-                            val hasInit = RootShell.execute("test -f /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
+                            val hasInit = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
                             val backupPath = if (hasInit) "/sdcard/Sovereign/backups/patched_init_boot.img" else "/sdcard/Sovereign/backups/patched_boot.img"
                             val partition = if (hasInit) "init_boot" else "boot"
                             val res = RootShell.execute("dd if=$backupPath of=/dev/block/by-name/$partition\$(getprop ro.boot.slot_suffix) bs=4096")
-                            if (res.contains("Error") || res.contains("not found")) {
+                            if (res.contains("Error") || res.contains("not found") || res.contains("No such file") || res.contains("Permission denied")) {
                                 restoreStatusMessage = "Restore failed"
                                 restoreGood = false
                             } else {
@@ -13245,19 +13330,24 @@ fun SovereignSpiritLink() {
 
         InfoCard("Spirit Link Log") {
             var logLines by remember { mutableStateOf<List<String>>(emptyList()) }
+            var logError by remember { mutableStateOf<String?>(null) }
             var isLoadingLog by remember { mutableStateOf(false) }
 
             val fetchLog = {
                 isLoadingLog = true
                 coroutineScope.launch {
                     val rawLog = SovereignBridge.execute(context, "get-log-tail 200")
-                    if (rawLog.startsWith("ok") || !rawLog.startsWith("Error")) {
+                    if (rawLog.startsWith("ok")) {
                         val filtered = rawLog.lines()
                             .filter { it.contains("spirit", ignoreCase = true) }
                             .takeLast(15)
                         logLines = filtered
+                        logError = null
                     } else {
+                        // A daemon error used to render as "No requests
+                        // yet" - indistinguishable from an empty log.
                         logLines = emptyList()
+                        logError = rawLog.removePrefix("Error:").trim().take(140)
                     }
                     isLoadingLog = false
                 }
@@ -13268,7 +13358,7 @@ fun SovereignSpiritLink() {
             }
 
             if (logLines.isEmpty()) {
-                Text(text = if (isLoadingLog) "Loading log..." else "No requests yet", color = Color.Gray, fontSize = 12.sp)
+                Text(text = if (isLoadingLog) "Loading log..." else logError ?: "No requests yet", color = Color.Gray, fontSize = 12.sp)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     logLines.forEach { line ->
