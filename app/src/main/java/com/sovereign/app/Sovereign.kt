@@ -74,6 +74,9 @@ import androidx.compose.foundation.border
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1186,7 +1189,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         captureOtpAuthIntent(intent)
         setContent {
-            SovereignApp()
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * CustomUiStore.textScale)
+            ) {
+                SovereignApp()
+            }
         }
     }
 
@@ -5256,7 +5264,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 fontSize = 16.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
-            InfoCard("System Status") {
+            if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
                 StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
                 StatusRow("Foxlink", when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
@@ -5273,7 +5281,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 StatusRow("Android Version", androidVersion, true)
                 StatusRow("SELinux", selinuxMode, selinuxGood)
             }
-            InfoCard("Alpha Core") {
+            if ("alpha_core" !in CustomUiStore.hiddenHomeCards) InfoCard("Alpha Core") {
                 StatusRow("Zygisk", zygiskText, zygiskText.startsWith("ON"))
                 StatusRow("DenyList", if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
                 StatusRow("Throne", if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
@@ -5291,11 +5299,11 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     Text(text = "Patch Boot Image", fontWeight = FontWeight.Bold)
                 }
             }
-            InfoCard("Spirit Link") {
+            if ("spirit_link" !in CustomUiStore.hiddenHomeCards) InfoCard("Spirit Link") {
                 StatusRow("Status", if (spiritLinkConnected) "Running" else "Not Running", spiritLinkConnected)
                 StatusRow("Authorized Apps", if (spiritAuthorizedText == "—") "—" else "$spiritAuthorizedText apps", spiritAuthorizedText != "—")
             }
-            InfoCard("Battery") {
+            if ("battery" !in CustomUiStore.hiddenHomeCards) InfoCard("Battery") {
                 StatusRow("Level", batteryText, chargingState)
                 StatusRow("Health", batteryHealthText, batteryHealthText == "Good")
                 StatusRow("Temperature", batteryTempText, batteryTempText != "—")
@@ -5402,7 +5410,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            InfoCard("Community") {
+            if ("community" !in CustomUiStore.hiddenHomeCards) InfoCard("Community") {
                 val stats = communityStats
                 val downloadsStr = if (stats != null) formatCompactCount(stats.downloads) else "—"
                 val starsStr = if (stats != null) formatCompactCount(stats.stars) else "—"
