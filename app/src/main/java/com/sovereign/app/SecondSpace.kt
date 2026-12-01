@@ -68,17 +68,21 @@ class SecondSpaceActionActivity : Activity() {
                 SecondSpace.ACTION_CLONE -> {
                     val pkg = intent.getStringExtra(SecondSpace.EXTRA_PKG)
                     if (pkg != null) {
-                        val ok = SecondSpace.installExisting(this, pkg)
+                        val err = SecondSpace.installExistingDetailed(this, pkg)
                         Toast.makeText(
                             this,
-                            if (ok) "Cloned into Second Space" else "Clone failed for $pkg",
-                            Toast.LENGTH_SHORT
+                            if (err == null) "Cloned into Second Space" else "Clone failed: $err",
+                            if (err == null) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
                         ).show()
                     }
                 }
                 SecondSpace.ACTION_WIPE -> {
-                    Toast.makeText(this, "Deleting Second Space...", Toast.LENGTH_SHORT).show()
-                    SecondSpace.wipeSpace(this)
+                    val err = SecondSpace.wipeSpace(this)
+                    Toast.makeText(
+                        this,
+                        if (err == null) "Deleting Second Space..." else "Delete failed: $err",
+                        if (err == null) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                    ).show()
                 }
                 SecondSpace.ACTION_FREEZE -> {
                     val n = SecondSpace.setAllAppsHidden(this, true)
@@ -170,16 +174,27 @@ object SecondSpace {
     }
 
     /** Profile-owner call - only works from the in-space instance. */
-    fun installExisting(context: Context, pkg: String): Boolean = try {
-        dpm(context).installExistingPackage(adminComponent(context), pkg)
-    } catch (e: Exception) { false }
+    fun installExisting(context: Context, pkg: String): Boolean =
+        installExistingDetailed(context, pkg) == null
 
-    /** Profile-owner call - removes the whole profile and its data. */
-    fun wipeSpace(context: Context) {
-        try {
-            dpm(context).wipeData(0)
-        } catch (e: Exception) { }
-    }
+    /**
+     * Same call, but returns WHY it failed (null = success) so the
+     * in-space toast can show the real reason instead of a bare "failed".
+     */
+    fun installExistingDetailed(context: Context, pkg: String): String? = try {
+        val ok = dpm(context).installExistingPackage(adminComponent(context), pkg)
+        if (ok) null else "Android refused it (installExistingPackage returned false)"
+    } catch (e: Exception) { "${e.javaClass.simpleName}: ${e.message}" }
+
+    /**
+     * Profile-owner call - removes the whole profile and its data.
+     * Returns WHY it failed (null = wipe started) for the same reason:
+     * a silent failure here once cost a whole debugging round.
+     */
+    fun wipeSpace(context: Context): String? = try {
+        dpm(context).wipeData(0)
+        null
+    } catch (e: Exception) { "${e.javaClass.simpleName}: ${e.message}" }
 
     fun sendToSpace(context: Context, action: String, pkg: String? = null) {
         val intent = Intent(action).apply {
