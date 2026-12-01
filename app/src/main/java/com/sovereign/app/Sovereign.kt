@@ -7548,8 +7548,6 @@ fun SovereignBoost() {
     val coroutineScope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
 
-    var dozeLevel by remember { mutableStateOf(0.7f) }
-    var bgLimit by remember { mutableStateOf(0.5f) }
     var cpuInfo by remember { mutableStateOf<Map<String, String>?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
 
@@ -7563,8 +7561,12 @@ fun SovereignBoost() {
 
     var thermalLimit by remember { mutableStateOf(prefs.getInt("thermal_limit", 75)) }
     var thermalSupported by remember { mutableStateOf(true) }
+    var cpuTempC by remember { mutableStateOf<Int?>(null) }
+    var cpuTempRead by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        cpuTempC = readCpuTempC()
+        cpuTempRead = true
         try {
             val info = getCpuInfo()
             cpuInfo = info
@@ -7615,10 +7617,12 @@ fun SovereignBoost() {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(text = "Battery Guardian", color = sovereignAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = "Doze Aggressiveness", color = Color.Gray, fontSize = 14.sp)
-                Slider(value = dozeLevel, onValueChange = { dozeLevel = it }, modifier = Modifier.fillMaxWidth())
-                Text(text = "Background Limit", color = Color.Gray, fontSize = 14.sp)
-                Slider(value = bgLimit, onValueChange = { bgLimit = it }, modifier = Modifier.fillMaxWidth())
+                StatusRow("Doze Controls", "Not wired yet", false)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Doze aggressiveness and background-limit controls aren't connected to anything yet, so the sliders that were here are gone. They land with root.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -7654,8 +7658,17 @@ fun SovereignBoost() {
             )
         }
         InfoCard("GPU Tuning") {
-            StatusRow("GPU Max Freq", "848 MHz", true)
-            StatusRow("GPU Governor", "msm-adreno-tz", true)
+            val gpuFreqText = when {
+                maxGpuClkHz >= 1_000_000 -> "${maxGpuClkHz / 1_000_000} MHz"
+                maxGpuClkHz > 0 -> "$maxGpuClkHz Hz"
+                else -> null
+            }
+            if (gpuFreqText != null) {
+                StatusRow("GPU Max Freq", gpuFreqText, true)
+            } else {
+                StatusRow("GPU Max Freq", "Unable to read", false)
+            }
+            StatusRow("GPU Governor", "Not read", false)
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "GPU Max: ${(gpuMaxFreqPct * 100).roundToInt()}%", color = Color.Gray, fontSize = 14.sp)
             Slider(
@@ -7676,6 +7689,13 @@ fun SovereignBoost() {
                 steps = 9,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (gpuMaxFreqPath == null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "This device doesn't expose a GPU clock node Sovereign can read, so the slider can't apply anything here.",
+                    color = Color(0xFF9CA3AF), fontSize = 12.sp
+                )
+            }
         }
         InfoCard("Charging Controls") {
             Text(text = "Charge Limit: ${chargeLimit}%", color = Color.Gray, fontSize = 14.sp)
@@ -7712,7 +7732,13 @@ fun SovereignBoost() {
             StatusRow("Fast Charging", chargeState.first, chargeState.second)
         }
         InfoCard("Thermal") {
-            StatusRow("CPU Temp", "42°C", true)
+            if (!cpuTempRead) {
+                StatusRow("CPU Temp", "Loading...", true)
+            } else if (cpuTempC != null) {
+                StatusRow("CPU Temp", "${cpuTempC}°C", true)
+            } else {
+                StatusRow("CPU Temp", "Unable to read", false)
+            }
             StatusRow("Throttle Threshold", "${thermalLimit}°C", true)
             if (!thermalSupported) {
                 Spacer(modifier = Modifier.height(4.dp))
