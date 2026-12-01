@@ -128,6 +128,15 @@ object RomDownloader {
                 }
             }
 
+            // A cleanly closed stream can still be short (a proxy cut
+            // the body, the server lied about its length). If a total
+            // was named and we don't hold all of it, the download
+            // FAILED - it is not a partial success.
+            if (totalSize > 0 && downloaded != totalSize) {
+                partial.delete()
+                return@withContext DownloadResult(false, null, null, downloaded, "Incomplete download: $downloaded of $totalSize bytes")
+            }
+
             // Finalize: partial -> real filename. Round 23: check the
             // rename - a silent failure here used to surface later as
             // a phantom hash mismatch on a file that never landed.

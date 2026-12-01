@@ -57,6 +57,8 @@ object FoxlinkLane {
     @Volatile
     private var session: Kadb? = null
 
+    @Volatile private var lastRunTimedOut = false
+
     @Volatile
     private var endpointHost: String? = null
 
@@ -100,6 +102,13 @@ object FoxlinkLane {
      */
     suspend fun execute(command: String): LaneResult? {
         runOnce(command)?.let { return it }
+        // A timed-out command may still be running on the device -
+        // re-issuing it on a fresh session could apply it twice.
+        // Only a session that died before/while sending earns a retry.
+        if (lastRunTimedOut) {
+            lastRunTimedOut = false
+            return null
+        }
         if (!reconnect()) return null
         return runOnce(command)
     }
@@ -125,7 +134,11 @@ object FoxlinkLane {
                 if (session !== kadb) return null
                 val response = withTimeoutOrNull(SHELL_TIMEOUT_MS) {
                     kadb.shell(command)
-                } ?: throw IllegalStateException("lane shell timed out")
+                }
+                if (response == null) {
+                    lastRunTimedOut = true
+                    throw IllegalStateException("lane shell timed out")
+                }
                 LaneResult(response.output, response.exitCode)
             }
         } catch (e: Exception) {

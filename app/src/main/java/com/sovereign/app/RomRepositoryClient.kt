@@ -32,14 +32,23 @@ object RomRepositoryClient {
 
     /** Every curated ROM in the catalog. */
     suspend fun fetchAllRoms(): List<RemoteRom> = withContext(Dispatchers.IO) {
-        fetchFrom(ROMS_API_URL)
+        fetchFrom(ROMS_API_URL) ?: emptyList()
     }
+
+    /** Null when the catalog could not be fetched at all (offline,
+     * server error, malformed reply) - distinct from an empty catalog. */
+    suspend fun fetchAllRomsOrNull(): List<RemoteRom>? = fetchFrom(ROMS_API_URL)
+
+    /** OrNull variant of fetchRomsForDevice, for callers that must
+     * tell "no connection" apart from "no entry for this device". */
+    suspend fun fetchRomsForDeviceOrNull(codename: String): List<RemoteRom>? =
+        fetchAllRomsOrNull()?.filter { it.codename.equals(codename, ignoreCase = true) }
 
     /** Curated ROMs for one device codename, e.g. the user's own phone. */
     suspend fun fetchRomsForDevice(codename: String): List<RemoteRom> =
         fetchAllRoms().filter { it.codename.equals(codename, ignoreCase = true) }
 
-    private suspend fun fetchFrom(urlString: String): List<RemoteRom> = withContext(Dispatchers.IO) {
+    private suspend fun fetchFrom(urlString: String): List<RemoteRom>? = withContext(Dispatchers.IO) {
         try {
             val url = URL(urlString)
             val connection = url.openConnection() as HttpURLConnection
@@ -48,7 +57,7 @@ object RomRepositoryClient {
             connection.connectTimeout = 10000
             connection.readTimeout = 10000
 
-            if (connection.responseCode != 200) return@withContext emptyList()
+            if (connection.responseCode != 200) return@withContext null
 
             val response = connection.inputStream.bufferedReader().readText()
             connection.disconnect()
@@ -83,7 +92,7 @@ object RomRepositoryClient {
             }
             list
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 }

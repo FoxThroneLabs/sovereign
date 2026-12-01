@@ -241,6 +241,9 @@ object SovereignVault {
         val version = buffer.get()
         if (version != VERSION_V2) throw IllegalArgumentException("Not V2 format")
         val metaLen = buffer.getInt()
+        if (metaLen < 0 || metaLen > buffer.remaining() - 12) {
+            throw IllegalArgumentException("Corrupt V2 metadata length")
+        }
         val metaBytes = ByteArray(metaLen)
         buffer.get(metaBytes)
         val metaJson = String(metaBytes, Charsets.UTF_8)
@@ -281,6 +284,7 @@ object SovereignVault {
             if (!file.exists()) return UnlockResult.INVALID_CREDENTIALS
 
             val bytes = file.readBytes()
+            if (bytes.isEmpty()) return UnlockResult.INVALID_CREDENTIALS
             if (bytes[0] == VERSION_V1) {
                 val salt = bytes.copyOfRange(1, 17)
                 val iv = bytes.copyOfRange(17, 29)
@@ -321,10 +325,10 @@ object SovereignVault {
                     return UnlockResult.INVALID_CREDENTIALS
                 }
             } else if (bytes[0] == VERSION_V2) {
-                val (metadata, iv, ciphertext) = parseV2(bytes)
-                val pwdWrapper = metadata.passwordWrapper ?: return UnlockResult.INVALID_CREDENTIALS
-                val kek = deriveKey(password, Base64.decode(metadata.salt, Base64.NO_WRAP))
                 try {
+                    val (metadata, iv, ciphertext) = parseV2(bytes)
+                    val pwdWrapper = metadata.passwordWrapper ?: return UnlockResult.INVALID_CREDENTIALS
+                    val kek = deriveKey(password, Base64.decode(metadata.salt, Base64.NO_WRAP))
                     val mk = unwrapKey(pwdWrapper, kek)
                     val decrypted = decrypt(ciphertext, mk, iv)
                     val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))

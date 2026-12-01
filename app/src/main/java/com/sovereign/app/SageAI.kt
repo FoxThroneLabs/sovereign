@@ -205,15 +205,12 @@ object SageAI {
             "local" -> {
                 val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
                 val chatUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: ""
-                val modelsUrl = chatUrl.removeSuffix("/chat/completions") + "/models"
-                try {
-                    val conn = URL(modelsUrl).openConnection() as HttpURLConnection
-                    conn.connectTimeout = 4000
-                    conn.readTimeout = 4000
-                    if (conn.responseCode == 200) "Local: WORKING" else "Local: FAILED - server answered " + conn.responseCode
-                } catch (e: Exception) {
-                    "Local: FAILED - not reachable (is LM Studio running?)"
-                }
+                val model = prefs.getString("local_llm_model", "") ?: ""
+                // A /models 200 only proves the server process is up -
+                // it used to pass servers with no usable model loaded.
+                // Test the real chat path, like the other providers.
+                if (callLocalLLM(chatUrl, model, emptyList(), "Reply with exactly: OK") != null) "Local: WORKING"
+                else "Local: FAILED - " + lastError.ifBlank { "no reply (is LM Studio running, with a model loaded?)" }
             }
             else -> ""
         }
@@ -259,9 +256,15 @@ object SageAI {
                 val json = JSONObject(responseText)
                 val contentArray = json.optJSONArray("content")
                 if (contentArray != null && contentArray.length() > 0) {
-                    val firstContent = contentArray.optJSONObject(0)
-                    firstContent?.optString("text")
-                } else null
+                    val text = contentArray.optJSONObject(0)?.optString("text")
+                    if (text.isNullOrBlank()) {
+                        lastError = "Claude answered with no text (stop reason: " + json.optString("stop_reason", "unknown") + ")"
+                        null
+                    } else text
+                } else {
+                    lastError = "Claude answered with no content"
+                    null
+                }
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
@@ -401,7 +404,10 @@ object SageAI {
                         lastError = "Groq returned an empty reply"
                         null
                     } else content
-                } else null
+                } else {
+                    lastError = "Groq answered with no choices"
+                    null
+                }
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
@@ -463,7 +469,10 @@ object SageAI {
                         lastError = "Model returned an empty reply (reasoning models can burn the token limit thinking - limit raised, try again)"
                         null
                     } else content
-                } else null
+                } else {
+                    lastError = "Local model answered with no choices"
+                    null
+                }
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
