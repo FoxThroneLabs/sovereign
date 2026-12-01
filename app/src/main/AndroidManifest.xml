@@ -141,7 +141,15 @@
         <activity
             android:name=".SecondSpaceActionActivity"
             android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="com.sovereign.app.SECONDSPACE_CLONE" />
+                <action android:name="com.sovereign.app.SECONDSPACE_WIPE" />
+                <action android:name="com.sovereign.app.SECONDSPACE_FREEZE" />
+                <action android:name="com.sovereign.app.SECONDSPACE_UNFREEZE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".SecondSpaceHomeActivity"
