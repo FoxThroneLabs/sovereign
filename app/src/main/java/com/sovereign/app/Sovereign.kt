@@ -1384,7 +1384,8 @@ fun SovereignApp() {
         "Throne" to "👑",
         "Spirit" to "✨",
         "Tools" to "🔧",
-        "Settings" to "⚙️"
+        "Settings" to "⚙️",
+        "Tweaks" to "🛠️"
     )
 
     val wallpaperBitmap = remember(wallpaperUriStr) {
@@ -1746,6 +1747,7 @@ fun SovereignApp() {
                                             wallpaperUriStr = getStyleWallpaperUri()
                                             bgColorHex = prefs.getString("app_bg_color_hex", null)
                                         })
+                                        7 -> SovereignTweaks()
                                     }
                                 }
                             }
@@ -1765,6 +1767,7 @@ fun SovereignApp() {
                                                 wallpaperUriStr = getStyleWallpaperUri()
                                                 bgColorHex = prefs.getString("app_bg_color_hex", null)
                                             })
+                                            7 -> SovereignTweaks()
                                         }
                                 }
                                 Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF070B1D))) {
@@ -1862,6 +1865,7 @@ fun SovereignApp() {
                                         wallpaperUriStr = getStyleWallpaperUri()
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
+                                    7 -> SovereignTweaks()
                                 }
                             }
                         }
@@ -1936,6 +1940,7 @@ fun SovereignApp() {
                                         wallpaperUriStr = getStyleWallpaperUri()
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
+                                    7 -> SovereignTweaks()
                                 }
                             }
                         }
@@ -1954,6 +1959,7 @@ fun SovereignApp() {
                                             wallpaperUriStr = getStyleWallpaperUri()
                                             bgColorHex = prefs.getString("app_bg_color_hex", null)
                                         })
+                                        7 -> SovereignTweaks()
                                     }
                                 }
                                 Column(modifier = Modifier.fillMaxWidth().background(Color(0xFFFFFFFF))) {
@@ -1997,6 +2003,7 @@ fun SovereignApp() {
                             wallpaperUriStr = getStyleWallpaperUri()
                             bgColorHex = prefs.getString("app_bg_color_hex", null)
                         })
+                        7 -> SovereignTweaks()
                     }
                 }
                 Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF111110))) {
@@ -2028,10 +2035,11 @@ fun SovereignApp() {
 } else if (currentInterfaceStyle == "standard") {
                         val standardTabs = listOf(
                             "Home" to "🏠",
-                            "Throne" to "👑",
                             "Modules" to "📦",
+                            "Throne" to "👑",
                             "Spirit" to "✨",
-                            "Settings" to "⚙️"
+                            "Settings" to "⚙️",
+                            "Tweaks" to "🔧"
                         )
                         Scaffold(
                             containerColor = Color.Transparent,
@@ -2076,13 +2084,14 @@ fun SovereignApp() {
                             Box(modifier = Modifier.padding(innerPadding)) {
                                 when (standardSelectedTab) {
                                     0 -> StandardHome(onNavigateToTab = { standardSelectedTab = it }, onOpenVault = { isVaultOpen = true })
-                                    1 -> SovereignSuperuser()
-                                    2 -> StandardModules()
+                                    1 -> StandardModules()
+                                    2 -> SovereignSuperuser()
                                     3 -> SovereignSpiritLink()
                                     4 -> SovereignSettings(onWallpaperChanged = {
                                         wallpaperUriStr = getStyleWallpaperUri()
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
+                                    5 -> SovereignTweaks()
                                 }
                             }
                         }
@@ -2156,6 +2165,7 @@ fun SovereignApp() {
                                         wallpaperUriStr = getStyleWallpaperUri()
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
+                                    7 -> SovereignTweaks()
                                 }
                             }
                         }
