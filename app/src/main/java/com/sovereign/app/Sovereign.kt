@@ -5123,7 +5123,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     LaunchedEffect(Unit) {
         if (foxlinkPrefs.getBoolean("shizuku_wireless_paired", false) &&
             foxlinkPrefs.getBoolean("auto_start", true) &&
-            WirelessDebuggingManager.status.value == WirelessStatus.Idle
+            (WirelessDebuggingManager.status.value == WirelessStatus.Idle ||
+                WirelessDebuggingManager.status.value == WirelessStatus.Interrupted)
         ) {
             WirelessDebuggingManager.startConnectDiscovery(context, foxlinkScope) {}
         }
@@ -5275,6 +5276,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     is WirelessStatus.FoundPairing -> "Found"
                     is WirelessStatus.FoundConnect -> "Found"
                     is WirelessStatus.Failed -> "Failed"
+                    WirelessStatus.PairingLost -> "Pairing lost"
+                    WirelessStatus.Interrupted -> "Interrupted"
                     WirelessStatus.Idle -> "Not paired"
                 }, wirelessStatus == WirelessStatus.Connected || wirelessStatus == WirelessStatus.Paired)
                 StatusRow("Model", deviceModel, true)
@@ -11240,13 +11243,16 @@ fun FoxlinkGuidedStartCard(
                     is WirelessStatus.FoundConnect -> "Found connect service on ${s.host}:${s.port}..."
                     is WirelessStatus.Starting -> "Starting Foxlink..."
                     is WirelessStatus.Connected -> "Connected ✓"
+                    is WirelessStatus.PairingLost -> "Pairing lost"
+                    is WirelessStatus.Interrupted -> "Interrupted"
                     is WirelessStatus.Failed -> "Failed: ${s.reason}"
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = statusText,
                     color = when (wirelessStatus) {
-                        is WirelessStatus.Failed -> Color(0xFFF87171)
+                        is WirelessStatus.Failed, is WirelessStatus.PairingLost -> Color(0xFFF87171)
+                        is WirelessStatus.Interrupted -> Color(0xFFFBBF24)
                         is WirelessStatus.Paired, is WirelessStatus.Connected -> Color(0xFF4ADE80)
                         else -> sovereignAccent
                     },
@@ -11313,6 +11319,12 @@ fun FoxlinkGuidedStartCard(
                                 localNetworkConnectLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
                             } else {
                                 localNetDenied = false
+                                // A deliberate tap is the user's call to
+                                // try again even from PairingLost: clear
+                                // the terminal state so discovery may run.
+                                if (wirelessStatus is WirelessStatus.PairingLost) {
+                                    WirelessDebuggingManager.setStatus(WirelessStatus.Idle)
+                                }
                                 WirelessDebuggingManager.startConnectDiscovery(context, coroutineScope, onRefreshState)
                             }
                         }
@@ -11347,6 +11359,8 @@ fun FoxlinkGuidedStartCard(
                     is WirelessStatus.FoundConnect -> "Discovered connect service on ${s.host}:${s.port}..."
                     is WirelessStatus.Starting -> "Connecting Foxlink..."
                     is WirelessStatus.Connected -> "Connected ✓"
+                    is WirelessStatus.PairingLost -> "Pairing lost - wireless debugging refused Foxlink's key. This usually means the debugging authorization was revoked in Developer options. Tap Re-pair above to pair again - retrying the same key will not work."
+                    is WirelessStatus.Interrupted -> "Interrupted - can't reach wireless debugging right now (Wi-Fi drop, phone rebooting, or the Step 1 switch is off). Foxlink retries whenever you open Sovereign, or tap Retry Auto-Connect above."
                     is WirelessStatus.Failed -> "Failed: ${s.reason}"
                     else -> "Ready to auto-connect"
                 }
@@ -11354,7 +11368,8 @@ fun FoxlinkGuidedStartCard(
                 Text(
                     text = statusText,
                     color = when (wirelessStatus) {
-                        is WirelessStatus.Failed -> Color(0xFFF87171)
+                        is WirelessStatus.Failed, is WirelessStatus.PairingLost -> Color(0xFFF87171)
+                        is WirelessStatus.Interrupted -> Color(0xFFFBBF24)
                         is WirelessStatus.Connected -> Color(0xFF4ADE80)
                         else -> sovereignAccent
                     },

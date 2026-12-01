@@ -2,6 +2,12 @@ package com.sovereign.app
 
 import android.content.Context
 import com.flyfishxu.kadb.Kadb
+import com.flyfishxu.kadb.exception.AdbAuthException
+import com.flyfishxu.kadb.exception.AdbPairAuthException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,6 +76,13 @@ object FoxlinkLane {
 
     @Volatile
     var lastError: String? = null
+        private set
+
+    /** Why the most recent connect attempt failed, in the caller's terms. */
+    enum class LaneFailureKind { NONE, AUTH_REFUSED, UNREACHABLE, TIMEOUT, OTHER }
+
+    @Volatile
+    var lastFailureKind: LaneFailureKind = LaneFailureKind.NONE
         private set
 
     private var heartbeatJob: Job? = null
@@ -177,9 +190,15 @@ object FoxlinkLane {
                 endpointHost = host
                 endpointPort = port
                 lastError = null
+                lastFailureKind = LaneFailureKind.NONE
                 startHeartbeatLocked()
                 true
             } else {
+                lastFailureKind = if (response == null) {
+                    LaneFailureKind.TIMEOUT
+                } else {
+                    LaneFailureKind.OTHER
+                }
                 lastError = if (response == null) {
                     "Lane test timed out"
                 } else {
@@ -191,9 +210,39 @@ object FoxlinkLane {
                 false
             }
         } catch (e: Exception) {
-            lastError = "Connection failed: ${e.message ?: e.javaClass.simpleName}"
+            val kind = classifyFailure(e)
+            lastFailureKind = kind
+            lastError = if (kind == LaneFailureKind.AUTH_REFUSED) {
+                "Wireless debugging refused Foxlink's key"
+            } else {
+                "Connection failed: ${e.message ?: e.javaClass.simpleName}"
+            }
             false
         }
+    }
+
+    /**
+     * Kadb 2.1.1 maps a device that refuses our identity during the TLS
+     * handshake (certificate_required / unknown_ca / access_denied) to
+     * AdbPairAuthException, and its ADB-layer auth failure to
+     * AdbAuthException. Either one means the phone is alive and answering
+     * but will not accept Foxlink's key - the debugging authorization is
+     * gone, and only re-pairing fixes it. Plain network failures
+     * (refused, no route, connect timeout) are interruptions instead.
+     */
+    private fun classifyFailure(e: Throwable): LaneFailureKind {
+        val chain = generateSequence(e) { it.cause }.toList()
+        if (chain.any { it is AdbPairAuthException || it is AdbAuthException }) {
+            return LaneFailureKind.AUTH_REFUSED
+        }
+        if (chain.any {
+                it is ConnectException || it is NoRouteToHostException ||
+                    it is UnknownHostException || it is SocketTimeoutException
+            }
+        ) {
+            return LaneFailureKind.UNREACHABLE
+        }
+        return LaneFailureKind.OTHER
     }
 
     private fun dropSession(expected: Kadb) {
@@ -202,9 +251,10 @@ object FoxlinkLane {
             stopHeartbeat()
             laneScope.launch { try { expected.close() } catch (ignored: Exception) {} }
             if (WirelessDebuggingManager.status.value is WirelessStatus.Connected) {
-                WirelessDebuggingManager.setStatus(
-                    WirelessStatus.Failed("Foxlink lane lost")
-                )
+                // A lane that dies mid-use is an interruption, not a hard
+                // failure: the phone may have dropped Wi-Fi or rebooted.
+                lastFailureKind = LaneFailureKind.UNREACHABLE
+                WirelessDebuggingManager.setStatus(WirelessStatus.Interrupted)
             }
         }
     }

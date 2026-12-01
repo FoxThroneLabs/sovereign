@@ -47,6 +47,7 @@ class FoxlinkDiscoveryService : Service() {
         private const val SEARCH_NOTIF_ID = 1002
         private const val MAX_RESOLVE_ATTEMPTS = 3
         private const val WATCHDOG_INTERVAL_MS = 45_000L
+        private const val CONNECT_SEARCH_CAP_MS = 120_000L
 
         @Volatile
         private var instance: FoxlinkDiscoveryService? = null
@@ -102,6 +103,7 @@ class FoxlinkDiscoveryService : Service() {
     private var pairingActive = false
     private var connectActive = false
     private var watchdogJob: Job? = null
+    private var connectSearchStartedAt = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -151,11 +153,25 @@ class FoxlinkDiscoveryService : Service() {
             while (true) {
                 delay(WATCHDOG_INTERVAL_MS)
                 val status = WirelessDebuggingManager.status.value
-                if (status is WirelessStatus.Searching) {
+                if (status is WirelessStatus.PairingLost) {
+                    // Terminal until the user re-pairs: never spin a
+                    // search over the top of the honest status.
+                    if (connectActive) stopConnectSearch()
+                } else if (status is WirelessStatus.Searching) {
                     if (pairingActive) {
                         startPairingSearch()
                     } else if (connectActive) {
-                        startConnectSearch()
+                        // F16: a connect search that finds nothing must
+                        // not strand the UI on "Searching..." forever.
+                        // Past the cap it lands on Interrupted - the
+                        // phone is simply not reachable right now.
+                        val elapsed = System.currentTimeMillis() - connectSearchStartedAt
+                        if (connectSearchStartedAt > 0 && elapsed > CONNECT_SEARCH_CAP_MS) {
+                            stopConnectSearch()
+                            WirelessDebuggingManager.setStatus(WirelessStatus.Interrupted)
+                        } else {
+                            startConnectSearch()
+                        }
                     }
                 }
                 if (!pairingActive && !connectActive) break
@@ -230,6 +246,9 @@ class FoxlinkDiscoveryService : Service() {
     private fun startConnectSearch() {
         WirelessDebuggingManager.acquireMulticastLock(applicationContext)
         if (WirelessDebuggingManager.status.value !is WirelessStatus.Starting) {
+            if (WirelessDebuggingManager.status.value !is WirelessStatus.Searching) {
+                connectSearchStartedAt = System.currentTimeMillis()
+            }
             WirelessDebuggingManager.setStatus(WirelessStatus.Searching)
         }
         stopConnectSearchInternal()
