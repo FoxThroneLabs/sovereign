@@ -279,7 +279,7 @@ fun Card(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shap
         }
     } else {
         val theme = currentTheme()
-        val isClassicCard = colors == CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
+        val isClassicCard = colors == CardDefaults.cardColors(containerColor = Color(0xFF1A1A24)) || colors == CardDefaults.cardColors(containerColor = Color(0xFF1D1D23))
         val finalColors = if (isClassicCard) CardDefaults.cardColors(containerColor = theme.cardFill) else colors
         val defaultShape = if (isClassicCard) (if (theme.isCutCorner) CutCornerShape(theme.cardRadius) else RoundedCornerShape(theme.cardRadius)) else shape
         val finalShape = if (theme.isNightwirePanel) CutCornerShape(bottomEnd = 8.dp) else defaultShape
@@ -1441,7 +1441,7 @@ fun SovereignApp() {
                     fontSize = 14.sp
                 )
             },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -1569,7 +1569,7 @@ fun SovereignApp() {
             val theme = currentTheme()
 
             // Layer 1: Base Fill
-            Box(modifier = Modifier.fillMaxSize().background(bgColor))
+            Box(modifier = Modifier.fillMaxSize().background(if (theme.overridesCustomBackground && theme.backgroundFill != null) theme.backgroundFill else bgColor))
 
             if (theme.isNightwirePanel) {
                 androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1632,7 +1632,7 @@ fun SovereignApp() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 // Layer 1: Base Fill
-                Box(modifier = Modifier.fillMaxSize().background(bgColor))
+                Box(modifier = Modifier.fillMaxSize().background(if (theme.overridesCustomBackground && theme.backgroundFill != null) theme.backgroundFill else bgColor))
 
                 if (theme.isNightwirePanel) {
                     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
@@ -3731,7 +3731,7 @@ fun HomePowerButton(
                     fontSize = 14.sp
                 )
             },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -7871,6 +7871,8 @@ fun SovereignBoost() {
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
+        ChargeAlarmCard()
+        Spacer(modifier = Modifier.height(16.dp))
         InfoCard("CPU Tuning") {
             val info = cpuInfo
             if (info == null) {
@@ -8177,7 +8179,7 @@ fun SovereignBoost() {
                             )
                         }
                     },
-                    containerColor = Color(0xFF1A1A24),
+                    containerColor = currentTheme().cardFill,
                     confirmButton = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
@@ -8978,7 +8980,7 @@ fun SovereignModules() {
                     )
                 }
             },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -9102,7 +9104,7 @@ fun SovereignModules() {
                         }
                     }
                 },
-                containerColor = Color(0xFF1A1A24),
+                containerColor = currentTheme().cardFill,
                 confirmButton = {
                     TextButton(onClick = { assignDialogSpaceIndex = null }) {
                         Text("Done", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
@@ -9164,7 +9166,7 @@ fun SovereignModules() {
                         }
                     }
                 },
-                containerColor = Color(0xFF1A1A24),
+                containerColor = currentTheme().cardFill,
                 confirmButton = {
                     TextButton(onClick = { assignDialogSpaceIndex = null }) {
                         Text("Done", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
@@ -9179,7 +9181,7 @@ fun SovereignModules() {
             onDismissRequest = { showRebootPromptDialog = false },
             title = { Text("Space applied", color = Color.White) },
             text = { Text("Reboot to take effect.", color = Color.Gray) },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -9548,7 +9550,7 @@ fun SovereignSuperuser() {
                         fontSize = 14.sp
                     )
                 },
-                containerColor = Color(0xFF1A1A24),
+                containerColor = currentTheme().cardFill,
                 confirmButton = {
                     Button(
                         onClick = {
@@ -9703,7 +9705,7 @@ fun SovereignSuperuser() {
             onDismissRequest = { showUnrootDialog = false },
             title = { Text("Confirm Unroot", color = Color.White) },
             text = { Text("You have been judged unworthy of root. This will restore your stock boot image and remove root completely. Are you sure?", color = Color.Gray) },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -9787,7 +9789,7 @@ fun SovereignSuperuser() {
             onDismissRequest = { showRestoreDialog = false },
             title = { Text("Confirm Restore", color = Color.White) },
             text = { Text("Flash the backed-up patched image? This will re-root your device.", color = Color.Gray) },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -9826,7 +9828,7 @@ fun SovereignSuperuser() {
             onDismissRequest = { showRebootDialog = false },
             title = { Text("Complete Unroot", color = Color.White) },
             text = { Text("Reboot now to complete unroot?", color = Color.Gray) },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -10274,6 +10276,7 @@ fun NotificationCatcherCard() {
     var caught by remember { mutableStateOf<List<CaughtNotification>>(emptyList()) }
     var granted by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
 
     fun refresh() {
         caught = NotificationCatcherStore.list(context)
@@ -10335,7 +10338,26 @@ fun NotificationCatcherCard() {
                 )
             } else {
                 val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US)
-                caught.forEach { item ->
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    placeholder = { Text("Search caught notifications...", color = Color.Gray) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                val shown = if (searchQuery.isBlank()) caught else caught.filter { item ->
+                    val q = searchQuery.trim().lowercase()
+                    item.appLabel.lowercase().contains(q) || item.title.lowercase().contains(q) || item.text.lowercase().contains(q)
+                }
+                if (searchQuery.isNotBlank()) {
+                    Text("${shown.size} of ${caught.size} match", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                if (shown.isEmpty()) {
+                    Text("Nothing caught matches that search.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                }
+                shown.forEach { item ->
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -12880,7 +12902,7 @@ fun SmartFreezeCard() {
                     color = Color.Gray, fontSize = 14.sp
                 )
             },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null
@@ -13380,6 +13402,49 @@ fun SovereignSpiritLink() {
             val primaryStatus = if (nativeConnected) "Running (Sovereign)" else if (foxlinkUp) "Running" else "Not Running"
             StatusRow("Status", primaryStatus, nativeConnected || foxlinkUp)
             StatusRow("Mode", rootModeText, rootModeGood)
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val allowedCount = spiritPolicies.values.count { it == "allow" }
+                    val deniedCount = spiritPolicies.values.count { it == "deny" }
+                    val appVersion = try {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+                    } catch (e: Exception) { "?" }
+                    val report = buildString {
+                        appendLine("Sovereign Spirit Report")
+                        appendLine("Device: ${android.os.Build.MODEL} - Android ${android.os.Build.VERSION.RELEASE} (${android.os.Build.ID})")
+                        appendLine("Sovereign: v$appVersion")
+                        appendLine("Spirit Link: $primaryStatus")
+                        appendLine("Mode: $rootModeText")
+                        appendLine("Daemon: ${if (nativeConnected) "connected" else "not running"}")
+                        if (nativeConnected) {
+                            appendLine("Daemon version: $nativeVersion")
+                            appendLine("Daemon mode: $nativeMode")
+                            appendLine("Daemon uptime: $nativeUptime")
+                            appendLine("Boot state: $nativeBootState")
+                        }
+                        appendLine("Foxlink lane: $wirelessStatus")
+                        appendLine("App access: $allowedCount allowed, $deniedCount denied, ${spiritPolicies.size} apps with a saved choice")
+                    }
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, report)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share Spirit Report"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = sovereignAccent,
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(text = "Share Spirit Report", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                "One tap makes a plain-text summary of this screen - Spirit Link state, daemon, Foxlink lane, app access counts - ready to paste into Discord or anywhere.",
+                color = Color(0xFF9CA3AF), fontSize = 11.sp
+            )
         }
         InfoCard("App Access") {
             Text("Controls access to Sovereign's Spirit Link.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
@@ -13722,7 +13787,7 @@ fun SovereignSpiritLink() {
                     Text(text = "Reason: ${info.reason}", color = Color.Gray, fontSize = 12.sp)
                 }
             },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 Row {
                     TextButton(
@@ -13784,7 +13849,7 @@ fun SovereignSpiritLink() {
             onDismissRequest = { pendingBulkAction = null },
             title = { Text(titleText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = { Text(bodyText, color = Color.Gray, fontSize = 13.sp) },
-            containerColor = Color(0xFF1A1A24),
+            containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -14148,7 +14213,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     onDismissRequest = { showDialog = false },
                     title = { Text("Confirm $selectedActionName", color = Color.White) },
                     text = { Text("Are you sure you want to execute $selectedActionName?", color = Color.Gray) },
-                    containerColor = Color(0xFF1A1A24),
+                    containerColor = currentTheme().cardFill,
                     confirmButton = {
                         TextButton(
                             onClick = {
@@ -14180,7 +14245,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     onDismissRequest = { showDebloatDialog = false },
                     title = { Text("Remove $name?", color = Color.White) },
                     text = { Text("Remove $name? This can be undone with a factory reset.", color = Color.Gray) },
-                    containerColor = Color(0xFF1A1A24),
+                    containerColor = currentTheme().cardFill,
                     confirmButton = {
                         TextButton(
                             onClick = {

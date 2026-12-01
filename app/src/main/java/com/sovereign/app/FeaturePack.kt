@@ -764,7 +764,8 @@ fun LogcatCard() {
 // ---------------------------------------------------------------------
 // Root File Manager (Tools, founder's idea 2026-12-01): browse the whole
 // filesystem through the daemon/lane. v1: browse + sizes + file delete
-// (two-step confirm, /sdcard only). Copy/move land in the next pass.
+// (two-step confirm, /sdcard only). v2 (v65): copy/move via a pick-then-paste
+// flow and inline rename, same /sdcard-only guardrail as delete.
 // ---------------------------------------------------------------------
 
 private data class FmEntry(val name: String, val isDir: Boolean, val sizeText: String)
@@ -778,6 +779,10 @@ fun RootFileManagerCard() {
     var entries by remember { mutableStateOf<List<FmEntry>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<String?>(null) }
+    var pendingOp by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var actionFor by remember { mutableStateOf<String?>(null) }
+    var renameTarget by remember { mutableStateOf<String?>(null) }
+    var renameText by remember { mutableStateOf("") }
 
     suspend fun load(p: String) {
         val out = RootShell.execute("ls -la \"$p\"")
@@ -806,7 +811,7 @@ fun RootFileManagerCard() {
 
     FeatureCard(
         "Root File Manager",
-        "Browse the whole filesystem through Sovereign - no second file app to trust. Folders open; files can be deleted inside /sdcard."
+        "Browse the whole filesystem through Sovereign - no second file app to trust. Folders open; inside /sdcard, files can be copied, moved, renamed and deleted."
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
@@ -817,6 +822,34 @@ fun RootFileManagerCard() {
             TextButton(onClick = { path = "/" }) { Text("/", color = theme.mutedText) }
         }
         Text(path, color = theme.bodyText, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        if (pendingOp != null) {
+            val srcPath = pendingOp!!.first
+            val op = pendingOp!!.second
+            val srcName = srcPath.substringAfterLast('/')
+            Text(
+                "${if (op == "cp") "Copying" else "Moving"} $srcName - open the destination folder, then paste:",
+                color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {
+                    scope.launch {
+                        var destName = srcName
+                        if (op == "cp" && path == srcPath.substringBeforeLast('/')) destName = "$srcName.copy"
+                        val dest = if (path == "/") "/$destName" else "$path/$destName"
+                        val cmd = if (op == "cp") "cp \"$srcPath\" \"$dest\" && echo OKDONE" else "mv \"$srcPath\" \"$dest\" && echo OKDONE"
+                        val res = RootShell.execute(cmd)
+                        if (res.contains("OKDONE")) {
+                            Toast.makeText(context, "${if (op == "cp") "Copied" else "Moved"} $srcName", Toast.LENGTH_SHORT).show()
+                            pendingOp = null
+                            load(path)
+                        } else {
+                            error = "Paste failed: $res"
+                        }
+                    }
+                }) { Text("Paste here", color = theme.accent, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { pendingOp = null }) { Text("Cancel", color = theme.mutedText) }
+            }
+        }
         if (error != null) {
             Text(error!!, color = FP_RED, fontSize = 12.sp)
         }
@@ -831,29 +864,87 @@ fun RootFileManagerCard() {
                             Text("📁 ${e.name}", color = theme.accent, fontSize = 13.sp)
                         }
                     } else {
-                        Text(
-                            "📄 ${e.name}",
-                            color = theme.bodyText, fontSize = 13.sp,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp, top = 8.dp)
-                        )
-                        Text(e.sizeText, color = theme.mutedText, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                         val full = if (path == "/") "/${e.name}" else "$path/${e.name}"
-                        if (confirmDelete == full) {
+                        if (path.startsWith("/sdcard")) {
+                            TextButton(onClick = { actionFor = if (actionFor == full) null else full }) {
+                                Text("📄 ${e.name}", color = theme.bodyText, fontSize = 13.sp)
+                            }
+                        } else {
+                            Text(
+                                "📄 ${e.name}",
+                                color = theme.bodyText, fontSize = 13.sp,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp, top = 8.dp)
+                            )
+                        }
+                        Text(e.sizeText, color = theme.mutedText, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                    }
+                }
+                val fullPath = if (path == "/") "/${e.name}" else "$path/${e.name}"
+                if (!e.isDir && actionFor == fullPath && path.startsWith("/sdcard")) {
+                    if (renameTarget == fullPath) {
+                        OutlinedTextField(
+                            value = renameText,
+                            onValueChange = { renameText = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = {
-                                scope.launch {
-                                    val res = RootShell.execute("rm \"$full\" && echo GONE")
-                                    if (res.contains("GONE")) {
-                                        Toast.makeText(context, "Deleted ${e.name}", Toast.LENGTH_SHORT).show()
-                                        load(path)
-                                    } else {
-                                        error = "Delete failed: $res"
+                                val newName = renameText.trim()
+                                if (newName.isEmpty() || newName.contains('/') || newName == e.name) {
+                                    error = "Pick a new name with no slashes."
+                                    renameTarget = null
+                                } else {
+                                    scope.launch {
+                                        val dest = if (path == "/") "/$newName" else "$path/$newName"
+                                        val res = RootShell.execute("mv \"$fullPath\" \"$dest\" && echo OKDONE")
+                                        if (res.contains("OKDONE")) {
+                                            Toast.makeText(context, "Renamed to $newName", Toast.LENGTH_SHORT).show()
+                                            renameTarget = null
+                                            actionFor = null
+                                            load(path)
+                                        } else {
+                                            error = "Rename failed: $res"
+                                        }
                                     }
-                                    confirmDelete = null
                                 }
-                            }) { Text("Confirm", color = FP_RED, fontWeight = FontWeight.Bold) }
-                        } else if (path.startsWith("/sdcard")) {
-                            TextButton(onClick = { confirmDelete = full }) {
-                                Text("Delete", color = FP_RED)
+                            }) { Text("Save name", color = theme.accent, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { renameTarget = null }) { Text("Cancel", color = theme.mutedText) }
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = {
+                                pendingOp = fullPath to "cp"
+                                actionFor = null
+                                Toast.makeText(context, "Open the destination folder, then tap Paste here", Toast.LENGTH_LONG).show()
+                            }) { Text("Copy", color = theme.accent) }
+                            TextButton(onClick = {
+                                pendingOp = fullPath to "mv"
+                                actionFor = null
+                                Toast.makeText(context, "Open the destination folder, then tap Paste here", Toast.LENGTH_LONG).show()
+                            }) { Text("Move", color = theme.accent) }
+                            TextButton(onClick = {
+                                renameTarget = fullPath
+                                renameText = e.name
+                            }) { Text("Rename", color = theme.accent) }
+                            if (confirmDelete == fullPath) {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        val res = RootShell.execute("rm \"$fullPath\" && echo GONE")
+                                        if (res.contains("GONE")) {
+                                            Toast.makeText(context, "Deleted ${e.name}", Toast.LENGTH_SHORT).show()
+                                            load(path)
+                                        } else {
+                                            error = "Delete failed: $res"
+                                        }
+                                        confirmDelete = null
+                                        actionFor = null
+                                    }
+                                }) { Text("Confirm", color = FP_RED, fontWeight = FontWeight.Bold) }
+                            } else {
+                                TextButton(onClick = { confirmDelete = fullPath }) {
+                                    Text("Delete", color = FP_RED)
+                                }
                             }
                         }
                     }
@@ -863,7 +954,7 @@ fun RootFileManagerCard() {
                 Text("Showing the first 80 of ${entries!!.size} entries.", color = theme.mutedText, fontSize = 11.sp)
             }
             Text(
-                "Copy and move land in the next pass. Deletes are permanent.",
+                "Tap a file's name for Copy, Move, Rename and Delete. Deletes are permanent.",
                 color = theme.mutedText, fontSize = 11.sp
             )
         }
