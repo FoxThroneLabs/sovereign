@@ -75,7 +75,7 @@ class StatusWidgetProvider : AppWidgetProvider() {
                 BatteryManager.BATTERY_STATUS_FULL -> " - full"
                 else -> ""
             }
-            "Battery: " + pct + "%" + suffix
+            if (pct >= 0) "Battery: " + pct + "%" + suffix else "Battery: -"
         } catch (e: Exception) {
             "Battery: -"
         }

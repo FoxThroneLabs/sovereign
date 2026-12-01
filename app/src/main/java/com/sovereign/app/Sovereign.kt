@@ -363,17 +363,18 @@ suspend fun installAdBlockHosts(): Boolean {
 }
 
 /** Installs the minimal localhost-only hosts file (ad block off). Blocking; call from IO. */
-suspend fun clearAdBlockHosts() {
-    try {
+suspend fun clearAdBlockHosts(): Boolean {
+    return try {
         RootShell.execute("mkdir -p /data/media/0/Sovereign")
         val dir = java.io.File("/data/media/0/Sovereign")
         if (!dir.exists()) dir.mkdirs()
         val targetFile = java.io.File(dir, "adblock-hosts")
         targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
         RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-        RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+        val cp = RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
+        !cp.startsWith("Error")
     } catch (e: Exception) {
-        e.printStackTrace()
+        false
     }
 }
 
@@ -1313,7 +1314,7 @@ fun SovereignApp() {
             },
             text = {
                 Text(
-                    text = "A crash report is ready. It contains only the error's stack trace, app version, Android version, and device model codename — never keys, files, or account info.",
+                    text = "A crash report is ready. It contains the error's stack trace, app version, Android version, device model codename, the time, and a random install ID that links your reports together — never keys, files, or account info.",
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -2381,9 +2382,9 @@ fun StandardHomeContent(
                 Spacer(modifier = Modifier.height(8.dp))
                 val toggles = listOf(
                     "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
-                    "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
+                    "👻" to "Hide Root", "❄️" to "Freeze", "🔋" to "Saver",
                     "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                    "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                    "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
                 )
                 toggles.chunked(4).forEach { row ->
                     Row(
@@ -2410,10 +2411,14 @@ fun StandardHomeContent(
                                                         Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                                     }
                                                 } else {
-                                                    withContext(Dispatchers.IO) {
+                                                    val adBlockRemoved = withContext(Dispatchers.IO) {
                                                         clearAdBlockHosts()
                                                     }
-                                                    Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                    if (adBlockRemoved) {
+                                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                    }
                                                 }
                                             }
                                         }
@@ -2450,7 +2455,7 @@ fun StandardHomeContent(
                                         }
                                         "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                                         "Charge" -> applyChargeLimitToggle(context, isOn)
-                                        "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                                        "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                         else -> { }
                                     }
                                 }
@@ -2508,10 +2513,8 @@ fun StandardHomeContent(
         InfoCard("Support Sovereign") {
             val uriHandler = LocalUriHandler.current
             val links = listOf(
-                "GitHub Sponsors" to "https://github.com/sponsors",
-                "Ko-fi" to "https://ko-fi.com",
-                "Patreon" to "https://patreon.com",
-                "Discord" to "https://discord.gg"
+                "Patreon" to "https://www.patreon.com/c/Sovereign541",
+                "Discord" to "https://discord.gg/DfdvATRmjc"
             )
             links.forEach { (name, url) ->
                 Row(
@@ -2691,11 +2694,19 @@ fun StandardModules() {
                                                 withContext(Dispatchers.IO) { ModuleEngine.setEnabled(mod.id, checked) }
                                                 Toast.makeText(context, "${mod.name} ${if (checked) "enabled" else "disabled"} — reboot to apply", Toast.LENGTH_SHORT).show()
                                             } else if (!checked) {
-                                                RootShell.execute("touch /data/adb/modules/${mod.id}/disable")
-                                                Toast.makeText(context, "${mod.name} disabled — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                val disRes = RootShell.execute("touch /data/adb/modules/${mod.id}/disable")
+                                                if (disRes.startsWith("Error")) {
+                                                    Toast.makeText(context, "Couldn't disable ${mod.name}", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "${mod.name} disabled — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                }
                                             } else {
-                                                RootShell.execute("rm /data/adb/modules/${mod.id}/disable")
-                                                Toast.makeText(context, "${mod.name} enabled — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                val enRes = RootShell.execute("rm /data/adb/modules/${mod.id}/disable")
+                                                if (enRes.startsWith("Error")) {
+                                                    Toast.makeText(context, "Couldn't enable ${mod.name}", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "${mod.name} enabled — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                             reloadModules()
                                         }
@@ -2743,12 +2754,17 @@ fun StandardModules() {
                                 TextButton(
                                     onClick = {
                                         coroutineScope.launch {
-                                            if (mod.id in sovereignEngineModuleIds) {
+                                            val removeFailed = if (mod.id in sovereignEngineModuleIds) {
                                                 withContext(Dispatchers.IO) { ModuleEngine.markRemove(mod.id) }
+                                                false
                                             } else {
-                                                RootShell.execute("touch /data/adb/modules/${mod.id}/remove")
+                                                RootShell.execute("touch /data/adb/modules/${mod.id}/remove").startsWith("Error")
                                             }
-                                            Toast.makeText(context, "${mod.name} marked for removal — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            if (removeFailed) {
+                                                Toast.makeText(context, "Couldn't mark ${mod.name} for removal", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(context, "${mod.name} marked for removal — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            }
                                             reloadModules()
                                         }
                                     }
@@ -2952,6 +2968,10 @@ fun StandardModules() {
 
             if (isLoadingStore) {
                 Text("Loading catalog…", color = Color(0xFF9A97A3), fontSize = 14.sp)
+            } else if (storeEntries.isEmpty()) {
+                Text("Could not load the catalog — check your connection.", color = Color(0xFF9A97A3), fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = loadStore) { Text("Retry") }
             } else {
                 RootAppStoreContent(
                     accent = Color(0xFFFF7A1A),
@@ -4303,7 +4323,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(8.dp))
         val gtToggles = listOf(
             "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
-            "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver"
+            "👻" to "Hide Root", "❄️" to "Freeze", "🔋" to "Saver"
         )
         gtToggles.chunked(4).forEach { rowItems ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4327,10 +4347,14 @@ when (label) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -4368,7 +4392,7 @@ when (label) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
                         }
@@ -4647,10 +4671,14 @@ fun SovereignAwakenedHome() {
                                                     Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                                 }
                                             } else {
-                                                withContext(Dispatchers.IO) {
+                                                val adBlockRemoved = withContext(Dispatchers.IO) {
                                                     clearAdBlockHosts()
                                                 }
-                                                Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                if (adBlockRemoved) {
+                                                    Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                         }
                                     }
@@ -4688,7 +4716,7 @@ fun SovereignAwakenedHome() {
                                     }
                                     "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                                     "Charge" -> applyChargeLimitToggle(context, isOn)
-                                    "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                                    "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                     else -> { /* 5G visual-only */ }
                                 }
         }
@@ -5129,9 +5157,9 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     Spacer(modifier = Modifier.height(8.dp))
                     val toggles = listOf(
                         "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
-                        "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
+                        "👻" to "Hide Root", "❄️" to "Freeze", "🔋" to "Saver",
                         "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                        "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                        "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
                     )
                     toggles.chunked(4).forEach { row ->
                         Row(
@@ -5158,10 +5186,14 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                                         }
                                                     } else {
-                                                        withContext(Dispatchers.IO) {
+                                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                                             clearAdBlockHosts()
                                                         }
-                                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                        if (adBlockRemoved) {
+                                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                        }
                                                     }
                                                 }
                                             }
@@ -5199,7 +5231,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                             }
                                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                                             else -> { /* 5G visual-only */ }
                                         }
                                     }
@@ -5371,9 +5403,9 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             val toggles = listOf(
                 "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
-                "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
+                "👻" to "Hide Root", "❄️" to "Freeze", "🔋" to "Saver",
                 "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
             )
             toggles.forEach { (icon, label) ->
                 SecureCodeQuickToggle(icon, label) { isOn ->
@@ -5395,10 +5427,14 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -5436,7 +5472,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
                     }
@@ -5631,10 +5667,14 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -5672,7 +5712,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
             }
         }
@@ -5849,9 +5889,9 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
         if (deckExpanded) {
             Spacer(modifier = Modifier.height(8.dp))
             val restToggles = listOf(
-                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G",
+                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze",
                 "🔋" to "Saver", "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync",
-                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 restToggles.chunked(4).forEach { row ->
@@ -6037,10 +6077,14 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -6078,7 +6122,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
             }
         }
@@ -6138,7 +6182,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TacticalStatusCard("BATTERY", batteryText.uppercase(), if (chargingState) "CHARGING" else "NOT CHARGING", Modifier.weight(1f))
-            TacticalStatusCard("CPU TEMP", cpuTemp, "THERMAL ZONE 0", Modifier.weight(1f))
+            TacticalStatusCard("CPU TEMP", cpuTemp, "THERMAL HAL", Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -6147,7 +6191,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(8.dp))
         val tacToggles = listOf(
             "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
-            "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver"
+            "👻" to "Hide Root", "❄️" to "Freeze", "🔋" to "Saver"
         )
         tacToggles.chunked(4).forEach { rowItems ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -6176,7 +6220,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
             Spacer(modifier = Modifier.height(8.dp))
                         val restToggles = listOf(
                 "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 restToggles.chunked(4).forEach { row ->
@@ -6346,10 +6390,14 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -6387,7 +6435,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
             }
         }
@@ -6507,9 +6555,9 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
         if (deckExpanded) {
             Spacer(modifier = Modifier.height(8.dp))
                         val restToggles = listOf(
-                "🌙" to "Night", "👻" to "Hide Root", "📶" to "5G", "🔋" to "Saver",
+                "🌙" to "Night", "👻" to "Hide Root", "🔋" to "Saver",
                 "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                "🔌" to "Charge", "📡" to "Spy Catch"
+                "🔌" to "Charge", "📡" to "Data Saver"
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 restToggles.chunked(4).forEach { row ->
@@ -6683,10 +6731,14 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -6724,7 +6776,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
             }
         }
@@ -6818,7 +6870,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
                 M3Text(text = cpuTemp, color = Color(0xFFF5EEFF), fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
-                M3Text(text = "THERMAL ZONE 0", color = Color(0xFFB08FB8), fontSize = 9.sp, letterSpacing = 1.sp)
+                M3Text(text = "THERMAL HAL", color = Color(0xFFB08FB8), fontSize = 9.sp, letterSpacing = 1.sp)
                 Spacer(modifier = Modifier.height(6.dp))
                 M3Text(text = if (chargingState) "⚡ CHARGING" else "ON BATTERY", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -6852,9 +6904,9 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
         if (deckExpanded) {
             Spacer(modifier = Modifier.height(8.dp))
             val restToggles = listOf(
-                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G",
+                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze",
                 "🔋" to "Saver", "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync",
-                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 restToggles.chunked(4).forEach { row ->
@@ -7050,10 +7102,14 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -7091,7 +7147,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
             }
         }
@@ -7140,7 +7196,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             PrismRing(batteryLevel / 100f, listOf(Color(0xFFA855F7), Color(0xFF22D3EE), Color(0xFFA855F7)), "BATTERY", "$batteryLevel%", if (chargingState) "⚡ CHARGING" else "")
-            PrismRing(tempFrac, listOf(Color(0xFF22D3EE), Color(0xFFA855F7), Color(0xFF22D3EE)), "CPU TEMP", cpuTemp, "ZONE 0")
+            PrismRing(tempFrac, listOf(Color(0xFF22D3EE), Color(0xFFA855F7), Color(0xFF22D3EE)), "CPU TEMP", cpuTemp, "THERMAL HAL")
         }
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -7192,9 +7248,9 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
         if (deckExpanded) {
             Spacer(modifier = Modifier.height(8.dp))
             val restToggles = listOf(
-                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G",
+                "🌙" to "Night", "👻" to "Hide Root", "❄️" to "Freeze",
                 "🔋" to "Saver", "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync",
-                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                "📍" to "Location", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 restToggles.chunked(4).forEach { row ->
@@ -7378,9 +7434,9 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             val toggles = listOf(
                 "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
-                "👻" to "Hide Root", "❄️" to "Freeze", "📶" to "5G", "🔋" to "Saver",
+                "👻" to "Hide Root", "❄️" to "Freeze", "🔋" to "Saver",
                 "🌡️" to "Cooling", "🔕" to "DND", "🔄" to "Sync", "📍" to "Location",
-                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Spy Catch"
+                "📦" to "Spaces", "🔓" to "SELinux", "🔌" to "Charge", "📡" to "Data Saver"
             )
             toggles.forEach { (icon, label) ->
                 CitadelQuickToggle(icon, label) { isOn ->
@@ -7402,10 +7458,14 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                                             Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
-                                        withContext(Dispatchers.IO) {
+                                        val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
-                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        if (adBlockRemoved) {
+                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             }
@@ -7443,7 +7503,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
                             "Charge" -> applyChargeLimitToggle(context, isOn)
-                            "Spy Catch" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
+                            "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
                             else -> { /* 5G visual-only */ }
                         }
                     }
@@ -7713,6 +7773,11 @@ fun SovereignBoost() {
                 steps = 39,
                 modifier = Modifier.fillMaxWidth()
             )
+            Text(
+                "This writes a charge-limit setting directly. On stock Pixel, Android's own limit is a fixed 80% (Battery - Charging optimization), and Sovereign can't confirm this slider's value is honored until the phone is rooted and tested.",
+                color = Color(0xFF9CA3AF), fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             var chargeState by remember { mutableStateOf(getChargingState(context)) }
             LaunchedEffect(Unit) {
                 while (true) {
@@ -8582,11 +8647,19 @@ fun SovereignModules() {
                                         withContext(Dispatchers.IO) { ModuleEngine.setEnabled(name, !isEnabled) }
                                         android.widget.Toast.makeText(context, "$name ${if (isEnabled) "disabled" else "enabled"} — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
                                     } else if (isEnabled) {
-                                        RootShell.execute("touch /data/adb/modules/$name/disable")
-                                        android.widget.Toast.makeText(context, "$name disabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                        val disRes = RootShell.execute("touch /data/adb/modules/$name/disable")
+                                        if (disRes.startsWith("Error")) {
+                                            android.widget.Toast.makeText(context, "Couldn't disable $name", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            android.widget.Toast.makeText(context, "$name disabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                     } else {
-                                        RootShell.execute("rm /data/adb/modules/$name/disable")
-                                        android.widget.Toast.makeText(context, "$name enabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                        val enRes = RootShell.execute("rm /data/adb/modules/$name/disable")
+                                        if (enRes.startsWith("Error")) {
+                                            android.widget.Toast.makeText(context, "Couldn't enable $name", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            android.widget.Toast.makeText(context, "$name enabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                     modules = getInstalledModules()
                                 }
@@ -8629,6 +8702,10 @@ fun SovereignModules() {
 
             if (isLoadingStore) {
                 Text("Loading catalog…", color = Color.Gray, fontSize = 14.sp)
+            } else if (storeEntries.isEmpty()) {
+                Text("Could not load the catalog — check your connection.", color = Color(0xFF9A97A3), fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = loadStore) { Text("Retry") }
             } else {
                 RootAppStoreContent(
                     accent = sovereignAccent,
@@ -13736,7 +13813,10 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             onClick = {
                                 showDialog = false
                                 coroutineScope.launch {
-                                    RootShell.execute(selectedCommand)
+                                    val res = RootShell.execute(selectedCommand)
+                                    if (res.startsWith("Error")) {
+                                        Toast.makeText(context, "Couldn't run $selectedActionName — needs root or the Spirit Link lane", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             }
                         ) {
@@ -13765,8 +13845,12 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             onClick = {
                                 showDebloatDialog = false
                                 coroutineScope.launch {
-                                    RootShell.execute("pm uninstall -k --user 0 $pkg")
-                                    android.widget.Toast.makeText(context, "$name removed", android.widget.Toast.LENGTH_SHORT).show()
+                                    val res = RootShell.execute("pm uninstall -k --user 0 $pkg")
+                                    if (res.contains("Success")) {
+                                        android.widget.Toast.makeText(context, "$name removed", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Couldn't remove $name — needs root or the Spirit Link lane", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
                                     val pm = context.packageManager
                                     val installed = pm.getInstalledApplications(0)
                                     safeApps = installed.filter { SAFE_BLOATWARE_LIST.contains(it.packageName) }
@@ -15289,8 +15373,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             onAccentChanged = {}
         )
         InfoCard("App Settings") {
-            StatusRow("Theme", "Dark", true)
-            StatusRow("Accent Color", "Fox Orange", true)
+            StatusRow("Interface Style", currentInterfaceStyle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, true)
             var spiritLinkEnabled by remember { mutableStateOf(prefs.getBoolean("spirit_link_enabled", true)) }
             SwitchRow("Spirit Link", spiritLinkEnabled) { newState ->
                 spiritLinkEnabled = newState
