@@ -14075,16 +14075,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             if (android.os.Build.MANUFACTURER.contains("samsung", ignoreCase = true)) {
                 InfoCard("Samsung Firmware Hub") {
                     StatusRow("Device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", true)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { uriHandler.openUri("https://samfw.com") }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = "Download Firmware", color = Color.Gray, fontSize = 14.sp)
-                        Text(text = "→", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Text(text = "Firmware downloads aren't offered for Samsung yet — the ROM Hub catalog covers Pixel devices for now.", color = Color.Gray, fontSize = 13.sp)
                 }
             }
         }
@@ -14321,7 +14312,7 @@ val eventItems = listOf(
             "The first 3 verified finders of each egg are crowned in the Winners hall below, under their Discord names.",
             "The FIRST finder's own theme ships in the next update as an official community style, credited to their Discord name."
         ),
-        expandedText = "When you trigger an egg, the app issues a claim code bound to that egg and your install. Claim with your Discord username and the Court's ledger verifies it — server time decides who was first, so screenshots win nothing. Winners are added automatically. Nobody types them in by hand."
+        expandedText = "How it will work: when you trigger an egg, the app issues a claim code bound to that egg and your install. You claim with your Discord username and the Court's ledger verifies it — server time decides who was first, so screenshots win nothing. Winners are added automatically; nobody types them in by hand."
     ),
     EventItem(
         id = "beta_round_one",
@@ -14483,7 +14474,7 @@ fun EventsScreen(onBack: () -> Unit) {
         TabHeader("🎉", "Events", "The Court's calendar — what happens, and when")
 
         Text(
-            text = "These are Sovereign's real, scheduled community events. When one opens, it opens here first.",
+            text = "These are Sovereign's planned community events — the calendar the Court is building toward. When one opens, it opens here first.",
             color = Color.Gray,
             fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
