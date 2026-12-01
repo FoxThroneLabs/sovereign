@@ -86,6 +86,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
@@ -189,24 +190,55 @@ fun sovereignColorScheme(theme: SovereignThemeTokens): androidx.compose.material
     )
 }
 
-fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
-    "aurora" -> AuroraTheme
-    "citadel" -> CitadelTheme
-    "citadel_secure_code" -> if (isOledProtect) SecureCodeOledTheme else SecureCodeTheme
-    "awakened" -> AwakenedTheme
-    "standard" -> StandardTheme
-    "nightwire" -> NightwireTheme
-    "greenterminal" -> GreenTerminalTheme
-    "crest" -> CrestTheme
-    "tactical" -> TacticalTheme
-    "netrunner" -> NetrunnerTheme
-    "sunset" -> SunsetTheme
-    "prism" -> PrismTheme
-    "daylight" -> DaylightTheme
-    "newsprint" -> NewsprintTheme
-    "clarity" -> ClarityTheme
-    "custom" -> CustomUiStore.tokens
-    else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
+fun currentTheme(): SovereignThemeTokens {
+    val base = when (currentInterfaceStyle) {
+        "aurora" -> AuroraTheme
+        "citadel" -> CitadelTheme
+        "citadel_secure_code" -> if (isOledProtect) SecureCodeOledTheme else SecureCodeTheme
+        "awakened" -> AwakenedTheme
+        "standard" -> StandardTheme
+        "nightwire" -> NightwireTheme
+        "greenterminal" -> GreenTerminalTheme
+        "crest" -> CrestTheme
+        "tactical" -> TacticalTheme
+        "netrunner" -> NetrunnerTheme
+        "sunset" -> SunsetTheme
+        "prism" -> PrismTheme
+        "daylight" -> DaylightTheme
+        "newsprint" -> NewsprintTheme
+        "clarity" -> ClarityTheme
+        "custom" -> CustomUiStore.tokens
+        else -> ClassicTheme.copy(accent = sovereignAccent, secondaryAccent = sovereignAccent, headingText = sovereignAccent)
+    }
+    return base.withReadableHeading()
+}
+
+/**
+ * Titles are drawn in headingText, which custom packs and the Classic
+ * accent picker both take straight from the accent color. A blue
+ * accent on blue cards made every title vanish (founder's custom blue
+ * pack, reported Dec 1). Guard: if the heading color sits too close
+ * to the card surface it will be read on, swap in whichever of the
+ * theme's own body text, white or black reads best against that
+ * surface. Built-in styles pass untouched - their headings already
+ * contrast - so this only fires where a title would be invisible.
+ */
+private fun SovereignThemeTokens.withReadableHeading(): SovereignThemeTokens {
+    val bg = backgroundFill ?: backgroundGradientColors.firstOrNull() ?: Color(0xFF121218)
+    val surface = if (cardFill.alpha >= 0.99f) cardFill else Color(
+        red = cardFill.red * cardFill.alpha + bg.red * (1f - cardFill.alpha),
+        green = cardFill.green * cardFill.alpha + bg.green * (1f - cardFill.alpha),
+        blue = cardFill.blue * cardFill.alpha + bg.blue * (1f - cardFill.alpha)
+    )
+    fun contrast(a: Color, b: Color): Float {
+        val la = a.luminance()
+        val lb = b.luminance()
+        return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
+    }
+    if (contrast(headingText, surface) >= 3f) return this
+    val best = listOf(bodyText, Color.White, Color.Black)
+        .maxByOrNull { contrast(it, surface) } ?: bodyText
+    return if (best == headingText) this else copy(headingText = best)
 }
 
 /** "#RRGGBB" for an opaque snapshot of this color. */
