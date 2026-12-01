@@ -1,0 +1,63 @@
+Reusing configuration cache.
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:generateDebugGlobalSynthetics UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+
+> Task :app:compileDebugKotlin
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:309:15 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:317:19 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:328:19 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:329:19 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:340:19 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:345:19 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+e: file:///A:/AndroidStudioProjects/Sovereign/app/src/main/java/com/sovereign/app/Sovereign.kt:346:19 Suspend function 'suspend fun execute(command: String): String' can only be called from a coroutine or another suspend function.
+
+> Task :app:compileDebugKotlin FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 13s
+31 actionable tasks: 1 executed, 30 up-to-date
+Configuration cache entry reused.

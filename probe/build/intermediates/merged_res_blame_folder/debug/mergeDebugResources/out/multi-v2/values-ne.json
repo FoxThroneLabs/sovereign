@@ -1,44 +1,27 @@
 {
     "logs": [
         {
-            "outputFile": "com.sovereignlabs.probe-mergeDebugResources-34:/values-ne/values-ne.xml",
+            "outputFile": "com.sovereignlabs.probe-mergeDebugResources-1:/values-ne/values-ne.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\3a01b0a549754f15c61cce7f8831a2fd\\transformed\\core-1.16.0\\res\\values-ne\\values-ne.xml",
+                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\dd1f49d392b918c1ac83562a8d95482d\\transformed\\ui\\res\\values-ne\\values-ne.xml",
                     "from": {
-                        "startLines": "2,3,4,5,6,7,8,9",
-                        "startColumns": "4,4,4,4,4,4,4,4",
-                        "startOffsets": "55,158,261,363,469,567,667,775",
-                        "endColumns": "102,102,101,105,97,99,107,100",
-                        "endOffsets": "153,256,358,464,562,662,770,871"
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "105,199,298,388,482,579,665,747,843,930,1016,1106,1199,1276,1360,1435,1508,1580,1661,1729",
+                        "endColumns": "93,98,89,93,96,85,81,95,86,85,89,92,76,83,74,72,71,80,67,119",
+                        "endOffsets": "194,293,383,477,574,660,742,838,925,1011,1101,1194,1271,1355,1430,1503,1575,1656,1724,1844"
                     },
                     "to": {
-                        "startLines": "4,5,6,7,8,9,10,93",
-                        "startColumns": "4,4,4,4,4,4,4,4",
-                        "startOffsets": "301,404,507,609,715,813,913,9866",
-                        "endColumns": "102,102,101,105,97,99,107,100",
-                        "endOffsets": "399,502,604,710,808,908,1016,9962"
+                        "startLines": "3,11,12,13,14,15,16,17,84,85,86,87,88,89,90,91,92,94,95,96",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "207,1021,1120,1210,1304,1401,1487,1569,9129,9216,9302,9392,9485,9562,9646,9721,9794,9967,10048,10116",
+                        "endColumns": "93,98,89,93,96,85,81,95,86,85,89,92,76,83,74,72,71,80,67,119",
+                        "endOffsets": "296,1115,1205,1299,1396,1482,1564,1660,9211,9297,9387,9480,9557,9641,9716,9789,9861,10043,10111,10231"
                     }
                 },
                 {
-                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\68bea4d83c1fd08cbeaa031b09b385ee\\transformed\\foundation\\res\\values-ne\\values-ne.xml",
-                    "from": {
-                        "startLines": "2,3,4",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "55,157,242",
-                        "endColumns": "101,84,90",
-                        "endOffsets": "152,237,328"
-                    },
-                    "to": {
-                        "startLines": "2,97,98",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "105,10236,10321",
-                        "endColumns": "101,84,90",
-                        "endOffsets": "202,10316,10407"
-                    }
-                },
-                {
-                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\0c42ea757c15967534b65b87cb5b173d\\transformed\\material3\\res\\values-ne\\values-ne.xml",
+                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\a7647db675eed72655e43296b1d8640a\\transformed\\material3\\res\\values-ne\\values-ne.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67",
                         "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
@@ -55,20 +38,37 @@
                     }
                 },
                 {
-                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\23c264d74417c13ee9093086620b4a94\\transformed\\ui\\res\\values-ne\\values-ne.xml",
+                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\6eccb5b431c8d67c7dab49b370f7aa23\\transformed\\foundation\\res\\values-ne\\values-ne.xml",
                     "from": {
-                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21",
-                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
-                        "startOffsets": "105,199,298,388,482,579,665,747,843,930,1016,1106,1199,1276,1360,1435,1508,1580,1661,1729",
-                        "endColumns": "93,98,89,93,96,85,81,95,86,85,89,92,76,83,74,72,71,80,67,119",
-                        "endOffsets": "194,293,383,477,574,660,742,838,925,1011,1101,1194,1271,1355,1430,1503,1575,1656,1724,1844"
+                        "startLines": "2,3,4",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,157,242",
+                        "endColumns": "101,84,90",
+                        "endOffsets": "152,237,328"
                     },
                     "to": {
-                        "startLines": "3,11,12,13,14,15,16,17,84,85,86,87,88,89,90,91,92,94,95,96",
-                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
-                        "startOffsets": "207,1021,1120,1210,1304,1401,1487,1569,9129,9216,9302,9392,9485,9562,9646,9721,9794,9967,10048,10116",
-                        "endColumns": "93,98,89,93,96,85,81,95,86,85,89,92,76,83,74,72,71,80,67,119",
-                        "endOffsets": "296,1115,1205,1299,1396,1482,1564,1660,9211,9297,9387,9480,9557,9641,9716,9789,9861,10043,10111,10231"
+                        "startLines": "2,97,98",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "105,10236,10321",
+                        "endColumns": "101,84,90",
+                        "endOffsets": "202,10316,10407"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\natha\\.gradle\\caches\\9.8.0\\transforms\\29b3dffc88841bbdace0fdaa777f7f10\\transformed\\core-1.16.0\\res\\values-ne\\values-ne.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,158,261,363,469,567,667,775",
+                        "endColumns": "102,102,101,105,97,99,107,100",
+                        "endOffsets": "153,256,358,464,562,662,770,871"
+                    },
+                    "to": {
+                        "startLines": "4,5,6,7,8,9,10,93",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "301,404,507,609,715,813,913,9866",
+                        "endColumns": "102,102,101,105,97,99,107,100",
+                        "endOffsets": "399,502,604,710,808,908,1016,9962"
                     }
                 }
             ]
