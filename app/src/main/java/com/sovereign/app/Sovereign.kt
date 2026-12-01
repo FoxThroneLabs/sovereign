@@ -2766,6 +2766,7 @@ fun StandardModules() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
+        ModuleXRayCard()
 
         OutlinedTextField(
             value = searchQuery,
@@ -7842,6 +7843,7 @@ fun SovereignBoost() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚡", "BOOST", "Tune your phone to the max.")
+        WakelockCard()
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
@@ -8659,6 +8661,7 @@ fun SovereignModules() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
+        ModuleXRayCard()
         InfoCard("Virtual Spaces") {
             Row(
                 modifier = Modifier
@@ -9275,6 +9278,7 @@ fun SovereignSuperuser() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("👑", "THRONE", "Rule your phone.")
+        RootProfilesCard()
 
         val grants = liveGrants
         val history = liveHistory
@@ -13230,6 +13234,8 @@ fun SovereignSpiritLink() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("✨", "SPIRIT LINK", "System API bridge.")
+        PermissionDriftCard()
+        CorpseFinderCard()
 
         var nativeConnected by remember { mutableStateOf(false) }
         var nativeVersion by remember { mutableStateOf("—") }
@@ -13869,6 +13875,11 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TabHeader("🔧", "TOOLS", "Power tools for power users.")
+            ShellConsoleCard()
+            LogcatCard()
+            RootFileManagerCard()
+            SideloadTrackerCard()
+            WhenDoCard()
             InfoCard("Root Check") {
                 Row(
                     modifier = Modifier

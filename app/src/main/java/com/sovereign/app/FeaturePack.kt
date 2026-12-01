@@ -1,0 +1,1162 @@
+package com.sovereign.app
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.BatteryManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button as M3Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Feature pack (v61): the founder's ten-idea round, built as expandable
+ * cards inside their host tabs. Every card follows the house rule: real
+ * data or an honest "can't" - no placeholder UI. Second Space is NOT in
+ * this pack: provisioning a managed profile needs a supervised first run
+ * on the founder's only phone, so it ships as its own build later.
+ */
+
+private val FP_RED = Color(0xFFF87171)
+private val FP_GREEN = Color(0xFF4ADE80)
+
+@Composable
+private fun FeatureCard(title: String, blurb: String, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    InfoCard(title) {
+        val theme = currentTheme()
+        if (!open) {
+            Text(blurb, color = theme.mutedText, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            TextButton(onClick = { open = true }) {
+                Text("Open", color = theme.accent, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            content()
+            Spacer(modifier = Modifier.height(6.dp))
+            TextButton(onClick = { open = false }) {
+                Text("Close", color = theme.mutedText)
+            }
+        }
+    }
+}
+
+// fmtBytes: shared with Sovereign.kt (same package).
+
+// ---------------------------------------------------------------------
+// 1. Module X-Ray (Modules): read a module zip BEFORE it installs.
+// ---------------------------------------------------------------------
+
+private data class XRayFlag(val file: String, val pattern: String, val line: String)
+
+private val XRAY_RULES: List<Pair<Regex, String>> = listOf(
+    Regex("""rm\s+-rf\s+/(\s|$|\*)""") to "recursive delete of the root filesystem",
+    Regex("""\bmkfs\b""") to "formats a filesystem",
+    Regex("""of=/dev/block""") to "writes raw data to a block device",
+    Regex("""/dev/block/by-name""") to "touches a named partition directly",
+    Regex("""setenforce\s+0""") to "turns SELinux enforcement off",
+    Regex("""(curl|wget)\b[^|]*\|\s*(sh|bash)""") to "downloads code and pipes it into a shell",
+    Regex("""base64\s+(-d|--decode)[^|]*\|\s*(sh|bash)""") to "decodes base64 and pipes it into a shell",
+    Regex("""reboot\s+(recovery|bootloader|fastboot|download)""") to "reboots into a special mode",
+    Regex("""pm\s+uninstall""") to "uninstalls apps",
+    Regex("""chmod\s+777\s+/""") to "makes a system path world-writable"
+)
+
+@Composable
+fun ModuleXRayCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val theme = currentTheme()
+    var scanning by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf<String?>(null) }
+    var flags by remember { mutableStateOf<List<XRayFlag>>(emptyList()) }
+    var fileLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    var scannedZip by remember { mutableStateOf<File?>(null) }
+    var installResult by remember { mutableStateOf<String?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scanning = true
+        report = null
+        flags = emptyList()
+        fileLines = emptyList()
+        installResult = null
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                val zip = ModuleEngine.copyPickedZip(context, uri)
+                if (zip == null) {
+                    Triple("Couldn't read that zip.", emptyList<XRayFlag>(), emptyList<String>())
+                } else {
+                    scannedZip = zip
+                    val dir = ModuleEngine.unpackModuleZip(context, zip)
+                    if (dir == null) {
+                        Triple("Couldn't unpack that zip.", emptyList<XRayFlag>(), emptyList<String>())
+                    } else {
+                        val foundFlags = mutableListOf<XRayFlag>()
+                        val lines = mutableListOf<String>()
+                        var propText: String? = null
+                        dir.walkTopDown().filter { it.isFile }.sortedBy { it.relativeTo(dir).path }
+                            .forEach { f ->
+                                val rel = f.relativeTo(dir).path
+                                lines.add("$rel  (${fmtBytes(f.length())})")
+                                if (f.name == "module.prop") {
+                                    propText = try { f.readText() } catch (e: Exception) { null }
+                                }
+                                val isScript = f.extension in setOf("sh", "prop", "rc") ||
+                                    f.name in setOf("customize.sh", "service.sh", "post-fs-data.sh", "install.sh")
+                                if (isScript) {
+                                    val text = try { f.readText() } catch (e: Exception) { "" }
+                                    for (line in text.lines()) {
+                                        for ((regex, why) in XRAY_RULES) {
+                                            if (regex.containsMatchIn(line)) {
+                                                foundFlags.add(XRayFlag(rel, why, line.trim().take(110)))
+                                            }
+                                        }
+                                    }
+                                } else if (f.extension in setOf("so", "bin", "ko") || (f.canExecute() && f.extension.isEmpty())) {
+                                    lines.add("   ^ binary payload - X-Ray can list it but cannot read it")
+                                }
+                            }
+                        val prop = propText?.let { ModuleEngine.parseModuleProp(it) }
+                        val head = if (prop != null) {
+                            "Module: ${prop["name"] ?: prop["id"] ?: "unknown"}  ·  id ${prop["id"] ?: "?"}  ·  v${prop["version"] ?: "?"}"
+                        } else {
+                            "No module.prop found - not a standard module zip."
+                        }
+                        Triple(head, foundFlags, lines)
+                    }
+                }
+            }
+            report = outcome.first
+            flags = outcome.second
+            fileLines = outcome.third
+            scanning = false
+        }
+    }
+
+    FeatureCard(
+        "Module X-Ray",
+        "See every file and every red flag inside a module zip before it installs."
+    ) {
+        M3Button(
+            onClick = { picker.launch("*/*") },
+            enabled = !scanning,
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+        ) {
+            Text(if (scanning) "Scanning…" else "Pick a module zip", fontWeight = FontWeight.Bold)
+        }
+        if (report != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(report!!, color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (flags.isEmpty()) {
+                Text(
+                    "No red flags in ${fileLines.count { !it.startsWith("   ^") }} files. Scripts were read line by line; binaries can only be listed.",
+                    color = FP_GREEN, fontSize = 13.sp
+                )
+            } else {
+                Text("⚠ ${flags.size} red flag(s) - read these before installing:", color = FP_RED, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                for (fl in flags.take(20)) {
+                    Text("• ${fl.file}: ${fl.pattern}", color = FP_RED, fontSize = 12.sp)
+                    Text("    ${fl.line}", color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                fileLines.take(60).joinToString("\n"),
+                color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace
+            )
+            if (fileLines.size > 60) {
+                Text("…and ${fileLines.size - 60} more files.", color = theme.mutedText, fontSize = 11.sp)
+            }
+            if (scannedZip != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                M3Button(
+                    onClick = {
+                        val zip = scannedZip!!
+                        scope.launch {
+                            installResult = "Installing…"
+                            installResult = ModuleEngine.installZip(context, zip)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
+                ) {
+                    Text("Install this module", fontWeight = FontWeight.Bold)
+                }
+                if (installResult != null) {
+                    Text(installResult!!, color = theme.bodyText, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 10. Wakelock Detective (Boost): who is holding the phone awake.
+// ---------------------------------------------------------------------
+
+@Composable
+fun WakelockCard() {
+    val theme = currentTheme()
+    val scope = rememberCoroutineScope()
+    var heldNow by remember { mutableStateOf<List<String>?>(null) }
+    var history by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+
+    FeatureCard(
+        "Wakelock Detective",
+        "Which apps are holding your phone awake right now, and the wakelock lines from battery stats."
+    ) {
+        M3Button(
+            onClick = {
+                if (scanning) return@M3Button
+                scanning = true
+                scope.launch {
+                    val power = RootShell.execute("dumpsys power")
+                    heldNow = if (power.startsWith("Error")) {
+                        listOf("Couldn't read power state: $power")
+                    } else {
+                        val lines = power.lines()
+                        val start = lines.indexOfFirst { it.contains("Wake Locks:") }
+                        if (start < 0) {
+                            listOf("No wake lock section in dumpsys power.")
+                        } else {
+                            val out = mutableListOf<String>()
+                            for (i in start + 1 until lines.size) {
+                                val l = lines[i].trim()
+                                if (l.isEmpty() || !lines[i].startsWith(" ") && !lines[i].startsWith("\t")) break
+                                if (l.isNotEmpty()) out.add(l)
+                                if (out.size >= 15) break
+                            }
+                            if (out.isEmpty()) listOf("No wakelocks held right now.") else out
+                        }
+                    }
+                    val stats = RootShell.execute("dumpsys batterystats | grep -i \"wake lock\" | head -n 40")
+                    history = when {
+                        stats.startsWith("Error") -> "Battery stats unavailable: $stats"
+                        stats.isBlank() -> "No wakelock lines in battery stats since last charge."
+                        else -> stats
+                    }
+                    scanning = false
+                }
+            },
+            enabled = !scanning,
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+        ) {
+            Text(if (scanning) "Scanning…" else "Scan wakelocks", fontWeight = FontWeight.Bold)
+        }
+        if (heldNow != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Held right now", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            for (l in heldNow!!) {
+                Text(l, color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
+        }
+        if (history != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("From battery stats", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(history!!, color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 2. Permission Baseline & Drift Watcher (Spirit): snapshot the granted
+// dangerous permissions per app; later, show exactly what changed.
+// ---------------------------------------------------------------------
+
+private fun dangerousGrants(context: Context): Map<String, List<String>> {
+    val pm = context.packageManager
+    val out = mutableMapOf<String, List<String>>()
+    val packages = try {
+        pm.getInstalledPackages(0)
+    } catch (e: Exception) {
+        return out
+    }
+    for (info in packages) {
+        val req = info.requestedPermissions ?: continue
+        val granted = mutableListOf<String>()
+        for (perm in req) {
+            val isDangerous = try {
+                val pi = pm.getPermissionInfo(perm, 0)
+                (pi.protectionLevel and android.content.pm.PermissionInfo.PROTECTION_MASK_BASE) ==
+                    android.content.pm.PermissionInfo.PROTECTION_DANGEROUS
+            } catch (e: Exception) {
+                false
+            }
+            if (isDangerous && pm.checkPermission(perm, info.packageName) == PackageManager.PERMISSION_GRANTED) {
+                granted.add(perm.substringAfterLast('.'))
+            }
+        }
+        if (granted.isNotEmpty()) out[info.packageName] = granted.sorted()
+    }
+    return out
+}
+
+@Composable
+fun PermissionDriftCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val theme = currentTheme()
+    var status by remember { mutableStateOf<String?>(null) }
+    var driftLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    val baselineFile = remember { File(context.filesDir, "perm-baseline.json") }
+
+    FeatureCard(
+        "Permission Drift Watcher",
+        "Snapshot every app's dangerous permissions once - then see exactly which apps gained access later."
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            M3Button(
+                onClick = {
+                    if (busy) return@M3Button
+                    busy = true
+                    scope.launch {
+                        val snap = withContext(Dispatchers.IO) { dangerousGrants(context) }
+                        val root = JSONObject()
+                        root.put("takenAt", System.currentTimeMillis())
+                        val apps = JSONObject()
+                        for ((pkg, perms) in snap) apps.put(pkg, JSONArray(perms))
+                        root.put("apps", apps)
+                        withContext(Dispatchers.IO) { baselineFile.writeText(root.toString()) }
+                        status = "Baseline saved: ${snap.size} apps with dangerous permissions."
+                        driftLines = emptyList()
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+            ) { Text("Take baseline", fontWeight = FontWeight.Bold) }
+            M3Button(
+                onClick = {
+                    if (busy) return@M3Button
+                    busy = true
+                    scope.launch {
+                        if (!baselineFile.exists()) {
+                            status = "No baseline yet - take one first."
+                            busy = false
+                            return@launch
+                        }
+                        val base = withContext(Dispatchers.IO) {
+                            val root = JSONObject(baselineFile.readText())
+                            val apps = root.getJSONObject("apps")
+                            val map = mutableMapOf<String, Set<String>>()
+                            val keys = apps.keys()
+                            while (keys.hasNext()) {
+                                val k = keys.next()
+                                val arr = apps.getJSONArray(k)
+                                map[k] = (0 until arr.length()).map { arr.getString(it) }.toSet()
+                            }
+                            map
+                        }
+                        val now = withContext(Dispatchers.IO) { dangerousGrants(context) }
+                        val lines = mutableListOf<String>()
+                        for ((pkg, perms) in now) {
+                            val before = base[pkg] ?: emptySet()
+                            for (p in perms) if (p !in before) lines.add("+$pkg gained $p")
+                        }
+                        for ((pkg, perms) in base) {
+                            val after = now[pkg]?.toSet() ?: emptySet()
+                            for (p in perms) if (p !in after) lines.add("-$pkg no longer has $p")
+                        }
+                        driftLines = lines.sorted()
+                        status = if (lines.isEmpty()) {
+                            "No drift - permissions match the baseline."
+                        } else {
+                            "${lines.size} change(s) since the baseline."
+                        }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
+            ) { Text("Check drift", fontWeight = FontWeight.Bold) }
+        }
+        if (status != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(status!!, color = theme.bodyText, fontSize = 13.sp)
+        }
+        for (l in driftLines.take(40)) {
+            Text(l, color = if (l.startsWith("+")) FP_RED else FP_GREEN, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+        }
+        if (driftLines.size > 40) {
+            Text("…and ${driftLines.size - 40} more.", color = theme.mutedText, fontSize = 12.sp)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 5. CorpseFinder (Spirit): leftover data folders of uninstalled apps.
+// ---------------------------------------------------------------------
+
+@Composable
+fun CorpseFinderCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val theme = currentTheme()
+    var corpses by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var confirmPath by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    FeatureCard(
+        "Corpse Finder",
+        "Folders left behind in Android/data and Android/media by apps you already uninstalled."
+    ) {
+        M3Button(
+            onClick = {
+                if (scanning) return@M3Button
+                scanning = true
+                message = null
+                scope.launch {
+                    val installed = withContext(Dispatchers.IO) {
+                        try {
+                            context.packageManager.getInstalledPackages(0).map { it.packageName }.toSet()
+                        } catch (e: Exception) {
+                            emptySet()
+                        }
+                    }
+                    val found = mutableListOf<Pair<String, String>>()
+                    for (base in listOf("/sdcard/Android/data", "/sdcard/Android/media")) {
+                        val listing = RootShell.execute("ls -1 $base")
+                        if (listing.startsWith("Error")) {
+                            message = "Can't read $base without the lane or root: $listing"
+                            continue
+                        }
+                        for (name in listing.lines().map { it.trim() }.filter { it.contains('.') }) {
+                            if (name !in installed) {
+                                val size = RootShell.execute("du -sh $base/$name | cut -f1")
+                                found.add("$base/$name" to if (size.startsWith("Error")) "?" else size.trim())
+                            }
+                        }
+                    }
+                    corpses = found
+                    scanning = false
+                }
+            },
+            enabled = !scanning,
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+        ) { Text(if (scanning) "Scanning…" else "Scan for leftovers", fontWeight = FontWeight.Bold) }
+        if (message != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(message!!, color = FP_RED, fontSize = 12.sp)
+        }
+        if (corpses != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            if (corpses!!.isEmpty()) {
+                Text("No leftovers - every folder belongs to an installed app.", color = FP_GREEN, fontSize = 13.sp)
+            } else {
+                Text("${corpses!!.size} leftover folder(s):", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                for ((path, size) in corpses!!) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(path.substringAfterLast('/'), color = theme.bodyText, fontSize = 13.sp)
+                            Text("$path · $size", color = theme.mutedText, fontSize = 11.sp)
+                        }
+                        if (confirmPath == path) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    val res = RootShell.execute("rm -rf \"$path\" && echo DELETED")
+                                    if (res.contains("DELETED")) {
+                                        corpses = corpses!!.filter { it.first != path }
+                                        Toast.makeText(context, "Deleted $path", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        message = "Delete failed: $res"
+                                    }
+                                    confirmPath = null
+                                }
+                            }) { Text("Confirm delete", color = FP_RED, fontWeight = FontWeight.Bold) }
+                        } else {
+                            TextButton(onClick = { confirmPath = path }) {
+                                Text("Delete", color = FP_RED)
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Deleting is permanent and goes through the lane or root. Only folders of apps that are not installed are listed.",
+                    color = theme.mutedText, fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 3. Root Profiles (Throne): named snapshots of the daemon grant list.
+// Applying a profile prunes every grant that is not in the snapshot.
+// Lockdown revokes everything. The daemon is the only store touched.
+// ---------------------------------------------------------------------
+
+@Composable
+fun RootProfilesCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val theme = currentTheme()
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    var daemonUp by remember { mutableStateOf<Boolean?>(null) }
+    var grantsNow by remember { mutableStateOf<List<SovereignSu.Grant>>(emptyList()) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var confirmLockdown by remember { mutableStateOf(false) }
+
+    fun profileNames(): List<String> =
+        (prefs.getString("root_profiles", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    var profiles by remember { mutableStateOf(profileNames()) }
+
+    suspend fun refresh() {
+        val ping = withContext(Dispatchers.IO) { SovereignSu.ping() }
+        daemonUp = ping != null
+        if (ping != null) {
+            grantsNow = withContext(Dispatchers.IO) { SovereignSu.listGrants() }
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    FeatureCard(
+        "Root Profiles",
+        "Save the current root grant list as a named profile. Applying it later revokes every grant that isn't in the snapshot."
+    ) {
+        when (daemonUp) {
+            null -> Text("Checking the daemon…", color = theme.mutedText, fontSize = 13.sp)
+            false -> Text(
+                "Needs root - the daemon holds the grant list, and it isn't running on this phone.",
+                color = theme.mutedText, fontSize = 13.sp
+            )
+            true -> {
+                Text("Current grants: ${grantsNow.size}", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                for (g in grantsNow.take(12)) {
+                    Text(
+                        "• ${g.packages.joinToString(", ").ifBlank { "uid ${g.uid}" }} · used ${g.uses}x",
+                        color = theme.mutedText, fontSize = 12.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (name in listOf("Everyday", "Strict")) {
+                        M3Button(
+                            onClick = {
+                                val arr = JSONArray()
+                                for (g in grantsNow) arr.put(g.uid)
+                                prefs.edit()
+                                    .putString("root_profile_$name", arr.toString())
+                                    .putString("root_profiles", (profileNames() + name).distinct().joinToString(","))
+                                    .apply()
+                                profiles = profileNames()
+                                status = "Profile \"$name\" saved with ${grantsNow.size} grant(s)."
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
+                        ) { Text("Save \"$name\"", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                for (name in profiles) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Profile \"$name\"", color = theme.bodyText, fontSize = 13.sp)
+                        TextButton(onClick = {
+                            scope.launch {
+                                val raw = prefs.getString("root_profile_$name", "[]") ?: "[]"
+                                val arr = JSONArray(raw)
+                                val keep = (0 until arr.length()).map { arr.getInt(it) }.toSet()
+                                var revoked = 0
+                                for (g in grantsNow) {
+                                    if (g.uid !in keep) {
+                                        if (withContext(Dispatchers.IO) { SovereignSu.revokeGrant(g.uid) }) revoked++
+                                    }
+                                }
+                                refresh()
+                                status = "Applied \"$name\": revoked $revoked grant(s) not in the profile. Apps in the profile that aren't granted right now come back when they ask again."
+                            }
+                        }) { Text("Apply", color = theme.accent, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                if (!confirmLockdown) {
+                    TextButton(onClick = { confirmLockdown = true }) {
+                        Text("Lockdown: revoke ALL grants", color = FP_RED, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                var n = 0
+                                for (g in grantsNow) {
+                                    if (withContext(Dispatchers.IO) { SovereignSu.revokeGrant(g.uid) }) n++
+                                }
+                                confirmLockdown = false
+                                refresh()
+                                status = "Lockdown done: revoked $n grant(s). Apps must ask again."
+                            }
+                        }) { Text("Yes, revoke all", color = FP_RED, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { confirmLockdown = false }) {
+                            Text("Cancel", color = theme.mutedText)
+                        }
+                    }
+                }
+                if (status != null) {
+                    Text(status!!, color = theme.bodyText, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 7a. Shell Console (Tools): run commands through RootShell and see the
+// raw output. Identity line shows which tier answered (root vs shell).
+// ---------------------------------------------------------------------
+
+@Composable
+fun ShellConsoleCard() {
+    val theme = currentTheme()
+    val scope = rememberCoroutineScope()
+    var identity by remember { mutableStateOf<String?>(null) }
+    var command by remember { mutableStateOf("") }
+    var output by remember { mutableStateOf<String?>(null) }
+    var running by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val id = RootShell.execute("id")
+        identity = when {
+            id.startsWith("Error") -> "No shell available - connect Foxlink or root."
+            id.contains("uid=0") -> "Running as root (daemon)."
+            else -> "Running as the shell user (Foxlink lane): $id"
+        }
+    }
+
+    FeatureCard(
+        "Shell Console",
+        "Run a command through Sovereign's root shell or the Foxlink lane and read exactly what comes back."
+    ) {
+        Text(identity ?: "Checking identity…", color = theme.mutedText, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = command,
+            onValueChange = { command = it },
+            label = { Text("Command") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        M3Button(
+            onClick = {
+                val cmd = command.trim()
+                if (cmd.isEmpty() || running) return@M3Button
+                running = true
+                scope.launch {
+                    val res = RootShell.executeWithErr(cmd)
+                    output = res.take(6000)
+                    running = false
+                }
+            },
+            enabled = !running,
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+        ) { Text(if (running) "Running…" else "Run", fontWeight = FontWeight.Bold) }
+        if (output != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                output!!,
+                color = theme.bodyText, fontSize = 11.sp, fontFamily = FontFamily.Monospace
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 7b. Logcat Viewer (Tools): the last lines of the system log, live.
+// ---------------------------------------------------------------------
+
+@Composable
+fun LogcatCard() {
+    val theme = currentTheme()
+    val scope = rememberCoroutineScope()
+    var log by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf("") }
+
+    FeatureCard(
+        "Logcat Viewer",
+        "The newest system log lines, read through the lane or root. Filter by any word."
+    ) {
+        OutlinedTextField(
+            value = filter,
+            onValueChange = { filter = it },
+            label = { Text("Filter (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        M3Button(
+            onClick = {
+                if (loading) return@M3Button
+                loading = true
+                scope.launch {
+                    val f = filter.trim().replace("\"", "")
+                    val cmd = if (f.isEmpty()) {
+                        "logcat -d -t 120"
+                    } else {
+                        "logcat -d -t 400 | grep -i \"$f\" | tail -n 120"
+                    }
+                    val res = RootShell.execute(cmd)
+                    log = when {
+                        res.startsWith("Error") -> res
+                        res.isBlank() -> "No lines matched."
+                        else -> res.take(8000)
+                    }
+                    loading = false
+                }
+            },
+            enabled = !loading,
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+        ) { Text(if (loading) "Reading…" else "Read log", fontWeight = FontWeight.Bold) }
+        if (log != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(log!!, color = theme.mutedText, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// Root File Manager (Tools, founder's idea 2026-12-01): browse the whole
+// filesystem through the daemon/lane. v1: browse + sizes + file delete
+// (two-step confirm, /sdcard only). Copy/move land in the next pass.
+// ---------------------------------------------------------------------
+
+private data class FmEntry(val name: String, val isDir: Boolean, val sizeText: String)
+
+@Composable
+fun RootFileManagerCard() {
+    val context = LocalContext.current
+    val theme = currentTheme()
+    val scope = rememberCoroutineScope()
+    var path by remember { mutableStateOf("/sdcard") }
+    var entries by remember { mutableStateOf<List<FmEntry>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+
+    suspend fun load(p: String) {
+        val out = RootShell.execute("ls -la \"$p\"")
+        if (out.startsWith("Error")) {
+            error = out
+            entries = null
+            return
+        }
+        error = null
+        val parsed = mutableListOf<FmEntry>()
+        for (line in out.lines()) {
+            val parts = line.trim().split(Regex("\\s+"), limit = 8)
+            if (parts.size < 8) continue
+            val perms = parts[0]
+            if (perms.length < 10) continue
+            val name = parts[7]
+            if (name == "." || name == "..") continue
+            val isDir = perms[0] == 'd'
+            val size = parts[4].toLongOrNull()
+            parsed.add(FmEntry(name, isDir, if (isDir) "" else if (size != null) fmtBytes(size) else parts[4]))
+        }
+        entries = parsed.filter { it.isDir }.sortedBy { it.name.lowercase() } + parsed.filter { !it.isDir }.sortedBy { it.name.lowercase() }
+    }
+
+    LaunchedEffect(path) { load(path) }
+
+    FeatureCard(
+        "Root File Manager",
+        "Browse the whole filesystem through Sovereign - no second file app to trust. Folders open; files can be deleted inside /sdcard."
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                val parent = path.trimEnd('/').substringBeforeLast('/', "")
+                path = if (parent.isEmpty()) "/" else parent
+            }) { Text("Up", color = theme.accent, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { path = "/sdcard" }) { Text("/sdcard", color = theme.mutedText) }
+            TextButton(onClick = { path = "/" }) { Text("/", color = theme.mutedText) }
+        }
+        Text(path, color = theme.bodyText, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        if (error != null) {
+            Text(error!!, color = FP_RED, fontSize = 12.sp)
+        }
+        if (entries != null) {
+            for (e in entries!!.take(80)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (e.isDir) {
+                        TextButton(onClick = { path = if (path == "/") "/${e.name}" else "$path/${e.name}" }) {
+                            Text("📁 ${e.name}", color = theme.accent, fontSize = 13.sp)
+                        }
+                    } else {
+                        Text(
+                            "📄 ${e.name}",
+                            color = theme.bodyText, fontSize = 13.sp,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp, top = 8.dp)
+                        )
+                        Text(e.sizeText, color = theme.mutedText, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                        val full = if (path == "/") "/${e.name}" else "$path/${e.name}"
+                        if (confirmDelete == full) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    val res = RootShell.execute("rm \"$full\" && echo GONE")
+                                    if (res.contains("GONE")) {
+                                        Toast.makeText(context, "Deleted ${e.name}", Toast.LENGTH_SHORT).show()
+                                        load(path)
+                                    } else {
+                                        error = "Delete failed: $res"
+                                    }
+                                    confirmDelete = null
+                                }
+                            }) { Text("Confirm", color = FP_RED, fontWeight = FontWeight.Bold) }
+                        } else if (path.startsWith("/sdcard")) {
+                            TextButton(onClick = { confirmDelete = full }) {
+                                Text("Delete", color = FP_RED)
+                            }
+                        }
+                    }
+                }
+            }
+            if (entries!!.size > 80) {
+                Text("Showing the first 80 of ${entries!!.size} entries.", color = theme.mutedText, fontSize = 11.sp)
+            }
+            Text(
+                "Copy and move land in the next pass. Deletes are permanent.",
+                color = theme.mutedText, fontSize = 11.sp
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 9. Sideload Update Tracker (Tools): apps that did NOT come from the
+// Play Store, their versions, and a ledger that flags version changes.
+// Android cannot ask other stores for updates - this watches what is
+// installed and tells you when a version moved.
+// ---------------------------------------------------------------------
+
+@Composable
+fun SideloadTrackerCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val theme = currentTheme()
+    var rows by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
+    var changed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var loaded by remember { mutableStateOf(false) }
+    val ledgerFile = remember { File(context.filesDir, "sideload-ledger.json") }
+
+    fun readLedger(): MutableMap<String, String> {
+        if (!ledgerFile.exists()) return mutableMapOf()
+        return try {
+            val obj = JSONObject(ledgerFile.readText())
+            val map = mutableMapOf<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                map[k] = obj.getString(k)
+            }
+            map
+        } catch (e: Exception) {
+            mutableMapOf()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val list = mutableListOf<Triple<String, String, String>>()
+            val ledger = readLedger()
+            val diff = mutableMapOf<String, String>()
+            try {
+                for (info in pm.getInstalledPackages(0)) {
+                    val installer = try {
+                        pm.getInstallerPackageName(info.packageName)
+                    } catch (e: Exception) {
+                        null
+                    }
+                    val isSystem = (info.applicationInfo!!.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                    if (installer != "com.android.vending" && !isSystem) {
+                        val label = pm.getApplicationLabel(info.applicationInfo!!).toString()
+                        val version = info.versionName ?: "?"
+                        list.add(Triple(label, info.packageName, version))
+                        val seen = ledger[info.packageName]
+                        if (seen != null && seen != version) {
+                            diff[info.packageName] = "$seen → $version"
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // list stays as-is; the card reports the count it found
+            }
+            rows = list.sortedBy { it.first.lowercase() }
+            changed = diff
+            loaded = true
+        }
+    }
+
+    FeatureCard(
+        "Sideload Tracker",
+        "Apps that didn't come from the Play Store, and a flag when one's version changes."
+    ) {
+        if (!loaded) {
+            Text("Reading installed apps…", color = theme.mutedText, fontSize = 13.sp)
+        } else {
+            Text("${rows.size} sideloaded app(s).", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            for ((label, pkg, version) in rows.take(40)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("$label", color = theme.bodyText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    val ch = changed[pkg]
+                    if (ch != null) {
+                        Text("updated $ch", color = FP_GREEN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text("v$version", color = theme.mutedText, fontSize = 11.sp)
+                    }
+                }
+            }
+            if (rows.size > 40) {
+                Text("…and ${rows.size - 40} more.", color = theme.mutedText, fontSize = 11.sp)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            M3Button(
+                onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            val obj = JSONObject()
+                            for ((_, pkg, version) in rows) obj.put(pkg, version)
+                            ledgerFile.writeText(obj.toString())
+                        }
+                        changed = emptyMap()
+                        Toast.makeText(context, "Ledger updated - these versions are the new baseline", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+            ) { Text("Mark all as seen", fontWeight = FontWeight.Bold) }
+            Text(
+                "Android can't ask other stores for updates. This watches what's installed and flags when a version moves.",
+                color = theme.mutedText, fontSize = 11.sp
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 4. When -> Do (Tools): simple automation. A WorkManager worker checks
+// every ~15 minutes; when a trigger matches, the action fires through
+// RootShell. Each rule fires once per state change, never in a loop.
+// ---------------------------------------------------------------------
+
+private val WHENDO_TRIGGERS = listOf(
+    "battery<=20" to "Battery at or below 20%",
+    "battery<=30" to "Battery at or below 30%",
+    "battery<=50" to "Battery at or below 50%",
+    "charging" to "Charging starts",
+    "not_charging" to "Charging stops"
+)
+
+private val WHENDO_ACTIONS = listOf(
+    "dnd_on" to "Turn Do Not Disturb on",
+    "dnd_off" to "Turn Do Not Disturb off",
+    "saver_on" to "Turn Battery Saver on",
+    "saver_off" to "Turn Battery Saver off",
+    "night_on" to "Turn Night Light on",
+    "night_off" to "Turn Night Light off",
+    "sync_on" to "Turn auto-sync on",
+    "sync_off" to "Turn auto-sync off"
+)
+
+private fun whenDoActionCommand(action: String): String = when (action) {
+    "dnd_on" -> "settings put global zen_mode 2"
+    "dnd_off" -> "settings put global zen_mode 0"
+    "saver_on" -> "settings put global low_power 1"
+    "saver_off" -> "settings put global low_power 0"
+    "night_on" -> "settings put secure night_display_activated 1"
+    "night_off" -> "settings put secure night_display_activated 0"
+    "sync_on" -> "settings put global auto_sync 1"
+    else -> "settings put global auto_sync 0"
+}
+
+class WhenDoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val prefs = applicationContext.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+        val raw = prefs.getString("whendo_rules", "[]") ?: "[]"
+        val rules = try {
+            JSONArray(raw)
+        } catch (e: Exception) {
+            return Result.success()
+        }
+        if (rules.length() == 0) return Result.success()
+
+        val battery = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val pct = if (level >= 0) level * 100 / scale else -1
+        val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        val stateKey = "pct=$pct,chg=$charging"
+
+        var fired = 0
+        for (i in 0 until rules.length()) {
+            val rule = rules.getJSONObject(i)
+            val trigger = rule.getString("trigger")
+            val action = rule.getString("action")
+            val matches = when (trigger) {
+                "battery<=20" -> pct in 0..20
+                "battery<=30" -> pct in 0..30
+                "battery<=50" -> pct in 0..50
+                "charging" -> charging
+                "not_charging" -> !charging
+                else -> false
+            }
+            val markerKey = "whendo_fired_$i"
+            if (matches && prefs.getString(markerKey, "") != stateKey) {
+                val res = RootShell.execute(whenDoActionCommand(action))
+                if (!res.startsWith("Error")) {
+                    prefs.edit().putString(markerKey, stateKey).apply()
+                    fired++
+                }
+            }
+        }
+        prefs.edit()
+            .putString("whendo_last_run", "Checked at battery $pct% (${if (charging) "charging" else "not charging"}): $fired rule(s) fired.")
+            .apply()
+        return Result.success()
+    }
+
+    companion object {
+        private const val WORK_NAME = "sovereign_whendo"
+        fun schedule(context: Context) {
+            val request = PeriodicWorkRequestBuilder<WhenDoWorker>(15, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+    }
+}
+
+@Composable
+fun WhenDoCard() {
+    val context = LocalContext.current
+    val theme = currentTheme()
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    fun loadRules(): List<Pair<String, String>> {
+        return try {
+            val arr = JSONArray(prefs.getString("whendo_rules", "[]") ?: "[]")
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                o.getString("trigger") to o.getString("action")
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    var rules by remember { mutableStateOf<List<Pair<String, String>>>(loadRules()) }
+    var triggerIdx by remember { mutableStateOf(0) }
+    var actionIdx by remember { mutableStateOf(0) }
+    val lastRun = prefs.getString("whendo_last_run", null)
+
+    fun saveRules(next: List<Pair<String, String>>) {
+        val arr = JSONArray()
+        for ((t, a) in next) {
+            val o = JSONObject()
+            o.put("trigger", t)
+            o.put("action", a)
+            arr.put(o)
+        }
+        prefs.edit().putString("whendo_rules", arr.toString()).apply()
+        rules = next
+        if (next.isNotEmpty()) WhenDoWorker.schedule(context)
+    }
+
+    FeatureCard(
+        "When → Do",
+        "Simple automation: when a trigger hits, Sovereign runs the action. Checked every ~15 minutes."
+    ) {
+        if (rules.isEmpty()) {
+            Text("No rules yet.", color = theme.mutedText, fontSize = 13.sp)
+        }
+        for ((idx, rule) in rules.withIndex()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "When ${WHENDO_TRIGGERS.firstOrNull { it.first == rule.first }?.second ?: rule.first} → ${WHENDO_ACTIONS.firstOrNull { it.first == rule.second }?.second ?: rule.second}",
+                    color = theme.bodyText, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { saveRules(rules.filterIndexed { i, _ -> i != idx }) }) {
+                    Text("Remove", color = FP_RED)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        TextButton(onClick = { triggerIdx = (triggerIdx + 1) % WHENDO_TRIGGERS.size }) {
+            Text("When: ${WHENDO_TRIGGERS[triggerIdx].second} (tap to change)", color = theme.accent, fontSize = 13.sp)
+        }
+        TextButton(onClick = { actionIdx = (actionIdx + 1) % WHENDO_ACTIONS.size }) {
+            Text("Do: ${WHENDO_ACTIONS[actionIdx].second} (tap to change)", color = theme.accent, fontSize = 13.sp)
+        }
+        M3Button(
+            onClick = {
+                saveRules(rules + (WHENDO_TRIGGERS[triggerIdx].first to WHENDO_ACTIONS[actionIdx].first))
+                Toast.makeText(context, "Rule added - checks run every ~15 minutes", Toast.LENGTH_SHORT).show()
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+        ) { Text("Add rule", fontWeight = FontWeight.Bold) }
+        if (lastRun != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Last check: $lastRun", color = theme.mutedText, fontSize = 11.sp)
+        }
+        Text(
+            "Actions run through the lane or root, so they need Foxlink connected or a rooted phone when they fire.",
+            color = theme.mutedText, fontSize = 11.sp
+        )
+    }
+}
