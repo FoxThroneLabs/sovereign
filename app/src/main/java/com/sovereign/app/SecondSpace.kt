@@ -63,6 +63,13 @@ class SecondSpaceActionActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Runs INSIDE the space (reached by a cross-profile intent from the
         // main instance). Acts as profile owner, reports by toast, leaves.
+        // Guard: if an intent ever lands in the MAIN profile instead, the
+        // owner-only calls below would all throw - say so on the record.
+        if (!SecondSpace.runningInSpace(this)) {
+            SecondSpace.recordResult(this, "Action ${intent?.action} arrived in the MAIN profile, not the space - cross-profile delivery failed.")
+            finish()
+            return
+        }
         try {
             when (intent?.action) {
                 SecondSpace.ACTION_CLONE -> {
@@ -225,8 +232,14 @@ object SecondSpace {
     } catch (e: Exception) { "${e.javaClass.simpleName}: ${e.message}" }
 
     fun sendToSpace(context: Context, action: String, pkg: String? = null) {
+        // IMPLICIT on purpose: an explicit component resolves in the
+        // CALLING profile (main), where Sovereign is not the profile
+        // owner and every action fails with a SecurityException. With
+        // no component set, the only match for the action is the
+        // cross-profile intent filter registered in the space, so the
+        // system forwards it and the activity runs IN the space.
         val intent = Intent(action).apply {
-            component = ComponentName(context.packageName, SecondSpaceActionActivity::class.java.name)
+            setPackage(context.packageName)
             addCategory(Intent.CATEGORY_DEFAULT)
             if (pkg != null) putExtra(EXTRA_PKG, pkg)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -508,6 +521,14 @@ fun SecondSpaceCard() {
         if (note != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(note!!, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+        }
+        val mainLast = remember { SecondSpace.lastResult(context) }
+        if (!mainLast.isNullOrBlank() && mainLast.contains("MAIN profile")) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "Delivery problem: $mainLast",
+                color = Color(0xFFEF4444), fontSize = 11.sp
+            )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Button(

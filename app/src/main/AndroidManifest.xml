@@ -140,7 +140,7 @@
 
         <activity
             android:name=".SecondSpaceActionActivity"
-            android:exported="false"
+            android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
