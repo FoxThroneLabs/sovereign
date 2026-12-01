@@ -157,6 +157,35 @@ val ClarityTheme = SovereignThemeTokens("clarity", Color(0xFF000000), false, emp
 
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
+/**
+ * The Material color scheme for the current Sovereign style, derived from
+ * the style's own tokens. SovereignApp wraps its UI in a MaterialTheme
+ * carrying this scheme so Material components that rely on default colors
+ * (buttons, menus, text fields, switches, dialogs) follow the SELECTED
+ * style instead of the stock boilerplate theme MainActivity installs -
+ * that leak is what made Daylight render pale stock containers with
+ * white text and dark default text on black cards.
+ */
+fun sovereignColorScheme(theme: SovereignThemeTokens): androidx.compose.material3.ColorScheme {
+    val lightBase = theme.id == "daylight" || theme.id == "newsprint"
+    val base = if (lightBase) androidx.compose.material3.lightColorScheme() else androidx.compose.material3.darkColorScheme()
+    return base.copy(
+        primary = theme.accent,
+        onPrimary = theme.buttonText,
+        primaryContainer = theme.accent,
+        onPrimaryContainer = theme.buttonText,
+        secondary = theme.secondaryAccent,
+        onSecondary = theme.buttonText,
+        background = theme.backgroundFill ?: base.background,
+        onBackground = theme.bodyText,
+        surface = theme.cardFill,
+        onSurface = theme.bodyText,
+        surfaceVariant = theme.cardFill,
+        onSurfaceVariant = theme.mutedText,
+        outline = theme.cardBorder ?: theme.mutedText
+    )
+}
+
 fun currentTheme(): SovereignThemeTokens = when (currentInterfaceStyle) {
     "aurora" -> AuroraTheme
     "citadel" -> CitadelTheme
@@ -1465,6 +1494,7 @@ fun SovereignApp() {
         }
     }
 
+    androidx.compose.material3.MaterialTheme(colorScheme = sovereignColorScheme(currentTheme())) {
     if (isVaultOpen) {
         Box(modifier = Modifier.fillMaxSize()) {
             val theme = currentTheme()
@@ -2108,6 +2138,7 @@ fun SovereignApp() {
             }
         }
     }
+    } // close sovereign MaterialTheme
 }
 
 @Composable
@@ -2204,13 +2235,13 @@ fun TabPlaceholder(name: String) {
 fun TabHeader(icon: String, title: String, subtitle: String) {
     Text(
         text = "$icon $title",
-        color = sovereignAccent,
+        color = currentTheme().headingText,
         fontSize = 28.sp,
         fontWeight = FontWeight.Bold
     )
     Text(
         text = subtitle,
-        color = Color.Gray,
+        color = currentTheme().mutedText,
         fontSize = 14.sp
     )
     Spacer(modifier = Modifier.height(16.dp))
@@ -2231,14 +2262,17 @@ fun InfoCard(title: String, content: @Composable () -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
         return
     }
+    val infoTheme = currentTheme()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
+        colors = CardDefaults.cardColors(containerColor = infoTheme.cardFill),
+        shape = RoundedCornerShape(infoTheme.cardRadius),
+        border = infoTheme.cardBorder?.let { androidx.compose.foundation.BorderStroke(1.dp, it) }
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = title,
-                color = sovereignAccent,
+                color = infoTheme.headingText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -12843,24 +12877,24 @@ fun SettingsBackupCard() {
     InfoCard("Settings Backup") {
         Text(
             "Save Sovereign's own setup - theme, style packs, toggles and card settings - to one file, and bring it back after a reinstall or a wipe. Sage API keys and beta-period state are never included, and the Vault is separate and untouched.",
-            color = Color(0xFF9CA3AF), fontSize = 12.sp
+            color = currentTheme().mutedText, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { exportLauncher.launch("sovereign-settings-backup.json") },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Export settings", fontSize = 12.sp, color = Color.White) }
+            ) { Text("Export settings", fontSize = 12.sp, color = currentTheme().buttonText) }
             Button(
                 onClick = { importLauncher.launch(arrayOf("application/json")) },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Import settings", fontSize = 12.sp, color = Color.White) }
+            ) { Text("Import settings", fontSize = 12.sp, color = currentTheme().buttonText) }
         }
         message?.let {
             Spacer(modifier = Modifier.height(6.dp))
-            Text(it, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            Text(it, color = currentTheme().mutedText, fontSize = 12.sp)
         }
     }
 }
@@ -15218,13 +15252,13 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             var dropdownExpanded by remember { mutableStateOf(false) }
 
             Column {
-                Text("AI Provider Selector", color = Color.Gray, fontSize = 12.sp)
+                Text("AI Provider Selector", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF2A2A35))
+                        .background(currentTheme().mutedText.copy(alpha = 0.18f))
                         .clickable { dropdownExpanded = true }
                         .padding(12.dp)
                 ) {
@@ -15233,17 +15267,17 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = selectedProvider, color = Color.White, fontSize = 13.sp)
-                        Text(text = "▼", color = Color(0xFFF97316), fontSize = 12.sp)
+                        Text(text = selectedProvider, color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(text = "▼", color = currentTheme().accent, fontSize = 12.sp)
                     }
                     DropdownMenu(
                         expanded = dropdownExpanded,
                         onDismissRequest = { dropdownExpanded = false },
-                        modifier = Modifier.background(Color(0xFF1A1A24))
+                        modifier = Modifier.background(currentTheme().cardFill)
                     ) {
                         providerOptions.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option, color = Color.White) },
+                                text = { Text(option, color = currentTheme().bodyText) },
                                 onClick = {
                                     selectedProvider = option
                                     prefs.edit().putString("sage_provider", option).apply()
@@ -15256,7 +15290,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text("Claude API Key", color = Color.Gray, fontSize = 12.sp)
+                Text("Claude API Key", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = claudeKey,
@@ -15264,21 +15298,21 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         claudeKey = newKey
                         SageKeyStore.put(context, SageKeyStore.CLAUDE_KEY, newKey)
                     },
-                    placeholder = { Text("sk-ant-...", color = Color.Gray, fontSize = 12.sp) },
+                    placeholder = { Text("sk-ant-...", color = currentTheme().mutedText, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFF97316),
-                        unfocusedBorderColor = Color.Gray,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedBorderColor = currentTheme().accent,
+                        unfocusedBorderColor = currentTheme().mutedText,
+                        focusedTextColor = currentTheme().bodyText,
+                        unfocusedTextColor = currentTheme().bodyText
                     )
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Gemini API Key", color = Color.Gray, fontSize = 12.sp)
+                Text("Gemini API Key", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = geminiKey,
@@ -15286,22 +15320,22 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         geminiKey = newKey
                         SageKeyStore.put(context, SageKeyStore.GEMINI_KEY, newKey)
                     },
-                    placeholder = { Text("AIza...", color = Color.Gray, fontSize = 12.sp) },
+                    placeholder = { Text("AIza...", color = currentTheme().mutedText, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFF97316),
-                        unfocusedBorderColor = Color.Gray,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedBorderColor = currentTheme().accent,
+                        unfocusedBorderColor = currentTheme().mutedText,
+                        focusedTextColor = currentTheme().bodyText,
+                        unfocusedTextColor = currentTheme().bodyText
                     )
                 )
-                Text("Free key at aistudio.google.com \u2014 no card needed.", color = Color.Gray, fontSize = 11.sp)
+                Text("Free key at aistudio.google.com \u2014 no card needed.", color = currentTheme().mutedText, fontSize = 11.sp)
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Groq API Key", color = Color.Gray, fontSize = 12.sp)
+                Text("Groq API Key", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = groqKey,
@@ -15309,22 +15343,22 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         groqKey = newKey
                         SageKeyStore.put(context, SageKeyStore.GROQ_KEY, newKey)
                     },
-                    placeholder = { Text("gsk_...", color = Color.Gray, fontSize = 12.sp) },
+                    placeholder = { Text("gsk_...", color = currentTheme().mutedText, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFF97316),
-                        unfocusedBorderColor = Color.Gray,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedBorderColor = currentTheme().accent,
+                        unfocusedBorderColor = currentTheme().mutedText,
+                        focusedTextColor = currentTheme().bodyText,
+                        unfocusedTextColor = currentTheme().bodyText
                     )
                 )
-                Text("Free key at console.groq.com \u2014 no card needed. Fast, 1,000 chats a day.", color = Color.Gray, fontSize = 11.sp)
+                Text("Free key at console.groq.com \u2014 no card needed. Fast, 1,000 chats a day.", color = currentTheme().mutedText, fontSize = 11.sp)
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Local LLM URL", color = Color.Gray, fontSize = 12.sp)
+                Text("Local LLM URL", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = localUrl,
@@ -15332,20 +15366,20 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         localUrl = newUrl
                         prefs.edit().putString("local_llm_url", newUrl).apply()
                     },
-                    placeholder = { Text("e.g. http://192.168.1.5:1234/v1/chat/completions", color = Color.Gray, fontSize = 12.sp) },
+                    placeholder = { Text("e.g. http://192.168.1.5:1234/v1/chat/completions", color = currentTheme().mutedText, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFF97316),
-                        unfocusedBorderColor = Color.Gray,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedBorderColor = currentTheme().accent,
+                        unfocusedBorderColor = currentTheme().mutedText,
+                        focusedTextColor = currentTheme().bodyText,
+                        unfocusedTextColor = currentTheme().bodyText
                     )
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Local Model Name", color = Color.Gray, fontSize = 12.sp)
+                Text("Local Model Name", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = localModel,
@@ -15353,14 +15387,14 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         localModel = newModel
                         prefs.edit().putString("local_llm_model", newModel).apply()
                     },
-                    placeholder = { Text("qwen/qwen3.5-9b", color = Color.Gray, fontSize = 12.sp) },
+                    placeholder = { Text("qwen/qwen3.5-9b", color = currentTheme().mutedText, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFF97316),
-                        unfocusedBorderColor = Color.Gray,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedBorderColor = currentTheme().accent,
+                        unfocusedBorderColor = currentTheme().mutedText,
+                        focusedTextColor = currentTheme().bodyText,
+                        unfocusedTextColor = currentTheme().bodyText
                     )
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -15387,10 +15421,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                             sageTestResult = lines.joinToString("\n")
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316)),
+                    colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Test API Keys", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Test API Keys", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
                 }
                 if (sageTestResult.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -15410,7 +15444,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Sage Alerts", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Sage Alerts", color = currentTheme().bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "Sage taps your shoulder when something needs you (low battery, low storage, a crash report waiting). At most one alert per issue per day.",
                             color = Color.Gray,
@@ -15442,10 +15476,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                             Toast.makeText(context, "Allow notifications for Sovereign, then tap again", Toast.LENGTH_LONG).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+                    colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Send Test Alert", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Send Test Alert", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
                 }
             }
         }
