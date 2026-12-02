@@ -38,6 +38,14 @@ android {
                 keyPassword = keystoreProperties.getProperty("keyPassword")
             }
         }
+        getByName("debug") {
+            if (keystoreProperties.getProperty("storeFile") != null) {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     flavorDimensions += "channel"
