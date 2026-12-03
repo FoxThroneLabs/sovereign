@@ -3263,7 +3263,7 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Printed by Sovereign Labs. AI help credited openly - no exceptions.", color = muted, fontSize = 11.sp)
+        Text(text = "Printed by FoxThrone Labs. AI help credited openly - no exceptions.", color = muted, fontSize = 11.sp)
     }
 }
 
