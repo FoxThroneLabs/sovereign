@@ -1,0 +1,1080 @@
+package com.sovereign.app
+
+// Toolbox (Dec 3, 2026, overnight build): seven app-layer tools in one hub.
+// Five ride pure Android APIs (no permissions beyond what each API needs);
+// two ride the existing graduated executor (RootShell: daemon when rooted,
+// Foxlink lane as the adb shell user otherwise) exactly like the Foxlink
+// Tools Terminal does. No new exec plumbing, no root/daemon code touched.
+//
+//   Device Health  - battery / storage / RAM / uptime / thermal dashboard
+//   App Explorer   - installed apps: size, version, install date, actions
+//   Sensor Explorer- every sensor on the device, with live readings
+//   Network Doctor - interfaces, Wi-Fi, transport, DNS + gateway checks
+//   Media Stats    - MediaStore counts/bytes + the 10 largest media files
+//   Log Viewer     - logcat through the lane, with filter + save
+//   Capture        - screenshot / 10s screen record through the lane
+//
+// Entry point: the "Toolbox" button inside Stage3ShizukuCard opens
+// ToolboxScreen in a full-screen dialog, next to the Foxlink Tools button.
+
+import android.Manifest
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.PowerManager
+import android.os.StatFs
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+private val TB_BG = Color(0xFF17171D)
+private val TB_PANEL = Color(0xFF2A2A35)
+private val TB_GRAY = Color(0xFF9CA3AF)
+private val TB_AMBER = Color(0xFFF59E0B)
+private val TB_GREEN = Color(0xFF4ADE80)
+private val TB_RED = Color(0xFFF87171)
+
+private data class TbTool(val name: String, val blurb: String)
+
+private val TB_TOOLS = listOf(
+    TbTool("Device Health", "Battery, storage, memory, uptime and thermal status at a glance"),
+    TbTool("App Explorer", "Browse installed apps: sizes, versions, install dates, quick actions"),
+    TbTool("Sensor Explorer", "Every sensor on the device, with live readings"),
+    TbTool("Network Doctor", "Interfaces, Wi-Fi, transport, DNS and gateway checks"),
+    TbTool("Media Stats", "How much media is on this device, and the biggest files"),
+    TbTool("Log Viewer", "Read the device log through the Foxlink lane"),
+    TbTool("Capture", "Screenshots and screen recordings through the Foxlink lane")
+)
+
+@Composable
+private fun TbButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = TB_PANEL),
+        shape = RoundedCornerShape(8.dp)
+    ) { Text(text, fontSize = 12.sp, color = Color.White) }
+}
+
+@Composable
+private fun TbRow(label: String, value: String, valueColor: Color = Color.White) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+    ) {
+        Text(label, fontSize = 12.sp, color = TB_GRAY, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 12.sp, color = valueColor, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 0) return "-"
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var v = bytes.toDouble()
+    var i = 0
+    while (v >= 1024.0 && i < units.lastIndex) { v /= 1024.0; i++ }
+    return if (i == 0) "$bytes B" else String.format(Locale.US, "%.1f %s", v, units[i])
+}
+
+private fun laneStatusText(): String = when {
+    FoxlinkLane.isConnected() -> "Connected"
+    FoxlinkLane.hasEndpoint() -> "Endpoint known, not connected"
+    else -> "Not connected"
+}
+
+@Composable
+fun ToolboxScreen(onBack: () -> Unit) {
+    var section by remember { mutableStateOf(-1) }
+    Surface(color = TB_BG, modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TbButton(if (section >= 0) "Tools" else "Back") {
+                    if (section >= 0) section = -1 else onBack()
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        if (section >= 0) TB_TOOLS[section].name else "Toolbox",
+                        fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White
+                    )
+                    Text(
+                        if (section >= 0) TB_TOOLS[section].blurb else "Seven everyday tools, no extra apps",
+                        fontSize = 11.sp, color = TB_GRAY
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            when (section) {
+                -1 -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    TB_TOOLS.forEachIndexed { i, tool ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(TB_PANEL, RoundedCornerShape(8.dp))
+                                .clickable { section = i }
+                                .padding(12.dp)
+                        ) {
+                            Text(tool.name, fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(tool.blurb, fontSize = 11.sp, color = TB_GRAY)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                0 -> TbHealth()
+                1 -> TbAppExplorer()
+                2 -> TbSensors()
+                3 -> TbNetworkDoctor()
+                4 -> TbMediaStats()
+                5 -> TbLogViewer()
+                else -> TbCapture()
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------ Device Health
+
+private data class HealthData(
+    val batteryLevel: Int,
+    val batteryTempC: Float,
+    val batteryVoltageMv: Int,
+    val batteryHealth: String,
+    val batteryStatus: String,
+    val batteryPlugged: String,
+    val storageTotal: Long,
+    val storageFree: Long,
+    val ramTotal: Long,
+    val ramAvail: Long,
+    val lowMemory: Boolean,
+    val uptimeText: String,
+    val thermalText: String
+)
+
+private fun readHealth(context: Context): HealthData {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    val intent = try {
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    } catch (e: Exception) { null }
+    val tempC = (intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1) / 10f
+    val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+    val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Unspecified failure"
+        else -> "Unknown"
+    }
+    val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)) {
+        BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+        BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+        BatteryManager.BATTERY_STATUS_FULL -> "Full"
+        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+        else -> "Unknown"
+    }
+    val plugged = when (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) {
+        BatteryManager.BATTERY_PLUGGED_AC -> "AC"
+        BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
+        BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
+        0 -> "On battery"
+        else -> "Other"
+    }
+    val stat = StatFs(Environment.getDataDirectory().absolutePath)
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val mi = ActivityManager.MemoryInfo()
+    am.getMemoryInfo(mi)
+    val upMs = SystemClock.elapsedRealtime()
+    val days = upMs / 86_400_000
+    val hours = (upMs % 86_400_000) / 3_600_000
+    val mins = (upMs % 3_600_000) / 60_000
+    val uptime = buildString {
+        if (days > 0) append("${days}d ")
+        append("${hours}h ${mins}m")
+    }
+    val thermal = if (Build.VERSION.SDK_INT >= 29) {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        when (pm.currentThermalStatus) {
+            PowerManager.THERMAL_STATUS_NONE -> "None"
+            PowerManager.THERMAL_STATUS_LIGHT -> "Light"
+            PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
+            PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
+            PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
+            PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
+            else -> "Unknown"
+        }
+    } else "Unavailable (needs Android 10+)"
+    return HealthData(
+        batteryLevel = level,
+        batteryTempC = tempC,
+        batteryVoltageMv = voltage,
+        batteryHealth = health,
+        batteryStatus = status,
+        batteryPlugged = plugged,
+        storageTotal = stat.totalBytes,
+        storageFree = stat.availableBytes,
+        ramTotal = mi.totalMem,
+        ramAvail = mi.availMem,
+        lowMemory = mi.lowMemory,
+        uptimeText = uptime,
+        thermalText = thermal
+    )
+}
+
+@Composable
+private fun TbHealth() {
+    val context = LocalContext.current
+    var data by remember { mutableStateOf<HealthData?>(null) }
+    var tick by remember { mutableStateOf(0) }
+
+    LaunchedEffect(tick) {
+        data = withContext(Dispatchers.IO) { try { readHealth(context) } catch (e: Exception) { null } }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val d = data
+        if (d == null) {
+            Text("Reading device health...", fontSize = 12.sp, color = TB_GRAY)
+        } else {
+            Text("Battery", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            TbRow("Level", if (d.batteryLevel >= 0) "${d.batteryLevel}%" else "-")
+            TbRow("Status", d.batteryStatus)
+            TbRow("Power source", d.batteryPlugged)
+            TbRow("Health", d.batteryHealth)
+            TbRow("Temperature", if (d.batteryTempC >= 0) String.format(Locale.US, "%.1f C", d.batteryTempC) else "-")
+            TbRow("Voltage", if (d.batteryVoltageMv > 0) String.format(Locale.US, "%.2f V", d.batteryVoltageMv / 1000f) else "-")
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("Storage (internal)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            TbRow("Total", formatBytes(d.storageTotal))
+            TbRow("Free", formatBytes(d.storageFree))
+            TbRow("Used", formatBytes(d.storageTotal - d.storageFree))
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("Memory (RAM)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            TbRow("Total", formatBytes(d.ramTotal))
+            TbRow("Available", formatBytes(d.ramAvail))
+            TbRow("Low memory", if (d.lowMemory) "Yes" else "No", if (d.lowMemory) TB_RED else Color.White)
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("System", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            TbRow("Uptime", d.uptimeText)
+            TbRow(
+                "Thermal status", d.thermalText,
+                if (d.thermalText == "Severe" || d.thermalText == "Critical" ||
+                    d.thermalText == "Emergency" || d.thermalText == "Shutdown") TB_RED else Color.White
+            )
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        TbButton("Refresh") { tick++ }
+    }
+}
+
+// ------------------------------------------------------------- App Explorer
+
+private data class AppEntry(
+    val label: String,
+    val packageName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val apkSize: Long,
+    val firstInstall: Long,
+    val icon: ImageBitmap?
+)
+
+private enum class AppSort { NAME, SIZE, NEWEST }
+
+private fun loadAppEntries(context: Context): List<AppEntry> {
+    val pm = context.packageManager
+    val infos = try {
+        if (Build.VERSION.SDK_INT >= 33) {
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION") pm.getInstalledPackages(0)
+        }
+    } catch (e: Exception) { emptyList() }
+    return infos.map { pi ->
+        val ai = pi.applicationInfo
+        val iconBmp = try {
+            val drawable = pm.getApplicationIcon(pi.packageName)
+            val bmp = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, 72, 72)
+            drawable.draw(canvas)
+            bmp.asImageBitmap()
+        } catch (e: Exception) { null }
+        AppEntry(
+            label = if (ai != null) {
+                try { pm.getApplicationLabel(ai).toString() } catch (e: Exception) { pi.packageName }
+            } else pi.packageName,
+            packageName = pi.packageName,
+            versionName = pi.versionName ?: "-",
+            versionCode = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode
+                else @Suppress("DEPRECATION") pi.versionCode.toLong(),
+            apkSize = if (ai != null) try { File(ai.sourceDir).length() } catch (e: Exception) { 0L } else 0L,
+            firstInstall = pi.firstInstallTime,
+            icon = iconBmp
+        )
+    }
+}
+
+@Composable
+private fun TbAppExplorer() {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
+    var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(AppSort.NAME) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) { loadAppEntries(context) }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search apps") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(AppSort.NAME to "Name", AppSort.SIZE to "Size", AppSort.NEWEST to "Newest").forEach { (mode, label) ->
+                Button(
+                    onClick = { sort = mode },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (sort == mode) Color(0xFF3D3D4D) else TB_PANEL
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) { Text(label, fontSize = 11.sp, color = if (sort == mode) Color.White else TB_GRAY) }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        val list = apps
+        if (list == null) {
+            Text("Loading apps...", fontSize = 12.sp, color = TB_GRAY)
+        } else {
+            val filtered = list.filter {
+                query.isBlank() || it.label.contains(query, ignoreCase = true) ||
+                    it.packageName.contains(query, ignoreCase = true)
+            }
+            val sorted = when (sort) {
+                AppSort.NAME -> filtered.sortedBy { it.label.lowercase() }
+                AppSort.SIZE -> filtered.sortedByDescending { it.apkSize }
+                AppSort.NEWEST -> filtered.sortedByDescending { it.firstInstall }
+            }
+            Text("${sorted.size} apps", fontSize = 11.sp, color = TB_GRAY)
+            Spacer(modifier = Modifier.height(6.dp))
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(sorted, key = { it.packageName }) { app ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { selected = if (selected == app.packageName) null else app.packageName }
+                            .padding(vertical = 6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (app.icon != null) {
+                                Image(
+                                    bitmap = app.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.size(36.dp))
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, fontSize = 13.sp, color = Color.White)
+                                Text(app.packageName, fontSize = 10.sp, color = TB_GRAY)
+                                Text(
+                                    "v${app.versionName} (${app.versionCode}) - ${formatBytes(app.apkSize)} - installed ${dateFmt.format(Date(app.firstInstall))}",
+                                    fontSize = 10.sp, color = TB_GRAY
+                                )
+                            }
+                        }
+                        if (selected == app.packageName) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TbButton("App settings") {
+                                    try {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:${app.packageName}")
+                                            )
+                                        )
+                                    } catch (e: Exception) { }
+                                }
+                                TbButton("Uninstall") {
+                                    try {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+                                        )
+                                    } catch (e: Exception) { }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------- Sensor Explorer
+
+@Composable
+private fun TbSensors() {
+    val context = LocalContext.current
+    val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
+    val sensors = remember { sensorManager.getSensorList(Sensor.TYPE_ALL).sortedBy { it.name } }
+    var selected by remember { mutableStateOf<Sensor?>(null) }
+    val sel = selected
+
+    if (sel == null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text("${sensors.size} sensors on this device. Tap one for live readings.",
+                fontSize = 11.sp, color = TB_GRAY)
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(sensors) { sensor ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { selected = sensor }
+                            .padding(vertical = 7.dp)
+                    ) {
+                        Text(sensor.name, fontSize = 13.sp, color = Color.White)
+                        Text("${sensor.vendor} - ${sensor.stringType}", fontSize = 10.sp, color = TB_GRAY)
+                    }
+                }
+            }
+        }
+    } else {
+        var values by remember(sel) { mutableStateOf<List<Float>>(emptyList()) }
+        var accuracy by remember(sel) { mutableStateOf(-1) }
+        DisposableEffect(sel) {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    values = event.values.toList()
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, acc: Int) {
+                    accuracy = acc
+                }
+            }
+            sensorManager.registerListener(listener, sel, SensorManager.SENSOR_DELAY_UI)
+            onDispose { sensorManager.unregisterListener(listener) }
+        }
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            TbButton("All sensors") { selected = null }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(sel.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+            Text(sel.stringType, fontSize = 11.sp, color = TB_GRAY)
+            Spacer(modifier = Modifier.height(10.dp))
+            TbRow("Vendor", sel.vendor)
+            TbRow("Type", sel.type.toString())
+            TbRow("Power", String.format(Locale.US, "%.3f mA", sel.power))
+            TbRow("Resolution", sel.resolution.toString())
+            TbRow("Max range", sel.maximumRange.toString())
+            TbRow("Accuracy (live)", if (accuracy < 0) "No report yet" else accuracy.toString())
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("Live values", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            Spacer(modifier = Modifier.height(4.dp))
+            if (values.isEmpty()) {
+                Text("Waiting for the first reading...", fontSize = 12.sp, color = TB_GRAY)
+            } else {
+                values.forEachIndexed { i, v ->
+                    Text(
+                        "[$i] " + String.format(Locale.US, "%.4f", v),
+                        fontSize = 13.sp, color = TB_GREEN, fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("The listener is registered only while this view is open.",
+                fontSize = 11.sp, color = TB_GRAY)
+        }
+    }
+}
+
+// ------------------------------------------------------------ Network Doctor
+
+private data class IfaceInfo(val name: String, val up: Boolean, val addresses: List<String>)
+
+private fun readInterfaces(): List<IfaceInfo> {
+    return try {
+        val ifaces = NetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList()
+        ifaces.map { ni ->
+            val addrs = try {
+                ni.inetAddresses.toList().map { addr ->
+                    val host = addr.hostAddress ?: "?"
+                    if (host.contains(":")) "IPv6 $host" else "IPv4 $host"
+                }
+            } catch (e: Exception) { emptyList() }
+            IfaceInfo(
+                name = ni.displayName ?: ni.name,
+                up = try { ni.isUp } catch (e: Exception) { false },
+                addresses = addrs
+            )
+        }.filter { it.addresses.isNotEmpty() || it.up }
+    } catch (e: Exception) { emptyList() }
+}
+
+private fun intToIpv4(ip: Int): String =
+    listOf(ip and 0xFF, (ip shr 8) and 0xFF, (ip shr 16) and 0xFF, (ip shr 24) and 0xFF)
+        .joinToString(".")
+
+@Composable
+private fun TbNetworkDoctor() {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    var dnsResults by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var gatewayResult by remember { mutableStateOf("Not checked yet") }
+    var checking by remember { mutableStateOf(false) }
+
+    val interfaces = remember(tick) { readInterfaces() }
+    val cm = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+    val wm = remember { context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager }
+
+    val capsInfo = remember(tick) {
+        try {
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            if (caps == null) {
+                "No active network"
+            } else {
+                val transports = listOf(
+                    NetworkCapabilities.TRANSPORT_WIFI to "Wi-Fi",
+                    NetworkCapabilities.TRANSPORT_CELLULAR to "Cellular",
+                    NetworkCapabilities.TRANSPORT_ETHERNET to "Ethernet",
+                    NetworkCapabilities.TRANSPORT_VPN to "VPN",
+                    NetworkCapabilities.TRANSPORT_BLUETOOTH to "Bluetooth"
+                ).filter { caps.hasTransport(it.first) }.map { it.second }
+                buildString {
+                    append("Transport: ").append(if (transports.isEmpty()) "Unknown" else transports.joinToString(", "))
+                    append("\nInternet capability: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) "Yes" else "No")
+                    append("\nValidated internet: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "Yes" else "No")
+                    append("\nBandwidth: down ~${caps.linkDownstreamBandwidthKbps} kbps, up ~${caps.linkUpstreamBandwidthKbps} kbps")
+                }
+            }
+        } catch (e: Exception) { "Unavailable: ${e.message}" }
+    }
+
+    val wifiInfo = remember(tick) {
+        try {
+            @Suppress("DEPRECATION")
+            val info = wm.connectionInfo
+            if (info == null || info.networkId == -1 && info.bssid == null) {
+                "Wi-Fi not connected"
+            } else {
+                val rawSsid = info.ssid?.trim('"') ?: ""
+                val ssid = when {
+                    rawSsid.isBlank() || rawSsid == "<unknown ssid>" ->
+                        "Unavailable (Android hides the SSID without location permission)"
+                    else -> rawSsid
+                }
+                buildString {
+                    append("SSID: ").append(ssid)
+                    append("\nLink speed: ").append(if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else "Unknown")
+                    if (Build.VERSION.SDK_INT >= 21) {
+                        append("\nFrequency: ").append(if (info.frequency > 0) "${info.frequency} MHz" else "Unknown")
+                    }
+                    append("\nIP address: ").append(if (info.ipAddress != 0) intToIpv4(info.ipAddress) else "Unknown")
+                }
+            }
+        } catch (e: Exception) { "Unavailable: ${e.message}" }
+    }
+
+    val gatewayIp = remember(tick) {
+        try {
+            val network = cm.activeNetwork
+            val lp = if (network != null) cm.getLinkProperties(network) else null
+            val fromRoutes = if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    lp?.routes?.firstOrNull { route ->
+                        route.gateway != null &&
+                            route.destination.prefixLength == 0 &&
+                            route.destination.address.isAnyLocalAddress
+                    }?.gateway?.hostAddress
+                } catch (t: Throwable) { null }
+            } else null
+            fromRoutes ?: try {
+                @Suppress("DEPRECATION")
+                val dhcp = wm.dhcpInfo
+                if (dhcp != null && dhcp.gateway != 0) intToIpv4(dhcp.gateway) else null
+            } catch (e: Exception) { null }
+        } catch (e: Exception) { null }
+    }
+
+    val dnsServers = remember(tick) {
+        try {
+            val network = cm.activeNetwork
+            val lp = if (network != null) cm.getLinkProperties(network) else null
+            lp?.dnsServers?.mapNotNull { it.hostAddress } ?: emptyList()
+        } catch (e: Exception) { emptyList() }
+    }
+
+    fun runChecks() {
+        if (checking) return
+        checking = true
+        dnsResults = emptyList()
+        gatewayResult = "Checking..."
+    }
+
+    LaunchedEffect(tick) {
+        if (tick > 0) runChecks()
+    }
+
+    LaunchedEffect(checking) {
+        if (!checking) return@LaunchedEffect
+        val hosts = listOf("dns.google", "one.one.one.one")
+        val results = withContext(Dispatchers.IO) {
+            hosts.map { host ->
+                val resolved = withTimeoutOrNull(4000) {
+                    try { InetAddress.getByName(host).hostAddress } catch (e: Exception) { null }
+                }
+                host to (resolved ?: "Failed to resolve")
+            }
+        }
+        dnsResults = results
+        val gw = gatewayIp
+        gatewayResult = withContext(Dispatchers.IO) {
+            if (gw == null) "No gateway found" else {
+                val ok = withTimeoutOrNull(4000) {
+                    try { InetAddress.getByName(gw).isReachable(2000) } catch (e: Exception) { false }
+                } ?: false
+                "$gw - " + if (ok) "Reachable" else "No reply"
+            }
+        }
+        checking = false
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text("Active network", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(capsInfo, fontSize = 12.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("Wi-Fi", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(wifiInfo, fontSize = 12.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("DNS servers", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(if (dnsServers.isEmpty()) "None reported" else dnsServers.joinToString(", "),
+            fontSize = 12.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("Interfaces", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        if (interfaces.isEmpty()) {
+            Text("No interfaces found.", fontSize = 12.sp, color = TB_GRAY)
+        }
+        interfaces.forEach { iface ->
+            Text(
+                "${iface.name} - ${if (iface.up) "up" else "down"}",
+                fontSize = 12.sp, color = Color.White, fontFamily = FontFamily.Monospace
+            )
+            iface.addresses.forEach { addr ->
+                Text("   $addr", fontSize = 11.sp, color = TB_GRAY, fontFamily = FontFamily.Monospace)
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("Live checks", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        if (dnsResults.isEmpty()) {
+            Text(if (checking) "Resolving..." else "Not run yet - tap Refresh checks.",
+                fontSize = 12.sp, color = TB_GRAY)
+        } else {
+            dnsResults.forEach { (host, result) ->
+                Text(
+                    "$host -> $result", fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                    color = if (result.startsWith("Failed")) TB_RED else TB_GREEN
+                )
+            }
+        }
+        Text("Gateway: $gatewayResult", fontSize = 12.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(12.dp))
+        TbButton(if (checking) "Checking..." else "Refresh checks", enabled = !checking) { tick++ }
+    }
+}
+
+// --------------------------------------------------------------- Media Stats
+
+private data class MediaTypeStat(val count: Int, val bytes: Long)
+private data class MediaFileEntry(val name: String, val bytes: Long, val mime: String)
+private data class MediaStatsData(
+    val images: MediaTypeStat,
+    val videos: MediaTypeStat,
+    val audio: MediaTypeStat,
+    val largest: List<MediaFileEntry>
+)
+
+private fun mediaPermissionsForSdk(): List<String> =
+    if (Build.VERSION.SDK_INT >= 33) listOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_AUDIO
+    ) else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+private fun hasMediaAccess(context: Context): Boolean {
+    fun granted(p: String) =
+        ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+    return if (Build.VERSION.SDK_INT >= 33) {
+        granted(Manifest.permission.READ_MEDIA_IMAGES) ||
+            granted(Manifest.permission.READ_MEDIA_VIDEO) ||
+            granted(Manifest.permission.READ_MEDIA_AUDIO) ||
+            (Build.VERSION.SDK_INT >= 34 && granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))
+    } else {
+        granted(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+}
+
+private fun queryMediaType(context: Context, uri: Uri): MediaTypeStat {
+    var count = 0
+    var bytes = 0L
+    try {
+        context.contentResolver.query(
+            uri, arrayOf(MediaStore.MediaColumns.SIZE), null, null, null
+        )?.use { cursor ->
+            val idx = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
+            while (cursor.moveToNext()) {
+                count++
+                if (idx >= 0 && !cursor.isNull(idx)) bytes += cursor.getLong(idx)
+            }
+        }
+    } catch (e: Exception) { }
+    return MediaTypeStat(count, bytes)
+}
+
+private fun queryMediaStats(context: Context): MediaStatsData {
+    val images = queryMediaType(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+    val videos = queryMediaType(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+    val audio = queryMediaType(context, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+    val largest = ArrayList<MediaFileEntry>()
+    try {
+        val filesUri = MediaStore.Files.getContentUri("external")
+        context.contentResolver.query(
+            filesUri,
+            arrayOf(
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.MIME_TYPE
+            ),
+            null, null, MediaStore.MediaColumns.SIZE + " DESC"
+        )?.use { cursor ->
+            val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+            val sizeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
+            val mimeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+            while (cursor.moveToNext() && largest.size < 10) {
+                largest.add(
+                    MediaFileEntry(
+                        name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "(unnamed)" else "(unnamed)",
+                        bytes = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L,
+                        mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) ?: "" else ""
+                    )
+                )
+            }
+        }
+    } catch (e: Exception) { }
+    return MediaStatsData(images, videos, audio, largest)
+}
+
+@Composable
+private fun TbMediaStats() {
+    val context = LocalContext.current
+    var hasAccess by remember { mutableStateOf(hasMediaAccess(context)) }
+    var stats by remember { mutableStateOf<MediaStatsData?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    val requester = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasAccess = hasMediaAccess(context) }
+
+    LaunchedEffect(hasAccess) {
+        if (hasAccess) {
+            loading = true
+            stats = withContext(Dispatchers.IO) { try { queryMediaStats(context) } catch (e: Exception) { null } }
+            loading = false
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        if (!hasAccess) {
+            Text(
+                "Media Stats needs permission to read the media library so it can count photos, videos and audio. Nothing leaves the device - the numbers are computed right here.",
+                fontSize = 12.sp, color = Color.White
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            TbButton("Grant media permission") {
+                requester.launch(mediaPermissionsForSdk().toTypedArray())
+            }
+        } else {
+            val s = stats
+            if (loading || s == null) {
+                Text("Counting media...", fontSize = 12.sp, color = TB_GRAY)
+            } else {
+                Text("Library totals", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Spacer(modifier = Modifier.height(4.dp))
+                TbRow("Images", "${s.images.count} files - ${formatBytes(s.images.bytes)}")
+                TbRow("Videos", "${s.videos.count} files - ${formatBytes(s.videos.bytes)}")
+                TbRow("Audio", "${s.audio.count} files - ${formatBytes(s.audio.bytes)}")
+                TbRow(
+                    "All media",
+                    "${s.images.count + s.videos.count + s.audio.count} files - " +
+                        formatBytes(s.images.bytes + s.videos.bytes + s.audio.bytes)
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("10 largest media files", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Spacer(modifier = Modifier.height(4.dp))
+                if (s.largest.isEmpty()) {
+                    Text("No media files found.", fontSize = 12.sp, color = TB_GRAY)
+                }
+                s.largest.forEach { entry ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(entry.name, fontSize = 12.sp, color = Color.White)
+                            Text(entry.mime.ifBlank { "unknown type" }, fontSize = 10.sp, color = TB_GRAY)
+                        }
+                        Text(formatBytes(entry.bytes), fontSize = 12.sp, color = Color.White)
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                TbButton("Refresh", enabled = !loading) {
+                    stats = null
+                    hasAccess = hasMediaAccess(context)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Log Viewer
+
+@Composable
+private fun TbLogViewer() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var log by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    fun refresh() {
+        if (busy) return
+        busy = true
+        note = null
+        scope.launch {
+            val out = try { RootShell.executeWithErr("logcat -d -t 300") }
+                catch (e: Exception) { "Error: ${e.message}" }
+            if (out.startsWith("Error")) {
+                note = out
+                log = ""
+            } else {
+                log = out
+            }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            "Foxlink lane: " + laneStatusText(),
+            fontSize = 12.sp,
+            color = if (FoxlinkLane.isConnected()) TB_GREEN else TB_AMBER
+        )
+        Text(
+            "Commands run through the graduated executor (daemon when rooted, lane as the adb shell user otherwise).",
+            fontSize = 11.sp, color = TB_GRAY
+        )
+        note?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(it, fontSize = 11.sp, color = TB_RED)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = filter,
+            onValueChange = { filter = it },
+            label = { Text("Filter lines") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TbButton(if (busy) "Reading..." else "Refresh", enabled = !busy) { refresh() }
+            TbButton("Save", enabled = log.isNotBlank() && !busy) {
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        try {
+                            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+                            val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                            val file = File(dir, "sovereign-log-$ts.txt")
+                            file.writeText(log)
+                            file.absolutePath
+                        } catch (e: Exception) { null }
+                    }
+                    note = if (saved != null) "Saved to $saved" else "Save failed"
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        val lines = remember(log, filter) {
+            val all = if (log.isBlank()) emptyList() else log.lines()
+            if (filter.isBlank()) all else all.filter { it.contains(filter, ignoreCase = true) }
+        }
+        if (lines.isEmpty()) {
+            Text(
+                if (log.isBlank()) "No log loaded." else "No lines match the filter.",
+                fontSize = 12.sp, color = TB_GRAY
+            )
+        } else {
+            Text("${lines.size} lines", fontSize = 11.sp, color = TB_GRAY)
+            Spacer(modifier = Modifier.height(4.dp))
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(lines) { line ->
+                    Text(line, fontSize = 10.sp, color = Color.White, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- Capture
+
+@Composable
+private fun TbCapture() {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+    val dirPath = "/sdcard/Pictures/Sovereign"
+
+    fun runCapture(command: String, workingText: String, savedPath: String) {
+        if (busy) return
+        busy = true
+        status = workingText
+        isError = false
+        scope.launch {
+            val out = try {
+                RootShell.executeWithErr("mkdir -p $dirPath")
+                RootShell.executeWithErr(command)
+            } catch (e: Exception) { "Error: ${e.message}" }
+            if (out.startsWith("Error")) {
+                status = out
+                isError = true
+            } else {
+                status = "Saved: $savedPath" + if (out.isNotBlank()) "\n$out" else ""
+                isError = false
+            }
+            busy = false
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text(
+            "Foxlink lane: " + laneStatusText(),
+            fontSize = 12.sp,
+            color = if (FoxlinkLane.isConnected()) TB_GREEN else TB_AMBER
+        )
+        Text(
+            "Captures are taken by the shell through the graduated executor and land in Pictures/Sovereign on the device.",
+            fontSize = 11.sp, color = TB_GRAY
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        TbButton(if (busy) "Working..." else "Take screenshot", enabled = !busy) {
+            val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val path = "$dirPath/shot-$ts.png"
+            runCapture("screencap -p '$path'", "Capturing screenshot...", path)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        TbButton(if (busy) "Working..." else "Record screen (10s)", enabled = !busy) {
+            val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val path = "$dirPath/rec-$ts.mp4"
+            runCapture("screenrecord --time-limit 10 '$path'", "Recording for 10 seconds...", path)
+        }
+        status?.let {
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(TB_PANEL, RoundedCornerShape(8.dp))
+                    .padding(10.dp)
+            ) {
+                Text(it, fontSize = 11.sp, color = if (isError) TB_RED else TB_GREEN,
+                    fontFamily = FontFamily.Monospace)
+            }
+        }
+    }
+}

@@ -10174,6 +10174,7 @@ fun Stage3ShizukuCard() {
     var note by remember { mutableStateOf<String?>(null) }
     var selfTest by remember { mutableStateOf<String?>(null) }
     var showFoxlinkTools by remember { mutableStateOf(false) }
+    var showToolbox by remember { mutableStateOf(false) }
 
     LaunchedEffect(status) {
         if (status.startsWith("Running") && selfTest == null) {
@@ -10239,6 +10240,22 @@ fun Stage3ShizukuCard() {
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 FoxlinkToolsScreen(onBack = { showFoxlinkTools = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showToolbox = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Toolbox", fontSize = 12.sp, color = Color.White)
+        }
+        if (showToolbox) {
+            Dialog(
+                onDismissRequest = { showToolbox = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                ToolboxScreen(onBack = { showToolbox = false })
             }
         }
     }
