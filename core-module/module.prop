@@ -2,5 +2,5 @@ id=sovereign-core
 name=Sovereign Core
 version=v0.1-stage0
 versionCode=1
-author=Sovereign Labs
+author=FoxThrone Labs
 description=Flagship Sovereign module. Stage 0: boot-attempt tracking for Rescue Guard, per-install token bootstrap, and the service launcher the Alpha Core daemon plugs into. The sovereignd binary ships in a later stage; without it the module runs in monitor-only mode and says so in its log.
