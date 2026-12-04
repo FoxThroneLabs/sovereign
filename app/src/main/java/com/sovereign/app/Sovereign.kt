@@ -10176,6 +10176,7 @@ fun Stage3ShizukuCard() {
     var showFoxlinkTools by remember { mutableStateOf(false) }
     var showToolbox by remember { mutableStateOf(false) }
     var showToolbox2 by remember { mutableStateOf(false) }
+    var showGuardian by remember { mutableStateOf(false) }
 
     LaunchedEffect(status) {
         if (status.startsWith("Running") && selfTest == null) {
@@ -10273,6 +10274,22 @@ fun Stage3ShizukuCard() {
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Toolbox2Screen(onBack = { showToolbox2 = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showGuardian = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("App Guardian", fontSize = 12.sp, color = Color.White)
+        }
+        if (showGuardian) {
+            Dialog(
+                onDismissRequest = { showGuardian = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                GuardianScreen(onBack = { showGuardian = false })
             }
         }
     }
