@@ -10177,6 +10177,8 @@ fun Stage3ShizukuCard() {
     var showToolbox by remember { mutableStateOf(false) }
     var showToolbox2 by remember { mutableStateOf(false) }
     var showGuardian by remember { mutableStateOf(false) }
+    var showFreeze by remember { mutableStateOf(false) }
+    var showToolbox3 by remember { mutableStateOf(false) }
 
     LaunchedEffect(status) {
         if (status.startsWith("Running") && selfTest == null) {
@@ -10290,6 +10292,38 @@ fun Stage3ShizukuCard() {
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 GuardianScreen(onBack = { showGuardian = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showFreeze = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Smart Freeze", fontSize = 12.sp, color = Color.White)
+        }
+        if (showFreeze) {
+            Dialog(
+                onDismissRequest = { showFreeze = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                FreezeScreen(onBack = { showFreeze = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showToolbox3 = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Toolbox III", fontSize = 12.sp, color = Color.White)
+        }
+        if (showToolbox3) {
+            Dialog(
+                onDismissRequest = { showToolbox3 = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Toolbox3Screen(onBack = { showToolbox3 = false })
             }
         }
     }
