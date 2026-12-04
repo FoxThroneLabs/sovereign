@@ -7,7 +7,8 @@ package com.sovereign.app
 //   File Hasher      - pick any file, get its MD5 / SHA-1 / SHA-256
 //   Duplicate Finder - exact-duplicate photos/videos by size, then hash
 //   Data Usage       - per-app mobile + Wi-Fi usage (usage-access gated)
-//   Wi-Fi Analyzer   - SSID, channel, link speed, signal, gateway, DNS
+//   Wi-Fi Analyzer   - SSID, channel, link speed, signal, gateway, DNS,
+//                      plus Android's estimated up/down bandwidth
 //   Clipboard Studio - view, edit, set and clear the clipboard
 //   Text Toolkit     - Base64, case tools, counts, reverse
 //   Screen Lab       - brightness + screen timeout (WRITE_SETTINGS gated),
@@ -26,6 +27,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -92,7 +94,7 @@ private val T2_TOOLS = listOf(
     T2Tool("File Hasher", "Pick any file and get its MD5, SHA-1 and SHA-256 fingerprints"),
     T2Tool("Duplicate Finder", "Photos and videos saved more than once - report only, nothing deleted"),
     T2Tool("Data Usage", "Which apps used your mobile data and Wi-Fi in the last 30 days"),
-    T2Tool("Wi-Fi Analyzer", "SSID, channel, link speed, signal strength, gateway and DNS"),
+    T2Tool("Wi-Fi Analyzer", "SSID, channel, link speed, signal strength, gateway, DNS and estimated bandwidth"),
     T2Tool("Clipboard Studio", "See what is on the clipboard, edit it, set it, clear it"),
     T2Tool("Text Toolkit", "Base64 encode/decode, case tools, word counts, reverse"),
     T2Tool("Screen Lab", "Brightness, screen timeout, and keep-this-screen-awake")
@@ -688,6 +690,12 @@ private fun rssiLabel(rssi: Int): String = when {
     else -> "Unknown"
 }
 
+private fun t2FormatBandwidth(kbps: Int): String = when {
+    kbps <= 0 -> "Unavailable"
+    kbps >= 1000 -> "%.1f Mbps".format(kbps / 1000.0)
+    else -> "$kbps Kbps"
+}
+
 private fun t2IntToIpv4(value: Int): String =
     "${value and 0xFF}.${(value shr 8) and 0xFF}.${(value shr 16) and 0xFF}.${(value shr 24) and 0xFF}"
 
@@ -743,6 +751,23 @@ private fun T2WifiAnalyzer() {
             val dns = lp?.dnsServers?.mapNotNull { it.hostAddress } ?: emptyList()
             out.add("DNS servers" to if (dns.isEmpty()) "None reported" else dns.joinToString(", "))
         } catch (e: Exception) { }
+        // Estimated up/down bandwidth from NetworkCapabilities (Wi-Fi only).
+        // These are Android's own estimates of what the connection can carry,
+        // not a measured speed test.
+        try {
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            if (caps == null) {
+                out.add("Est. download (Android estimate)" to "Unavailable")
+                out.add("Est. upload (Android estimate)" to "Unavailable")
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                out.add("Est. download (Android estimate)" to t2FormatBandwidth(caps.linkDownstreamBandwidthKbps))
+                out.add("Est. upload (Android estimate)" to t2FormatBandwidth(caps.linkUpstreamBandwidthKbps))
+            }
+        } catch (e: Exception) {
+            out.add("Est. download (Android estimate)" to "Unavailable")
+            out.add("Est. upload (Android estimate)" to "Unavailable")
+        }
         out
     }
 
