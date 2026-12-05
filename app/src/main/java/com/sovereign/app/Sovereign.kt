@@ -15728,6 +15728,64 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                var claudeTopupCents by remember { mutableStateOf(SageAI.claudeTopupCents(context)) }
+                var claudeSpentMicro by remember { mutableStateOf(SageAI.claudeSpentMicro(context)) }
+                var topupInput by remember { mutableStateOf("") }
+                val claudeRemainingCents = ((claudeTopupCents * 10000L - claudeSpentMicro) / 10000L).toInt()
+                Text("Claude Credits (Sage's own count)", color = currentTheme().mutedText, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    if (claudeTopupCents <= 0) "Anthropic does not share your real balance with apps. Tell Sage when you top up and it will count every Claude reply's real token cost and warn you before the well runs dry."
+                    else "About " + String.format(java.util.Locale.US, "$%.2f", maxOf(claudeRemainingCents, 0) / 100.0) + " left of " + String.format(java.util.Locale.US, "$%.2f", claudeTopupCents / 100.0) + " topped up (Sage's estimate from its token count).",
+                    color = currentTheme().bodyText, fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = topupInput,
+                    onValueChange = { topupInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    placeholder = { Text("Top-up amount in dollars, e.g. 5", color = currentTheme().mutedText, fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = currentTheme().accent,
+                        unfocusedBorderColor = currentTheme().mutedText,
+                        focusedTextColor = currentTheme().bodyText,
+                        unfocusedTextColor = currentTheme().bodyText
+                    )
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val dollars = topupInput.toDoubleOrNull() ?: 0.0
+                            if (dollars > 0) {
+                                SageAI.addClaudeTopup(context, (dollars * 100).toInt())
+                                claudeTopupCents = SageAI.claudeTopupCents(context)
+                                claudeSpentMicro = SageAI.claudeSpentMicro(context)
+                                topupInput = ""
+                                Toast.makeText(context, "Top-up recorded - Sage is counting", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("I Topped Up", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            SageAI.resetClaudeLedger(context)
+                            claudeTopupCents = 0
+                            claudeSpentMicro = 0L
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Reset Count", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Text("Groq API Key", color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
