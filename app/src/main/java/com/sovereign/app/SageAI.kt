@@ -132,9 +132,8 @@ object SageAI {
         lastError = ""
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
+        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
-        val geminiKey = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
         val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
@@ -147,9 +146,6 @@ object SageAI {
             provider.startsWith("Claude", ignoreCase = true) -> {
                 if (claudeKey.isNotBlank()) callClaude(claudeKey, history, prompt, system) ?: errorMsg else errorMsg
             }
-            provider.startsWith("Gemini", ignoreCase = true) -> {
-                if (geminiKey.isNotBlank()) callGemini(geminiKey, history, prompt, system) ?: errorMsg else errorMsg
-            }
             provider.startsWith("Groq", ignoreCase = true) -> {
                 if (groqKey.isNotBlank()) callGroq(groqKey, history, prompt, system) ?: errorMsg else errorMsg
             }
@@ -157,11 +153,10 @@ object SageAI {
                 callLocalLLM(localUrl, localModel, history, prompt, system) ?: errorMsg
             }
             else -> {
-                // Auto (Claude -> Groq -> Gemini -> Local)
+                // Auto (Claude -> Groq -> Local)
                 var res: String? = null
                 if (claudeKey.isNotBlank()) res = callClaude(claudeKey, history, prompt, system)
                 if (res == null && groqKey.isNotBlank()) res = callGroq(groqKey, history, prompt, system)
-                if (res == null && geminiKey.isNotBlank()) res = callGemini(geminiKey, history, prompt, system)
                 if (res == null) res = callLocalLLM(localUrl, localModel, history, prompt, system)
                 res ?: errorMsg
             }
@@ -178,14 +173,6 @@ object SageAI {
 
     suspend fun testProvider(context: Context, which: String): String = withContext(Dispatchers.IO) {
         when (which) {
-            "gemini" -> {
-                val key = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
-                when {
-                    key.isBlank() -> "Gemini: no key saved"
-                    callGemini(key, emptyList(), "Reply with exactly: OK") != null -> "Gemini: WORKING"
-                    else -> "Gemini: FAILED - " + lastError.ifBlank { "check the key" }
-                }
-            }
             "groq" -> {
                 val key = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
                 when {
@@ -265,86 +252,6 @@ object SageAI {
                     lastError = "Claude answered with no content"
                     null
                 }
-            } else {
-                val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
-                lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
-                conn.disconnect()
-                null
-            }
-        } catch (e: Exception) {
-            lastError = "Error: " + (e.message ?: e.javaClass.simpleName)
-            null
-        }
-    }
-
-    private fun callGemini(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
-        var result = callGeminiOnce(apiKey, history, prompt, system)
-        var attempt = 0
-        while (result == null && attempt < 2 && (lastError.startsWith("HTTP 503") || lastError.startsWith("HTTP 429"))) {
-            attempt++
-            try { Thread.sleep(if (attempt == 1) 2000L else 5000L) } catch (e: InterruptedException) { break }
-            result = callGeminiOnce(apiKey, history, prompt, system)
-        }
-        return result
-    }
-
-    private fun callGeminiOnce(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
-        return try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.setRequestProperty("x-goog-api-key", apiKey)
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.connectTimeout = 10000
-            conn.readTimeout = 30000
-            conn.doOutput = true
-
-            val bodyJson = JSONObject().apply {
-                put("system_instruction", JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", system) })
-                    })
-                })
-                put("contents", JSONArray().apply {
-                    history.forEach { t ->
-                        put(JSONObject().apply {
-                            put("role", if (t.role == "user") "user" else "model")
-                            put("parts", JSONArray().apply {
-                                put(JSONObject().apply { put("text", t.text) })
-                            })
-                        })
-                    }
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", prompt) })
-                        })
-                    })
-                })
-                put("generationConfig", JSONObject().apply {
-                    put("maxOutputTokens", 500)
-                })
-            }
-
-            conn.outputStream.use { os ->
-                os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
-            }
-
-            if (conn.responseCode == 200) {
-                val responseText = conn.inputStream.bufferedReader().readText()
-                conn.disconnect()
-                val json = JSONObject(responseText)
-                val candidates = json.optJSONArray("candidates")
-                val first = candidates?.optJSONObject(0)
-                val content = first?.optJSONObject("content")
-                val parts = content?.optJSONArray("parts")
-                val text = parts?.optJSONObject(0)?.optString("text")
-                if (text.isNullOrBlank()) {
-                    val reason = first?.optString("finishReason")?.takeIf { it.isNotBlank() }
-                        ?: json.optJSONObject("promptFeedback")?.optString("blockReason")?.takeIf { it.isNotBlank() }
-                    lastError = "Gemini answered with no text" + if (reason != null) " (reason: $reason)" else " - the model returned an empty answer"
-                    null
-                } else text
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""

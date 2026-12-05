@@ -623,7 +623,7 @@ object SovereignVault {
             val wrapper = JSONObject()
             wrapper.put("vaultPayload", payloadToJson())
             val keysObj = JSONObject()
-            for (name in listOf(SageKeyStore.CLAUDE_KEY, SageKeyStore.GEMINI_KEY, SageKeyStore.GROQ_KEY)) {
+            for (name in listOf(SageKeyStore.CLAUDE_KEY, SageKeyStore.GROQ_KEY)) {
                 val v = SageKeyStore.get(context, name)
                 if (v.isNotBlank()) keysObj.put(name, v)
             }
