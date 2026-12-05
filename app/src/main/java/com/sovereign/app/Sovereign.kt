@@ -2412,7 +2412,6 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
             }
         }
         "patch" -> {
-            PatchBootScreen(onBack = { detailScreen = null })
         }
         "tools" -> {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -2429,7 +2428,7 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
         }
         else -> {
             StandardHomeContent(
-                onNavigateToPatch = { detailScreen = "patch" },
+                onNavigateToPatch = {},
                 onNavigateToBoost = { detailScreen = "boost" },
                 onNavigateToTools = { detailScreen = "tools" },
                 onOpenVault = onOpenVault
@@ -2665,19 +2664,7 @@ fun StandardHomeContent(
                 }
                 Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToPatch() }
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "🩹 Boot Image Patcher", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
-            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3269,38 +3256,32 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
 
 @Composable
 fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
-    var isPatchScreen by remember { mutableStateOf(false) }
-
-    if (isPatchScreen) {
-        PatchBootScreen(onBack = { isPatchScreen = false })
+    if (currentInterfaceStyle == "citadel") {
+        SovereignCitadelHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "citadel_secure_code") {
+        SovereignSecureCodeHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "awakened") {
+        SovereignAwakenedHome()
+    } else if (currentInterfaceStyle == "standard") {
+        StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
+    } else if (currentInterfaceStyle == "nightwire") {
+        SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "greenterminal") {
+        SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "crest") {
+        SovereignCrestHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "tactical") {
+        SovereignTacticalHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "netrunner") {
+        SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "sunset") {
+        SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "newsprint") {
+        SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "prism") {
+        SovereignPrismHome(onNavigateToTab = onNavigateToTab)
     } else {
-        if (currentInterfaceStyle == "citadel") {
-            SovereignCitadelHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "citadel_secure_code") {
-            SovereignSecureCodeHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "awakened") {
-            SovereignAwakenedHome()
-        } else if (currentInterfaceStyle == "standard") {
-            StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
-        } else if (currentInterfaceStyle == "nightwire") {
-            SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "greenterminal") {
-            SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "crest") {
-            SovereignCrestHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "tactical") {
-            SovereignTacticalHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "netrunner") {
-            SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "sunset") {
-            SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "newsprint") {
-            SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "prism") {
-            SovereignPrismHome(onNavigateToTab = onNavigateToTab)
-        } else {
-            SovereignHomeContent(onNavigateToPatch = { isPatchScreen = true })
-        }
+        SovereignHomeContent(onNavigateToPatch = {})
     }
 }
 
@@ -5321,18 +5302,6 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 StatusRow("DenyList", if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
                 StatusRow("Throne", if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
                 StatusRow("Boot Parser", "Ready", true)
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = onNavigateToPatch,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = sovereignAccent,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(text = "Patch Boot Image", fontWeight = FontWeight.Bold)
-                }
             }
             if ("spirit_link" !in CustomUiStore.hiddenHomeCards) InfoCard("Spirit Link") {
                 StatusRow("Status", if (spiritLinkConnected) "Running" else "Not Running", spiritLinkConnected)
@@ -16543,202 +16512,6 @@ fun PolicyRow(name: String, stateText: String, stateColor: Color, locked: Boolea
         TextButton(onClick = onAllow) { Text("Allow", color = Color(0xFF22C55E)) }
         TextButton(onClick = onAsk, enabled = !locked) { Text("Ask", color = Color(0xFFF97316)) }
         TextButton(onClick = onDeny, enabled = !locked) { Text("Deny", color = Color(0xFFEF4444)) }
-    }
-}
-
-@Composable
-fun PatchBootScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var selectedUri by remember { mutableStateOf<Uri?>(null) }
-    var bootInfo by remember { mutableStateOf<BootImageParser.BootImageInfo?>(null) }
-    var patchMessage by remember { mutableStateOf<String?>(null) }
-    var patchSuccess by remember { mutableStateOf(false) }
-    var isPatching by remember { mutableStateOf(false) }
-    var tempPatchedFile by remember { mutableStateOf<java.io.File?>(null) }
-
-    val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri ->
-        if (uri != null && tempPatchedFile != null && tempPatchedFile!!.exists()) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    tempPatchedFile!!.inputStream().use { inputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
-                }
-                Toast.makeText(context, "Patched image saved successfully", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Failed to save image: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            selectedUri = uri
-            patchMessage = null
-            patchSuccess = false
-            try {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    val bytes = ByteArray(64)
-                    inputStream.read(bytes)
-                    bootInfo = BootImageParser.parse(bytes)
-                }
-            } catch (e: Exception) {
-                bootInfo = null
-            }
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onBack() }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = "← Back", color = Color(0xFFF97316), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        TabHeader("🛠️", "Patch Boot Image", "Create a patched boot image")
-
-        InfoCard("Select Image") {
-            Button(
-                onClick = { launcher.launch("application/octet-stream") },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2A2A35),
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(text = "Choose File", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
-            }
-            if (selectedUri != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Selected", selectedUri!!.lastPathSegment ?: "File chosen", true)
-            }
-        }
-
-        InfoCard("Image Info") {
-            val info = bootInfo
-            if (info == null) {
-                StatusRow("Status", "No image selected", false)
-            } else {
-                StatusRow("Magic", info.magic, info.isValid)
-                StatusRow("Kernel Size", "${info.kernelSize} bytes", true)
-                StatusRow("Ramdisk Size", "${info.ramdiskSize} bytes", true)
-                StatusRow("Android Version", info.osVersion, true)
-            }
-        }
-
-        InfoCard("Patch") {
-            val isValid = bootInfo?.isValid == true
-            Button(
-                onClick = {
-                    patchMessage = null
-                    patchSuccess = false
-                    if (selectedUri == null) return@Button
-
-                    val daemonBytes = try {
-                        context.assets.open("sovereignd").use { it.readBytes() }
-                    } catch (e: Exception) {
-                        null
-                    }
-
-                    if (daemonBytes == null || daemonBytes.isEmpty()) {
-                        patchMessage = "sovereignd asset missing — patching unavailable"
-                        patchSuccess = false
-                        return@Button
-                    }
-
-                    val isInitBoot = (bootInfo?.kernelSize == 0) && (bootInfo?.headerSize == 1580 || bootInfo?.headerSize == 1584)
-                    val outputName = if (isInitBoot) "sovereign_patched_init_boot.img" else "sovereign_patched_boot.img"
-
-                    isPatching = true
-                    coroutineScope.launch {
-                        try {
-                            val inputBytes = withContext(Dispatchers.IO) {
-                                context.contentResolver.openInputStream(selectedUri!!)?.use { it.readBytes() }
-                            } ?: throw Exception("Failed to read input image from URI")
-
-                            val tempInput = withContext(Dispatchers.IO) {
-                                val file = java.io.File(context.cacheDir, "temp_input_boot.img")
-                                file.writeBytes(inputBytes)
-                                file
-                            }
-
-                            val outputFile = java.io.File(context.filesDir, outputName)
-                            tempPatchedFile = outputFile
-
-                            val options = SovereignPayload.buildPatchOptions(daemonBytes)
-
-                            val patchResult = withContext(Dispatchers.IO) {
-                                BootImagePatcher.patch(tempInput, outputFile, options)
-                            }
-
-                            patchSuccess = patchResult.success
-                            if (patchResult.success) {
-                                patchMessage = "Verification passed — output re-parses with ${patchResult.entriesAfter} entries\nOutput size: ${outputFile.length()} bytes\nJudged worthy — patched by Sovereign."
-                                createDocumentLauncher.launch(outputName)
-                            } else {
-                                patchMessage = patchResult.log.ifBlank { "Patch failed" }
-                            }
-                        } catch (e: Exception) {
-                            patchSuccess = false
-                            patchMessage = e.message ?: "Unknown patching error"
-                        } finally {
-                            isPatching = false
-                        }
-                    }
-                },
-                enabled = isValid && !isPatching,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFF97316),
-                    disabledContainerColor = Color(0xFF2A2A35),
-                    contentColor = Color.White,
-                    disabledContentColor = Color.Gray
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(text = if (isPatching) "Patching..." else "Patch Image", fontWeight = FontWeight.Bold)
-            }
-            if (patchMessage != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF2A2A35))
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = "Result",
-                        color = Color.Gray,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = patchMessage!!,
-                        color = if (patchSuccess) Color(0xFF4ADE80) else Color(0xFFF87171),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
-        }
     }
 }
 
