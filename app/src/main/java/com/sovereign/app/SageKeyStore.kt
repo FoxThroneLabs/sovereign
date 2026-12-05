@@ -24,7 +24,6 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object SageKeyStore {
     const val CLAUDE_KEY = "claude_api_key"
-    const val GEMINI_KEY = "gemini_api_key"
     const val GROQ_KEY = "groq_api_key"
 
     private const val KEY_ALIAS = "sovereign_sage_keys"
@@ -34,7 +33,7 @@ object SageKeyStore {
     private const val GCM_TAG_BITS = 128
     private const val IV_BYTES = 12
 
-    private val keyNames = listOf(CLAUDE_KEY, GEMINI_KEY, GROQ_KEY)
+    private val keyNames = listOf(CLAUDE_KEY, GROQ_KEY)
 
     private fun securePrefs(context: Context) =
         context.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE)

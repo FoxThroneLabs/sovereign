@@ -8081,7 +8081,7 @@ fun SovereignBoost() {
             }
             var isThinking by remember { mutableStateOf(false) }
             val selectedProvider = remember {
-                prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
+                prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
             }
 
             StatusRow("Provider", selectedProvider, true)
@@ -15652,20 +15652,18 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
         InfoCard("Sage AI Keys") {
             var claudeKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)) }
-            var geminiKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)) }
             var groqKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GROQ_KEY)) }
             var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "") }
             var localModel by remember { mutableStateOf(prefs.getString("local_llm_model", "") ?: "") }
 
             val providerOptions = listOf(
-                "Auto (Claude → Groq → Gemini → Local)",
+                "Auto (Claude → Groq → Local)",
                 "Claude only",
-                "Gemini only (free tier)",
                 "Groq only (free tier)",
                 "Local only"
             )
             var selectedProvider by remember {
-                mutableStateOf(prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)")
+                mutableStateOf(prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)")
             }
             var dropdownExpanded by remember { mutableStateOf(false) }
 
@@ -15727,29 +15725,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         unfocusedTextColor = currentTheme().bodyText
                     )
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text("Gemini API Key", color = currentTheme().mutedText, fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(4.dp))
-                OutlinedTextField(
-                    value = geminiKey,
-                    onValueChange = { newKey ->
-                        geminiKey = newKey
-                        SageKeyStore.put(context, SageKeyStore.GEMINI_KEY, newKey)
-                    },
-                    placeholder = { Text("AIza...", color = currentTheme().mutedText, fontSize = 12.sp) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = currentTheme().accent,
-                        unfocusedBorderColor = currentTheme().mutedText,
-                        focusedTextColor = currentTheme().bodyText,
-                        unfocusedTextColor = currentTheme().bodyText
-                    )
-                )
-                Text("Free key at aistudio.google.com \u2014 no card needed.", color = currentTheme().mutedText, fontSize = 11.sp)
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -15831,7 +15806,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         sageTestResult = "Testing..."
                         coroutineScope.launch {
                             val lines = listOf(
-                                SageAI.testProvider(context, "gemini"),
                                 SageAI.testProvider(context, "groq"),
                                 SageAI.testProvider(context, "claude"),
                                 SageAI.testProvider(context, "local")
