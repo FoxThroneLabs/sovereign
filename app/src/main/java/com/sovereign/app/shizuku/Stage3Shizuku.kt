@@ -214,6 +214,15 @@ object Stage3Shizuku {
         }
     }
 
+    /** Kill the running server (if any) and bring a fresh one up. */
+    suspend fun restartServer(context: Context): String {
+        RootShell.execute("pidof sovereign_shizuku_server | xargs -r kill; echo done")
+        noteDead()
+        delay(700)
+        ensureStarted(context)
+        return if (isServerAlive()) "Server restarted." else "Restart underway - the watchdog will finish it."
+    }
+
     /**
      * Live proof that the deep API works: run a process through the
      * server (IShizukuService.newProcess) and return its first output

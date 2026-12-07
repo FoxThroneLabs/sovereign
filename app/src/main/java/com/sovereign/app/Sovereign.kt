@@ -10150,6 +10150,7 @@ fun Stage3ShizukuCard() {
     var note by remember { mutableStateOf<String?>(null) }
     var selfTest by remember { mutableStateOf<String?>(null) }
     var userServiceTest by remember { mutableStateOf<String?>(null) }
+    var restartNote by remember { mutableStateOf<String?>(null) }
     var showFoxlinkTools by remember { mutableStateOf(false) }
     var showToolbox by remember { mutableStateOf(false) }
     var showToolbox2 by remember { mutableStateOf(false) }
@@ -10214,6 +10215,23 @@ fun Stage3ShizukuCard() {
         userServiceTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
             Text("Self-test (user service): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                coroutineScope.launch {
+                    restartNote = "Restarting..."
+                    restartNote = Stage3Shizuku.restartServer(context)
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Restart server", fontSize = 12.sp, color = Color.White)
+        }
+        restartNote?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Button(
@@ -11107,6 +11125,16 @@ fun ShizukuAppsCard() {
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
+        if (apps.isNotEmpty()) {
+            val parts = listOf("Granted", "Denied", "Never asked", "Unknown").mapNotNull { st ->
+                val n = apps.count { it.state == st }
+                if (n > 0) "$n " + st.lowercase() else null
+            }
+            if (parts.isNotEmpty()) {
+                Text(parts.joinToString(" \u00b7 "), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
         if (!loaded || scanning) {
             Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
         } else if (apps.isEmpty()) {
@@ -11141,6 +11169,28 @@ fun ShizukuAppsCard() {
                             )
                         }
                     }
+                }
+                Row {
+                    TextButton(onClick = {
+                        val launch = context.packageManager.getLaunchIntentForPackage(app.packageName)
+                        if (launch != null) {
+                            launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(launch)
+                        }
+                    }) { Text("Open", fontSize = 11.sp, color = Color(0xFF9CA3AF)) }
+                    TextButton(onClick = {
+                        val info = android.content.Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + app.packageName)
+                        )
+                        info.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(info)
+                    }) { Text("App info", fontSize = 11.sp, color = Color(0xFF9CA3AF)) }
+                    TextButton(onClick = {
+                        coroutineScope.launch {
+                            RootShell.execute("am force-stop " + app.packageName)
+                        }
+                    }) { Text("Force stop", fontSize = 11.sp, color = Color(0xFFF87171)) }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
