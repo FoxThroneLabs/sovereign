@@ -12,6 +12,9 @@
 <full-backup-content>
     <exclude domain="file" path="sovereign_vault.bin"/>
     <exclude domain="file" path="sovereign_vault.bin.tmp"/>
+    <exclude domain="file" path="sovereign_vault_decoy.bin"/>
+    <exclude domain="file" path="sovereign_vault_decoy.bin.tmp"/>
     <exclude domain="file" path="vault-auto-backup.svault"/>
+    <exclude domain="file" path="vault-decoy-auto-backup.svault"/>
     <exclude domain="file" path="vault-pre-migration.svault"/>
 </full-backup-content>

@@ -1,0 +1,1083 @@
+package com.sovereign.app
+
+// Toolbox II (Dec 4, 2026): seven more app-layer tools in one hub, built to
+// the same pattern as ToolboxFeatures.kt. Everything here rides pure Android
+// APIs - no lane, no executor, no root/daemon code, no new dependencies.
+//
+//   File Hasher      - pick any file, get its MD5 / SHA-1 / SHA-256
+//   Duplicate Finder - exact-duplicate photos/videos by size, then hash
+//   Data Usage       - per-app mobile + Wi-Fi usage (usage-access gated)
+//   Wi-Fi Analyzer   - SSID, channel, link speed, signal, gateway, DNS,
+//                      plus Android's estimated up/down bandwidth
+//   Clipboard Studio - view, edit, set and clear the clipboard
+//   Text Toolkit     - Base64, case tools, counts, reverse
+//   Screen Lab       - brightness + screen timeout (WRITE_SETTINGS gated),
+//                      keep-screen-awake for this window
+//
+// Entry point: the "Toolbox II" button inside Stage3ShizukuCard, next to
+// the Toolbox button, opens Toolbox2Screen in a full-screen dialog.
+
+import android.app.Activity
+import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Process
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.provider.Settings
+import android.util.Base64
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import java.security.MessageDigest
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val T2_BG = Color(0xFF17171D)
+private val T2_PANEL = Color(0xFF2A2A35)
+private val T2_GRAY = Color(0xFF9CA3AF)
+private val T2_AMBER = Color(0xFFF59E0B)
+private val T2_GREEN = Color(0xFF4ADE80)
+private val T2_RED = Color(0xFFF87171)
+
+private data class T2Tool(val name: String, val blurb: String)
+
+private val T2_TOOLS = listOf(
+    T2Tool("File Hasher", "Pick any file and get its MD5, SHA-1 and SHA-256 fingerprints"),
+    T2Tool("Duplicate Finder", "Photos and videos saved more than once - report only, nothing deleted"),
+    T2Tool("Data Usage", "Which apps used your mobile data and Wi-Fi in the last 30 days"),
+    T2Tool("Wi-Fi Analyzer", "SSID, channel, link speed, signal strength, gateway, DNS and estimated bandwidth"),
+    T2Tool("Clipboard Studio", "See what is on the clipboard, edit it, set it, clear it"),
+    T2Tool("Text Toolkit", "Base64 encode/decode, case tools, word counts, reverse"),
+    T2Tool("Screen Lab", "Brightness, screen timeout, and keep-this-screen-awake")
+)
+
+@Composable
+private fun T2Button(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = T2_PANEL),
+        shape = RoundedCornerShape(8.dp)
+    ) { Text(text, fontSize = 12.sp, color = Color.White) }
+}
+
+@Composable
+private fun T2Row(label: String, value: String, valueColor: Color = Color.White) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+    ) {
+        Text(label, fontSize = 12.sp, color = T2_GRAY, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 12.sp, color = valueColor, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun t2FormatBytes(bytes: Long): String {
+    if (bytes < 0) return "-"
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var v = bytes.toDouble()
+    var i = 0
+    while (v >= 1024.0 && i < units.lastIndex) { v /= 1024.0; i++ }
+    return if (i == 0) "$bytes B" else String.format(Locale.US, "%.1f %s", v, units[i])
+}
+
+private fun t2DigestHex(digest: MessageDigest): String =
+    digest.digest().joinToString("") { "%02x".format(it) }
+
+@Composable
+fun Toolbox2Screen(onBack: () -> Unit) {
+    var section by remember { mutableStateOf(-1) }
+    Surface(color = T2_BG, modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T2Button(if (section >= 0) "Tools" else "Back") {
+                    if (section >= 0) section = -1 else onBack()
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        if (section >= 0) T2_TOOLS[section].name else "Toolbox II",
+                        fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White
+                    )
+                    Text(
+                        if (section >= 0) T2_TOOLS[section].blurb else "Seven more everyday tools, no extra apps",
+                        fontSize = 11.sp, color = T2_GRAY
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            when (section) {
+                -1 -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    T2_TOOLS.forEachIndexed { i, tool ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(T2_PANEL, RoundedCornerShape(8.dp))
+                                .clickable { section = i }
+                                .padding(12.dp)
+                        ) {
+                            Text(tool.name, fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(tool.blurb, fontSize = 11.sp, color = T2_GRAY)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                0 -> T2FileHasher()
+                1 -> T2DuplicateFinder()
+                2 -> T2DataUsage()
+                3 -> T2WifiAnalyzer()
+                4 -> T2ClipboardStudio()
+                5 -> T2TextToolkit()
+                else -> T2ScreenLab()
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------- File Hasher
+
+private data class HashResult(
+    val name: String,
+    val size: Long,
+    val md5: String,
+    val sha1: String,
+    val sha256: String
+)
+
+private fun queryDisplayName(context: Context, uri: Uri): Pair<String, Long> {
+    var name = uri.lastPathSegment ?: "file"
+    var size = -1L
+    try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (nameIdx >= 0) cursor.getString(nameIdx)?.let { name = it }
+                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+            }
+        }
+    } catch (e: Exception) { }
+    return name to size
+}
+
+private fun hashUri(context: Context, uri: Uri): HashResult {
+    val (name, size) = queryDisplayName(context, uri)
+    val md5 = MessageDigest.getInstance("MD5")
+    val sha1 = MessageDigest.getInstance("SHA-1")
+    val sha256 = MessageDigest.getInstance("SHA-256")
+    var counted = 0L
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            md5.update(buffer, 0, read)
+            sha1.update(buffer, 0, read)
+            sha256.update(buffer, 0, read)
+            counted += read
+        }
+    } ?: throw IllegalStateException("Could not open the picked file")
+    return HashResult(
+        name = name,
+        size = if (size >= 0) size else counted,
+        md5 = t2DigestHex(md5),
+        sha1 = t2DigestHex(sha1),
+        sha256 = t2DigestHex(sha256)
+    )
+}
+
+@Composable
+private fun T2FileHasher() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<HashResult?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var copied by remember { mutableStateOf<String?>(null) }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            busy = true
+            error = null
+            copied = null
+            scope.launch {
+                val hashed = withContext(Dispatchers.IO) {
+                    try { hashUri(context, uri) } catch (e: Exception) { null }
+                }
+                busy = false
+                if (hashed != null) result = hashed else error = "Could not read that file."
+            }
+        }
+    }
+
+    fun copy(label: String, value: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, value))
+        copied = "$label copied"
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text(
+            "Pick any file - a download, an APK, a photo - and see its fingerprints. " +
+                "If a hash matches what a developer published, the file is genuine.",
+            fontSize = 12.sp, color = Color.White
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        T2Button(if (busy) "Hashing..." else "Pick a file", enabled = !busy) {
+            picker.launch(arrayOf("*/*"))
+        }
+        error?.let {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(it, fontSize = 12.sp, color = T2_RED)
+        }
+        val r = result
+        if (r != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            T2Row("File", r.name)
+            T2Row("Size", t2FormatBytes(r.size))
+            Spacer(modifier = Modifier.height(8.dp))
+            listOf(
+                "MD5" to r.md5,
+                "SHA-1" to r.sha1,
+                "SHA-256" to r.sha256
+            ).forEach { (label, value) ->
+                Text(label, fontSize = 11.sp, color = T2_GRAY, fontWeight = FontWeight.Bold)
+                Text(value, fontSize = 11.sp, color = Color.White, fontFamily = FontFamily.Monospace)
+                Spacer(modifier = Modifier.height(2.dp))
+                T2Button("Copy $label") { copy(label, value) }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+        copied?.let {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(it, fontSize = 11.sp, color = T2_GREEN)
+        }
+    }
+}
+
+// -------------------------------------------------------- Duplicate Finder
+
+private data class MediaItem(val uri: Uri, val name: String, val size: Long)
+private data class DupeGroup(val size: Long, val names: List<String>) {
+    val wasted: Long get() = size * (names.size - 1)
+}
+
+private fun t2HasMediaAccess(context: Context): Boolean {
+    fun granted(p: String) =
+        ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+    return if (Build.VERSION.SDK_INT >= 33) {
+        granted(android.Manifest.permission.READ_MEDIA_IMAGES) ||
+            granted(android.Manifest.permission.READ_MEDIA_VIDEO) ||
+            granted(android.Manifest.permission.READ_MEDIA_AUDIO) ||
+            (Build.VERSION.SDK_INT >= 34 &&
+                granted(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))
+    } else {
+        granted(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+}
+
+private fun collectMediaItems(context: Context): List<MediaItem> {
+    val items = ArrayList<MediaItem>()
+    val collections = listOf(
+        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+    )
+    val projection = arrayOf(
+        MediaStore.MediaColumns._ID,
+        MediaStore.MediaColumns.DISPLAY_NAME,
+        MediaStore.MediaColumns.SIZE
+    )
+    for (base in collections) {
+        try {
+            context.contentResolver.query(base, projection, null, null, null)?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
+                val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                val sizeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
+                while (cursor.moveToNext()) {
+                    if (idIdx < 0 || sizeIdx < 0 || cursor.isNull(sizeIdx)) continue
+                    val size = cursor.getLong(sizeIdx)
+                    if (size <= 0) continue
+                    items.add(
+                        MediaItem(
+                            uri = ContentUris.withAppendedId(base, cursor.getLong(idIdx)),
+                            name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "(unnamed)" else "(unnamed)",
+                            size = size
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) { }
+    }
+    return items
+}
+
+private fun hashOne(context: Context, uri: Uri): String? {
+    return try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        } ?: return null
+        t2DigestHex(digest)
+    } catch (e: Exception) { null }
+}
+
+private data class DupeScan(val groups: List<DupeGroup>, val scanned: Int, val truncated: Boolean)
+
+private fun scanDuplicates(context: Context): DupeScan {
+    val items = collectMediaItems(context)
+    val bySize = items.filter { it.size > 0 }.groupBy { it.size }
+        .filterValues { it.size > 1 }
+    val candidates = bySize.values.flatten()
+    val cap = 500
+    val truncated = candidates.size > cap
+    val toHash = if (truncated) candidates.take(cap) else candidates
+    val byHash = HashMap<String, MutableList<MediaItem>>()
+    for (item in toHash) {
+        val hash = hashOne(context, item.uri) ?: continue
+        byHash.getOrPut(hash) { ArrayList() }.add(item)
+    }
+    val groups = byHash.values.filter { it.size > 1 }
+        .map { same -> DupeGroup(same.first().size, same.map { it.name }.sorted()) }
+        .sortedByDescending { it.wasted }
+    return DupeScan(groups, items.size, truncated)
+}
+
+@Composable
+private fun T2DuplicateFinder() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasAccess by remember { mutableStateOf(t2HasMediaAccess(context)) }
+    var scan by remember { mutableStateOf<DupeScan?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+
+    val requester = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasAccess = t2HasMediaAccess(context) }
+
+    fun startScan() {
+        if (scanning) return
+        scanning = true
+        scope.launch {
+            scan = withContext(Dispatchers.IO) { try { scanDuplicates(context) } catch (e: Exception) { null } }
+            scanning = false
+        }
+    }
+
+    LaunchedEffect(hasAccess) {
+        if (hasAccess && scan == null && !scanning) startScan()
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        if (!hasAccess) {
+            Text(
+                "Duplicate Finder needs permission to read the media library so it can compare photos and videos. " +
+                    "It only reports duplicates - it never deletes anything.",
+                fontSize = 12.sp, color = Color.White
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            T2Button("Grant media permission") {
+                val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(
+                    android.Manifest.permission.READ_MEDIA_IMAGES,
+                    android.Manifest.permission.READ_MEDIA_VIDEO,
+                    android.Manifest.permission.READ_MEDIA_AUDIO
+                ) else arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                requester.launch(perms)
+            }
+        } else {
+            val s = scan
+            when {
+                scanning -> Text("Scanning the media library...", fontSize = 12.sp, color = T2_GRAY)
+                s == null -> {
+                    Text("Scan did not finish - try again.", fontSize = 12.sp, color = T2_RED)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    T2Button("Retry") { startScan() }
+                }
+                else -> {
+                    val totalWasted = s.groups.sumOf { it.wasted }
+                    T2Row("Media files scanned", s.scanned.toString())
+                    T2Row("Duplicate groups", s.groups.size.toString())
+                    T2Row("Space tied up in copies", t2FormatBytes(totalWasted),
+                        if (totalWasted > 0) T2_AMBER else T2_GREEN)
+                    if (s.truncated) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Library is large - only the first 500 same-size candidates were hash-checked.",
+                            fontSize = 11.sp, color = T2_AMBER
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Report only: nothing here deletes files. To free space, remove copies in your gallery app.",
+                        fontSize = 11.sp, color = T2_GRAY
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (s.groups.isEmpty()) {
+                        Text("No exact duplicates found. Clean library.", fontSize = 12.sp, color = T2_GREEN)
+                    }
+                    s.groups.take(30).forEach { group ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(T2_PANEL, RoundedCornerShape(8.dp))
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                "${group.names.size} copies - ${t2FormatBytes(group.size)} each - " +
+                                    "${t2FormatBytes(group.wasted)} in extra copies",
+                                fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold
+                            )
+                            group.names.forEach { name ->
+                                Text(name, fontSize = 11.sp, color = T2_GRAY, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (s.groups.size > 30) {
+                        Text("...and ${s.groups.size - 30} more groups.", fontSize = 11.sp, color = T2_GRAY)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    T2Button("Scan again", enabled = !scanning) {
+                        scan = null
+                        startScan()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------- Data Usage
+
+private fun hasUsageAccess(context: Context): Boolean {
+    return try {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (Build.VERSION.SDK_INT >= 29) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+            )
+        }
+        mode == AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) { false }
+}
+
+private data class AppUsage(val label: String, val bytes: Long)
+private data class UsageData(
+    val mobileTotal: Long,
+    val wifiTotal: Long,
+    val apps: List<AppUsage>,
+    val mobileError: String?
+)
+
+private fun queryUsage(context: Context, startMs: Long, endMs: Long): UsageData {
+    val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+    val pm = context.packageManager
+
+    fun deviceTotal(type: Int): Long {
+        val bucket = nsm.querySummaryForDevice(type, null, startMs, endMs)
+        return bucket.rxBytes + bucket.txBytes
+    }
+
+    fun perUid(type: Int, into: MutableMap<Int, Long>) {
+        val stats = nsm.queryDetails(type, null, startMs, endMs)
+        val bucket = NetworkStats.Bucket()
+        while (stats.hasNextBucket()) {
+            stats.getNextBucket(bucket)
+            val uid = bucket.uid
+            if (uid < 0) continue
+            into[uid] = (into[uid] ?: 0L) + bucket.rxBytes + bucket.txBytes
+        }
+        stats.close()
+    }
+
+    var mobileTotal = -1L
+    var wifiTotal = -1L
+    var mobileError: String? = null
+    val byUid = HashMap<Int, Long>()
+    try {
+        @Suppress("DEPRECATION")
+        wifiTotal = deviceTotal(ConnectivityManager.TYPE_WIFI)
+        @Suppress("DEPRECATION")
+        perUid(ConnectivityManager.TYPE_WIFI, byUid)
+    } catch (e: Exception) { }
+    try {
+        @Suppress("DEPRECATION")
+        mobileTotal = deviceTotal(ConnectivityManager.TYPE_MOBILE)
+        @Suppress("DEPRECATION")
+        perUid(ConnectivityManager.TYPE_MOBILE, byUid)
+    } catch (e: Exception) {
+        mobileError = "Mobile per-app detail unavailable on this device"
+    }
+
+    val apps = byUid.entries.map { (uid, bytes) ->
+        val label = when {
+            uid == 0 -> "System (root)"
+            uid == android.os.Process.SYSTEM_UID -> "Android system"
+            else -> {
+                val packages = try { pm.getPackagesForUid(uid) } catch (e: Exception) { null }
+                val first = packages?.firstOrNull()
+                if (first == null) "UID $uid" else try {
+                    pm.getApplicationLabel(pm.getApplicationInfo(first, 0)).toString()
+                } catch (e: Exception) { first }
+            }
+        }
+        AppUsage(label, bytes)
+    }.filter { it.bytes > 0 }.sortedByDescending { it.bytes }
+    return UsageData(mobileTotal, wifiTotal, apps, mobileError)
+}
+
+@Composable
+private fun T2DataUsage() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var access by remember { mutableStateOf(hasUsageAccess(context)) }
+    var data by remember { mutableStateOf<UsageData?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { access = hasUsageAccess(context) }
+
+    fun startLoad() {
+        if (loading) return
+        loading = true
+        scope.launch {
+            data = withContext(Dispatchers.IO) {
+                try {
+                    val end = System.currentTimeMillis()
+                    queryUsage(context, end - 30L * 24 * 60 * 60 * 1000, end)
+                } catch (e: Exception) { null }
+            }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(access) {
+        if (access && data == null && !loading) startLoad()
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        if (!access) {
+            Text(
+                "Android keeps per-app data usage behind a system switch called Usage access. " +
+                    "Sovereign does not have it yet, so there is nothing to show. Grant it on the next screen " +
+                    "(find Sovereign in the list and turn it on), then come back.",
+                fontSize = 12.sp, color = Color.White
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            T2Button("Open usage access settings") {
+                settingsLauncher.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+        } else {
+            val d = data
+            if (loading) {
+                Text("Reading usage stats...", fontSize = 12.sp, color = T2_GRAY)
+            } else if (d == null) {
+                Text("Could not read usage stats - try again.", fontSize = 12.sp, color = T2_RED)
+                Spacer(modifier = Modifier.height(10.dp))
+                T2Button("Retry") { startLoad() }
+            } else {
+                Text("Last 30 days", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Spacer(modifier = Modifier.height(4.dp))
+                T2Row("Wi-Fi total", if (d.wifiTotal >= 0) t2FormatBytes(d.wifiTotal) else "Unavailable")
+                T2Row("Mobile total", if (d.mobileTotal >= 0) t2FormatBytes(d.mobileTotal) else "Unavailable")
+                d.mobileError?.let {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(it, fontSize = 11.sp, color = T2_AMBER)
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("Top apps (mobile + Wi-Fi)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Spacer(modifier = Modifier.height(4.dp))
+                if (d.apps.isEmpty()) {
+                    Text("No per-app usage recorded in this window.", fontSize = 12.sp, color = T2_GRAY)
+                }
+                d.apps.take(20).forEach { app ->
+                    T2Row(app.label, t2FormatBytes(app.bytes))
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                T2Button("Refresh", enabled = !loading) {
+                    data = null
+                    startLoad()
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------- Wi-Fi Analyzer
+
+private fun wifiChannel(freqMhz: Int): String {
+    return when {
+        freqMhz == 2484 -> "14"
+        freqMhz in 2412..2472 -> ((freqMhz - 2407) / 5).toString()
+        freqMhz in 5035..5895 -> ((freqMhz - 5000) / 5).toString()
+        freqMhz in 5955..7115 -> ((freqMhz - 5950) / 5).toString()
+        else -> "?"
+    }
+}
+
+private fun wifiBand(freqMhz: Int): String = when {
+    freqMhz in 2400..2499 -> "2.4 GHz"
+    freqMhz in 5000..5895 -> "5 GHz"
+    freqMhz in 5925..7125 -> "6 GHz"
+    else -> "Unknown band"
+}
+
+private fun rssiLabel(rssi: Int): String = when {
+    rssi >= -50 -> "Excellent"
+    rssi >= -60 -> "Good"
+    rssi >= -70 -> "Fair"
+    rssi > -127 -> "Weak"
+    else -> "Unknown"
+}
+
+private fun t2FormatBandwidth(kbps: Int): String = when {
+    kbps <= 0 -> "Unavailable"
+    kbps >= 1000 -> "%.1f Mbps".format(kbps / 1000.0)
+    else -> "$kbps Kbps"
+}
+
+private fun t2IntToIpv4(value: Int): String =
+    "${value and 0xFF}.${(value shr 8) and 0xFF}.${(value shr 16) and 0xFF}.${(value shr 24) and 0xFF}"
+
+@Composable
+private fun T2WifiAnalyzer() {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+
+    val cm = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+    val wm = remember { context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager }
+
+    val rows = remember(tick) {
+        val out = ArrayList<Pair<String, String>>()
+        try {
+            @Suppress("DEPRECATION")
+            val info = wm.connectionInfo
+            if (info == null || (info.networkId == -1 && info.bssid == null)) {
+                out.add("Status" to "Wi-Fi not connected")
+            } else {
+                val rawSsid = info.ssid?.trim('"') ?: ""
+                out.add("SSID" to when {
+                    rawSsid.isBlank() || rawSsid == "<unknown ssid>" ->
+                        "Hidden by Android (needs location permission)"
+                    else -> rawSsid
+                })
+                val bssid = info.bssid ?: ""
+                out.add("BSSID" to when {
+                    bssid.isBlank() || bssid == "02:00:00:00:00:00" ->
+                        "Hidden by Android (needs location permission)"
+                    else -> bssid
+                })
+                if (Build.VERSION.SDK_INT >= 21 && info.frequency > 0) {
+                    out.add("Frequency" to "${info.frequency} MHz (${wifiBand(info.frequency)})")
+                    out.add("Channel" to wifiChannel(info.frequency))
+                }
+                out.add("Link speed" to if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else "Unknown")
+                out.add("Signal" to "${info.rssi} dBm (${rssiLabel(info.rssi)})")
+                out.add("IP address" to if (info.ipAddress != 0) t2IntToIpv4(info.ipAddress) else "Unknown")
+            }
+        } catch (e: Exception) {
+            out.add("Status" to "Unavailable: ${e.message}")
+        }
+        // Gateway + DNS from link properties of the active network.
+        try {
+            val network = cm.activeNetwork
+            val lp = if (network != null) cm.getLinkProperties(network) else null
+            val gateway = try {
+                @Suppress("DEPRECATION")
+                val dhcp = wm.dhcpInfo
+                if (dhcp != null && dhcp.gateway != 0) t2IntToIpv4(dhcp.gateway) else null
+            } catch (e: Exception) { null }
+            out.add("Gateway" to (gateway ?: "Unknown"))
+            val dns = lp?.dnsServers?.mapNotNull { it.hostAddress } ?: emptyList()
+            out.add("DNS servers" to if (dns.isEmpty()) "None reported" else dns.joinToString(", "))
+        } catch (e: Exception) { }
+        // Estimated up/down bandwidth from NetworkCapabilities (Wi-Fi only).
+        // These are Android's own estimates of what the connection can carry,
+        // not a measured speed test.
+        try {
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            if (caps == null) {
+                out.add("Est. download (Android estimate)" to "Unavailable")
+                out.add("Est. upload (Android estimate)" to "Unavailable")
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                out.add("Est. download (Android estimate)" to t2FormatBandwidth(caps.linkDownstreamBandwidthKbps))
+                out.add("Est. upload (Android estimate)" to t2FormatBandwidth(caps.linkUpstreamBandwidthKbps))
+            }
+        } catch (e: Exception) {
+            out.add("Est. download (Android estimate)" to "Unavailable")
+            out.add("Est. upload (Android estimate)" to "Unavailable")
+        }
+        out
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        rows.forEach { (label, value) -> T2Row(label, value) }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "Android hides the SSID and BSSID unless location permission is granted - " +
+                "everything else above works without it.",
+            fontSize = 11.sp, color = T2_GRAY
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        T2Button("Refresh") { tick++ }
+    }
+}
+
+// --------------------------------------------------------- Clipboard Studio
+
+@Composable
+private fun T2ClipboardStudio() {
+    val context = LocalContext.current
+    val clipboard = remember {
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    }
+    var editor by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    fun readClipboard(): String {
+        return try {
+            val clip = clipboard.primaryClip
+            if (clip == null || clip.itemCount == 0) ""
+            else clip.getItemAt(0)?.coerceToText(context)?.toString() ?: ""
+        } catch (e: Exception) { "" }
+    }
+
+    LaunchedEffect(Unit) {
+        editor = readClipboard()
+        status = if (editor.isEmpty()) "Clipboard is empty (or holds no text)." else "Loaded what was on the clipboard."
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text(
+            "Whatever text is on the clipboard right now is in the box. Edit it, send it back, or wipe the clipboard clean.",
+            fontSize = 12.sp, color = Color.White
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedTextField(
+            value = editor,
+            onValueChange = { editor = it },
+            modifier = Modifier.fillMaxWidth().height(160.dp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Color.White),
+            placeholder = { Text("Clipboard text", color = T2_GRAY, fontSize = 13.sp) }
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row {
+            T2Button("Reload") {
+                editor = readClipboard()
+                status = if (editor.isEmpty()) "Clipboard is empty (or holds no text)." else "Reloaded from the clipboard."
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("Set clipboard") {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Sovereign", editor))
+                status = "Editor text is now on the clipboard."
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("Clear") {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    clipboard.clearPrimaryClip()
+                } else {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                }
+                editor = ""
+                status = "Clipboard cleared."
+            }
+        }
+        status?.let {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(it, fontSize = 11.sp, color = T2_GREEN)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            "Android only lets an app read the clipboard while it is on screen, which is why this loads when you open the tool.",
+            fontSize = 11.sp, color = T2_GRAY
+        )
+    }
+}
+
+// ------------------------------------------------------------ Text Toolkit
+
+private fun titleCase(input: String): String =
+    input.lowercase().split(' ').joinToString(" ") { word ->
+        word.replaceFirstChar { c -> c.uppercaseChar() }
+    }
+
+@Composable
+private fun T2TextToolkit() {
+    val context = LocalContext.current
+    var input by remember { mutableStateOf("") }
+    var output by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    val words = input.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.size
+    val lines = if (input.isEmpty()) 0 else input.count { it == '\n' } + 1
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it; note = null },
+            modifier = Modifier.fillMaxWidth().height(130.dp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Color.White),
+            placeholder = { Text("Type or paste text here", color = T2_GRAY, fontSize = 13.sp) }
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        T2Row("Characters", input.length.toString())
+        T2Row("Words", words.toString())
+        T2Row("Lines", lines.toString())
+        Spacer(modifier = Modifier.height(10.dp))
+        Row {
+            T2Button("Base64 encode") {
+                output = try {
+                    Base64.encodeToString(input.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                } catch (e: Exception) { "" }
+                note = null
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("Base64 decode") {
+                val decoded = try {
+                    String(Base64.decode(input.trim(), Base64.DEFAULT), Charsets.UTF_8)
+                } catch (e: Exception) { null }
+                if (decoded == null) {
+                    note = "That is not valid Base64."
+                } else {
+                    output = decoded
+                    note = null
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("Reverse") { output = input.reversed(); note = null }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row {
+            T2Button("UPPER") { output = input.uppercase(); note = null }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("lower") { output = input.lowercase(); note = null }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("Title Case") { output = titleCase(input); note = null }
+        }
+        note?.let {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(it, fontSize = 11.sp, color = T2_RED)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("Output", fontSize = 11.sp, color = T2_GRAY, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            if (output.isEmpty()) "(nothing yet)" else output,
+            fontSize = 12.sp, color = Color.White, fontFamily = FontFamily.Monospace,
+            modifier = Modifier.fillMaxWidth()
+                .background(T2_PANEL, RoundedCornerShape(8.dp))
+                .padding(10.dp)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row {
+            T2Button("Copy output", enabled = output.isNotEmpty()) {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Sovereign text", output))
+                note = "Output copied."
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            T2Button("Use as input", enabled = output.isNotEmpty()) {
+                input = output
+                note = null
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------- Screen Lab
+
+private tailrec fun findActivity(context: Context): Activity? = when (context) {
+    is Activity -> context
+    is android.content.ContextWrapper -> findActivity(context.baseContext)
+    else -> null
+}
+
+@Composable
+private fun T2ScreenLab() {
+    val context = LocalContext.current
+    var canWrite by remember { mutableStateOf(Settings.System.canWrite(context)) }
+    var tick by remember { mutableStateOf(0) }
+    var keepAwake by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        canWrite = Settings.System.canWrite(context)
+        tick++
+    }
+
+    val brightness = remember(tick, canWrite) {
+        try {
+            Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        } catch (e: Exception) { 128 }
+    }
+    val timeoutMs = remember(tick, canWrite) {
+        try {
+            Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 30000)
+        } catch (e: Exception) { 30000 }
+    }
+    var sliderValue by remember(brightness) { mutableStateOf(brightness.toFloat()) }
+
+    fun writeBrightness(value: Int) {
+        try {
+            val resolver = context.contentResolver
+            Settings.System.putInt(
+                resolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            )
+            Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, value)
+            note = "Brightness set to $value of 255."
+        } catch (e: Exception) {
+            note = "Could not write brightness: ${e.message}"
+        }
+        tick++
+    }
+
+    fun writeTimeout(ms: Int) {
+        try {
+            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, ms)
+            note = "Screen timeout set."
+        } catch (e: Exception) {
+            note = "Could not write timeout: ${e.message}"
+        }
+        tick++
+    }
+
+    fun timeoutLabel(ms: Int): String = when {
+        ms >= 60_000 -> "${ms / 60_000} min"
+        else -> "${ms / 1000} sec"
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text("Keep screen awake", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "Stops the screen sleeping while Sovereign is open. Turns off when the app closes.",
+            fontSize = 12.sp, color = Color.White
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        T2Button(if (keepAwake) "Keep awake: ON" else "Keep awake: OFF") {
+            val activity = findActivity(context)
+            if (activity == null) {
+                note = "Could not reach the window."
+            } else if (keepAwake) {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                keepAwake = false
+                note = "Keep-awake off."
+            } else {
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                keepAwake = true
+                note = "Screen will stay on while Sovereign is open."
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text("Brightness & timeout", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Spacer(modifier = Modifier.height(4.dp))
+        if (!canWrite) {
+            Text(
+                "Changing system brightness and the screen timeout needs Android's 'modify system settings' " +
+                    "permission for Sovereign. Grant it on the next screen, then come back.",
+                fontSize = 12.sp, color = Color.White
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            T2Button("Grant modify-settings access") {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.parse("package:" + context.packageName)
+                )
+                settingsLauncher.launch(intent)
+            }
+        } else {
+            T2Row("Brightness", "$brightness / 255")
+            Slider(
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                onValueChangeFinished = { writeBrightness(sliderValue.toInt()) },
+                valueRange = 0f..255f,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            T2Row("Screen timeout", timeoutLabel(timeoutMs))
+            Spacer(modifier = Modifier.height(4.dp))
+            Row {
+                T2Button("30 sec") { writeTimeout(30_000) }
+                Spacer(modifier = Modifier.width(8.dp))
+                T2Button("1 min") { writeTimeout(60_000) }
+                Spacer(modifier = Modifier.width(8.dp))
+                T2Button("5 min") { writeTimeout(300_000) }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row {
+                T2Button("10 min") { writeTimeout(600_000) }
+                Spacer(modifier = Modifier.width(8.dp))
+                T2Button("30 min") { writeTimeout(1_800_000) }
+            }
+        }
+        note?.let {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(it, fontSize = 11.sp, color = T2_GREEN)
+        }
+    }
+}

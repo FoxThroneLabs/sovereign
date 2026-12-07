@@ -1,0 +1,6 @@
+id=sovereign-battery-guardian
+name=Sovereign Battery Guardian
+version=v0.3
+versionCode=3
+author=FoxThrone Labs
+description=Sovereign's Battery Guardian engine. Applies your doze + background limits at every boot.

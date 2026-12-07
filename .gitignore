@@ -16,3 +16,7 @@ local.properties
 
 sovereign-release.jks
 keystore.properties
+
+# Rust build output
+/daemon/target
+*.img

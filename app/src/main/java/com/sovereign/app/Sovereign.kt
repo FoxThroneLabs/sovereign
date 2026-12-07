@@ -2412,7 +2412,6 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
             }
         }
         "patch" -> {
-            PatchBootScreen(onBack = { detailScreen = null })
         }
         "tools" -> {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -2429,7 +2428,7 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
         }
         else -> {
             StandardHomeContent(
-                onNavigateToPatch = { detailScreen = "patch" },
+                onNavigateToPatch = {},
                 onNavigateToBoost = { detailScreen = "boost" },
                 onNavigateToTools = { detailScreen = "tools" },
                 onOpenVault = onOpenVault
@@ -2665,19 +2664,7 @@ fun StandardHomeContent(
                 }
                 Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToPatch() }
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "🩹 Boot Image Patcher", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
-            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3255,44 +3242,38 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Printed by Sovereign Labs. AI help credited openly - no exceptions.", color = muted, fontSize = 11.sp)
+        Text(text = "Printed by FoxThrone Labs. AI help credited openly - no exceptions.", color = muted, fontSize = 11.sp)
     }
 }
 
 @Composable
 fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
-    var isPatchScreen by remember { mutableStateOf(false) }
-
-    if (isPatchScreen) {
-        PatchBootScreen(onBack = { isPatchScreen = false })
+    if (currentInterfaceStyle == "citadel") {
+        SovereignCitadelHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "citadel_secure_code") {
+        SovereignSecureCodeHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "awakened") {
+        SovereignAwakenedHome()
+    } else if (currentInterfaceStyle == "standard") {
+        StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
+    } else if (currentInterfaceStyle == "nightwire") {
+        SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "greenterminal") {
+        SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "crest") {
+        SovereignCrestHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "tactical") {
+        SovereignTacticalHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "netrunner") {
+        SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "sunset") {
+        SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "newsprint") {
+        SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
+    } else if (currentInterfaceStyle == "prism") {
+        SovereignPrismHome(onNavigateToTab = onNavigateToTab)
     } else {
-        if (currentInterfaceStyle == "citadel") {
-            SovereignCitadelHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "citadel_secure_code") {
-            SovereignSecureCodeHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "awakened") {
-            SovereignAwakenedHome()
-        } else if (currentInterfaceStyle == "standard") {
-            StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
-        } else if (currentInterfaceStyle == "nightwire") {
-            SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "greenterminal") {
-            SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "crest") {
-            SovereignCrestHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "tactical") {
-            SovereignTacticalHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "netrunner") {
-            SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "sunset") {
-            SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "newsprint") {
-            SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
-        } else if (currentInterfaceStyle == "prism") {
-            SovereignPrismHome(onNavigateToTab = onNavigateToTab)
-        } else {
-            SovereignHomeContent(onNavigateToPatch = { isPatchScreen = true })
-        }
+        SovereignHomeContent(onNavigateToPatch = {})
     }
 }
 
@@ -5313,18 +5294,6 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 StatusRow("DenyList", if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
                 StatusRow("Throne", if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
                 StatusRow("Boot Parser", "Ready", true)
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = onNavigateToPatch,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = sovereignAccent,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(text = "Patch Boot Image", fontWeight = FontWeight.Bold)
-                }
             }
             if ("spirit_link" !in CustomUiStore.hiddenHomeCards) InfoCard("Spirit Link") {
                 StatusRow("Status", if (spiritLinkConnected) "Running" else "Not Running", spiritLinkConnected)
@@ -8073,7 +8042,7 @@ fun SovereignBoost() {
             }
             var isThinking by remember { mutableStateOf(false) }
             val selectedProvider = remember {
-                prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
+                prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
             }
 
             StatusRow("Provider", selectedProvider, true)
@@ -10166,6 +10135,12 @@ fun Stage3ShizukuCard() {
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var selfTest by remember { mutableStateOf<String?>(null) }
+    var showFoxlinkTools by remember { mutableStateOf(false) }
+    var showToolbox by remember { mutableStateOf(false) }
+    var showToolbox2 by remember { mutableStateOf(false) }
+    var showGuardian by remember { mutableStateOf(false) }
+    var showFreeze by remember { mutableStateOf(false) }
+    var showToolbox3 by remember { mutableStateOf(false) }
 
     LaunchedEffect(status) {
         if (status.startsWith("Running") && selfTest == null) {
@@ -10216,6 +10191,102 @@ fun Stage3ShizukuCard() {
         selfTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
             Text("Self-test (newProcess): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = { showFoxlinkTools = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Foxlink Tools", fontSize = 12.sp, color = Color.White)
+        }
+        if (showFoxlinkTools) {
+            Dialog(
+                onDismissRequest = { showFoxlinkTools = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                FoxlinkToolsScreen(onBack = { showFoxlinkTools = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showToolbox = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Toolbox", fontSize = 12.sp, color = Color.White)
+        }
+        if (showToolbox) {
+            Dialog(
+                onDismissRequest = { showToolbox = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                ToolboxScreen(onBack = { showToolbox = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showToolbox2 = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Toolbox II", fontSize = 12.sp, color = Color.White)
+        }
+        if (showToolbox2) {
+            Dialog(
+                onDismissRequest = { showToolbox2 = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Toolbox2Screen(onBack = { showToolbox2 = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showGuardian = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("App Guardian", fontSize = 12.sp, color = Color.White)
+        }
+        if (showGuardian) {
+            Dialog(
+                onDismissRequest = { showGuardian = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                GuardianScreen(onBack = { showGuardian = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showFreeze = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Smart Freeze", fontSize = 12.sp, color = Color.White)
+        }
+        if (showFreeze) {
+            Dialog(
+                onDismissRequest = { showFreeze = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                FreezeScreen(onBack = { showFreeze = false })
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = { showToolbox3 = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Toolbox III", fontSize = 12.sp, color = Color.White)
+        }
+        if (showToolbox3) {
+            Dialog(
+                onDismissRequest = { showToolbox3 = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Toolbox3Screen(onBack = { showToolbox3 = false })
+            }
         }
     }
 }
@@ -15543,20 +15614,18 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
         InfoCard("Sage AI Keys") {
             var claudeKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)) }
-            var geminiKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)) }
             var groqKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GROQ_KEY)) }
             var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "") }
             var localModel by remember { mutableStateOf(prefs.getString("local_llm_model", "") ?: "") }
 
             val providerOptions = listOf(
-                "Auto (Claude → Groq → Gemini → Local)",
+                "Auto (Claude → Groq → Local)",
                 "Claude only",
-                "Gemini only (free tier)",
                 "Groq only (free tier)",
                 "Local only"
             )
             var selectedProvider by remember {
-                mutableStateOf(prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)")
+                mutableStateOf(prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)")
             }
             var dropdownExpanded by remember { mutableStateOf(false) }
 
@@ -15621,16 +15690,22 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Gemini API Key", color = currentTheme().mutedText, fontSize = 12.sp)
+                var claudeTopupCents by remember { mutableStateOf(SageAI.claudeTopupCents(context)) }
+                var claudeSpentMicro by remember { mutableStateOf(SageAI.claudeSpentMicro(context)) }
+                var topupInput by remember { mutableStateOf("") }
+                val claudeRemainingCents = ((claudeTopupCents * 10000L - claudeSpentMicro) / 10000L).toInt()
+                Text("Claude Credits (Sage's own count)", color = currentTheme().mutedText, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    if (claudeTopupCents <= 0) "Anthropic does not share your real balance with apps. Tell Sage when you top up and it will count every Claude reply's real token cost and warn you before the well runs dry."
+                    else "About " + String.format(java.util.Locale.US, "$%.2f", maxOf(claudeRemainingCents, 0) / 100.0) + " left of " + String.format(java.util.Locale.US, "$%.2f", claudeTopupCents / 100.0) + " topped up (Sage's estimate from its token count).",
+                    color = currentTheme().bodyText, fontSize = 12.sp
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
-                    value = geminiKey,
-                    onValueChange = { newKey ->
-                        geminiKey = newKey
-                        SageKeyStore.put(context, SageKeyStore.GEMINI_KEY, newKey)
-                    },
-                    placeholder = { Text("AIza...", color = currentTheme().mutedText, fontSize = 12.sp) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    value = topupInput,
+                    onValueChange = { topupInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    placeholder = { Text("Top-up amount in dollars, e.g. 5", color = currentTheme().mutedText, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -15640,7 +15715,36 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         unfocusedTextColor = currentTheme().bodyText
                     )
                 )
-                Text("Free key at aistudio.google.com \u2014 no card needed.", color = currentTheme().mutedText, fontSize = 11.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val dollars = topupInput.toDoubleOrNull() ?: 0.0
+                            if (dollars > 0) {
+                                SageAI.addClaudeTopup(context, (dollars * 100).toInt())
+                                claudeTopupCents = SageAI.claudeTopupCents(context)
+                                claudeSpentMicro = SageAI.claudeSpentMicro(context)
+                                topupInput = ""
+                                Toast.makeText(context, "Top-up recorded - Sage is counting", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("I Topped Up", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            SageAI.resetClaudeLedger(context)
+                            claudeTopupCents = 0
+                            claudeSpentMicro = 0L
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Reset Count", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -15722,7 +15826,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         sageTestResult = "Testing..."
                         coroutineScope.launch {
                             val lines = listOf(
-                                SageAI.testProvider(context, "gemini"),
                                 SageAI.testProvider(context, "groq"),
                                 SageAI.testProvider(context, "claude"),
                                 SageAI.testProvider(context, "local")
@@ -16402,202 +16505,6 @@ fun PolicyRow(name: String, stateText: String, stateColor: Color, locked: Boolea
         TextButton(onClick = onAllow) { Text("Allow", color = Color(0xFF22C55E)) }
         TextButton(onClick = onAsk, enabled = !locked) { Text("Ask", color = Color(0xFFF97316)) }
         TextButton(onClick = onDeny, enabled = !locked) { Text("Deny", color = Color(0xFFEF4444)) }
-    }
-}
-
-@Composable
-fun PatchBootScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var selectedUri by remember { mutableStateOf<Uri?>(null) }
-    var bootInfo by remember { mutableStateOf<BootImageParser.BootImageInfo?>(null) }
-    var patchMessage by remember { mutableStateOf<String?>(null) }
-    var patchSuccess by remember { mutableStateOf(false) }
-    var isPatching by remember { mutableStateOf(false) }
-    var tempPatchedFile by remember { mutableStateOf<java.io.File?>(null) }
-
-    val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri ->
-        if (uri != null && tempPatchedFile != null && tempPatchedFile!!.exists()) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    tempPatchedFile!!.inputStream().use { inputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
-                }
-                Toast.makeText(context, "Patched image saved successfully", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Failed to save image: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            selectedUri = uri
-            patchMessage = null
-            patchSuccess = false
-            try {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    val bytes = ByteArray(64)
-                    inputStream.read(bytes)
-                    bootInfo = BootImageParser.parse(bytes)
-                }
-            } catch (e: Exception) {
-                bootInfo = null
-            }
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onBack() }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = "← Back", color = Color(0xFFF97316), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        TabHeader("🛠️", "Patch Boot Image", "Create a patched boot image")
-
-        InfoCard("Select Image") {
-            Button(
-                onClick = { launcher.launch("application/octet-stream") },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2A2A35),
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(text = "Choose File", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
-            }
-            if (selectedUri != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Selected", selectedUri!!.lastPathSegment ?: "File chosen", true)
-            }
-        }
-
-        InfoCard("Image Info") {
-            val info = bootInfo
-            if (info == null) {
-                StatusRow("Status", "No image selected", false)
-            } else {
-                StatusRow("Magic", info.magic, info.isValid)
-                StatusRow("Kernel Size", "${info.kernelSize} bytes", true)
-                StatusRow("Ramdisk Size", "${info.ramdiskSize} bytes", true)
-                StatusRow("Android Version", info.osVersion, true)
-            }
-        }
-
-        InfoCard("Patch") {
-            val isValid = bootInfo?.isValid == true
-            Button(
-                onClick = {
-                    patchMessage = null
-                    patchSuccess = false
-                    if (selectedUri == null) return@Button
-
-                    val daemonBytes = try {
-                        context.assets.open("sovereignd").use { it.readBytes() }
-                    } catch (e: Exception) {
-                        null
-                    }
-
-                    if (daemonBytes == null || daemonBytes.isEmpty()) {
-                        patchMessage = "sovereignd asset missing — patching unavailable"
-                        patchSuccess = false
-                        return@Button
-                    }
-
-                    val isInitBoot = (bootInfo?.kernelSize == 0) && (bootInfo?.headerSize == 1580 || bootInfo?.headerSize == 1584)
-                    val outputName = if (isInitBoot) "sovereign_patched_init_boot.img" else "sovereign_patched_boot.img"
-
-                    isPatching = true
-                    coroutineScope.launch {
-                        try {
-                            val inputBytes = withContext(Dispatchers.IO) {
-                                context.contentResolver.openInputStream(selectedUri!!)?.use { it.readBytes() }
-                            } ?: throw Exception("Failed to read input image from URI")
-
-                            val tempInput = withContext(Dispatchers.IO) {
-                                val file = java.io.File(context.cacheDir, "temp_input_boot.img")
-                                file.writeBytes(inputBytes)
-                                file
-                            }
-
-                            val outputFile = java.io.File(context.filesDir, outputName)
-                            tempPatchedFile = outputFile
-
-                            val options = SovereignPayload.buildPatchOptions(daemonBytes)
-
-                            val patchResult = withContext(Dispatchers.IO) {
-                                BootImagePatcher.patch(tempInput, outputFile, options)
-                            }
-
-                            patchSuccess = patchResult.success
-                            if (patchResult.success) {
-                                patchMessage = "Verification passed — output re-parses with ${patchResult.entriesAfter} entries\nOutput size: ${outputFile.length()} bytes\nJudged worthy — patched by Sovereign."
-                                createDocumentLauncher.launch(outputName)
-                            } else {
-                                patchMessage = patchResult.log.ifBlank { "Patch failed" }
-                            }
-                        } catch (e: Exception) {
-                            patchSuccess = false
-                            patchMessage = e.message ?: "Unknown patching error"
-                        } finally {
-                            isPatching = false
-                        }
-                    }
-                },
-                enabled = isValid && !isPatching,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFF97316),
-                    disabledContainerColor = Color(0xFF2A2A35),
-                    contentColor = Color.White,
-                    disabledContentColor = Color.Gray
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(text = if (isPatching) "Patching..." else "Patch Image", fontWeight = FontWeight.Bold)
-            }
-            if (patchMessage != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF2A2A35))
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = "Result",
-                        color = Color.Gray,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = patchMessage!!,
-                        color = if (patchSuccess) Color(0xFF4ADE80) else Color(0xFFF87171),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
-        }
     }
 }
 
