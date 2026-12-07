@@ -752,7 +752,8 @@ fun VaultSettingsScreen(
     decoySet: Boolean = false,
     onSetDecoy: () -> Unit = {},
     onChangeDecoy: () -> Unit = {},
-    onRemoveDecoy: () -> Unit = {}
+    onRemoveDecoy: () -> Unit = {},
+    onDeleteVaultRequest: () -> Unit = {}
 ) {
     var showWipeWarning by remember { mutableStateOf(false) }
 
@@ -1041,6 +1042,27 @@ fun VaultSettingsScreen(
             }
         }
 
+        if (!isDecoySession) {
+            // Danger zone: permanent deletion of the real vault. The
+            // host confirms with the master password before anything
+            // is erased; the decoy vault is separate and untouched.
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("Danger zone", color = Color(0xFFF87171), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                "Deleting the vault erases every login, passkey and 2FA code in it. There is no undo and no recovery.",
+                color = currentTheme().mutedText, fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = onDeleteVaultRequest,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
+            ) {
+                Text("Delete Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
         // Passkey self-test (PasskeySelfTest.kt) — removable hook.
         Spacer(modifier = Modifier.height(24.dp))
         Text(
@@ -1053,7 +1075,7 @@ fun VaultSettingsScreen(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Creates a throwaway passkey for a fake site, stores it in the Vault, signs with it, verifies the signature, then deletes it. Proves the passkey core without any website or system prompt.",
-            color = Color.Gray,
+            color = currentTheme().bodyText,
             fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1073,7 +1095,7 @@ fun VaultSettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = passkeySelfTestReport,
-                color = Color(0xFFCBD5E1),
+                color = currentTheme().bodyText,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth()
@@ -1092,7 +1114,7 @@ fun VaultSettingsScreen(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Asks Android Credential Manager itself for a passkey, so the system picker appears. What matters is whether Sovereign Vault is offered in that picker. Dummy site (example.com); if a test passkey gets created anywhere, delete it afterwards.",
-            color = Color.Gray,
+            color = currentTheme().bodyText,
             fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1112,7 +1134,7 @@ fun VaultSettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = pickerTestReport,
-                color = Color(0xFFCBD5E1),
+                color = currentTheme().bodyText,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth()
