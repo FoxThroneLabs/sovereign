@@ -247,6 +247,7 @@ fun VaultHost(
     var showDecoySet by remember { mutableStateOf(false) }
     var showDecoyChange by remember { mutableStateOf(false) }
     var showDecoyRemove by remember { mutableStateOf(false) }
+    var showDeleteVault by remember { mutableStateOf(false) }
     // Bumped whenever vault-level state changes outside the Settings
     // branch (decoy dialogs) so Settings re-reads its values.
     var vaultUiTick by remember { mutableStateOf(0) }
@@ -796,6 +797,7 @@ fun VaultHost(
                 onSetDecoy = { showDecoySet = true },
                 onChangeDecoy = { showDecoyChange = true },
                 onRemoveDecoy = { showDecoyRemove = true },
+                onDeleteVaultRequest = { showDeleteVault = true },
                 onRestoreBackup = {
                     pickerOpenedAt = System.currentTimeMillis()
                     restoreLauncher.launch(arrayOf("*/*"))
@@ -990,6 +992,56 @@ fun VaultHost(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestore = null }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Delete vault: the master password is the confirmation — a
+    // borrowed unlocked phone can't erase the vault with one tap.
+    // The decoy vault is separate and is never deleted from here.
+    if (showDeleteVault) {
+        var pwd by remember { mutableStateOf("") }
+        var deleteError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showDeleteVault = false },
+            title = { Text("Delete this vault?", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "Every login, passkey and 2FA code in this vault is erased, for good. There is no undo and no recovery — export a backup first if you might need any of it.\n\nYour decoy vault is separate and is NOT deleted.\n\nEnter your master password to confirm.",
+                        color = currentTheme().bodyText
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = pwd,
+                        onValueChange = { pwd = it; deleteError = null },
+                        label = { Text("Master Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    deleteError?.let {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(it, color = Color(0xFFF87171), fontSize = 13.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    if (SovereignVault.verifyPassword(pwd)) {
+                        showDeleteVault = false
+                        SovereignVault.deleteVault(context)
+                        VaultSecurity.resetFailures(context)
+                        Toast.makeText(context, "Vault deleted", Toast.LENGTH_SHORT).show()
+                        currentScreen = VaultScreenState.Lock
+                    } else {
+                        deleteError = "That password doesn't match this vault."
+                    }
+                }) { Text("Delete Vault", color = Color(0xFFF87171)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteVault = false }) { Text("Cancel", color = currentTheme().bodyText) }
             }
         )
     }
