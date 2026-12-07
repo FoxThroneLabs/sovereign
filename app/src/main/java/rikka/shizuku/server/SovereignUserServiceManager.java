@@ -41,6 +41,7 @@ public class SovereignUserServiceManager extends UserServiceManager {
     @Override
     public void onUserServiceRecordCreated(UserServiceRecord record, PackageInfo packageInfo) {
         super.onUserServiceRecordCreated(record, packageInfo);
+        ShizukuEventLog.log("USER_SERVICE_START", packageInfo.packageName + " token=" + record.token);
 
         String packageName = packageInfo.packageName;
         ApkChangedListener listener = new ApkChangedListener() {
@@ -74,6 +75,7 @@ public class SovereignUserServiceManager extends UserServiceManager {
     @Override
     public void onUserServiceRecordRemoved(UserServiceRecord record) {
         super.onUserServiceRecordRemoved(record);
+        ShizukuEventLog.log("USER_SERVICE_STOP", "token=" + record.token);
         ApkChangedListener listener = apkChangedListeners.get(record);
         if (listener != null) {
             ApkChangedObservers.stop(listener);

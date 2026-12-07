@@ -120,6 +120,7 @@ public class SovereignShizukuService extends Service<SovereignUserServiceManager
         });
 
         SovereignBinderSender.register(this);
+        ShizukuEventLog.log("SERVER", "started uid=" + OsUtils.getUid());
 
         mainHandler.post(() -> {
             sendBinderToClient();
@@ -219,6 +220,7 @@ public class SovereignShizukuService extends Service<SovereignUserServiceManager
         }
 
         LOGGER.d("attachApplication: %s %d %d", requestPackageName, callingUid, callingPid);
+        ShizukuEventLog.log("ATTACH", requestPackageName + " uid=" + callingUid);
 
         int replyServerVersion = ShizukuApiConstants.SERVER_VERSION;
         if (apiVersion == -1) {
@@ -296,6 +298,7 @@ public class SovereignShizukuService extends Service<SovereignUserServiceManager
 
         LOGGER.i("dispatchPermissionConfirmationResult: uid=%d, pid=%d, requestCode=%d, allowed=%s, onetime=%s",
                 requestUid, requestPid, requestCode, Boolean.toString(allowed), Boolean.toString(onetime));
+        ShizukuEventLog.log("PERMISSION", "uid=" + requestUid + " allowed=" + allowed + " onetime=" + onetime);
 
         List<ClientRecord> records = clientManager.findClients(requestUid);
         List<String> packages = new ArrayList<>();
@@ -411,6 +414,7 @@ public class SovereignShizukuService extends Service<SovereignUserServiceManager
         }
 
         configManager.update(uid, null, mask, value);
+        ShizukuEventLog.log("FLAGS", "uid=" + uid + " mask=" + mask + " value=" + value);
     }
 
     private void onPermissionRevoked(String packageName) {
