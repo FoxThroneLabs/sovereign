@@ -13,10 +13,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -31,12 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -51,9 +55,7 @@ import java.util.Locale
 import java.util.UUID
 import javax.crypto.Cipher
 
-/** How long an unlocked vault survives the app going to the background. */
-private const val BACKGROUND_GRACE_MS = 30_000L
-/** The same when the vault itself sent the user to a system picker. */
+/** The minimum grace when the vault itself sent the user to a system picker. */
 private const val PICKER_GRACE_MS = 5 * 60_000L
 /** A stop this soon after opening a picker counts as going to it. */
 private const val PICKER_LAUNCH_WINDOW_MS = 5_000L
@@ -198,15 +200,12 @@ fun VaultHost(
     val context = LocalContext.current
     val activity = context as? Activity
 
-    // FLAG_SECURE management
+    // FLAG_SECURE on every Vault screen, in every build: no
+    // screenshots, no screen recording, blank in the app switcher.
     DisposableEffect(Unit) {
-        if (!BuildConfig.DEBUG) {
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose {
-            if (!BuildConfig.DEBUG) {
-                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             SovereignVault.lock()
         }
     }
@@ -238,28 +237,114 @@ fun VaultHost(
     // A backup that opened, waiting for "Replace" or "Cancel". Memory only.
     var pendingRestore by remember { mutableStateOf<VaultBackupContents?>(null) }
 
+    // Re-auth gate (Security & Privacy): revealing a stored secret or
+    // exporting a backup needs a fresh biometric or password check —
+    // one check covers exactly one action, no grace window.
+    var pendingReauth by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var showReauthPassword by remember { mutableStateOf(false) }
+
+    // Decoy PIN dialogs (set / change / remove), driven from Settings.
+    var showDecoySet by remember { mutableStateOf(false) }
+    var showDecoyChange by remember { mutableStateOf(false) }
+    var showDecoyRemove by remember { mutableStateOf(false) }
+    var showDeleteVault by remember { mutableStateOf(false) }
+    var showDeleteDecoy by remember { mutableStateOf(false) }
+    // Bumped whenever vault-level state changes outside the Settings
+    // branch (decoy dialogs) so Settings re-reads its values.
+    var vaultUiTick by remember { mutableStateOf(0) }
+
+    fun runPendingReauth() {
+        val action = pendingReauth
+        pendingReauth = null
+        showReauthPassword = false
+        VaultSecurity.touch()
+        action?.invoke()
+    }
+
+    fun requestReauth(action: () -> Unit) {
+        pendingReauth = action
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val bm = context.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                if (bm != null && bm.canAuthenticate() == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
+                    val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
+                        .setTitle("Confirm it's you")
+                        .setDescription("This action needs a fresh check before it runs.")
+                        .setNegativeButton("Use password", context.mainExecutor) { _, _ ->
+                            showReauthPassword = true
+                        }
+                        .build()
+                    prompt.authenticate(
+                        android.os.CancellationSignal(),
+                        context.mainExecutor,
+                        object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
+                                runPendingReauth()
+                            }
+
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                                when (errorCode) {
+                                    // 13 = negative button (androidx's
+                                    // ERROR_NEGATIVE_BUTTON; the framework
+                                    // class has no constant for it). The
+                                    // prompt's negative-button listener
+                                    // opens the password fallback.
+                                    13 -> {
+                                    }
+                                    android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
+                                    android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> {
+                                        pendingReauth = null
+                                    }
+                                    else -> {
+                                        pendingReauth = null
+                                        Toast.makeText(context, errString ?: "Check failed", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    )
+                    return
+                }
+            } catch (e: Exception) {
+                // Fall through to the password check.
+            }
+        }
+        showReauthPassword = true
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Auto-lock. Leaving the app starts a timer that really locks the
     // vault (wiping the key from memory) rather than only checking on
-    // return. The main-thread timer stops while the phone sleeps, so
-    // coming back also checks the wall clock against the deadline.
-    // Another part of this process (the passkey activity) may also have
-    // locked the vault meanwhile: on return, any locked vault shows the
-    // lock screen.
+    // return. The grace is the Security & Privacy auto-lock setting;
+    // a trip to a system picker the vault itself opened gets at least
+    // the picker grace, so an export or restore is never cut off
+    // mid-flow. The main-thread timer stops while the phone sleeps,
+    // so coming back also checks the wall clock against the deadline.
+    // Another part of this process (the passkey activity) may also
+    // have locked the vault meanwhile: on return, any locked vault
+    // shows the lock screen. "When I leave" mode sets no background
+    // timer at all — leaving the Vault screens locks via BackHandler.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
                     if (SovereignVault.isUnlocked()) {
                         val now = System.currentTimeMillis()
-                        val grace = if (now - pickerOpenedAt < PICKER_LAUNCH_WINDOW_MS) PICKER_GRACE_MS else BACKGROUND_GRACE_MS
-                        lockDeadline = now + grace
-                        backgroundLockJob?.cancel()
-                        backgroundLockJob = lockScope.launch {
-                            delay(grace)
-                            SovereignVault.lock()
-                            currentScreen = VaultScreenState.Lock
+                        val userTimeout = VaultSecurity.autoLockMillis(context)
+                        val pickerRecent = now - pickerOpenedAt < PICKER_LAUNCH_WINDOW_MS
+                        val grace: Long? = when {
+                            pickerRecent -> maxOf(userTimeout ?: 0L, PICKER_GRACE_MS)
+                            else -> userTimeout
+                        }
+                        if (grace != null) {
+                            lockDeadline = now + grace
+                            backgroundLockJob?.cancel()
+                            backgroundLockJob = lockScope.launch {
+                                delay(grace)
+                                SovereignVault.lock()
+                                currentScreen = VaultScreenState.Lock
+                            }
                         }
                     }
                 }
@@ -369,9 +454,43 @@ fun VaultHost(
         }
     }
 
+    // Inactivity auto-lock: any pointer activity inside the Vault
+    // counts as activity; a slow ticker locks once the configured
+    // timeout passes with no activity.
+    LaunchedEffect(currentScreen) {
+        VaultSecurity.touch()
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5_000L)
+            if (SovereignVault.isUnlocked()) {
+                val timeout = VaultSecurity.autoLockMillis(context)
+                if (timeout != null &&
+                    System.currentTimeMillis() - VaultSecurity.lastActivityAt >= timeout
+                ) {
+                    SovereignVault.lock()
+                    currentScreen = VaultScreenState.Lock
+                }
+            }
+        }
+    }
+
+    val activityObserver = Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial)
+                VaultSecurity.touch()
+            }
+        }
+    }
+
+    Box(modifier = activityObserver.fillMaxSize()) {
     when (val screen = currentScreen) {
         is VaultScreenState.Lock -> {
-            var isNew by remember(currentScreen) { mutableStateOf(!SovereignVault.vaultExists(context)) }
+            var isNew by remember(currentScreen) {
+                mutableStateOf(!SovereignVault.vaultExists(context) && !SovereignVault.decoyExists(context))
+            }
             val hasBiometrics = remember(currentScreen) { SovereignVault.hasBiometricsEnabled(context) }
             
             val doBiometricUnlock = {
@@ -383,6 +502,7 @@ fun VaultHost(
                         onSuccess = { unlockedCipher ->
                             val res = SovereignVault.unlockWithBiometric(context, unlockedCipher)
                             if (res == UnlockResult.SUCCESS) {
+                                VaultSecurity.resetFailures(context)
                                 currentScreen = VaultScreenState.List
                             } else if (res == UnlockResult.REQUIRES_PASSWORD) {
                                 Toast.makeText(context, "Monthly password check-in — enter your vault password to continue.", Toast.LENGTH_LONG).show()
@@ -419,10 +539,39 @@ fun VaultHost(
                     } else {
                         val res = SovereignVault.unlockWithPassword(context, pwd)
                         if (res == UnlockResult.SUCCESS) {
+                            VaultSecurity.resetFailures(context)
+                            lockError = null
+                            currentScreen = VaultScreenState.List
+                        } else if (SovereignVault.decoyExists(context) &&
+                            SovereignVault.unlockWithDecoy(context, pwd) == UnlockResult.SUCCESS
+                        ) {
+                            // Decoy unlock: never counted as a failed
+                            // attempt, never touches the real counter.
                             lockError = null
                             currentScreen = VaultScreenState.List
                         } else {
-                            lockError = "Invalid master password."
+                            val attempts = VaultSecurity.recordFailure(context)
+                            when {
+                                VaultSecurity.wipeEnabled(context) &&
+                                    attempts >= VaultSecurity.WIPE_THRESHOLD -> {
+                                    SovereignVault.deleteVault(context)
+                                    VaultSecurity.resetFailures(context)
+                                    isNew = true
+                                    lockError = null
+                                    Toast.makeText(
+                                        context,
+                                        "Too many wrong passwords — the vault has been wiped.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                                VaultSecurity.wipeEnabled(context) -> {
+                                    lockError = "Invalid master password. " +
+                                        "${VaultSecurity.WIPE_THRESHOLD - attempts} tries left before the vault wipes."
+                                }
+                                else -> {
+                                    lockError = "Invalid master password."
+                                }
+                            }
                         }
                     }
                 },
@@ -468,7 +617,7 @@ fun VaultHost(
                     copyToClipboard(context, "Username", username)
                 },
                 onCopyPassword = { password ->
-                    copyToClipboard(context, "Password", password)
+                    requestReauth { copyToClipboard(context, "Password", password) }
                 }
             )
         }
@@ -557,6 +706,7 @@ fun VaultHost(
             VaultEditorScreen(
                 entry = screen.entryUi,
                 accent = sovereignAccent,
+                onRevealRequest = { grant -> requestReauth(grant) },
                 onSave = { updatedUi ->
                     val domain = updatedUi.toDomain()
                     if (updatedUi.id.isBlank()) {
@@ -581,7 +731,12 @@ fun VaultHost(
             var pickerTestReport by remember { mutableStateOf<String?>(null) }
             val pickerTestScope = rememberCoroutineScope()
             val hasRecovery = remember { SovereignVault.hasRecoveryPhrase(context) }
-            
+            var settingsTick by remember { mutableStateOf(0) }
+            val decoyMode = SovereignVault.isDecoySession()
+            val autoLockMode = remember(settingsTick, vaultUiTick) { VaultSecurity.autoLockMode(context) }
+            val wipeOn = remember(settingsTick, vaultUiTick) { VaultSecurity.wipeEnabled(context) }
+            val decoySet = remember(settingsTick, vaultUiTick) { SovereignVault.decoyExists(context) }
+
             VaultSettingsScreen(
                 accent = sovereignAccent,
                 hasBiometricsEnabled = hasBiometrics,
@@ -625,8 +780,26 @@ fun VaultHost(
                 },
                 onExportBackup = {
                     pickerOpenedAt = System.currentTimeMillis()
-                    exportLauncher.launch("vault-backup.svault")
+                    requestReauth { exportLauncher.launch("vault-backup.svault") }
                 },
+                isDecoySession = decoyMode,
+                autoLockMode = autoLockMode,
+                onCycleAutoLock = {
+                    val next = (VaultSecurity.autoLockMode(context) + 1) % 4
+                    VaultSecurity.setAutoLockMode(context, next)
+                    settingsTick++
+                },
+                wipeEnabled = wipeOn,
+                onToggleWipe = { enabled ->
+                    VaultSecurity.setWipeEnabled(context, enabled)
+                    settingsTick++
+                },
+                decoySet = decoySet,
+                onSetDecoy = { showDecoySet = true },
+                onChangeDecoy = { showDecoyChange = true },
+                onRemoveDecoy = { showDecoyRemove = true },
+                onDeleteVaultRequest = { showDeleteVault = true },
+                onDeleteDecoyRequest = { showDeleteDecoy = true },
                 onRestoreBackup = {
                     pickerOpenedAt = System.currentTimeMillis()
                     restoreLauncher.launch(arrayOf("*/*"))
@@ -687,6 +860,7 @@ fun VaultHost(
                 }
             )
         }
+    }
     }
 
     // Passphrase Dialogs
@@ -820,6 +994,310 @@ fun VaultHost(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestore = null }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Delete vault: the master password is the confirmation — a
+    // borrowed unlocked phone can't erase the vault with one tap.
+    // The decoy vault is separate and is never deleted from here.
+    if (showDeleteVault) {
+        var pwd by remember { mutableStateOf("") }
+        var deleteError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showDeleteVault = false },
+            title = { Text("Delete this vault?", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "Every login, passkey and 2FA code in this vault is erased, for good. There is no undo and no recovery — export a backup first if you might need any of it.\n\nYour decoy vault is separate and is NOT deleted.\n\nEnter your master password to confirm.",
+                        color = currentTheme().bodyText
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = pwd,
+                        onValueChange = { pwd = it; deleteError = null },
+                        label = { Text("Master Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    deleteError?.let {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(it, color = Color(0xFFF87171), fontSize = 13.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    if (SovereignVault.verifyPassword(pwd)) {
+                        showDeleteVault = false
+                        SovereignVault.deleteVault(context)
+                        VaultSecurity.resetFailures(context)
+                        Toast.makeText(context, "Vault deleted", Toast.LENGTH_SHORT).show()
+                        currentScreen = VaultScreenState.Lock
+                    } else {
+                        deleteError = "That password doesn't match this vault."
+                    }
+                }) { Text("Delete Vault", color = Color(0xFFF87171)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteVault = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Delete the decoy vault from inside the decoy session: its own
+    // PIN is the confirmation. The copy stays in-fiction — nothing
+    // here names the real vault.
+    if (showDeleteDecoy) {
+        var pwd by remember { mutableStateOf("") }
+        var deleteError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showDeleteDecoy = false },
+            title = { Text("Delete this vault?", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "Every login, passkey and 2FA code in this vault is erased, for good. There is no undo and no recovery.\n\nEnter your vault PIN to confirm.",
+                        color = currentTheme().bodyText
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = pwd,
+                        onValueChange = { pwd = it; deleteError = null },
+                        label = { Text("Vault PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    deleteError?.let {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(it, color = Color(0xFFF87171), fontSize = 13.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    if (SovereignVault.verifyPassword(pwd)) {
+                        showDeleteDecoy = false
+                        SovereignVault.deleteDecoy(context)
+                        SovereignVault.lock()
+                        Toast.makeText(context, "Vault deleted", Toast.LENGTH_SHORT).show()
+                        currentScreen = VaultScreenState.Lock
+                    } else {
+                        deleteError = "That PIN doesn't match this vault."
+                    }
+                }) { Text("Delete Vault", color = Color(0xFFF87171)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDecoy = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Re-auth password fallback (biometric prompt declined or absent)
+    if (showReauthPassword && pendingReauth != null) {
+        var pwd by remember { mutableStateOf("") }
+        var reauthError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = {
+                showReauthPassword = false
+                pendingReauth = null
+            },
+            title = { Text("Confirm it's you", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "Enter your vault password to continue. This check covers one action only.",
+                        color = currentTheme().bodyText, fontSize = 13.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pwd,
+                        onValueChange = { pwd = it; reauthError = null },
+                        label = { Text("Vault Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    if (reauthError != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(reauthError!!, color = Color(0xFFF87171), fontSize = 12.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    if (SovereignVault.verifyPassword(pwd)) {
+                        runPendingReauth()
+                    } else {
+                        reauthError = "That's not the vault password."
+                    }
+                }) { Text("Confirm", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showReauthPassword = false
+                    pendingReauth = null
+                }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Decoy PIN: set
+    if (showDecoySet) {
+        var pin by remember { mutableStateOf("") }
+        var confirm by remember { mutableStateOf("") }
+        var decoyError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showDecoySet = false },
+            title = { Text("Set Decoy PIN", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "The decoy PIN opens a separate vault with its own items. It must be different from your master password.",
+                        color = currentTheme().bodyText, fontSize = 13.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = { pin = it; decoyError = null },
+                        label = { Text("Decoy PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = confirm,
+                        onValueChange = { confirm = it; decoyError = null },
+                        label = { Text("Confirm Decoy PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    if (decoyError != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(decoyError!!, color = Color(0xFFF87171), fontSize = 12.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        pin.isEmpty() -> decoyError = "Decoy PIN cannot be empty."
+                        pin != confirm -> decoyError = "Decoy PINs do not match."
+                        SovereignVault.verifyPassword(pin) ->
+                            decoyError = "Decoy PIN must be different from your master password."
+                        else -> {
+                            SovereignVault.createDecoy(context, pin)
+                            showDecoySet = false
+                            vaultUiTick++
+                            Toast.makeText(context, "Decoy PIN set — it opens a separate vault.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text("Set PIN", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDecoySet = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Decoy PIN: change
+    if (showDecoyChange) {
+        var oldPin by remember { mutableStateOf("") }
+        var newPin by remember { mutableStateOf("") }
+        var confirm by remember { mutableStateOf("") }
+        var decoyError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showDecoyChange = false },
+            title = { Text("Change Decoy PIN", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = oldPin,
+                        onValueChange = { oldPin = it; decoyError = null },
+                        label = { Text("Current Decoy PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = { newPin = it; decoyError = null },
+                        label = { Text("New Decoy PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = confirm,
+                        onValueChange = { confirm = it; decoyError = null },
+                        label = { Text("Confirm New Decoy PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    if (decoyError != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(decoyError!!, color = Color(0xFFF87171), fontSize = 12.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        newPin.isEmpty() -> decoyError = "New decoy PIN cannot be empty."
+                        newPin != confirm -> decoyError = "New decoy PINs do not match."
+                        newPin == oldPin -> decoyError = "New decoy PIN must differ from the current one."
+                        SovereignVault.verifyPassword(newPin) ->
+                            decoyError = "Decoy PIN must be different from your master password."
+                        SovereignVault.changeDecoyPin(context, oldPin, newPin) -> {
+                            showDecoyChange = false
+                            vaultUiTick++
+                            Toast.makeText(context, "Decoy PIN changed.", Toast.LENGTH_SHORT).show()
+                        }
+                        else -> decoyError = "Current decoy PIN is wrong."
+                    }
+                }) { Text("Change PIN", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDecoyChange = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    // Decoy PIN: remove
+    if (showDecoyRemove) {
+        AlertDialog(
+            onDismissRequest = { showDecoyRemove = false },
+            title = { Text("Remove Decoy PIN?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "This deletes the separate vault and everything in it. Your main vault is not touched.",
+                    color = currentTheme().bodyText
+                )
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    SovereignVault.deleteDecoy(context)
+                    showDecoyRemove = false
+                    vaultUiTick++
+                    Toast.makeText(context, "Decoy vault removed.", Toast.LENGTH_SHORT).show()
+                }) { Text("Remove", color = Color(0xFFF87171)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDecoyRemove = false }) { Text("Cancel", color = currentTheme().bodyText) }
             }
         )
     }

@@ -53,7 +53,7 @@ Love Sovereign? Support development:
 
 Proprietary — closed source. See [LICENSE](LICENSE) for details.
 
-Sovereign™, the nine-tailed fox logo, and “Your phone, your rules.” are trademarks of Sovereign Labs.
+Sovereign™, the nine-tailed fox logo, and “Your phone, your rules.” are trademarks of FoxThrone Labs.
 
 ---
-Built with 🦊 by [Sovereign Labs](mailto:teamsovereignlabs@gmail.com)
+Built with 🦊 by [FoxThrone Labs](mailto:teamsovereignlabs@gmail.com)

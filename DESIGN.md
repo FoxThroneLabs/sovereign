@@ -297,4 +297,6 @@ attempt 59 booted.
 | State migration | ⏳ open |
 | Attempt 60 flash script + on-device tests | ⏳ to do |
 | Catalog hash/signature checks | ⏳ to do |
+| Merge GitHub `main` (to aab146c) into this folder | ✅ done 2026-12-06 (not pushed) |
+| `battery-guardian-module/` from `sovereign-open-modules` | ✅ added; that repo's Sovereign Core is older than `core-module/` |
 | App rescue UI (`RescueCard.kt`) | ✅ built / ⏳ needs a v0.9.0 daemon on the phone to see it |

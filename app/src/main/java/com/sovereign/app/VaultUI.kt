@@ -590,7 +590,8 @@ fun VaultEditorScreen(
     accent: Color = currentTheme().accent,
     onSave: (VaultEntryUi) -> Unit = {},
     onDelete: (String) -> Unit = {},
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onRevealRequest: ((() -> Unit) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(entry.name) }
     var url by remember { mutableStateOf(entry.url) }
@@ -681,7 +682,17 @@ fun VaultEditorScreen(
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             singleLine = true,
             trailingIcon = {
-                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                TextButton(onClick = {
+                    if (passwordVisible) {
+                        passwordVisible = false
+                    } else if (onRevealRequest != null) {
+                        // Revealing a stored secret needs a fresh
+                        // re-auth check (Security & Privacy section).
+                        onRevealRequest { passwordVisible = true }
+                    } else {
+                        passwordVisible = true
+                    }
+                }) {
                     Text(if (passwordVisible) "Hide" else "Show", color = currentTheme().accent, fontSize = 12.sp)
                 }
             },
@@ -732,13 +743,27 @@ fun VaultSettingsScreen(
     onRunPasskeySelfTest: () -> Unit = {},
     passkeySelfTestReport: String? = null,
     onRunPickerTest: () -> Unit = {},
-    pickerTestReport: String? = null
+    pickerTestReport: String? = null,
+    isDecoySession: Boolean = false,
+    autoLockMode: Int = VaultSecurity.DEFAULT_MODE,
+    onCycleAutoLock: () -> Unit = {},
+    wipeEnabled: Boolean = false,
+    onToggleWipe: (Boolean) -> Unit = {},
+    decoySet: Boolean = false,
+    onSetDecoy: () -> Unit = {},
+    onChangeDecoy: () -> Unit = {},
+    onRemoveDecoy: () -> Unit = {},
+    onDeleteVaultRequest: () -> Unit = {},
+    onDeleteDecoyRequest: () -> Unit = {}
 ) {
+    var showWipeWarning by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .padding(16.dp)
+            .verticalScroll(rememberScrollState())
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -766,6 +791,7 @@ fun VaultSettingsScreen(
                 Text("Vault Security", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(16.dp))
 
+                if (!isDecoySession) {
                 // Row 1: Biometrics
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -804,6 +830,7 @@ fun VaultSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 // Row 3: Backup
                 Row(
@@ -816,9 +843,11 @@ fun VaultSettingsScreen(
                         Button(onClick = onExportBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
                             Text("Export")
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(onClick = onRestoreBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
-                            Text("Restore")
+                        if (!isDecoySession) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(onClick = onRestoreBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
+                                Text("Restore")
+                            }
                         }
                     }
                 }
@@ -850,6 +879,217 @@ fun VaultSettingsScreen(
             }
         }
 
+        // Security & Privacy section (approved 2026-12-06). Shown on
+        // both sides; rows that belong to the real vault alone (wipe,
+        // decoy management) are gated inside, so the decoy side never
+        // shows a trace of the real vault.
+        run {
+            Spacer(modifier = Modifier.height(24.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = currentTheme().cardFill)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Security & Privacy", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Auto-lock timer
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onCycleAutoLock() }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-lock", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(
+                                "Locks after this long with no activity. Tap to change.",
+                                color = currentTheme().mutedText, fontSize = 12.sp
+                            )
+                        }
+                        Text(
+                            text = VaultSecurity.autoLockLabel(autoLockMode),
+                            color = currentTheme().accent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Re-auth for sensitive actions (always on)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Fresh check for secrets", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(
+                                "Revealing a password or exporting a backup asks for your fingerprint or password again — every time.",
+                                color = currentTheme().mutedText, fontSize = 12.sp
+                            )
+                        }
+                        Text("On", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Screenshot & recents shield (always on)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Screenshot shield", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(
+                                "Vault screens can't be screenshotted or recorded, and show blank in the app switcher.",
+                                color = currentTheme().mutedText, fontSize = 12.sp
+                            )
+                        }
+                        Text("On", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+
+                    if (!isDecoySession) {
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Failed-attempt wipe
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Wipe after 10 wrong passwords", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(
+                                "Ten wrong unlock tries in a row erase this vault for good.",
+                                color = currentTheme().mutedText, fontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = wipeEnabled,
+                            onCheckedChange = { wantOn ->
+                                if (wantOn) showWipeWarning = true else onToggleWipe(false)
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = currentTheme().accent, checkedTrackColor = currentTheme().accent.copy(alpha = 0.5f))
+                        )
+                    }
+                    }
+
+                    if (!isDecoySession) {
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Decoy PIN
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Decoy PIN", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(
+                                "Decoy PIN opens a separate vault.",
+                                color = currentTheme().mutedText, fontSize = 12.sp
+                            )
+                        }
+                        if (!decoySet) {
+                            TextButton(onClick = onSetDecoy) {
+                                Text("Set", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        } else {
+                            Text("Set ✓", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    if (decoySet) {
+                        Row {
+                            TextButton(onClick = onChangeDecoy) {
+                                Text("Change decoy PIN", color = currentTheme().accent, fontSize = 13.sp)
+                            }
+                            TextButton(onClick = onRemoveDecoy) {
+                                Text("Remove", color = Color(0xFFF87171), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    }
+
+                    if (isDecoySession) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Vault PIN", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(
+                                    "Change the PIN that opens this vault.",
+                                    color = currentTheme().mutedText, fontSize = 12.sp
+                                )
+                            }
+                            TextButton(onClick = onChangeDecoy) {
+                                Text("Change", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Offline proof line — a fact about this build, not a promise.
+                    Text(
+                        text = "🔒 This vault never touches the network. Everything in it stays on this phone.",
+                        color = currentTheme().mutedText, fontSize = 12.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Danger zone — same card, per the founder's call:
+                    // one card holds all of it. Deletes the vault you
+                    // are in; the host confirms with its own password.
+                    Text("Danger zone", color = Color(0xFFF87171), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Deleting the vault erases every login, passkey and 2FA code in it. There is no undo and no recovery.",
+                        color = currentTheme().mutedText, fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = if (isDecoySession) onDeleteDecoyRequest else onDeleteVaultRequest,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
+                    ) {
+                        Text("Delete Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (showWipeWarning) {
+                AlertDialog(
+                    onDismissRequest = { showWipeWarning = false },
+                    title = { Text("Turn on wipe?", color = currentTheme().headingText) },
+                    text = {
+                        Text(
+                            "If someone enters the wrong password 10 times in a row, this vault erases itself — every entry, passkey and code. The wipe is permanent and there is NO recovery. Keep an encrypted backup somewhere safe before you turn this on.",
+                            color = currentTheme().bodyText
+                        )
+                    },
+                    containerColor = currentTheme().cardFill,
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showWipeWarning = false
+                            onToggleWipe(true)
+                        }) { Text("Turn On Wipe", color = Color(0xFFF87171)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showWipeWarning = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                    }
+                )
+            }
+        }
+
+
         // Passkey self-test (PasskeySelfTest.kt) — removable hook.
         Spacer(modifier = Modifier.height(24.dp))
         Text(
@@ -862,7 +1102,7 @@ fun VaultSettingsScreen(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Creates a throwaway passkey for a fake site, stores it in the Vault, signs with it, verifies the signature, then deletes it. Proves the passkey core without any website or system prompt.",
-            color = Color.Gray,
+            color = currentTheme().bodyText,
             fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth()
         )
@@ -882,7 +1122,7 @@ fun VaultSettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = passkeySelfTestReport,
-                color = Color(0xFFCBD5E1),
+                color = currentTheme().bodyText,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth()
@@ -901,7 +1141,7 @@ fun VaultSettingsScreen(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Asks Android Credential Manager itself for a passkey, so the system picker appears. What matters is whether Sovereign Vault is offered in that picker. Dummy site (example.com); if a test passkey gets created anywhere, delete it afterwards.",
-            color = Color.Gray,
+            color = currentTheme().bodyText,
             fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth()
         )
@@ -921,7 +1161,7 @@ fun VaultSettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = pickerTestReport,
-                color = Color(0xFFCBD5E1),
+                color = currentTheme().bodyText,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth()

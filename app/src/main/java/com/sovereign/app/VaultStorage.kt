@@ -26,15 +26,22 @@ object VaultFiles {
     const val VAULT = "sovereign_vault.bin"
     /** A save in progress (see atomicWrite); never a complete vault. */
     const val VAULT_TMP = "$VAULT.tmp"
+    /** The decoy vault (Security & Privacy): a separate store with its
+     *  own master key, opened by its own PIN. Same protection rules. */
+    const val DECOY = "sovereign_vault_decoy.bin"
+    /** A decoy save in progress (see atomicWrite). */
+    const val DECOY_TMP = "$DECOY.tmp"
     /** Retired: a second copy written on every save and never read. */
     const val LEGACY_AUTO_BACKUP = "vault-auto-backup.svault"
+    /** Retired: the decoy's second copy, from the same retired scheme. */
+    const val LEGACY_DECOY_AUTO_BACKUP = "vault-decoy-auto-backup.svault"
     /** Retired: the pre-upgrade copy of a v1 vault. */
     const val LEGACY_PRE_MIGRATION = "vault-pre-migration.svault"
 
     /** All of them: each must be excluded from Android backup and
      *  device transfer (res/xml/backup_rules.xml and
      *  data_extraction_rules.xml; BackupRulesTest checks). */
-    val ALL = listOf(VAULT, VAULT_TMP, LEGACY_AUTO_BACKUP, LEGACY_PRE_MIGRATION)
+    val ALL = listOf(VAULT, VAULT_TMP, DECOY, DECOY_TMP, LEGACY_AUTO_BACKUP, LEGACY_DECOY_AUTO_BACKUP, LEGACY_PRE_MIGRATION)
 
     /** The temp file atomicWrite uses for [target]. */
     fun tempFor(target: File): File = File(target.absoluteFile.parentFile, target.name + ".tmp")

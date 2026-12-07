@@ -18,6 +18,64 @@ import java.net.URL
 
 object SageAI {
     @Volatile var lastError: String = ""
+    // Claude credit ledger (founder request, Dec 5, 2026): Anthropic gives
+    // apps no way to read the real balance, so Sage keeps its own count.
+    // The user tells Sage when they top up; every Claude reply reports its
+    // exact token usage, and Sage subtracts the real Sonnet 4 cost
+    // ($3 per 1M input tokens, $15 per 1M output = 3 / 15 micro-dollars
+    // per token). Honest estimate, labeled as Sage's own count.
+    @Volatile var claudeOutOfCredits: Boolean = false
+
+    private fun ledgerPrefs(ctx: Context) = ctx.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+
+    fun claudeTopupCents(ctx: Context): Int = ledgerPrefs(ctx).getInt("claude_topup_cents", 0)
+
+    fun claudeSpentMicro(ctx: Context): Long = ledgerPrefs(ctx).getLong("claude_spent_micro", 0L)
+
+    fun claudeRemainingCents(ctx: Context): Int {
+        val remMicro = claudeTopupCents(ctx) * 10000L - claudeSpentMicro(ctx)
+        return (remMicro / 10000L).toInt()
+    }
+
+    fun addClaudeTopup(ctx: Context, cents: Int) {
+        if (cents <= 0) return
+        ledgerPrefs(ctx).edit()
+            .putInt("claude_topup_cents", claudeTopupCents(ctx) + cents)
+            .putBoolean("claude_low_warned", false)
+            .apply()
+        claudeOutOfCredits = false
+    }
+
+    fun resetClaudeLedger(ctx: Context) {
+        ledgerPrefs(ctx).edit()
+            .putInt("claude_topup_cents", 0)
+            .putLong("claude_spent_micro", 0L)
+            .putBoolean("claude_low_warned", false)
+            .apply()
+        claudeOutOfCredits = false
+    }
+
+    private fun recordClaudeUsage(ctx: Context, inputTokens: Int, outputTokens: Int) {
+        val costMicro = inputTokens.toLong() * 3L + outputTokens.toLong() * 15L
+        if (costMicro <= 0) return
+        ledgerPrefs(ctx).edit().putLong("claude_spent_micro", claudeSpentMicro(ctx) + costMicro).apply()
+        claudeOutOfCredits = false
+    }
+
+    // Fires once per top-up, when the estimate drops to $1.00 or less.
+    private fun claudeLowWarning(ctx: Context): String? {
+        val topup = claudeTopupCents(ctx)
+        if (topup <= 0) return null
+        val remaining = claudeRemainingCents(ctx)
+        if (remaining > 100) return null
+        val p = ledgerPrefs(ctx)
+        if (p.getBoolean("claude_low_warned", false)) return null
+        p.edit().putBoolean("claude_low_warned", true).apply()
+        val left = if (remaining <= 0) "$0" else String.format(java.util.Locale.US, "$%.2f", remaining / 100.0)
+        val total = String.format(java.util.Locale.US, "$%.2f", topup / 100.0)
+        return "\n\nClaude credits running low: about " + left + " left of your " + total + " top-up (Sage's own count). Top up at console.anthropic.com (Plans & Billing)."
+    }
+
     private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
 
     data class Turn(val role: String, val text: String)
@@ -130,11 +188,11 @@ object SageAI {
 
     suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
         lastError = ""
+        claudeOutOfCredits = false
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Gemini → Local)") ?: "Auto (Claude → Groq → Gemini → Local)"
+        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
-        val geminiKey = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
         val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
@@ -143,12 +201,20 @@ object SageAI {
 
         val errorMsg = "Sage is taking a nap! Check your API keys in Settings. 😴"
 
+        val dryMsg = "Claude is out of credits. Top up at console.anthropic.com (Plans & Billing), or switch Sage to Auto / Groq in Settings."
+        var answeredByClaude = false
+        var claudeDry = false
+
         val reply: String = when {
             provider.startsWith("Claude", ignoreCase = true) -> {
-                if (claudeKey.isNotBlank()) callClaude(claudeKey, history, prompt, system) ?: errorMsg else errorMsg
-            }
-            provider.startsWith("Gemini", ignoreCase = true) -> {
-                if (geminiKey.isNotBlank()) callGemini(geminiKey, history, prompt, system) ?: errorMsg else errorMsg
+                if (claudeKey.isNotBlank()) {
+                    val r = callClaude(claudeKey, history, prompt, system, context)
+                    when {
+                        r != null -> { answeredByClaude = true; r }
+                        claudeOutOfCredits -> dryMsg
+                        else -> errorMsg
+                    }
+                } else errorMsg
             }
             provider.startsWith("Groq", ignoreCase = true) -> {
                 if (groqKey.isNotBlank()) callGroq(groqKey, history, prompt, system) ?: errorMsg else errorMsg
@@ -157,18 +223,29 @@ object SageAI {
                 callLocalLLM(localUrl, localModel, history, prompt, system) ?: errorMsg
             }
             else -> {
-                // Auto (Claude -> Groq -> Gemini -> Local)
+                // Auto (Claude -> Groq -> Local)
                 var res: String? = null
-                if (claudeKey.isNotBlank()) res = callClaude(claudeKey, history, prompt, system)
+                if (claudeKey.isNotBlank()) {
+                    res = callClaude(claudeKey, history, prompt, system, context)
+                    if (res != null) answeredByClaude = true
+                    else if (claudeOutOfCredits) claudeDry = true
+                }
                 if (res == null && groqKey.isNotBlank()) res = callGroq(groqKey, history, prompt, system)
-                if (res == null && geminiKey.isNotBlank()) res = callGemini(geminiKey, history, prompt, system)
                 if (res == null) res = callLocalLLM(localUrl, localModel, history, prompt, system)
-                res ?: errorMsg
+                res ?: if (claudeDry) dryMsg else errorMsg
             }
         }
-        if (reply != errorMsg) {
-            recordTurns(context, prompt, reply)
-            reply
+        if (reply == dryMsg) {
+            dryMsg
+        } else if (reply != errorMsg) {
+            var finalReply = reply
+            if (claudeDry) {
+                finalReply += "\n\nNote: Claude is out of credits, so a free provider answered this one. Top up at console.anthropic.com (Plans & Billing)."
+            } else if (answeredByClaude) {
+                claudeLowWarning(context)?.let { w -> finalReply += w }
+            }
+            recordTurns(context, prompt, finalReply)
+            finalReply
         } else if (lastError.isNotBlank()) {
             errorMsg + "\n\nDetails: " + lastError
         } else {
@@ -178,14 +255,6 @@ object SageAI {
 
     suspend fun testProvider(context: Context, which: String): String = withContext(Dispatchers.IO) {
         when (which) {
-            "gemini" -> {
-                val key = SageKeyStore.get(context, SageKeyStore.GEMINI_KEY)
-                when {
-                    key.isBlank() -> "Gemini: no key saved"
-                    callGemini(key, emptyList(), "Reply with exactly: OK") != null -> "Gemini: WORKING"
-                    else -> "Gemini: FAILED - " + lastError.ifBlank { "check the key" }
-                }
-            }
             "groq" -> {
                 val key = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
                 when {
@@ -198,7 +267,8 @@ object SageAI {
                 val key = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
                 when {
                     key.isBlank() -> "Claude: no key saved"
-                    callClaude(key, emptyList(), "Reply with exactly: OK") != null -> "Claude: WORKING"
+                    callClaude(key, emptyList(), "Reply with exactly: OK", ctx = context) != null -> "Claude: WORKING"
+                    claudeOutOfCredits -> "Claude: OUT OF CREDITS - top up at console.anthropic.com"
                     else -> "Claude: FAILED - " + lastError.ifBlank { "check the key" }
                 }
             }
@@ -216,7 +286,7 @@ object SageAI {
         }
     }
 
-    private fun callClaude(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
+    private fun callClaude(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT, ctx: Context? = null): String? {
         return try {
             val url = URL("https://api.anthropic.com/v1/messages")
             val conn = url.openConnection() as HttpURLConnection
@@ -254,6 +324,10 @@ object SageAI {
                 val responseText = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
                 val json = JSONObject(responseText)
+                val usage = json.optJSONObject("usage")
+                if (ctx != null && usage != null) {
+                    recordClaudeUsage(ctx, usage.optInt("input_tokens", 0), usage.optInt("output_tokens", 0))
+                }
                 val contentArray = json.optJSONArray("content")
                 if (contentArray != null && contentArray.length() > 0) {
                     val text = contentArray.optJSONObject(0)?.optString("text")
@@ -268,86 +342,7 @@ object SageAI {
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
-                conn.disconnect()
-                null
-            }
-        } catch (e: Exception) {
-            lastError = "Error: " + (e.message ?: e.javaClass.simpleName)
-            null
-        }
-    }
-
-    private fun callGemini(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
-        var result = callGeminiOnce(apiKey, history, prompt, system)
-        var attempt = 0
-        while (result == null && attempt < 2 && (lastError.startsWith("HTTP 503") || lastError.startsWith("HTTP 429"))) {
-            attempt++
-            try { Thread.sleep(if (attempt == 1) 2000L else 5000L) } catch (e: InterruptedException) { break }
-            result = callGeminiOnce(apiKey, history, prompt, system)
-        }
-        return result
-    }
-
-    private fun callGeminiOnce(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
-        return try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.setRequestProperty("x-goog-api-key", apiKey)
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.connectTimeout = 10000
-            conn.readTimeout = 30000
-            conn.doOutput = true
-
-            val bodyJson = JSONObject().apply {
-                put("system_instruction", JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", system) })
-                    })
-                })
-                put("contents", JSONArray().apply {
-                    history.forEach { t ->
-                        put(JSONObject().apply {
-                            put("role", if (t.role == "user") "user" else "model")
-                            put("parts", JSONArray().apply {
-                                put(JSONObject().apply { put("text", t.text) })
-                            })
-                        })
-                    }
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", prompt) })
-                        })
-                    })
-                })
-                put("generationConfig", JSONObject().apply {
-                    put("maxOutputTokens", 500)
-                })
-            }
-
-            conn.outputStream.use { os ->
-                os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
-            }
-
-            if (conn.responseCode == 200) {
-                val responseText = conn.inputStream.bufferedReader().readText()
-                conn.disconnect()
-                val json = JSONObject(responseText)
-                val candidates = json.optJSONArray("candidates")
-                val first = candidates?.optJSONObject(0)
-                val content = first?.optJSONObject("content")
-                val parts = content?.optJSONArray("parts")
-                val text = parts?.optJSONObject(0)?.optString("text")
-                if (text.isNullOrBlank()) {
-                    val reason = first?.optString("finishReason")?.takeIf { it.isNotBlank() }
-                        ?: json.optJSONObject("promptFeedback")?.optString("blockReason")?.takeIf { it.isNotBlank() }
-                    lastError = "Gemini answered with no text" + if (reason != null) " (reason: $reason)" else " - the model returned an empty answer"
-                    null
-                } else text
-            } else {
-                val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
-                lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
+                if (errText.contains("credit balance is too low", ignoreCase = true)) claudeOutOfCredits = true
                 conn.disconnect()
                 null
             }
