@@ -1,13 +1,20 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android 11 and older (android:fullBackupContent). Android 12+ reads
+   data_extraction_rules.xml instead; keep the two lists in step.
+
+   The Vault's files never leave the phone through Android backup or
+   device transfer: an off-device copy of the encrypted vault can be
+   attacked offline. The way to move a vault is the Vault's own
+   Export, under a passphrase the user chooses.
+   BackupRulesTest checks every vault file is listed here.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="sovereign_vault.bin"/>
+    <exclude domain="file" path="sovereign_vault.bin.tmp"/>
+    <exclude domain="file" path="sovereign_vault_decoy.bin"/>
+    <exclude domain="file" path="sovereign_vault_decoy.bin.tmp"/>
+    <exclude domain="file" path="vault-auto-backup.svault"/>
+    <exclude domain="file" path="vault-decoy-auto-backup.svault"/>
+    <exclude domain="file" path="vault-pre-migration.svault"/>
 </full-backup-content>

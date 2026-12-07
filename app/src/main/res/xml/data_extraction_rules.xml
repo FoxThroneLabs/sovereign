@@ -1,19 +1,31 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android 12+ (android:dataExtractionRules). Android 11 and older read
+   backup_rules.xml instead; keep the two lists in step.
+
+   The Vault's files are excluded from both cloud backup and
+   device-to-device transfer: an off-device copy of the encrypted vault
+   can be attacked offline. The way to move a vault is the Vault's own
+   Export, under a passphrase the user chooses.
+   BackupRulesTest checks every vault file is listed in both sections.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="file" path="sovereign_vault.bin"/>
+        <exclude domain="file" path="sovereign_vault.bin.tmp"/>
+        <exclude domain="file" path="sovereign_vault_decoy.bin"/>
+        <exclude domain="file" path="sovereign_vault_decoy.bin.tmp"/>
+        <exclude domain="file" path="vault-auto-backup.svault"/>
+        <exclude domain="file" path="vault-decoy-auto-backup.svault"/>
+        <exclude domain="file" path="vault-pre-migration.svault"/>
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="file" path="sovereign_vault.bin"/>
+        <exclude domain="file" path="sovereign_vault.bin.tmp"/>
+        <exclude domain="file" path="sovereign_vault_decoy.bin"/>
+        <exclude domain="file" path="sovereign_vault_decoy.bin.tmp"/>
+        <exclude domain="file" path="vault-auto-backup.svault"/>
+        <exclude domain="file" path="vault-decoy-auto-backup.svault"/>
+        <exclude domain="file" path="vault-pre-migration.svault"/>
     </device-transfer>
-    -->
 </data-extraction-rules>
