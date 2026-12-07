@@ -224,6 +224,39 @@ object Stage3Shizuku {
     }
 
     /**
+     * The server's process id, located the same way restartServer
+     * locates it - pidof on the server's nice name through the shell
+     * lane. Null when the server is not running or the lane is down.
+     */
+    suspend fun serverPid(): Int? = withContext(Dispatchers.IO) {
+        try {
+            val out = RootShell.execute("pidof sovereign_shizuku_server")
+            out.trim().split(Regex("\\s+")).firstOrNull()?.toIntOrNull()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Compact identity line for the Stage 3 card: the server PID and
+     * the Shizuku API version the running server reports (the same
+     * Shizuku.getVersion() call statusText uses). When the server is
+     * down the PID reads "not running" instead of the line failing.
+     */
+    suspend fun serverInfoText(): String {
+        if (!isServerAlive()) return "Server PID: not running"
+        val pid = serverPid()
+        val version = try {
+            Shizuku.getVersion()
+        } catch (e: Exception) {
+            null
+        }
+        val pidPart = if (pid != null) "Server PID: $pid" else "Server PID: unknown"
+        val verPart = if (version != null) "Shizuku API v$version" else "Shizuku API version unknown"
+        return "$pidPart \u00b7 $verPart"
+    }
+
+    /**
      * Live proof that the deep API works: run a process through the
      * server (IShizukuService.newProcess) and return its first output
      * line - for the shell server that reads uid=2000(shell).
