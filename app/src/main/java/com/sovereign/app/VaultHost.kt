@@ -13,6 +13,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -28,14 +31,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -43,6 +50,13 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import javax.crypto.Cipher
+
+/** How long an unlocked vault survives the app going to the background. */
+private const val BACKGROUND_GRACE_MS = 30_000L
+/** The same when the vault itself sent the user to a system picker. */
+private const val PICKER_GRACE_MS = 5 * 60_000L
+/** A stop this soon after opening a picker counts as going to it. */
+private const val PICKER_LAUNCH_WINDOW_MS = 5_000L
 
 sealed class VaultScreenState {
     object Lock : VaultScreenState()
@@ -207,7 +221,13 @@ fun VaultHost(
     var recoveryError by remember { mutableStateOf<String?>(null) }
     var recoveryAttempts by remember { mutableStateOf(0) }
     var recoveryBackoffRemaining by remember { mutableStateOf(0) }
-    var backgroundedAt by remember { mutableStateOf<Long?>(null) }
+    // Wall-clock time by which a backgrounded vault must be locked.
+    var lockDeadline by remember { mutableStateOf<Long?>(null) }
+    var backgroundLockJob by remember { mutableStateOf<Job?>(null) }
+    // When the vault last opened a system picker (export, restore,
+    // photo import): leaving for one of those gets the longer grace.
+    var pickerOpenedAt by remember { mutableStateOf(0L) }
+    val lockScope = rememberCoroutineScope()
     var didAutoPromptBiometric by remember { mutableStateOf(false) }
     
     // Dialog state for SAF backups
@@ -215,26 +235,47 @@ fun VaultHost(
     var showExportPasswordDialog by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var showRestorePasswordDialog by remember { mutableStateOf(false) }
+    // A backup that opened, waiting for "Replace" or "Cancel". Memory only.
+    var pendingRestore by remember { mutableStateOf<VaultBackupContents?>(null) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Auto-lock observer
+    // Auto-lock. Leaving the app starts a timer that really locks the
+    // vault (wiping the key from memory) rather than only checking on
+    // return. The main-thread timer stops while the phone sleeps, so
+    // coming back also checks the wall clock against the deadline.
+    // Another part of this process (the passkey activity) may also have
+    // locked the vault meanwhile: on return, any locked vault shows the
+    // lock screen.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
                     if (SovereignVault.isUnlocked()) {
-                        backgroundedAt = System.currentTimeMillis()
-                    }
-                }
-                Lifecycle.Event.ON_START -> {
-                    val bgTime = backgroundedAt
-                    if (bgTime != null) {
-                        if (System.currentTimeMillis() - bgTime >= 60_000L) {
+                        val now = System.currentTimeMillis()
+                        val grace = if (now - pickerOpenedAt < PICKER_LAUNCH_WINDOW_MS) PICKER_GRACE_MS else BACKGROUND_GRACE_MS
+                        lockDeadline = now + grace
+                        backgroundLockJob?.cancel()
+                        backgroundLockJob = lockScope.launch {
+                            delay(grace)
                             SovereignVault.lock()
                             currentScreen = VaultScreenState.Lock
                         }
-                        backgroundedAt = null
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    backgroundLockJob?.cancel()
+                    backgroundLockJob = null
+                    val deadline = lockDeadline
+                    lockDeadline = null
+                    if (deadline != null && System.currentTimeMillis() >= deadline) {
+                        SovereignVault.lock()
+                    }
+                    val screen = currentScreen
+                    if (!SovereignVault.isUnlocked() &&
+                        screen !is VaultScreenState.Lock && screen !is VaultScreenState.RecoveryEntry
+                    ) {
+                        currentScreen = VaultScreenState.Lock
                     }
                 }
                 else -> {}
@@ -458,6 +499,7 @@ fun VaultHost(
                     currentScreen = VaultScreenState.TotpScan
                 },
                 onImportPhoto = {
+                    pickerOpenedAt = System.currentTimeMillis()
                     importPhotoLauncher.launch(
                         PickVisualMediaRequest.Builder()
                             .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -582,9 +624,11 @@ fun VaultHost(
                     currentScreen = VaultScreenState.RecoverySetup
                 },
                 onExportBackup = {
+                    pickerOpenedAt = System.currentTimeMillis()
                     exportLauncher.launch("vault-backup.svault")
                 },
                 onRestoreBackup = {
+                    pickerOpenedAt = System.currentTimeMillis()
                     restoreLauncher.launch(arrayOf("*/*"))
                 },
                 autoBackupStatus = "Not available",
@@ -648,22 +692,46 @@ fun VaultHost(
     // Passphrase Dialogs
     if (showExportPasswordDialog && exportUri != null) {
         var pwd by remember { mutableStateOf("") }
+        var pwdConfirm by remember { mutableStateOf("") }
+        var exportError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showExportPasswordDialog = false },
             title = { Text("Export Backup", color = currentTheme().headingText) },
             text = {
-                OutlinedTextField(
-                    value = pwd,
-                    onValueChange = { pwd = it },
-                    label = { Text("Backup Passphrase") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    colors = vaultTextFieldColors()
-                )
+                Column {
+                    Text(
+                        "Anyone with the file and this passphrase can open everything in your vault. Use at least ${PassphrasePolicy.MIN_LENGTH} characters, and keep it safe: without it the file can't be opened.",
+                        color = currentTheme().mutedText, fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = pwd,
+                        onValueChange = { pwd = it; exportError = null },
+                        label = { Text("Backup Passphrase") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    OutlinedTextField(
+                        value = pwdConfirm,
+                        onValueChange = { pwdConfirm = it; exportError = null },
+                        label = { Text("Confirm Passphrase") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    exportError?.let {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(it, color = Color(0xFFF87171), fontSize = 13.sp)
+                    }
+                }
             },
             containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(onClick = {
+                    val weak = PassphrasePolicy.problem(pwd)
+                    if (weak != null) { exportError = weak; return@TextButton }
+                    if (pwd != pwdConfirm) { exportError = "Passphrases do not match."; return@TextButton }
                     showExportPasswordDialog = false
                     try {
                         val backupData = SovereignVault.exportBackup(context, pwd)
@@ -704,9 +772,9 @@ fun VaultHost(
                     try {
                         val backupData = context.contentResolver.openInputStream(restoreUri!!)?.use { it.readBytes() }
                         if (backupData != null) {
-                            val success = SovereignVault.restoreBackup(context, backupData, pwd)
-                            if (success) {
-                                Toast.makeText(context, "Backup restored", Toast.LENGTH_SHORT).show()
+                            val contents = SovereignVault.readBackup(backupData, pwd)
+                            if (contents != null) {
+                                pendingRestore = contents
                             } else {
                                 Toast.makeText(context, "Invalid passphrase or corrupt backup", Toast.LENGTH_LONG).show()
                             }
@@ -714,10 +782,44 @@ fun VaultHost(
                     } catch (e: Exception) {
                         Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Restore") }
+                }) { Text("Next") }
             },
             dismissButton = {
                 TextButton(onClick = { showRestorePasswordDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+    pendingRestore?.let { contents ->
+        val now = "${SovereignVault.entries().size} logins, ${SovereignVault.passkeys().size} passkeys, ${SovereignVault.totps().size} 2FA codes"
+        val incoming = "${contents.entries.size} logins, ${contents.passkeys.size} passkeys, ${contents.totps.size} 2FA codes"
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Replace vault contents?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "Your vault now holds $now.\n\nThe backup holds $incoming. Restoring replaces everything in the vault with the backup; anything not in the backup is lost." +
+                        (if (contents.sageKeys.isNotEmpty()) "\n\nThe backup's Sage API keys replace the ones on this phone." else "") +
+                        "\n\nYour vault password, fingerprint unlock and recovery phrase stay the same.",
+                    color = currentTheme().bodyText
+                )
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestore = null
+                    try {
+                        if (SovereignVault.applyBackup(context, contents)) {
+                            Toast.makeText(context, "Backup restored", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Vault is locked; nothing was restored", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Replace", color = Color(0xFFF87171)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) { Text("Cancel", color = currentTheme().bodyText) }
             }
         )
     }

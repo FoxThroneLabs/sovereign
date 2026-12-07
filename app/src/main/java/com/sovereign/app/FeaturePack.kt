@@ -162,6 +162,8 @@ fun ModuleXRayCard() {
                         } else {
                             "No module.prop found - not a standard module zip."
                         }
+                        // X-Ray only reads the tree; it never installs from it.
+                        ModuleEngine.discardUnpacked(dir)
                         Triple(head, foundFlags, lines)
                     }
                 }

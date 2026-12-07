@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 object SupportBundle {
 
     private const val BUNDLE_FORMAT = 1
-    private const val DAEMON_LOG_PATH = "/data/misc/vold/sovereign/daemon.log"
+    private const val DAEMON_LOG_PATH = "/data/adb/sovereign/daemon.log"
     private const val POLICY_PATH = "/vendor/etc/selinux/precompiled_sepolicy"
 
     private val EMAIL_RE = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")

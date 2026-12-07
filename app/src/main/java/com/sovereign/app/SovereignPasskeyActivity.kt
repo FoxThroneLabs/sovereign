@@ -34,12 +34,13 @@ import java.security.spec.ECGenParameterSpec
 // (VaultPasskey), and returns a WebAuthn attestation response
 // (fmt "none") through Credential Manager.
 // Assertion (sign-in) is Step 4 — not in this file.
-// If the Vault is locked when a creation request arrives,
-// this activity asks for the unlock itself (password field,
-// or fingerprint when biometrics are enrolled) and only then
-// stores the key. That unlock is the user verification behind
-// the UV flag. Nothing is ever stored while the Vault is
-// locked.
+// Every creation request asks for the unlock itself (password
+// field, or fingerprint when biometrics are enrolled), even when
+// the Vault is already unlocked elsewhere in the app, and only
+// then stores the key. That fresh unlock is the user
+// verification behind the UV flag. Nothing is ever stored while
+// the Vault is locked, and the activity locks the Vault again
+// when it finishes.
 // ============================================================
 class SovereignPasskeyActivity : Activity() {
 
@@ -97,7 +98,7 @@ class SovereignPasskeyActivity : Activity() {
             ?: callingAppInfo?.packageName?.let { apkKeyHashOrigin(it) }
             ?: return cancelWith("Could not determine the request origin.")
 
-        Log.d(tag, "create: rpId=$rpId origin=$origin clientDataHash=${request.clientDataHash != null} caller=${callingAppInfo?.packageName}")
+        if (BuildConfig.DEBUG) Log.d(tag, "create: rpId=$rpId origin=$origin clientDataHash=${request.clientDataHash != null} caller=${callingAppInfo?.packageName}")
 
         if (rpId.isEmpty()) {
             // Spec default: rp.id defaults to the origin's domain.
@@ -170,7 +171,7 @@ class SovereignPasskeyActivity : Activity() {
         if (suppliedHash != null) {
             val ourHash = MessageDigest.getInstance("SHA-256")
                 .digest(clientDataJson.toByteArray(Charsets.UTF_8))
-            Log.d(tag, "clientDataHash match=${suppliedHash.contentEquals(ourHash)}")
+            if (BuildConfig.DEBUG) Log.d(tag, "clientDataHash match=${suppliedHash.contentEquals(ourHash)}")
         }
 
         // --- Build the registration response ---
@@ -208,12 +209,18 @@ class SovereignPasskeyActivity : Activity() {
         storeOrUnlock()
     }
 
+    // Always a fresh unlock: an open Vault in the app, or one left
+    // unlocked in the background, must not vouch for a new passkey.
     private fun storeOrUnlock() {
-        if (SovereignVault.isUnlocked()) {
-            completeCreation()
-        } else {
-            promptUnlock(null)
-        }
+        promptUnlock(null)
+    }
+
+    override fun onDestroy() {
+        // The unlock above was for this one passkey. Locking here also
+        // locks a vault left open in the app (same process); its screen
+        // shows the lock screen when the user returns to it.
+        if (isFinishing) SovereignVault.lock()
+        super.onDestroy()
     }
 
     private fun completeCreation() {
@@ -224,7 +231,7 @@ class SovereignPasskeyActivity : Activity() {
             if (SovereignVault.passkeyByCredentialId(passkey.credentialId) == null) {
                 return cancelWith("Vault locked before the passkey could be saved — nothing was stored.")
             }
-            Log.d(tag, "stored passkey for ${passkey.rpId}; returning response (${responseJson.length} chars)")
+            if (BuildConfig.DEBUG) Log.d(tag, "stored passkey for ${passkey.rpId}; returning response (${responseJson.length} chars)")
             val result = Intent()
             PendingIntentHandler.setCreateCredentialResponse(
                 result,
@@ -247,7 +254,7 @@ class SovereignPasskeyActivity : Activity() {
         }
         val builder = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Unlock Sovereign Vault")
-            .setMessage(errorText ?: "Unlock your vault to save this passkey in it.")
+            .setMessage(errorText ?: "Confirm it's you to save this passkey in your vault.")
             .setView(input)
             .setCancelable(false)
             .setPositiveButton("Unlock") { _, _ ->

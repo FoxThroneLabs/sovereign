@@ -2752,7 +2752,7 @@ fun StandardModules() {
                     var author = "—"
                     var description = "System module"
                     try {
-                        var propText = RootShell.execute("cat /data/misc/vold/sovereign/modules/$id/module.prop")
+                        var propText = RootShell.execute("cat ${ModuleEngine.MODULES_DIR}/$id/module.prop")
                         if (propText.isBlank() || propText.startsWith("Error")) {
                             propText = RootShell.execute("cat /data/adb/modules/$id/module.prop")
                         }
@@ -2806,6 +2806,7 @@ fun StandardModules() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
+        RescueCard(onChanged = reloadModules)
         ModuleXRayCard()
 
         OutlinedTextField(
@@ -2923,17 +2924,8 @@ fun StandardModules() {
                                                     Toast.makeText(context, "Updating ${mod.name}...", Toast.LENGTH_SHORT).show()
                                                     val res = RomDownloader.download(rm.zipUrl, rm.id + ".zip") { _, _, _ -> }
                                                     if (res.success && res.file != null) {
-                                                        if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
-                                                            val installRes = ModuleEngine.installZip(context, res.file)
-                                                            Toast.makeText(context, if (installRes == mod.id) "${mod.name} updated — reboot to activate" else installRes, Toast.LENGTH_LONG).show()
-                                                        } else {
-                                                            val installOut = RootShell.execute("magisk --install-module ${res.file.absolutePath}")
-                                                            if (installOut.contains("Success") || installOut.contains("Done")) {
-                                                                Toast.makeText(context, "${mod.name} updated — reboot to activate", Toast.LENGTH_SHORT).show()
-                                                            } else {
-                                                                Toast.makeText(context, "Update failed for ${mod.name}", Toast.LENGTH_LONG).show()
-                                                            }
-                                                        }
+                                                        val installRes = withContext(Dispatchers.IO) { ModuleEngine.installZip(context, res.file) }
+                                                        Toast.makeText(context, if (installRes == mod.id) "${mod.name} updated — reboot to activate" else installRes, Toast.LENGTH_LONG).show()
                                                         reloadModules()
                                                     } else {
                                                         Toast.makeText(context, "Update download failed for ${mod.name}", Toast.LENGTH_LONG).show()
@@ -8706,6 +8698,7 @@ fun SovereignModules() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
+        RescueCard(onChanged = { coroutineScope.launch { modules = getInstalledModules() } })
         ModuleXRayCard()
         InfoCard("Virtual Spaces") {
             Row(
