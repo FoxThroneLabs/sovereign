@@ -21,7 +21,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 
 data class VaultEntry(
     val id: String = UUID.randomUUID().toString(),
@@ -96,6 +95,14 @@ data class VaultMetadata(
     }
 }
 
+/** A decrypted backup awaiting the user's confirmation (see SovereignVault.readBackup). */
+class VaultBackupContents(
+    val entries: List<VaultEntry>,
+    val passkeys: List<VaultPasskey>,
+    val totps: List<VaultTotp>,
+    val sageKeys: Map<String, String>
+)
+
 enum class UnlockResult {
     SUCCESS,
     INVALID_CREDENTIALS,
@@ -103,11 +110,10 @@ enum class UnlockResult {
 }
 
 object SovereignVault {
-    private const val VAULT_FILE_NAME = "sovereign_vault.bin"
-    private const val AUTO_BACKUP_FILE_NAME = "vault-auto-backup.svault"
-    private const val PRE_MIGRATION_FILE_NAME = "vault-pre-migration.svault"
-    private const val VERSION_V1: Byte = 0x01
-    private const val VERSION_V2: Byte = 0x02
+    private const val VAULT_FILE_NAME = VaultFiles.VAULT
+    private const val DECOY_FILE_NAME = VaultFiles.DECOY
+    private const val VERSION_V1: Byte = VaultFormat.V1
+    private const val CHECK_IN_MS = 30L * 24 * 60 * 60 * 1000
 
     private val secureRandom = SecureRandom()
     private val argon2 = Argon2Kt()
@@ -119,35 +125,28 @@ object SovereignVault {
     private val inMemoryTotps = mutableListOf<VaultTotp>()
     private var unlocked: Boolean = false
 
+    // Which vault file the current session belongs to. The decoy vault
+    // is a fully separate store (own file, own master key); a session
+    // opened with the decoy PIN reads and writes only the decoy file,
+    // and nothing on the decoy side references the real vault.
+    private var activeIsDecoy: Boolean = false
+
+    fun isDecoySession(): Boolean = activeIsDecoy
+
+    private fun activeFile(context: Context): File =
+        File(context.filesDir, if (activeIsDecoy) DECOY_FILE_NAME else VAULT_FILE_NAME)
+
     fun vaultExists(context: Context): Boolean {
         return File(context.filesDir, VAULT_FILE_NAME).exists()
     }
     
-    fun hasRecoveryPhrase(context: Context): Boolean {
-        val file = File(context.filesDir, VAULT_FILE_NAME)
-        if (!file.exists()) return false
-        val bytes = file.readBytes()
-        if (bytes.isEmpty() || bytes[0] != VERSION_V2) return false
-        return try {
-            val (metadata, _, _) = parseV2(bytes)
-            metadata.recoveryWrapper != null
-        } catch (e: Exception) {
-            false
-        }
-    }
-    
-    fun hasBiometricsEnabled(context: Context): Boolean {
-        val file = File(context.filesDir, VAULT_FILE_NAME)
-        if (!file.exists()) return false
-        val bytes = file.readBytes()
-        if (bytes.isEmpty() || bytes[0] != VERSION_V2) return false
-        return try {
-            val (metadata, _, _) = parseV2(bytes)
-            metadata.biometricWrapper != null
-        } catch (e: Exception) {
-            false
-        }
-    }
+    // These two read unverified metadata: fine for choosing what the
+    // lock screen offers, never for a security decision.
+    fun hasRecoveryPhrase(context: Context): Boolean =
+        readStored(context)?.metadata?.recoveryWrapper != null
+
+    fun hasBiometricsEnabled(context: Context): Boolean =
+        readStored(context)?.metadata?.biometricWrapper != null
 
     fun isUnlocked(): Boolean = unlocked
 
@@ -172,24 +171,12 @@ object SovereignVault {
         return hashBytes
     }
 
-    private fun encrypt(plaintext: ByteArray, key: ByteArray): Pair<ByteArray, ByteArray> {
-        val iv = ByteArray(12)
-        secureRandom.nextBytes(iv)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val secretKey = SecretKeySpec(key, "AES")
-        val gcmSpec = GCMParameterSpec(128, iv)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey, gcmSpec)
-        val ciphertext = cipher.doFinal(plaintext)
-        return Pair(iv, ciphertext)
-    }
+    // Key wraps, v1 vaults and exported backups: AES-256-GCM, no AAD.
+    private fun encrypt(plaintext: ByteArray, key: ByteArray): Pair<ByteArray, ByteArray> =
+        VaultFormat.seal(plaintext, key, null, secureRandom)
 
-    private fun decrypt(ciphertext: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val secretKey = SecretKeySpec(key, "AES")
-        val gcmSpec = GCMParameterSpec(128, iv)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec)
-        return cipher.doFinal(ciphertext)
-    }
+    private fun decrypt(ciphertext: ByteArray, key: ByteArray, iv: ByteArray): ByteArray =
+        VaultFormat.open(ciphertext, key, iv, null)
 
     private fun wrapKey(mk: ByteArray, kek: ByteArray): String {
         val (iv, ct) = encrypt(mk, kek)
@@ -204,59 +191,65 @@ object SovereignVault {
         return decrypt(ct, kek, iv)
     }
 
-    private fun saveVaultV2(context: Context) {
+    /**
+     * Seal the unlocked vault and replace the file atomically. Always
+     * format v3: the metadata (salt, the key wrappers, the last password
+     * unlock time) is authenticated together with the payload.
+     */
+    private fun saveVault(context: Context) {
         if (!unlocked || inMemoryKey == null || currentMetadata == null) return
-        val mk = inMemoryKey!!
-        val jsonStr = payloadToJson()
-        val (dataIv, dataCiphertext) = encrypt(jsonStr.toByteArray(Charsets.UTF_8), mk)
-
-        val metadataBytes = currentMetadata!!.toJson().toByteArray(Charsets.UTF_8)
-        val buffer = ByteBuffer.allocate(1 + 4 + metadataBytes.size + 12 + dataCiphertext.size)
-        buffer.put(VERSION_V2)
-        buffer.putInt(metadataBytes.size)
-        buffer.put(metadataBytes)
-        buffer.put(dataIv)
-        buffer.put(dataCiphertext)
-
-        val bytes = buffer.array()
-        File(context.filesDir, VAULT_FILE_NAME).writeBytes(bytes)
-        File(context.filesDir, AUTO_BACKUP_FILE_NAME).writeBytes(bytes)
+        val bytes = VaultFormat.encode(
+            currentMetadata!!.toJson().toByteArray(Charsets.UTF_8),
+            payloadToJson().toByteArray(Charsets.UTF_8),
+            inMemoryKey!!,
+            secureRandom
+        )
+        VaultFiles.atomicWrite(activeFile(context), bytes)
     }
 
-    private fun updateMetadataOnly(context: Context, metadata: VaultMetadata, iv: ByteArray, ciphertext: ByteArray) {
-        val metadataBytes = metadata.toJson().toByteArray(Charsets.UTF_8)
-        val buffer = ByteBuffer.allocate(1 + 4 + metadataBytes.size + 12 + ciphertext.size)
-        buffer.put(VERSION_V2)
-        buffer.putInt(metadataBytes.size)
-        buffer.put(metadataBytes)
-        buffer.put(iv)
-        buffer.put(ciphertext)
-        val bytes = buffer.array()
-        File(context.filesDir, VAULT_FILE_NAME).writeBytes(bytes)
-        File(context.filesDir, AUTO_BACKUP_FILE_NAME).writeBytes(bytes)
-    }
-
-    private fun parseV2(bytes: ByteArray): Triple<VaultMetadata, ByteArray, ByteArray> {
-        val buffer = ByteBuffer.wrap(bytes)
-        val version = buffer.get()
-        if (version != VERSION_V2) throw IllegalArgumentException("Not V2 format")
-        val metaLen = buffer.getInt()
-        if (metaLen < 0 || metaLen > buffer.remaining() - 12) {
-            throw IllegalArgumentException("Corrupt V2 metadata length")
+    /** Re-seal after an unlock: records the metadata change and upgrades
+     *  a v2 file to v3. Failing is harmless (the old file stays valid and
+     *  the next save retries), so it must not fail the unlock. */
+    private fun resealAfterUnlock(context: Context) {
+        try {
+            saveVault(context)
+        } catch (e: Exception) {
         }
-        val metaBytes = ByteArray(metaLen)
-        buffer.get(metaBytes)
-        val metaJson = String(metaBytes, Charsets.UTF_8)
-        val metadata = VaultMetadata.fromJson(metaJson)
-        val iv = ByteArray(12)
-        buffer.get(iv)
-        val ctLen = buffer.remaining()
-        val ct = ByteArray(ctLen)
-        buffer.get(ct)
-        return Triple(metadata, iv, ct)
+    }
+
+    private class StoredVault(val container: VaultFormat.Container, val metadata: VaultMetadata)
+
+    /**
+     * The saved v2/v3 vault; null when there is none, or it is v1 or
+     * unreadable. Its metadata is unverified until
+     * VaultFormat.openPayload succeeds on it.
+     */
+    private fun readStored(context: Context, fileName: String = VAULT_FILE_NAME): StoredVault? {
+        val file = File(context.filesDir, fileName)
+        if (!file.exists()) return null
+        return try {
+            val c = VaultFormat.parse(file.readBytes())
+            StoredVault(c, VaultMetadata.fromJson(String(c.metadata, Charsets.UTF_8)))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Remove files older builds left beside the vault: the copy written
+     * on every save (never read) and the pre-upgrade copy of a v1 vault.
+     * Each still opens with whatever password it was made under, even
+     * after a reset. Saves are atomic now, so neither adds safety.
+     * Called once a vault has been saved or unlocked successfully.
+     */
+    private fun deleteRetiredFiles(context: Context) {
+        File(context.filesDir, VaultFiles.LEGACY_AUTO_BACKUP).delete()
+        File(context.filesDir, VaultFiles.LEGACY_DECOY_AUTO_BACKUP).delete()
+        File(context.filesDir, VaultFiles.LEGACY_PRE_MIGRATION).delete()
     }
 
     fun createVault(context: Context, password: String) {
+        PassphrasePolicy.require(password)
         synchronized(this) {
             lock()
             val mk = ByteArray(32)
@@ -274,7 +267,7 @@ object SovereignVault {
             inMemoryKey = mk
             inMemoryEntries.clear()
             unlocked = true
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -295,8 +288,9 @@ object SovereignVault {
                     val decrypted = decrypt(ciphertext, derivedKey, iv)
                     val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
-                    // Migration
-                    File(context.filesDir, PRE_MIGRATION_FILE_NAME).writeBytes(bytes)
+                    // Migration. No pre-upgrade copy is needed: the save
+                    // below is atomic, so the v1 file stays whole until
+                    // the upgraded vault has fully replaced it.
 
                     val mk = ByteArray(32)
                     secureRandom.nextBytes(mk)
@@ -318,19 +312,27 @@ object SovereignVault {
                     inMemoryTotps.addAll(totpList)
                     currentMetadata = metadata
                     unlocked = true
-                    saveVaultV2(context)
+                    saveVault(context)
+                    deleteRetiredFiles(context)
                     return UnlockResult.SUCCESS
                 } catch (e: Exception) {
                     derivedKey.fill(0)
                     return UnlockResult.INVALID_CREDENTIALS
                 }
-            } else if (bytes[0] == VERSION_V2) {
+            } else {
+                // v2 or v3; anything else fails to parse.
                 try {
-                    val (metadata, iv, ciphertext) = parseV2(bytes)
+                    val c = VaultFormat.parse(bytes)
+                    val metadata = VaultMetadata.fromJson(String(c.metadata, Charsets.UTF_8))
                     val pwdWrapper = metadata.passwordWrapper ?: return UnlockResult.INVALID_CREDENTIALS
                     val kek = deriveKey(password, Base64.decode(metadata.salt, Base64.NO_WRAP))
-                    val mk = unwrapKey(pwdWrapper, kek)
-                    val decrypted = decrypt(ciphertext, mk, iv)
+                    val mk = try { unwrapKey(pwdWrapper, kek) } finally { kek.fill(0) }
+                    val decrypted = try {
+                        VaultFormat.openPayload(c, mk)
+                    } catch (e: Exception) {
+                        mk.fill(0)
+                        throw e
+                    }
                     val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                     metadata.lastPasswordUnlockAt = System.currentTimeMillis()
@@ -342,13 +344,159 @@ object SovereignVault {
                     inMemoryTotps.addAll(totpList)
                     currentMetadata = metadata
                     unlocked = true
-                    updateMetadataOnly(context, metadata, iv, ciphertext)
+                    resealAfterUnlock(context)
+                    deleteRetiredFiles(context)
                     return UnlockResult.SUCCESS
                 } catch (e: Exception) {
                     return UnlockResult.INVALID_CREDENTIALS
                 }
             }
-            return UnlockResult.INVALID_CREDENTIALS
+        }
+    }
+
+    // ---- Decoy vault (Security & Privacy section, approved 2026-12-06) ----
+
+    fun decoyExists(context: Context): Boolean {
+        return File(context.filesDir, DECOY_FILE_NAME).exists()
+    }
+
+    /**
+     * Creates the decoy vault as a standalone file with its own master
+     * key, WITHOUT touching the current session — the founder sets the
+     * decoy PIN from inside the unlocked real vault. Written in the
+     * current format (v3) with an atomic save, like any other vault.
+     */
+    fun createDecoy(context: Context, pin: String) {
+        synchronized(this) {
+            val mk = ByteArray(32)
+            secureRandom.nextBytes(mk)
+            val salt = ByteArray(16)
+            secureRandom.nextBytes(salt)
+            val kek = deriveKey(pin, salt)
+            val metadata = VaultMetadata(
+                salt = Base64.encodeToString(salt, Base64.NO_WRAP),
+                passwordWrapper = wrapKey(mk, kek),
+                lastPasswordUnlockAt = System.currentTimeMillis()
+            )
+            val emptyPayload = "{\"entries\":[],\"passkeys\":[],\"totps\":[]}"
+            val bytes = VaultFormat.encode(
+                metadata.toJson().toByteArray(Charsets.UTF_8),
+                emptyPayload.toByteArray(Charsets.UTF_8),
+                mk,
+                secureRandom
+            )
+            VaultFiles.atomicWrite(File(context.filesDir, DECOY_FILE_NAME), bytes)
+            mk.fill(0)
+            kek.fill(0)
+        }
+    }
+
+    fun unlockWithDecoy(context: Context, password: String): UnlockResult {
+        synchronized(this) {
+            val stored = readStored(context, DECOY_FILE_NAME) ?: return UnlockResult.INVALID_CREDENTIALS
+            val metadata = stored.metadata
+            val pwdWrapper = metadata.passwordWrapper ?: return UnlockResult.INVALID_CREDENTIALS
+            return try {
+                val kek = deriveKey(password, Base64.decode(metadata.salt, Base64.NO_WRAP))
+                val mk = try { unwrapKey(pwdWrapper, kek) } finally { kek.fill(0) }
+                val decrypted = try {
+                    VaultFormat.openPayload(stored.container, mk)
+                } catch (e: Exception) {
+                    mk.fill(0)
+                    throw e
+                }
+                val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+
+                metadata.lastPasswordUnlockAt = System.currentTimeMillis()
+
+                lock()
+                activeIsDecoy = true
+                inMemoryKey = mk
+                inMemoryEntries.addAll(entriesList)
+                inMemoryPasskeys.addAll(passkeyList)
+                inMemoryTotps.addAll(totpList)
+                currentMetadata = metadata
+                unlocked = true
+                resealAfterUnlock(context)
+                deleteRetiredFiles(context)
+                UnlockResult.SUCCESS
+            } catch (e: Exception) {
+                UnlockResult.INVALID_CREDENTIALS
+            }
+        }
+    }
+
+    /**
+     * Re-wraps the decoy master key under a new PIN. The v3 header
+     * authenticates the metadata, so the payload is re-sealed under
+     * the new metadata rather than carried over byte-for-byte.
+     */
+    fun changeDecoyPin(context: Context, oldPin: String, newPin: String): Boolean {
+        synchronized(this) {
+            val stored = readStored(context, DECOY_FILE_NAME) ?: return false
+            val metadata = stored.metadata
+            val pwdWrapper = metadata.passwordWrapper ?: return false
+            return try {
+                val oldKek = deriveKey(oldPin, Base64.decode(metadata.salt, Base64.NO_WRAP))
+                val mk = try { unwrapKey(pwdWrapper, oldKek) } finally { oldKek.fill(0) }
+                val payload = try {
+                    VaultFormat.openPayload(stored.container, mk)
+                } catch (e: Exception) {
+                    mk.fill(0)
+                    throw e
+                }
+
+                val newSalt = ByteArray(16)
+                secureRandom.nextBytes(newSalt)
+                val newKek = deriveKey(newPin, newSalt)
+                metadata.salt = Base64.encodeToString(newSalt, Base64.NO_WRAP)
+                metadata.passwordWrapper = wrapKey(mk, newKek)
+                val bytes = VaultFormat.encode(
+                    metadata.toJson().toByteArray(Charsets.UTF_8),
+                    payload,
+                    mk,
+                    secureRandom
+                )
+                VaultFiles.atomicWrite(File(context.filesDir, DECOY_FILE_NAME), bytes)
+                mk.fill(0)
+                newKek.fill(0)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+    }
+
+    fun deleteDecoy(context: Context) {
+        synchronized(this) {
+            val file = File(context.filesDir, DECOY_FILE_NAME)
+            file.delete()
+            VaultFiles.tempFor(file).delete()
+            File(context.filesDir, VaultFiles.LEGACY_DECOY_AUTO_BACKUP).delete()
+        }
+    }
+
+    /**
+     * Checks a password against the ACTIVE session's vault (real or
+     * decoy) without unlocking again. Backs the re-auth gate for
+     * sensitive actions, and proves a proposed decoy PIN differs from
+     * the master password.
+     */
+    fun verifyPassword(password: String): Boolean {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null || currentMetadata == null) return false
+            val metadata = currentMetadata!!
+            val wrapper = metadata.passwordWrapper ?: return false
+            return try {
+                val kek = deriveKey(password, Base64.decode(metadata.salt, Base64.NO_WRAP))
+                val mk = unwrapKey(wrapper, kek)
+                val ok = MessageDigest.isEqual(mk, inMemoryKey)
+                mk.fill(0)
+                kek.fill(0)
+                ok
+            } catch (e: Exception) {
+                false
+            }
         }
     }
 
@@ -390,12 +538,7 @@ object SovereignVault {
     }
 
     fun getBiometricCipherForDecryption(context: Context): Cipher? {
-        val file = File(context.filesDir, VAULT_FILE_NAME)
-        if (!file.exists()) return null
-        val bytes = file.readBytes()
-        if (bytes[0] != VERSION_V2) return null
-        val (metadata, _, _) = parseV2(bytes)
-        val wrapper = metadata.biometricWrapper ?: return null
+        val wrapper = readStored(context)?.metadata?.biometricWrapper ?: return null
         val combined = Base64.decode(wrapper, Base64.NO_WRAP)
         val iv = combined.copyOfRange(0, 12)
 
@@ -412,6 +555,7 @@ object SovereignVault {
 
     fun enrollBiometric(context: Context, cipher: Cipher) {
         synchronized(this) {
+            if (activeIsDecoy) throw IllegalStateException("Biometrics belong to the real vault only")
             if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
             val mk = inMemoryKey!!
             val iv = cipher.iv
@@ -419,42 +563,46 @@ object SovereignVault {
             val combined = ByteBuffer.allocate(iv.size + ct.size).put(iv).put(ct).array()
 
             currentMetadata?.biometricWrapper = Base64.encodeToString(combined, Base64.NO_WRAP)
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
     
     fun disableBiometric(context: Context) {
         synchronized(this) {
+            if (activeIsDecoy) return
             if (!unlocked || inMemoryKey == null) return
             try {
                 val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
                 ks.deleteEntry("sovereign_biometric_key")
             } catch (e: Exception) {}
             currentMetadata?.biometricWrapper = null
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
     fun unlockWithBiometric(context: Context, cipher: Cipher): UnlockResult {
         synchronized(this) {
-            val file = File(context.filesDir, VAULT_FILE_NAME)
-            if (!file.exists()) return UnlockResult.INVALID_CREDENTIALS
-            val bytes = file.readBytes()
-            if (bytes[0] != VERSION_V2) return UnlockResult.INVALID_CREDENTIALS
+            val stored = readStored(context) ?: return UnlockResult.INVALID_CREDENTIALS
+            val metadata = stored.metadata
+            val wrapper = metadata.biometricWrapper ?: return UnlockResult.INVALID_CREDENTIALS
 
-            val (metadata, iv, ciphertext) = parseV2(bytes)
-            if (metadata.biometricWrapper == null) return UnlockResult.INVALID_CREDENTIALS
-
-            if (System.currentTimeMillis() - metadata.lastPasswordUnlockAt > 30L * 24 * 60 * 60 * 1000) {
+            // In v3 this date is authenticated: editing it to skip the
+            // check-in makes openPayload below fail.
+            if (System.currentTimeMillis() - metadata.lastPasswordUnlockAt > CHECK_IN_MS) {
                 return UnlockResult.REQUIRES_PASSWORD
             }
 
             try {
-                val combined = Base64.decode(metadata.biometricWrapper!!, Base64.NO_WRAP)
+                val combined = Base64.decode(wrapper, Base64.NO_WRAP)
                 val ct = combined.copyOfRange(12, combined.size)
                 val mk = cipher.doFinal(ct)
 
-                val decrypted = decrypt(ciphertext, mk, iv)
+                val decrypted = try {
+                    VaultFormat.openPayload(stored.container, mk)
+                } catch (e: Exception) {
+                    mk.fill(0)
+                    throw e
+                }
                 val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                 lock()
@@ -464,12 +612,15 @@ object SovereignVault {
                 inMemoryTotps.addAll(totpList)
                 currentMetadata = metadata
                 unlocked = true
+                if (stored.container.version != VaultFormat.V3) resealAfterUnlock(context)
+                deleteRetiredFiles(context)
                 return UnlockResult.SUCCESS
-            } catch (e: KeyPermanentlyInvalidatedException) {
-                metadata.biometricWrapper = null
-                updateMetadataOnly(context, metadata, iv, ciphertext)
-                return UnlockResult.INVALID_CREDENTIALS
             } catch (e: Exception) {
+                // A fingerprint key invalidated by a change of enrolled
+                // fingerprints already fails in getBiometricCipherForDecryption
+                // (the lock screen then asks for the password). Its stale
+                // wrapper is not cleared here: that needs the master key.
+                // Turning fingerprint unlock off and on in Settings replaces it.
                 return UnlockResult.INVALID_CREDENTIALS
             }
         }
@@ -561,29 +712,27 @@ object SovereignVault {
 
     fun enrollRecovery(context: Context, phrase: List<String>) {
         synchronized(this) {
+            if (activeIsDecoy) throw IllegalStateException("Recovery belongs to the real vault only")
             if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
             val rk = deriveRecoveryKey(phrase)
             currentMetadata?.recoveryWrapper = wrapKey(inMemoryKey!!, rk)
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
     fun resetPasswordWithRecovery(context: Context, phrase: List<String>, newPassword: String): Boolean {
+        if (PassphrasePolicy.problem(newPassword) != null) return false
         synchronized(this) {
-            val file = File(context.filesDir, VAULT_FILE_NAME)
-            if (!file.exists()) return false
-            val bytes = file.readBytes()
-            if (bytes[0] != VERSION_V2) return false
-
-            val (metadata, iv, ciphertext) = parseV2(bytes)
+            val stored = readStored(context) ?: return false
+            val metadata = stored.metadata
             if (metadata.recoveryWrapper == null) return false
 
             if (!validateRecoveryPhrase(context, phrase)) return false
 
             val rk = deriveRecoveryKey(phrase)
             try {
-                val mk = unwrapKey(metadata.recoveryWrapper!!, rk)
-                val decrypted = decrypt(ciphertext, mk, iv)
+                val mk = try { unwrapKey(metadata.recoveryWrapper!!, rk) } finally { rk.fill(0) }
+                val decrypted = VaultFormat.openPayload(stored.container, mk)
                 val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                 val newSalt = ByteArray(16)
@@ -607,7 +756,8 @@ object SovereignVault {
                 inMemoryTotps.addAll(totpList)
                 currentMetadata = metadata
                 unlocked = true
-                saveVaultV2(context)
+                saveVault(context)
+                deleteRetiredFiles(context)
                 return true
             } catch (e: Exception) {
                 return false
@@ -616,6 +766,7 @@ object SovereignVault {
     }
 
     fun exportBackup(context: Context, passphrase: String): ByteArray {
+        PassphrasePolicy.require(passphrase)
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
             // v59: the backup also carries Sage's API keys, inside the same
@@ -644,68 +795,77 @@ object SovereignVault {
         }
     }
 
-    fun restoreBackup(context: Context, backupData: ByteArray, passphrase: String): Boolean {
-        synchronized(this) {
-            if (backupData.size < 4 + 1 + 16 + 12) return false
-            val header = backupData.copyOfRange(0, 4)
-            if (!header.contentEquals("SVLT".toByteArray(Charsets.UTF_8))) return false
-            val version = backupData[4]
-            if (version != 1.toByte()) return false
+    /**
+     * Open an exported backup without touching the vault. Null when the
+     * passphrase is wrong or the file is not a Sovereign backup. The
+     * result lives only in memory, for the confirm step; nothing is
+     * written until [applyBackup].
+     */
+    fun readBackup(backupData: ByteArray, passphrase: String): VaultBackupContents? {
+        if (backupData.size < 4 + 1 + 16 + 12) return null
+        val header = backupData.copyOfRange(0, 4)
+        if (!header.contentEquals("SVLT".toByteArray(Charsets.UTF_8))) return null
+        val version = backupData[4]
+        if (version != 1.toByte()) return null
 
-            val salt = backupData.copyOfRange(5, 21)
-            val iv = backupData.copyOfRange(21, 33)
-            val ct = backupData.copyOfRange(33, backupData.size)
+        val salt = backupData.copyOfRange(5, 21)
+        val iv = backupData.copyOfRange(21, 33)
+        val ct = backupData.copyOfRange(33, backupData.size)
 
-            val kek = deriveKey(passphrase, salt)
+        val kek = deriveKey(passphrase, salt)
+        return try {
+            val decrypted = decrypt(ct, kek, iv)
+            // v59 backups wrap the vault payload together with the Sage
+            // keys; older backups are the bare payload. Read both.
+            val plainText = String(decrypted, Charsets.UTF_8)
+            var payloadText = plainText
+            val sageKeys = mutableMapOf<String, String>()
             try {
-                val decrypted = decrypt(ct, kek, iv)
-                // v59 backups wrap the vault payload together with the Sage
-                // keys; older backups are the bare payload. Read both.
-                val plainText = String(decrypted, Charsets.UTF_8)
-                var payloadText = plainText
-                var sageKeys: JSONObject? = null
-                try {
-                    val w = JSONObject(plainText)
-                    if (w.has("vaultPayload")) {
-                        payloadText = w.getString("vaultPayload")
-                        sageKeys = w.optJSONObject("sageKeys")
-                    }
-                } catch (e: Exception) { /* legacy bare payload */ }
-                val (entriesList, passkeyList, totpList) = parsePayload(payloadText)
-
-                val mk = ByteArray(32)
-                secureRandom.nextBytes(mk)
-
-                val newVaultSalt = ByteArray(16)
-                secureRandom.nextBytes(newVaultSalt)
-                val newKek = deriveKey(passphrase, newVaultSalt)
-
-                val metadata = VaultMetadata(
-                    salt = Base64.encodeToString(newVaultSalt, Base64.NO_WRAP),
-                    passwordWrapper = wrapKey(mk, newKek),
-                    lastPasswordUnlockAt = System.currentTimeMillis()
-                )
-
-                lock()
-                inMemoryKey = mk
-                inMemoryEntries.addAll(entriesList)
-                inMemoryPasskeys.addAll(passkeyList)
-                inMemoryTotps.addAll(totpList)
-                currentMetadata = metadata
-                unlocked = true
-                saveVaultV2(context)
-                if (sageKeys != null) {
-                    val keyNames = sageKeys.keys()
-                    while (keyNames.hasNext()) {
-                        val n = keyNames.next()
-                        val v = sageKeys.optString(n)
-                        if (v.isNotBlank()) SageKeyStore.put(context, n, v)
+                val w = JSONObject(plainText)
+                if (w.has("vaultPayload")) {
+                    payloadText = w.getString("vaultPayload")
+                    val keysObj = w.optJSONObject("sageKeys")
+                    if (keysObj != null) {
+                        val keyNames = keysObj.keys()
+                        while (keyNames.hasNext()) {
+                            val n = keyNames.next()
+                            val v = keysObj.optString(n)
+                            if (v.isNotBlank()) sageKeys[n] = v
+                        }
                     }
                 }
-                return true
-            } catch (e: Exception) {
-                return false
-            }
+            } catch (e: Exception) { /* legacy bare payload */ }
+            val (entriesList, passkeyList, totpList) = parsePayload(payloadText)
+            VaultBackupContents(entriesList, passkeyList, totpList, sageKeys)
+        } catch (e: Exception) {
+            null
+        } finally {
+            kek.fill(0)
+        }
+    }
+
+    /**
+     * Replace the unlocked vault's contents with [contents]. The vault
+     * keeps its own master key, so its password, fingerprint unlock and
+     * recovery phrase all stay exactly as they were; the backup's
+     * passphrase is never adopted as the vault password. False when the
+     * vault is locked.
+     */
+    fun applyBackup(context: Context, contents: VaultBackupContents): Boolean {
+        synchronized(this) {
+            // A restore always targets the real vault; the decoy side
+            // never sees it (the settings screen hides Restore there too).
+            if (activeIsDecoy) return false
+            if (!unlocked || inMemoryKey == null || currentMetadata == null) return false
+            inMemoryEntries.clear()
+            inMemoryEntries.addAll(contents.entries)
+            inMemoryPasskeys.clear()
+            inMemoryPasskeys.addAll(contents.passkeys)
+            inMemoryTotps.clear()
+            inMemoryTotps.addAll(contents.totps)
+            saveVault(context)
+            for ((n, v) in contents.sageKeys) SageKeyStore.put(context, n, v)
+            return true
         }
     }
 
@@ -718,6 +878,7 @@ object SovereignVault {
             inMemoryPasskeys.clear()
             inMemoryTotps.clear()
             unlocked = false
+            activeIsDecoy = false
         }
     }
 
@@ -726,8 +887,8 @@ object SovereignVault {
             lock()
             val file = File(context.filesDir, VAULT_FILE_NAME)
             if (file.exists()) file.delete()
-            val autoBackup = File(context.filesDir, AUTO_BACKUP_FILE_NAME)
-            if (autoBackup.exists()) autoBackup.delete()
+            VaultFiles.tempFor(file).delete()
+            deleteRetiredFiles(context)
         }
     }
 
@@ -735,7 +896,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryEntries.add(entry)
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -748,7 +909,7 @@ object SovereignVault {
             } else {
                 inMemoryEntries.add(entry)
             }
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -756,7 +917,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryEntries.removeAll { it.id == id }
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -771,7 +932,7 @@ object SovereignVault {
             if (!unlocked || inMemoryKey == null) return
             inMemoryPasskeys.removeAll { it.credentialId == passkey.credentialId }
             inMemoryPasskeys.add(passkey)
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -779,7 +940,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryPasskeys.removeAll { it.id == id }
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -793,7 +954,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryTotps.add(totp)
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -806,7 +967,7 @@ object SovereignVault {
             } else {
                 inMemoryTotps.add(totp)
             }
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -814,7 +975,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryTotps.removeAll { it.id == id }
-            saveVaultV2(context)
+            saveVault(context)
         }
     }
 
@@ -840,7 +1001,7 @@ object SovereignVault {
                     signCount = old.signCount + 1,
                     lastUsedAt = System.currentTimeMillis()
                 )
-                saveVaultV2(context)
+                saveVault(context)
             }
         }
     }
