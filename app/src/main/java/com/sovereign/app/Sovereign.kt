@@ -10146,6 +10146,7 @@ fun Stage3ShizukuCard() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var status by remember { mutableStateOf(Stage3Shizuku.statusText()) }
+    var serverInfo by remember { mutableStateOf("Server PID: ...") }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var selfTest by remember { mutableStateOf<String?>(null) }
@@ -10172,6 +10173,7 @@ fun Stage3ShizukuCard() {
     LaunchedEffect(Unit) {
         while (true) {
             status = Stage3Shizuku.statusText()
+            serverInfo = Stage3Shizuku.serverInfoText()
             kotlinx.coroutines.delay(3000)
         }
     }
@@ -10183,6 +10185,8 @@ fun Stage3ShizukuCard() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         StatusRow("Server", status, status.startsWith("Running"))
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(serverInfo, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         Spacer(modifier = Modifier.height(8.dp))
         Button(
             onClick = {
@@ -11106,6 +11110,20 @@ fun ShizukuAppsCard() {
     var loaded by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var events by remember { mutableStateOf<List<Stage3Shizuku.ServerEvent>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+
+    // What the list below shows: the full scan filtered by the search
+    // text (app label or package name), ordered granted first, then
+    // denied, then never asked (unknown last), alphabetical by label
+    // inside each group. The summary counts above stay computed from
+    // the full unfiltered list.
+    val stateRank = mapOf("Granted" to 0, "Denied" to 1, "Never asked" to 2, "Unknown" to 3)
+    val visibleApps = apps
+        .filter { app ->
+            val q = query.trim().lowercase()
+            q.isEmpty() || app.label.lowercase().contains(q) || app.packageName.lowercase().contains(q)
+        }
+        .sortedWith(compareBy({ stateRank[it.state] ?: 4 }, { it.label.lowercase() }))
 
     fun refresh() {
         scanning = true
@@ -11140,7 +11158,27 @@ fun ShizukuAppsCard() {
         } else if (apps.isEmpty()) {
             Text("No Shizuku apps installed.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
         } else {
-            apps.forEach { app ->
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search apps...", color = Color(0xFF9A97A3)) },
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color(0xFF1D1D23),
+                    unfocusedContainerColor = Color(0xFF1D1D23),
+                    focusedBorderColor = Color(0xFFFF7A1A),
+                    unfocusedBorderColor = Color(0xFF26262E),
+                    focusedTextColor = Color(0xFFE8E6E3),
+                    unfocusedTextColor = Color(0xFFE8E6E3)
+                )
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (visibleApps.isEmpty()) {
+                Text("No apps match your search.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            }
+            visibleApps.forEach { app ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
