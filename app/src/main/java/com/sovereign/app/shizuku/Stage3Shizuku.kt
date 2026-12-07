@@ -1,20 +1,26 @@
 package com.sovereign.app.shizuku
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.IBinder
+import android.os.Parcel
 import com.google.gson.Gson
 import com.sovereign.app.RootShell
 import rikka.shizuku.server.ConfigManager
 import rikka.shizuku.server.ServerConstants
 import rikka.shizuku.server.SovereignConfig
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 
 /**
@@ -33,6 +39,7 @@ object Stage3Shizuku {
 
     const val SERVER_CLASS = "rikka.shizuku.server.SovereignShizukuService"
     const val SERVER_LOG = "/data/local/tmp/sov_shizuku.log"
+    const val EVENTS_LOG = "/data/local/tmp/sov_shizuku_events.log"
 
     fun isServerAlive(): Boolean = try {
         Shizuku.pingBinder()
@@ -40,13 +47,105 @@ object Stage3Shizuku {
         false
     }
 
+    // ---- Watchdog + uptime tracking ----
+    // aliveSinceMs is when this app first observed the current server
+    // alive, persisted across app restarts. It is a lower bound on the
+    // server's true uptime (the server may predate tracking), so the
+    // status line never overstates how long it has been up.
+    @Volatile private var appContext: Context? = null
+    @Volatile private var aliveSinceMs: Long = 0L
+    private val watchdogStarted = AtomicBoolean(false)
+
+    private fun prefs(ctx: Context) =
+        ctx.getSharedPreferences("stage3_shizuku", Context.MODE_PRIVATE)
+
+    private fun noteAlive() {
+        if (aliveSinceMs == 0L) {
+            aliveSinceMs = System.currentTimeMillis()
+            appContext?.let { ctx ->
+                try {
+                    prefs(ctx).edit().putLong("alive_since_ms", aliveSinceMs).apply()
+                } catch (e: Exception) {
+                    // Persistence is a courtesy; the in-memory value works.
+                }
+            }
+        }
+    }
+
+    private fun noteDead() {
+        if (aliveSinceMs != 0L) {
+            aliveSinceMs = 0L
+            appContext?.let { ctx ->
+                try {
+                    prefs(ctx).edit().remove("alive_since_ms").apply()
+                } catch (e: Exception) {
+                    // Same courtesy rule as noteAlive.
+                }
+            }
+        }
+    }
+
+    private fun formatDuration(ms: Long): String {
+        val mins = ms / 60000
+        return when {
+            mins < 1 -> "just now"
+            mins < 60 -> mins.toString() + "m"
+            else -> (mins / 60).toString() + "h " + (mins % 60).toString() + "m"
+        }
+    }
+
+    /**
+     * The watchdog: while the app process lives, re-check the server
+     * every minute and relaunch it through ensureStarted when it has
+     * died (the low-memory killer is the usual suspect). Started once
+     * from the app-launch and lane-ready hooks; the relaunch itself
+     * still rides whichever shell lane is available, so a dead lane
+     * just means the next tick tries again.
+     */
+    private fun startWatchdog(context: Context) {
+        appContext = context.applicationContext
+        if (aliveSinceMs == 0L) {
+            try {
+                aliveSinceMs = prefs(context).getLong("alive_since_ms", 0L)
+            } catch (e: Exception) {
+                // Fresh start - tracking begins at first observation.
+            }
+        }
+        if (!watchdogStarted.compareAndSet(false, true)) return
+        autoScope.launch {
+            while (true) {
+                delay(60_000)
+                try {
+                    if (isServerAlive()) {
+                        noteAlive()
+                    } else {
+                        noteDead()
+                        ensureStarted(context)
+                    }
+                } catch (e: Exception) {
+                    // Next tick retries.
+                }
+            }
+        }
+    }
+
     fun statusText(): String {
-        if (!isServerAlive()) return "Not running"
+        if (!isServerAlive()) {
+            noteDead()
+            return "Not running"
+        }
+        noteAlive()
         return try {
             val version = Shizuku.getVersion()
             val uid = Shizuku.getUid()
             val who = if (uid == 0) "root" else if (uid == 2000) "shell" else "uid $uid"
-            "Running — Shizuku API v$version · $who"
+            val since = aliveSinceMs
+            val up = if (since > 0L) {
+                " · up " + formatDuration(System.currentTimeMillis() - since)
+            } else {
+                ""
+            }
+            "Running — Shizuku API v$version · $who$up"
         } catch (e: Exception) {
             "Running"
         }
@@ -67,6 +166,7 @@ object Stage3Shizuku {
      * once Sovereign runs and its lane comes up, the server follows.
      */
     fun onLaneReady(context: Context) {
+        startWatchdog(context)
         autoScope.launch {
             delay(600)
             ensureStarted(context)
@@ -80,11 +180,15 @@ object Stage3Shizuku {
      * retries when the lane connects.
      */
     fun onAppLaunch(context: Context) {
+        startWatchdog(context)
         autoScope.launch { ensureStarted(context) }
     }
 
     private suspend fun ensureStarted(context: Context) {
-        if (isServerAlive()) return
+        if (isServerAlive()) {
+            noteAlive()
+            return
+        }
         if (!startInFlight.compareAndSet(false, true)) {
             // Another attempt is already running (e.g. the app-launch
             // hook fired just before the lane came up, and its attempt
@@ -134,6 +238,96 @@ object Stage3Shizuku {
             out.lineSequence().firstOrNull()?.take(90) ?: "no output"
         } catch (e: Exception) {
             "failed: " + (e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * P4 proof: bind Sovereign's own demo user service through the
+     * standard Shizuku user-service path and ping it. The service runs
+     * in its own app_process with the server's identity, so a pong
+     * carrying uid=2000 proves the full addUserService round trip -
+     * process fork, binder hand-off, transact - not just newProcess.
+     */
+    suspend fun selfTestUserService(context: Context): String = withContext(Dispatchers.IO) {
+        if (!isServerAlive()) return@withContext "server not running"
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, DemoUserService::class.java.name)
+        ).daemon(false).version(1)
+        val deferred = CompletableDeferred<IBinder?>()
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                deferred.complete(service)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                // The result (or timeout) already decided the outcome.
+            }
+        }
+        try {
+            Shizuku.bindUserService(args, conn)
+            val binder = withTimeoutOrNull(15_000) { deferred.await() }
+                ?: return@withContext "timed out waiting for the user service"
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                val ok = binder.transact(DemoUserService.TRANSACTION_PING, data, reply, 0)
+                if (!ok) "transact refused" else reply.readString() ?: "empty reply"
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        } catch (e: Exception) {
+            "failed: " + (e.message ?: e.javaClass.simpleName)
+        } finally {
+            try {
+                Shizuku.unbindUserService(args, conn, true)
+            } catch (e: Exception) {
+                // Already gone - the test result stands either way.
+            }
+        }
+    }
+
+    /**
+     * Clear a recorded grant (or denial) for one uid through the
+     * server's own manager call. The server force-stops the app,
+     * removes any user services it was running, and persists the
+     * cleared flags - the checker then reads the app as Never asked.
+     * Returns false when the server is unreachable.
+     */
+    suspend fun revokeGrant(uid: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            Shizuku.updateFlagsForUid(uid, ConfigManager.MASK_PERMISSION, 0)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** One line of the server's event log (see ShizukuEventLog). */
+    data class ServerEvent(
+        val timeMs: Long,
+        val type: String,
+        val detail: String
+    )
+
+    /**
+     * The server's event log, newest first. Read through the shell
+     * lane like the grant store; an unreachable lane or a missing
+     * file (server never ran) both read as an empty list.
+     */
+    suspend fun readEvents(): List<ServerEvent> = withContext(Dispatchers.IO) {
+        try {
+            val out = RootShell.execute("tail -n 80 $EVENTS_LOG 2>/dev/null")
+            out.lineSequence().mapNotNull { line ->
+                val parts = line.split("|", limit = 3)
+                if (parts.size == 3) {
+                    parts[0].toLongOrNull()?.let { ServerEvent(it, parts[1], parts[2]) }
+                } else {
+                    null
+                }
+            }.toList().reversed()
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 

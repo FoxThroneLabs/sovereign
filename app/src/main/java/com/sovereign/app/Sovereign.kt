@@ -10149,6 +10149,7 @@ fun Stage3ShizukuCard() {
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var selfTest by remember { mutableStateOf<String?>(null) }
+    var userServiceTest by remember { mutableStateOf<String?>(null) }
     var showFoxlinkTools by remember { mutableStateOf(false) }
     var showToolbox by remember { mutableStateOf(false) }
     var showToolbox2 by remember { mutableStateOf(false) }
@@ -10160,6 +10161,10 @@ fun Stage3ShizukuCard() {
         if (status.startsWith("Running") && selfTest == null) {
             selfTest = "running..."
             selfTest = Stage3Shizuku.selfTestNewProcess()
+            if (userServiceTest == null) {
+                userServiceTest = "running..."
+                userServiceTest = Stage3Shizuku.selfTestUserService(context)
+            }
         }
     }
 
@@ -10205,6 +10210,10 @@ fun Stage3ShizukuCard() {
         selfTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
             Text("Self-test (newProcess): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+        }
+        userServiceTest?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Self-test (user service): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Button(
@@ -11078,11 +11087,13 @@ fun ShizukuAppsCard() {
     var apps by remember { mutableStateOf<List<Stage3Shizuku.ClientApp>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var events by remember { mutableStateOf<List<Stage3Shizuku.ServerEvent>>(emptyList()) }
 
     fun refresh() {
         scanning = true
         coroutineScope.launch {
             apps = Stage3Shizuku.listClientApps(context)
+            events = try { Stage3Shizuku.readEvents() } catch (e: Exception) { emptyList() }
             loaded = true
             scanning = false
         }
@@ -11092,7 +11103,7 @@ fun ShizukuAppsCard() {
 
     InfoCard("Shizuku Apps") {
         Text(
-            "Installed apps that speak the Shizuku API, and whether each one is granted through Sovereign. Grants are decided in the app itself - its own Request Permission raises Sovereign's dialog. This list only reads the same grant store the server uses.",
+            "Installed apps that speak the Shizuku API, and whether each one is granted through Sovereign. Grants are decided in the app itself - its own Request Permission raises Sovereign's dialog. Revoke clears a recorded grant through the server itself - it stops that app and drops any user services it was running.",
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -11118,6 +11129,18 @@ fun ShizukuAppsCard() {
                         else -> Color(0xFF9CA3AF)
                     }
                     Text(app.state, color = stateColor, fontSize = 12.sp)
+                    if (app.state == "Granted" || app.state == "Denied") {
+                        TextButton(onClick = {
+                            coroutineScope.launch {
+                                if (Stage3Shizuku.revokeGrant(app.uid)) refresh()
+                            }
+                        }) {
+                            Text(
+                                if (app.state == "Granted") "Revoke" else "Clear",
+                                fontSize = 11.sp, color = Color(0xFFF59E0B)
+                            )
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -11130,6 +11153,24 @@ fun ShizukuAppsCard() {
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text("Server events", color = Color.White, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(4.dp))
+        if (events.isEmpty()) {
+            Text(
+                "No server events logged yet (or the lane is not connected).",
+                color = Color(0xFF9CA3AF), fontSize = 11.sp
+            )
+        } else {
+            val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+            events.take(12).forEach { ev ->
+                Text(
+                    fmt.format(java.util.Date(ev.timeMs)) + "  " + ev.type + "  " + ev.detail,
+                    color = Color(0xFF9CA3AF), fontSize = 11.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+            }
         }
     }
 }
