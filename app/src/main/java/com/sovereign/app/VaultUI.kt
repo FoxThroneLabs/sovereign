@@ -753,7 +753,8 @@ fun VaultSettingsScreen(
     onSetDecoy: () -> Unit = {},
     onChangeDecoy: () -> Unit = {},
     onRemoveDecoy: () -> Unit = {},
-    onDeleteVaultRequest: () -> Unit = {}
+    onDeleteVaultRequest: () -> Unit = {},
+    onDeleteDecoyRequest: () -> Unit = {}
 ) {
     var showWipeWarning by remember { mutableStateOf(false) }
 
@@ -878,9 +879,11 @@ fun VaultSettingsScreen(
             }
         }
 
-        // Security & Privacy section (approved 2026-12-06). Real-vault
-        // only: on the decoy side none of this exists.
-        if (!isDecoySession) {
+        // Security & Privacy section (approved 2026-12-06). Shown on
+        // both sides; rows that belong to the real vault alone (wipe,
+        // decoy management) are gated inside, so the decoy side never
+        // shows a trace of the real vault.
+        run {
             Spacer(modifier = Modifier.height(24.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -950,6 +953,7 @@ fun VaultSettingsScreen(
                         Text("On", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
 
+                    if (!isDecoySession) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Failed-attempt wipe
@@ -973,7 +977,9 @@ fun VaultSettingsScreen(
                             colors = SwitchDefaults.colors(checkedThumbColor = currentTheme().accent, checkedTrackColor = currentTheme().accent.copy(alpha = 0.5f))
                         )
                     }
+                    }
 
+                    if (!isDecoySession) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Decoy PIN
@@ -1007,6 +1013,27 @@ fun VaultSettingsScreen(
                             }
                         }
                     }
+                    }
+
+                    if (isDecoySession) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Vault PIN", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(
+                                    "Change the PIN that opens this vault.",
+                                    color = currentTheme().mutedText, fontSize = 12.sp
+                                )
+                            }
+                            TextButton(onClick = onChangeDecoy) {
+                                Text("Change", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -1015,6 +1042,26 @@ fun VaultSettingsScreen(
                         text = "🔒 This vault never touches the network. Everything in it stays on this phone.",
                         color = currentTheme().mutedText, fontSize = 12.sp
                     )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Danger zone — same card, per the founder's call:
+                    // one card holds all of it. Deletes the vault you
+                    // are in; the host confirms with its own password.
+                    Text("Danger zone", color = Color(0xFFF87171), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Deleting the vault erases every login, passkey and 2FA code in it. There is no undo and no recovery.",
+                        color = currentTheme().mutedText, fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = if (isDecoySession) onDeleteDecoyRequest else onDeleteVaultRequest,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
+                    ) {
+                        Text("Delete Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -1042,26 +1089,6 @@ fun VaultSettingsScreen(
             }
         }
 
-        if (!isDecoySession) {
-            // Danger zone: permanent deletion of the real vault. The
-            // host confirms with the master password before anything
-            // is erased; the decoy vault is separate and untouched.
-            Spacer(modifier = Modifier.height(24.dp))
-            Text("Danger zone", color = Color(0xFFF87171), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Deleting the vault erases every login, passkey and 2FA code in it. There is no undo and no recovery.",
-                color = currentTheme().mutedText, fontSize = 12.sp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(
-                onClick = onDeleteVaultRequest,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
-            ) {
-                Text("Delete Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-        }
 
         // Passkey self-test (PasskeySelfTest.kt) — removable hook.
         Spacer(modifier = Modifier.height(24.dp))
