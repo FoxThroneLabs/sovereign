@@ -34,9 +34,9 @@ import kotlinx.coroutines.withContext
 /**
  * Real Module Store UI -- lists the curated catalog from ModuleRepositoryClient
  * and installs modules fully in-app: download the zip (RomDownloader),
- * install it through sovereignd's Module Engine (ModuleEngine) on
- * SOVEREINED devices, or flash it (magisk --install-module via
- * RootShell) under a foreign root, then report the result.
+ * install it through sovereignd's Module Engine (ModuleEngine), then
+ * report the result. There is no foreign-root install path: without
+ * sovereignd, installs say so instead of shelling out to Magisk.
  *
  * Drop ModuleStoreContent() inside the Modules tab where the store card goes.
  */
@@ -51,9 +51,8 @@ fun ModuleStoreContent() {
     val context = LocalContext.current
 
     // Round 14c: install a module zip the user already has on the
-    // phone (outside the catalog). Same two routes as the catalog
-    // Install button: the Module Engine on SOVEREINED devices,
-    // magisk under a foreign root.
+    // phone (outside the catalog), through the Module Engine like
+    // the catalog Install button.
     val storageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -65,27 +64,17 @@ fun ModuleStoreContent() {
                 }
                 if (picked == null) {
                     status = "Error: could not read the picked file"
-                } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
+                } else {
                     status = "Installing via the Module Engine..."
-                    val installRes = ModuleEngine.installZip(context, picked)
+                    val installRes = withContext(Dispatchers.IO) {
+                        ModuleEngine.installZip(context, picked)
+                    }
                     status = if (installRes.startsWith("Error")) {
                         installRes
                     } else {
                         "Module $installRes installed — reboot to activate!"
                     }
-                } else {
-                    status = "Flashing..."
-                    val out = RootShell.execute(
-                        "magisk --install-module " + picked.absolutePath
-                    )
-                    status = if (
-                        out.contains("Success", ignoreCase = true) ||
-                        out.contains("Done", ignoreCase = true)
-                    ) {
-                        "Module installed — reboot to activate!"
-                    } else {
-                        "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
-                    }
+                    picked.delete()
                 }
             }
         }
@@ -128,27 +117,18 @@ fun ModuleStoreContent() {
                                     }
                                 )
                                 if (result.success && result.file != null) {
-                                    if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
-                                        status = "Installing ${module.name} via the Module Engine..."
-                                        val installRes = ModuleEngine.installZip(context, result.file)
-                                        status = if (installRes == module.id) {
+                                    status = "Installing ${module.name} via the Module Engine..."
+                                    val installRes = withContext(Dispatchers.IO) {
+                                        ModuleEngine.installZip(context, result.file)
+                                    }
+                                    status = when {
+                                        installRes == module.id ->
                                             "${module.name} installed — reboot to activate!"
-                                        } else {
-                                            installRes
-                                        }
-                                    } else {
-                                        status = "Flashing ${module.name}..."
-                                        val out = RootShell.execute(
-                                            "magisk --install-module " + result.file.absolutePath
-                                        )
-                                        status = if (
-                                            out.contains("Success", ignoreCase = true) ||
-                                            out.contains("Done", ignoreCase = true)
-                                        ) {
-                                            "${module.name} installed — reboot to activate!"
-                                        } else {
-                                            "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
-                                        }
+                                        installRes.startsWith("Error") -> installRes
+                                        // The zip's module.prop named a different
+                                        // module than the catalog entry.
+                                        else ->
+                                            "Warning: ${module.name} installed as module '$installRes', not '${module.id}' — check it before rebooting"
                                     }
                                 } else {
                                     status = "Download failed: " + (result.error ?: "unknown error")

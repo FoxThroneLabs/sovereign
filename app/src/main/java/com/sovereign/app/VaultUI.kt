@@ -104,7 +104,7 @@ fun VaultLockScreen(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (isNewVault) "Set a master password to encrypt your vault." else "Enter your master password to unlock.",
+            text = if (isNewVault) "Set a master password of at least ${PassphrasePolicy.MIN_LENGTH} characters. It encrypts your vault, and nothing can open the vault without it." else "Enter your master password to unlock.",
             color = currentTheme().mutedText,
             fontSize = 14.sp
         )
@@ -151,8 +151,9 @@ fun VaultLockScreen(
         Button(
             onClick = {
                 if (isNewVault) {
-                    if (masterPassword != confirmPassword) localError = "Passwords do not match."
-                    else if (masterPassword.isEmpty()) localError = "Password cannot be empty."
+                    val weak = PassphrasePolicy.problem(masterPassword)
+                    if (weak != null) localError = weak
+                    else if (masterPassword != confirmPassword) localError = "Passwords do not match."
                     else onUnlock(masterPassword)
                 } else {
                     if (masterPassword.isEmpty()) localError = "Password cannot be empty."
@@ -1180,8 +1181,8 @@ fun VaultRecoveryEntryScreen(
                 val words = phraseInput.trim().split("\\s+".toRegex())
                 if (words.size != 24) {
                     localError = "Please enter exactly 24 words."
-                } else if (newPassword.isEmpty()) {
-                    localError = "Password cannot be empty."
+                } else if (PassphrasePolicy.problem(newPassword) != null) {
+                    localError = PassphrasePolicy.problem(newPassword)
                 } else if (newPassword != confirmPassword) {
                     localError = "Passwords do not match."
                 } else {

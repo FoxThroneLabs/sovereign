@@ -46,11 +46,9 @@ object SovereignPayload {
     /** Per-install auth token file (generated on-device, mode 0600). */
     const val TOKEN_PATH = "/data/adb/sovereign/token"
 
-    /** Boot-attempt counter used by Rescue Guard (written by module scripts). */
-    const val BOOT_ATTEMPTS_PATH = "/data/adb/sovereign/boot_attempts"
-
-    /** Set by the module scripts when repeated boot failures are detected. */
-    const val DEGRADED_FLAG_PATH = "/data/adb/sovereign/degraded"
+    // Boot counting and the degraded flag moved into sovereignd's
+    // rescue (daemon v0.9.0); ask the daemon (rescue-status) instead
+    // of reading files.
 
     /**
      * The init service definition injected next to the daemon.
