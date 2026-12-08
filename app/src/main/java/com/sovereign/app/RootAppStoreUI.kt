@@ -625,6 +625,10 @@ fun RootAppStoreContent(
                 Spacer(modifier = Modifier.height(10.dp))
             }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        RepoSearchSection(accent = accent)
     }
 }
 
