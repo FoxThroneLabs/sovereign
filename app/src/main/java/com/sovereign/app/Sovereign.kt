@@ -16208,6 +16208,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
     var patrons by remember { mutableStateOf<List<String>?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<String?>(null) }
+    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var isCheckingUpdates by remember { mutableStateOf(false) }
     var magiskVersionText by remember { mutableStateOf("—") }
     var daemonVersionText by remember { mutableStateOf("—") }
@@ -17000,9 +17001,19 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 onClick = {
                     isCheckingUpdates = true
                     updateResult = null
+                    updateInfo = null
                     coroutineScope.launch {
-                        val res = checkAppUpdates()
-                        updateResult = res
+                        // Same shared fetch checkAppUpdates() wraps; keeping
+                        // the metadata itself lets Download Update open the
+                        // real APK link below instead of just reporting text.
+                        val info = fetchAppUpdateInfo()
+                        updateInfo = info
+                        updateResult = when {
+                            info == null -> "Check failed"
+                            info.versionCode > BuildConfig.VERSION_CODE ->
+                                "Update available: ${info.versionName}"
+                            else -> "Up to date"
+                        }
                         isCheckingUpdates = false
                     }
                 },
@@ -17023,7 +17034,12 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        uriHandler.openUri("https://github.com/biohazard12/sovereign-releases")
+                        // Mirror the banner: APK link first, then the release
+                        // page, with the repo page only as a last resort.
+                        val target = updateInfo?.let { it.url.ifBlank { it.page } }
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "https://github.com/biohazard12/sovereign-releases"
+                        try { uriHandler.openUri(target) } catch (e: Exception) { }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
