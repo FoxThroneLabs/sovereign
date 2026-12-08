@@ -125,11 +125,29 @@ object ModuleSigning {
         else -> State.MISMATCH
     }
 
+    /**
+     * The store-row state. The row prefers the package copy already
+     * on the device ([localBytes]); when the catalog publishes a
+     * signature but no copy is on the device, the caller downloads
+     * the package (the same download View code makes) and passes
+     * those bytes as [downloadedBytes]. SIGNED_UNVERIFIED is reached
+     * only when neither source produced bytes — i.e. the download
+     * genuinely could not complete — never merely because the user
+     * hasn't opened the module yet.
+     */
+    fun stateForStore(
+        info: Info?,
+        localBytes: ByteArray?,
+        downloadedBytes: ByteArray?,
+        publicKey: PublicKey = pinnedPublicKey(),
+        expectedFingerprint: String = PINNED_FINGERPRINT
+    ): State = stateFor(info, localBytes ?: downloadedBytes, publicKey, expectedFingerprint)
+
     /** The short user-facing line for a state. Provenance, never a safety claim. */
     fun labelFor(state: State): String = when (state) {
         State.VERIFIED -> "Signed by Sovereign — signature verified"
         State.MISMATCH -> "Signature does not match"
         State.UNSIGNED -> "Unsigned — no signature published"
-        State.SIGNED_UNVERIFIED -> "Signed by Sovereign — not yet verified on this device"
+        State.SIGNED_UNVERIFIED -> "Signed by Sovereign — verifies on download"
     }
 }

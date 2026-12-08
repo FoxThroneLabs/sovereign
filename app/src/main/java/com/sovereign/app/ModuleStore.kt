@@ -229,10 +229,15 @@ private fun ModuleStoreRow(
     onInstall: () -> Unit
 ) {
     // Signature state for this row: UNSIGNED straight from the
-    // catalog when no signature is published; otherwise checked
-    // against the downloaded package on this device (the same file
-    // View code reads) whenever a copy is on disk. Recomputed after
-    // an install/view download lands.
+    // catalog when no signature is published. When one IS published,
+    // the state is computed on real package bytes: the copy already
+    // in the downloads folder when there is one (fast path), and
+    // otherwise a fresh download through RomDownloader — the same
+    // download View code makes — so a signed module shows its true
+    // verdict on a fresh store open, not "not yet verified" just
+    // because nobody downloaded it yet. SIGNED_UNVERIFIED remains
+    // only for a download that genuinely cannot complete.
+    // Recomputed after an install/view download lands.
     var sigState by remember(module.id) { mutableStateOf<ModuleSigning.State?>(null) }
     LaunchedEffect(module.id, isInstalling, isViewing) {
         sigState = withContext(Dispatchers.IO) {
@@ -241,14 +246,25 @@ private fun ModuleStoreRow(
                 ModuleSigning.State.UNSIGNED
             } else {
                 val dir = File("/sdcard/Download/${RomDownloader.DOWNLOAD_SUBDIR}")
-                val zip = listOf(
+                val local = listOf(
                     File(dir, module.id + ".zip"),
                     File(dir, module.id + "-new.zip")
                 ).firstOrNull { it.isFile }
-                val bytes = zip?.let {
+                val localBytes = local?.let {
                     try { it.readBytes() } catch (e: Exception) { null }
                 }
-                ModuleSigning.stateFor(info, bytes)
+                val downloadedBytes = if (localBytes == null) {
+                    val result = RomDownloader.download(
+                        url = module.zipUrl,
+                        fileName = module.id + ".zip"
+                    )
+                    result.file?.let {
+                        try { it.readBytes() } catch (e: Exception) { null }
+                    }
+                } else {
+                    null
+                }
+                ModuleSigning.stateForStore(info, localBytes, downloadedBytes)
             }
         }
     }
