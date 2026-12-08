@@ -97,6 +97,7 @@ fun ModuleStoreContent() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
+        RiddlebookSection()
         when {
             loading -> {
                 Text("Loading modules...", color = Color.Gray, fontSize = 14.sp)

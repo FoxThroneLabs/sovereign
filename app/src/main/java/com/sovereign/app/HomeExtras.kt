@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.11" to listOf(
+        "The Riddlebook — Sovereign's first Foxlink module, in the Modules tab: the easter-egg hunter's companion. One riddle per hidden egg, three hint tiers each (Whisper, Riddle, Nudge), and even the last tier won't hand you the answer. It's a universal reader: riddle packs are data, matched automatically to the current egg set, so future sets arrive as new pages — no app update needed."
+    ),
     "1.0.2" to listOf(
         "Card Vault — keep payment cards encrypted in your Vault, ready to copy when you need one.",
         "Quick Toggles grid tidied into a neat, uniform layout."
