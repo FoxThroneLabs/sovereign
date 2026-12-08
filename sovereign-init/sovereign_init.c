@@ -103,7 +103,7 @@
  * increment. Keep a leading newline so we never glue onto the last line. */
 #ifndef RC_INJECT
 #define RC_INJECT    "\n# --- sovereign (injected) ---\n" \
-                     "service sovereignd /dev/sov/sovereignd --socket sovereignd --token-file /dev/sov/token --state-dir /dev/sovstate\n" \
+                     "service sovereignd /dev/sov/sovereignd --socket @sovereignd --token-file /dev/sovstate/token --state-dir /dev/sovstate\n" \
                      "    class late_start\n" \
                      "    user root\n" \
                      "    group root\n" \
@@ -128,17 +128,28 @@
 #define SOV_MNT_DATA "mode=0755,context=u:object_r:sovereignd_exec:s0"
 #define DAEMON_DST   "/proc/1/root/dev/sov/sovereignd"
 #define DAEMON_TMP   "/proc/1/root/dev/sov/.sovereignd.tmp"
-#define TOKEN_DST    "/proc/1/root/dev/sov/token"
+/* Token lives in the STATE mount (vold_data_file), NOT the exec mount
+ * (sovereignd_exec): the running daemon has no search on sovereignd_exec:dir,
+ * so it cannot traverse /dev/sov to read a token there, but it fully owns
+ * /dev/sovstate (vold_data_file dir+file). Written by the monitor (permissive
+ * early window) after STATE_MNT is mounted. */
+#define TOKEN_DST    "/proc/1/root/dev/sovstate/token"
 /* The daemon's writable state dir. A.37 models sovereignd on vold and grants it
- * create/read/write on *vold_data_file* (dir+file) -- NOT adb_data_file. The
- * stock default /data/adb/sovereign is adb_data_file and the sovereignd domain
- * cannot even search its parent (/data/adb), so the daemon exit(1)s before its
- * first log line (the search denial is dontaudit'd -> silent). So the monitor
- * mounts a second tmpfs at /dev/sovstate with context=vold_data_file: the exact
- * type A.37 already lets sovereignd own, under /dev (which it can search),
- * sidestepping /data entirely. On the phone the persistent /data/adb/sovereign
- * needs a file_contexts entry labelling it vold_data_file + an adb_data_file
- * dir-search grant -- its own later rung. */
+ * create/read/write on *vold_data_file* (dir+file). So the monitor mounts a
+ * tmpfs at /dev/sovstate with context=vold_data_file -- the exact type A.37
+ * already lets sovereignd own, under /dev (which it can search: tmpfs/device
+ * dir search are granted), sidestepping /data traversal entirely. pidfile,
+ * daemon.log and rescue state live here. NOTE this tmpfs is EPHEMERAL (per-boot);
+ * persistent state (/data/misc/vold/sovereign on vold_data_file, which needs the
+ * /data->/data/misc->vold traversal grants) is a later rung.
+ *
+ * SOCKET: the service binds an ABSTRACT unix socket (--socket @sovereignd), NOT
+ * a filesystem socket. Confirmed from A.37 (policypatch query): a daemon domain
+ * may NOT create a sock_file (sovereignd->vold_data_file:sock_file = NO ALLOW),
+ * so a filesystem socket at <state-dir>/sovereignd.sock fails bind -> exit(1).
+ * The abstract socket needs no fs node and only self unix_stream_socket
+ * (create/bind/listen/accept), which A.37 grants in full. Clients reach it via
+ * connectto on sovereignd:unix_stream_socket (the A.37 connectto legs). */
 #define STATE_MNT      "/proc/1/root/dev/sovstate"
 #define STATE_MNT_DATA "mode=0770,context=u:object_r:vold_data_file:s0"
 #ifndef DAEMON_LABEL

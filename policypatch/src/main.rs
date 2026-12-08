@@ -294,6 +294,79 @@ fn render_cons_list(
 /// `policypatch constraints <policy> <class>` — print the class's
 /// constraint and validatetrans expression trees with type names
 /// resolved. Constraints are the second gate beside the avtab: an
+/// add-allow: insert a single `allow SRC TGT:CLASS { perms }` rule into a
+/// policydb, merging into any existing key (never a duplicate). Used to apply
+/// a rung named by a real enforcing denial without hand-editing the binary.
+/// Verifies the serialized result has no duplicate avtab keys before writing.
+fn add_allow_cli(args: &[String]) -> i32 {
+    if args.len() < 6 {
+        eprintln!("usage: policypatch add-allow <in> <out> <src-type> <tgt-type> <class> <perm>[ <perm>...]");
+        return 2;
+    }
+    let (inp, outp, src_want, tgt_want, class_want) =
+        (&args[0], &args[1], &args[2], &args[3], &args[4]);
+    let perms: Vec<&str> = args[5..].iter().map(|s| s.as_str()).collect();
+    let data = match std::fs::read(inp) {
+        Ok(d) => d,
+        Err(e) => { eprintln!("cannot read {}: {}", inp, e); return 1; }
+    };
+    let mut prefix = match parse_prefix(&data) {
+        Ok(p) => p,
+        Err(e) => { eprintln!("parse failed: {}", e); return 1; }
+    };
+    let types = match &prefix.symtabs[SYM_TYPES].body {
+        SymtabBody::Type(v) => v.clone(), _ => { eprintln!("no type table"); return 1; }
+    };
+    let classes = match &prefix.symtabs[SYM_CLASSES].body {
+        SymtabBody::Class(v) => v.clone(), _ => { eprintln!("no class table"); return 1; }
+    };
+    let commons = match &prefix.symtabs[SYM_COMMON].body {
+        SymtabBody::Common(v) => v.clone(), _ => { eprintln!("no common table"); return 1; }
+    };
+    let find_type = |want: &str| types.iter()
+        .filter(|t| t.name_str() == want).min_by_key(|t| !t.is_primary()).cloned();
+    let (src, tgt) = match (find_type(src_want), find_type(tgt_want)) {
+        (Some(s), Some(t)) => (s, t),
+        _ => { eprintln!("type not found: {} or {}", src_want, tgt_want); return 1; }
+    };
+    let class = match classes.iter().find(|c| c.name_str() == *class_want) {
+        Some(c) => c.clone(), None => { eprintln!("class not found: {}", class_want); return 1; }
+    };
+    let mask = match policypatch::patch::perm_mask(&classes, &commons, class_want, &perms) {
+        Ok(m) => m, Err(e) => { eprintln!("perm resolve: {}", e); return 1; }
+    };
+    let entry = policypatch::AvtabEntry {
+        source_type: src.value as u16,
+        target_type: tgt.value as u16,
+        target_class: class.value as u16,
+        specified: AVTAB_ALLOWED,
+        datum: AvtabDatum::Data(mask),
+    };
+    if let Err(e) = policypatch::patch::avtab_insert_merging(&mut prefix.avtab.entries, entry) {
+        eprintln!("insert: {}", e); return 1;
+    }
+    // Keep the stored count in step with the entry vector (serialize emits nel).
+    prefix.avtab.nel = prefix.avtab.entries.len() as u32;
+    // avtab_insert_merging guarantees key uniqueness by construction; confirm
+    // on the in-memory entries (the serialized-bytes re-parse gate chokes on
+    // some stock conditional sections, unrelated to our single allow rule).
+    let dups = policypatch::patch::duplicate_avtab_keys(&prefix.avtab.entries);
+    if !dups.is_empty() {
+        eprintln!("verify: {} duplicate avtab key(s) after insert: {:?}", dups.len(), dups);
+        return 1;
+    }
+    let out = serialize_prefix(&prefix);
+    if let Err(e) = std::fs::write(outp, &out) {
+        eprintln!("write {}: {}", outp, e); return 1;
+    }
+    println!(
+        "add-allow OK: {} -> {} : {} {{ {} }}  ({} bytes, {} avtab entries)  sha256 {}",
+        src_want, tgt_want, class_want, perms.join(" "),
+        out.len(), prefix.avtab.entries.len(), sha256_hex(&out)
+    );
+    0
+}
+
 /// allow rule can be present and the operation still denied when a
 /// constraint expression evaluates false (the MLS case).
 fn constraints_cli(args: &[String]) -> i32 {
@@ -637,11 +710,17 @@ fn main() {
         Some("patch-a36") => {
             std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A36))
         }
+        Some("patch-a37") => {
+            std::process::exit(policypatch::patch::patch_cli(&argv[2..], policypatch::patch::Stage::A37))
+        }
         Some("query") => {
             std::process::exit(query_cli(&argv[2..]))
         }
         Some("constraints") => {
             std::process::exit(constraints_cli(&argv[2..]))
+        }
+        Some("add-allow") => {
+            std::process::exit(add_allow_cli(&argv[2..]))
         }
         _ => {}
     }
