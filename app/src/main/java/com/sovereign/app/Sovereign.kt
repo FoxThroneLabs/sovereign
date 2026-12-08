@@ -1341,18 +1341,27 @@ fun BetaLockedShell(
         containerColor = Color.Transparent,
         bottomBar = {
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF121218)).padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                modifier = Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF121218)).padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEachIndexed { index, (title, icon) ->
                     Column(
-                        modifier = Modifier.clickable { onSelectTab(index) }.padding(horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.weight(1f).fillMaxHeight().clickable { onSelectTab(index) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Text(text = icon, fontSize = 20.sp)
+                        Box(
+                            modifier = Modifier.size(28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = icon, fontSize = 20.sp)
+                        }
                         Text(
                             text = title,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                             color = if (index == selectedTab) Color(0xFFF97316) else Color.Gray
                         )
                     }
@@ -1816,7 +1825,7 @@ fun SovereignApp() {
                                         modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS")
+                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS")
                                         tabs.forEachIndexed { index, (_, iconEmoji) ->
                                             val isSelected = selectedTab == index
                                             val cellMod = if (isSelected) {
@@ -1829,8 +1838,10 @@ fun SovereignApp() {
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
                                             ) {
-                                                M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color.White else Color(0xFF5F7195))
-                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = if (isSelected) Color(0xFF7DD3FC) else Color(0xFF5F7195), maxLines = 1, softWrap = false)
+                                                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                                    M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color.White else Color(0xFF5F7195))
+                                                }
+                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFF7DD3FC) else Color(0xFF5F7195), maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -2008,7 +2019,7 @@ fun SovereignApp() {
                                         modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS")
+                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS")
                                         tabs.forEachIndexed { index, (_, iconEmoji) ->
                                             val isSelected = selectedTab == index
                                             val cellMod = if (isSelected) {
@@ -2020,8 +2031,10 @@ fun SovereignApp() {
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
                                             ) {
-                                                M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C))
-                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C), maxLines = 1, softWrap = false)
+                                                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                                    M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C))
+                                                }
+                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C), maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -2052,7 +2065,7 @@ fun SovereignApp() {
                         modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS")
+                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS")
                         tabs.forEachIndexed { index, (_, iconEmoji) ->
                             val isSelected = selectedTab == index
                             val cellMod = if (isSelected) {
@@ -2064,8 +2077,10 @@ fun SovereignApp() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E))
-                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E), maxLines = 1, softWrap = false)
+                                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                    M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E))
+                                }
+                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E), maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -2096,7 +2111,7 @@ fun SovereignApp() {
                                             label = {
                                                 M3Text(
                                                     text = title,
-                                                    fontSize = 10.sp,
+                                                    fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     softWrap = false,
@@ -2104,17 +2119,27 @@ fun SovereignApp() {
                                                 )
                                             },
                                             icon = {
-                                                M3Text(
-                                                    text = iconEmoji,
-                                                    fontSize = 20.sp
-                                                )
+                                                androidx.compose.foundation.layout.Box(
+                                                    modifier = Modifier
+                                                        .size(width = 40.dp, height = 26.dp)
+                                                        .then(
+                                                            if (isSelected) Modifier.background(Color(0xFF1D1D23), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                                            else Modifier
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    M3Text(
+                                                        text = iconEmoji,
+                                                        fontSize = 20.sp
+                                                    )
+                                                }
                                             },
                                             colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                                                 selectedIconColor = Color(0xFFFF7A1A),
                                                 selectedTextColor = Color(0xFFFF7A1A),
                                                 unselectedIconColor = Color(0xFF9A97A3),
                                                 unselectedTextColor = Color(0xFF9A97A3),
-                                                indicatorColor = Color(0xFF1D1D23)
+                                                indicatorColor = Color.Transparent
                                             )
                                         )
                                     }
@@ -2161,7 +2186,7 @@ fun SovereignApp() {
                                             label = {
                                                 M3Text(
                                                     text = title,
-                                                    fontSize = 10.sp,
+                                                    fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     softWrap = false,
@@ -2170,9 +2195,17 @@ fun SovereignApp() {
                                             },
                                             icon = {
                                                 androidx.compose.foundation.layout.Box(
-                                                    modifier = if (isSelected && theme.primaryButtonGradient != null) {
-                                                        Modifier.background(theme.primaryButtonGradient, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 16.dp, vertical = 4.dp)
-                                                    } else Modifier,
+                                                    modifier = Modifier
+                                                        .size(width = 40.dp, height = 26.dp)
+                                                        .then(
+                                                            if (isSelected) {
+                                                                if (theme.primaryButtonGradient != null) {
+                                                                    Modifier.background(theme.primaryButtonGradient, androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                                                } else {
+                                                                    Modifier.background(Color(0xFF2A2A35), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                                                }
+                                                            } else Modifier
+                                                        ),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     M3Text(
@@ -2186,7 +2219,7 @@ fun SovereignApp() {
                                                 selectedTextColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
                                                 unselectedIconColor = theme.mutedText,
                                                 unselectedTextColor = theme.mutedText,
-                                                indicatorColor = if (theme.primaryButtonGradient != null) Color.Transparent else Color(0xFF2A2A35)
+                                                indicatorColor = Color.Transparent
                                             )
                                         )
                                     }
@@ -9397,6 +9430,7 @@ fun SovereignSuperuser() {
                 }
             }
         }
+        GrantLedgerCard()
         InfoCard("Root Settings") {
             StatusRow("Auto-response", "Ask", true)
             StatusRow("Request Timeout", "60s", true)
@@ -9620,6 +9654,7 @@ fun SovereignSuperuser() {
                 }
             )
         }
+        ThroneRoadmapCard()
         InfoCard("Unroot") {
             StatusRow("Check Backup", backupStatus, backupGood)
             StatusRow("Patched Backup", patchedBackupStatus, patchedBackupGood)
@@ -9869,6 +9904,135 @@ fun SovereignSuperuser() {
                 }
             }
         )
+    }
+}
+
+// --- Throne: Grant Ledger (root-lane build #1) ---------------------------
+// A summary/analytics view over the daemon's own decision history
+// (grants-history) and active grants (grants-list). The chronological list
+// lives in the "Recent requests" card; this card is the rollup: totals,
+// allow/deny split, and a per-app breakdown. Reads the daemon directly and
+// is honest about an unreachable daemon or an empty ledger.
+@Composable
+private fun GrantLedgerCard() {
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(true) }
+    var reachable by remember { mutableStateOf(true) }
+    var events by remember { mutableStateOf<List<SovereignSu.GrantEvent>>(emptyList()) }
+    var grants by remember { mutableStateOf<List<SovereignSu.Grant>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val ping = SovereignSu.ping()
+            if (ping == null || ping.startsWith("err ")) {
+                reachable = false
+            } else {
+                reachable = true
+                events = SovereignSu.grantHistory()
+                grants = SovereignSu.listGrants()
+            }
+        }
+        loading = false
+    }
+
+    InfoCard("Grant Ledger") {
+        when {
+            loading -> Text("Loading...", color = Color.Gray, fontSize = 14.sp)
+            !reachable -> Text("Daemon unreachable", color = Color.Red, fontSize = 14.sp)
+            events.isEmpty() -> Text("No root decisions recorded yet.", color = Color.Gray, fontSize = 14.sp)
+            else -> {
+                val allowed = events.count { it.verdict == "once" || it.verdict == "always" }
+                val denied = events.size - allowed
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    LedgerStat("Decisions", events.size.toString(), Color.White)
+                    LedgerStat("Allowed", allowed.toString(), Color(0xFF4ADE80))
+                    LedgerStat("Denied", denied.toString(), Color(0xFFEF4444))
+                    LedgerStat("Active", grants.size.toString(), Color(0xFFF97316))
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("By app", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                val pm = context.packageManager
+                events.groupBy { it.packageName }
+                    .entries
+                    .sortedByDescending { it.value.size }
+                    .take(8)
+                    .forEach { (pkg, evs) ->
+                        val label = try {
+                            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                        } catch (e: Exception) { pkg }
+                        val a = evs.count { it.verdict == "once" || it.verdict == "always" }
+                        val d = evs.size - a
+                        val last = evs.maxByOrNull { it.ts }?.ts ?: 0L
+                        val now = System.currentTimeMillis() / 1000
+                        val diff = now - last
+                        val rel = when {
+                            diff < 60 -> "${diff}s"
+                            diff < 3600 -> "${diff / 60}m"
+                            diff < 86400 -> "${diff / 3600}h"
+                            else -> "${diff / 86400}d"
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(pkg, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text("✓$a", color = Color(0xFF4ADE80), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("✗$d", color = Color(0xFFEF4444), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(rel, color = Color.Gray, fontSize = 11.sp)
+                        }
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LedgerStat(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.Gray, fontSize = 10.sp)
+    }
+}
+
+// --- Throne: root roadmap (what's coming, honest status) ------------------
+// Lists the root-lane features and where each truly stands. "Live" means it
+// works today; nothing here claims to work before it does.
+@Composable
+private fun ThroneRoadmapCard() {
+    InfoCard("Root roadmap") {
+        Text(
+            "What's coming to the Throne — honest status, nothing here pretends to work before it does.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        ThroneRoadmapRow("Grant Ledger", "Every grant and denial, with a per-app rollup.", "Live")
+        ThroneRoadmapRow("One-shot root grants", "su for a single use or a few minutes, then auto-revoked — least-privilege root.", "Planned")
+        ThroneRoadmapRow("Pre-flight check", "Warns \"this could bootloop\" before a flash, not after.", "Partial")
+        ThroneRoadmapRow("Module integrity watch", "Verifies modules are unchanged after an update or reboot.", "Planned")
+        ThroneRoadmapRow("Denial explainer", "Turns a raw SELinux denial into plain words.", "Planned")
+    }
+}
+
+@Composable
+private fun ThroneRoadmapRow(title: String, desc: String, status: String) {
+    val sc = when (status) {
+        "Live" -> Color(0xFF4ADE80)
+        "Partial" -> Color(0xFFF59E0B)
+        else -> Color(0xFF9CA3AF)
+    }
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(desc, color = Color.Gray, fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(status, color = sc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
