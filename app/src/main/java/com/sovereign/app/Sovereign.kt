@@ -2569,10 +2569,10 @@ fun StandardHomeContent(
                 toggles.chunked(4).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         row.forEach { (icon, label) ->
-                            QuickToggle(icon, label) { isOn ->
+                            QuickToggle(icon, label, Modifier.weight(1f)) { isOn ->
                                 coroutineScope.launch {
                                     when (label) {
                                         "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
@@ -2642,6 +2642,9 @@ fun StandardHomeContent(
                                     }
                                 }
                             }
+                        }
+                        repeat(4 - row.size) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -5340,10 +5343,10 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     toggles.chunked(4).forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             row.forEach { (icon, label) ->
-                                QuickToggle(icon, label) { isOn ->
+                                QuickToggle(icon, label, Modifier.weight(1f)) { isOn ->
                                     coroutineScope.launch {
                                         when (label) {
                                             "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
@@ -5414,6 +5417,9 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                         }
                                     }
                                 }
+                            }
+                            repeat(4 - row.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -16590,21 +16596,36 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 }
 
 @Composable
-fun QuickToggle(icon: String, label: String, onToggle: (Boolean) -> Unit = {}) {
+fun QuickToggle(icon: String, label: String, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit = {}) {
     var isOn by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
             .background(if (isOn) Color(0xFFF97316) else Color(0xFF2A2A35))
             .clickable {
                 isOn = !isOn
                 onToggle(isOn)
             }
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(text = icon, fontSize = 24.sp)
-        Text(text = label, color = Color.White, fontSize = 10.sp)
+        Box(
+            modifier = Modifier.size(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = icon, fontSize = 24.sp)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 10.sp,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
     }
 }
 
