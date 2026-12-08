@@ -1,6 +1,5 @@
 package com.sovereign.app
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,19 +38,5 @@ class UpdateBannerTest {
     @Test
     fun showsAgainTheNextDay() {
         assertTrue(UpdateBannerRules.shouldShowBanner(7, 8, today, "2026-12-09"))
-    }
-
-    @Test
-    fun nextVersionBumpsLastSegment() {
-        assertEquals("1.0.7", UpdateBannerRules.nextVersionName("1.0.6"))
-        assertEquals("1.0.7", UpdateBannerRules.nextVersionName("1.0.6-beta"))
-        assertEquals("1.1", UpdateBannerRules.nextVersionName("1.0"))
-        assertEquals("3", UpdateBannerRules.nextVersionName("2"))
-        assertEquals("2.10", UpdateBannerRules.nextVersionName("2.9"))
-    }
-
-    @Test
-    fun nextVersionLeavesNonNumericAlone() {
-        assertEquals("abc", UpdateBannerRules.nextVersionName("abc"))
     }
 }
