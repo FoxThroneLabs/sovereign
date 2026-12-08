@@ -3,6 +3,8 @@ package com.sovereign.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -2477,5 +2480,460 @@ fun VaultCardEditorScreen(
                 TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = currentTheme().bodyText) }
             }
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Recovery phrase enrollment: generate (recommended) or choose your own words.
+// ---------------------------------------------------------------------------
+
+/**
+ * Entry point for recovery enrollment. Two paths: "Generate for me" reuses
+ * [VaultRecoverySetupScreen] unchanged; "Choose my own words" shows the
+ * one-time warning (the founder's wording) and then opens
+ * [VaultRecoveryChooseScreen]. The chosen path reports its phrase kind so
+ * enrollment can record it in the vault metadata.
+ */
+@Composable
+fun VaultRecoverySetupRoot(
+    accent: Color = currentTheme().accent,
+    onConfirmComplete: (List<String>, String) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var path by remember { mutableStateOf(0) } // 0 = choose a path, 1 = generate, 2 = choose own
+    var showWarning by remember { mutableStateOf(false) }
+
+    when (path) {
+        1 -> {
+            val phrase = remember { SovereignVault.generateRecoveryPhrase(context) }
+            VaultRecoverySetupScreen(
+                phrase = phrase,
+                accent = accent,
+                onConfirmComplete = { onConfirmComplete(phrase, RecoveryPhraseRules.KIND_BIP39) },
+                onBack = { path = 0 }
+            )
+        }
+        2 -> {
+            VaultRecoveryChooseScreen(
+                wordList = remember { SovereignVault.recoveryWordList(context) },
+                accent = accent,
+                onComplete = onConfirmComplete,
+                onBack = { path = 0 }
+            )
+        }
+        else -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(24.dp)
+            ) {
+                TextButton(onClick = onBack) {
+                    Text("← Back", color = Color(0xFFF97316), fontSize = 16.sp)
+                }
+
+                Text(
+                    text = "Recovery Phrase",
+                    color = Color(0xFFF97316),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "A recovery phrase is the ONLY way back into your vault if you forget your password. Choose how to make yours.",
+                    color = Color(0xFFBDBDBD),
+                    fontSize = 14.sp
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                Button(
+                    onClick = { path = 1 },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = currentTheme().buttonText
+                    )
+                ) {
+                    Text("Generate for me", fontSize = 16.sp)
+                }
+                Text(
+                    text = "Recommended — 24 random words. Random is the strongest protection there is.",
+                    color = currentTheme().mutedText,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                OutlinedButton(
+                    onClick = { showWarning = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Choose my own words", fontSize = 16.sp, color = accent)
+                }
+                Text(
+                    text = "Pick from the word list, or type your own — 24 words, yours to choose.",
+                    color = currentTheme().mutedText,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+    }
+
+    if (showWarning) {
+        AlertDialog(
+            onDismissRequest = { showWarning = false },
+            title = { Text("Choose your own words", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "Words you pick are easier to guess than random ones. If someone guesses your phrase, they get your vault. Generate instead if you want the strongest protection.",
+                    color = currentTheme().bodyText
+                )
+            },
+            containerColor = currentTheme().opaqueCardFill(),
+            confirmButton = {
+                TextButton(onClick = {
+                    showWarning = false
+                    path = 2
+                }) { Text("Choose my words", color = accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showWarning = false
+                    path = 1
+                }) { Text("Generate instead", color = currentTheme().bodyText) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RecoverySlotCell(
+    index: Int,
+    word: String,
+    isActive: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (isActive) accent.copy(alpha = 0.18f) else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "${index + 1}.",
+            color = currentTheme().mutedText,
+            fontSize = 13.sp,
+            modifier = Modifier.width(26.dp)
+        )
+        Text(
+            text = word.ifEmpty { "————" },
+            color = if (word.isEmpty()) currentTheme().mutedText else Color.White,
+            fontSize = 15.sp,
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Choose-your-own-words enrollment. Two input modes over the same 24 slots:
+ *
+ *  - Pick from list (primary): tap a word from the app's wordlist. The last
+ *    slot only offers the words that complete the phrase's checksum, so a
+ *    picked phrase is always a valid list phrase.
+ *  - Type instead (secondary): type each word freely — wordlist suggestions
+ *    appear while typing, but ANY word can be set. Typed phrases accept any
+ *    24 words (the founder's explicit call); their recovery key is derived
+ *    from the phrase material itself (see RecoveryPhraseRules).
+ *
+ * Either way, the phrase must be re-entered in full, in order, before it
+ * enrolls — the same confirmation discipline as the generated path.
+ */
+@Composable
+fun VaultRecoveryChooseScreen(
+    wordList: List<String>,
+    accent: Color = currentTheme().accent,
+    onComplete: (List<String>, String) -> Unit,
+    onBack: () -> Unit
+) {
+    var phase by remember { mutableStateOf(1) } // 1 = enter, 2 = re-enter to confirm
+    val slots = remember { mutableStateListOf<String>().apply { repeat(24) { add("") } } }
+    val verifySlots = remember { mutableStateListOf<String>().apply { repeat(24) { add("") } } }
+    var active by remember { mutableStateOf(0) }
+    var typeMode by remember { mutableStateOf(false) }
+    var chosenKind by remember { mutableStateOf(RecoveryPhraseRules.KIND_BIP39) }
+    var query by remember { mutableStateOf("") }
+    var typed by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val current = if (phase == 1) slots else verifySlots
+
+    fun selectSlot(i: Int) {
+        active = i
+        query = ""
+        typed = current[i]
+        error = null
+    }
+
+    fun commit(word: String) {
+        val w = word.trim().lowercase()
+        if (w.isEmpty()) return
+        current[active] = w
+        error = null
+        val next = (active + 1 until 24).firstOrNull { current[it].isEmpty() }
+            ?: (0 until 24).firstOrNull { current[it].isEmpty() }
+            ?: minOf(active + 1, 23)
+        selectSlot(next)
+    }
+
+    val first23 = (0 until 23).map { current[it] }
+    val finalOptions = remember(first23, typeMode) {
+        if (!typeMode && first23.all { it.isNotEmpty() }) {
+            RecoveryPhraseRules.validFinalWords(wordList, first23)
+        } else {
+            emptyList()
+        }
+    }
+    val baseCandidates = if (active == 23 && finalOptions.isNotEmpty()) finalOptions else wordList
+    val shownWords: List<String> = if (typeMode) {
+        val t = typed.trim().lowercase()
+        if (t.isEmpty()) emptyList() else wordList.filter { it.startsWith(t) }.take(10)
+    } else {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) baseCandidates else baseCandidates.filter { it.startsWith(q) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = accent, fontSize = 14.sp)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (phase == 1) "Choose Your Words" else "Confirm Your Words",
+                color = currentTheme().headingText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Text(
+            text = if (phase == 1) {
+                "Fill all 24 slots in order. Tap a slot to change its word."
+            } else {
+                "Enter the same 24 words again, in order, to prove you have them."
+            },
+            color = currentTheme().mutedText,
+            fontSize = 13.sp
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = { typeMode = false; query = "" },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (!typeMode) accent else currentTheme().opaqueCardFill(),
+                    contentColor = if (!typeMode) currentTheme().buttonText else currentTheme().bodyText
+                )
+            ) {
+                Text("Pick from list", fontSize = 14.sp)
+            }
+            Button(
+                onClick = { typeMode = true; typed = current[active] },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (typeMode) accent else currentTheme().opaqueCardFill(),
+                    contentColor = if (typeMode) currentTheme().buttonText else currentTheme().bodyText
+                )
+            ) {
+                Text("Type instead", fontSize = 14.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        for (i in 0 until 12) {
+                            RecoverySlotCell(
+                                index = i,
+                                word = current[i],
+                                isActive = active == i,
+                                accent = accent,
+                                onClick = { selectSlot(i) }
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        for (i in 12 until 24) {
+                            RecoverySlotCell(
+                                index = i,
+                                word = current[i],
+                                isActive = active == i,
+                                accent = accent,
+                                onClick = { selectSlot(i) }
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            item {
+                if (typeMode) {
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        label = { Text("Word ${active + 1}") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
+                        colors = vaultTextFieldColors()
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Button(
+                        onClick = { commit(typed) },
+                        enabled = typed.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = currentTheme().buttonText
+                        )
+                    ) {
+                        Text("Set word ${active + 1}", fontSize = 14.sp)
+                    }
+                    Text(
+                        text = "Word-list suggestions appear below as you type — tap one to use it, or set any word you like.",
+                        color = currentTheme().mutedText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("Search words for slot ${active + 1}") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
+                        colors = vaultTextFieldColors()
+                    )
+                    Text(
+                        text = if (active == 23 && finalOptions.isNotEmpty()) {
+                            "The last word completes the phrase's checksum, so only words that can finish this phrase are listed."
+                        } else if (active == 23) {
+                            "Fill the other words first — the words that can finish this phrase depend on them."
+                        } else {
+                            "Tap a word below to put it in slot ${active + 1}."
+                        },
+                        color = currentTheme().mutedText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            items(shownWords, key = { it }) { word ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { commit(word) }
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(word, color = Color.White, fontSize = 16.sp)
+                }
+            }
+        }
+
+        if (error != null) {
+            Text(error!!, color = Color(0xFFF87171), fontSize = 14.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        Button(
+            onClick = {
+                if (phase == 1) {
+                    val phrase = slots.toList()
+                    val problem = if (typeMode) {
+                        RecoveryPhraseRules.typedPhraseProblem(phrase)
+                    } else {
+                        RecoveryPhraseRules.listPhraseProblem(wordList, phrase)
+                    }
+                    if (problem != null) {
+                        error = problem
+                    } else {
+                        chosenKind = if (typeMode) {
+                            RecoveryPhraseRules.KIND_TYPED
+                        } else {
+                            RecoveryPhraseRules.KIND_BIP39
+                        }
+                        phase = 2
+                        active = 0
+                        query = ""
+                        typed = ""
+                        error = null
+                    }
+                } else {
+                    val first = RecoveryPhraseRules.normalize(slots.toList())
+                    val second = RecoveryPhraseRules.normalize(verifySlots.toList())
+                    when {
+                        second.size != 24 -> error = "Enter all 24 words."
+                        first == second -> onComplete(first, chosenKind)
+                        else -> error = "Those don't match the words you entered first. Tap a slot to fix a word, or go back and check your first entry."
+                    }
+                }
+            },
+            enabled = current.all { it.isNotEmpty() },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accent,
+                contentColor = currentTheme().buttonText
+            )
+        ) {
+            Text(if (phase == 1) "Continue" else "Confirm phrase", fontSize = 16.sp)
+        }
+
+        if (phase == 2) {
+            TextButton(
+                onClick = {
+                    phase = 1
+                    active = 0
+                    query = ""
+                    typed = slots[0]
+                    error = null
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("← Back to my words", color = accent, fontSize = 14.sp)
+            }
+        }
     }
 }

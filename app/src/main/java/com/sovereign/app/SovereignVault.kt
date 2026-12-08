@@ -75,6 +75,7 @@ data class VaultMetadata(
     var passwordWrapper: String? = null,
     var biometricWrapper: String? = null,
     var recoveryWrapper: String? = null,
+    var recoveryKind: String? = null,
     var lastPasswordUnlockAt: Long = 0L
 ) {
     fun toJson(): String {
@@ -83,6 +84,7 @@ data class VaultMetadata(
         passwordWrapper?.let { obj.put("passwordWrapper", it) }
         biometricWrapper?.let { obj.put("biometricWrapper", it) }
         recoveryWrapper?.let { obj.put("recoveryWrapper", it) }
+        recoveryKind?.let { obj.put("recoveryKind", it) }
         obj.put("lastPasswordUnlockAt", lastPasswordUnlockAt)
         return obj.toString()
     }
@@ -100,6 +102,7 @@ data class VaultMetadata(
                 passwordWrapper = optNullableString("passwordWrapper"),
                 biometricWrapper = optNullableString("biometricWrapper"),
                 recoveryWrapper = optNullableString("recoveryWrapper"),
+                recoveryKind = optNullableString("recoveryKind"),
                 lastPasswordUnlockAt = obj.optLong("lastPasswordUnlockAt", 0L)
             )
         }
@@ -119,6 +122,107 @@ enum class UnlockResult {
     SUCCESS,
     INVALID_CREDENTIALS,
     REQUIRES_PASSWORD
+}
+
+/**
+ * Pure recovery-phrase rules — no Android dependencies, so the whole
+ * enrollment/recovery contract is unit-testable.
+ *
+ * Two phrase kinds, recorded in VaultMetadata.recoveryKind at enrollment
+ * (never in the phrase itself):
+ *  - KIND_BIP39: 24 words from the BIP39 wordlist with a valid checksum —
+ *    generated phrases and list-picked phrases.
+ *  - KIND_TYPED: any 24 words the user typed, on-list or not (the founder's
+ *    explicit call). Off-list words can't go through BIP39 index/checksum
+ *    encoding, so the recovery key is derived from the normalized phrase
+ *    material itself — the same PBKDF2 derivation BIP39 phrases use, which
+ *    never depended on wordlist membership. Enrollment and recovery both go
+ *    through [deriveKey] on [material], so typed phrases round-trip.
+ */
+object RecoveryPhraseRules {
+    const val WORD_COUNT = 24
+    const val KIND_BIP39 = "bip39"
+    const val KIND_TYPED = "typed"
+
+    /** Canonical form of a phrase: trimmed, lowercased, no empty words. */
+    fun normalize(words: List<String>): List<String> =
+        words.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+
+    /** The exact string the recovery key is derived from. */
+    fun material(words: List<String>): String = normalize(words).joinToString(" ")
+
+    /** PBKDF2-HMAC-SHA512 over the phrase material — the BIP39 seed derivation. */
+    fun deriveKey(words: List<String>): ByteArray {
+        val mnemonic = material(words).toCharArray()
+        val salt = "mnemonic".toByteArray(Charsets.UTF_8)
+        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
+        val spec = PBEKeySpec(mnemonic, salt, 2048, 256)
+        return factory.generateSecret(spec).encoded
+    }
+
+    /** Full list-phrase validation: 24 wordlist words + valid checksum. */
+    fun validate(wordList: List<String>, phrase: List<String>): Boolean {
+        val words = normalize(phrase)
+        if (words.size != WORD_COUNT) return false
+        val bitArray = BooleanArray(264)
+        for (i in 0 until WORD_COUNT) {
+            val index = wordList.indexOf(words[i])
+            if (index == -1) return false
+            for (j in 0..10) {
+                bitArray[i * 11 + j] = (index and (1 shl (10 - j))) != 0
+            }
+        }
+
+        val entropy = ByteArray(32)
+        for (i in 0 until 32) {
+            var b = 0
+            for (j in 0..7) {
+                if (bitArray[i * 8 + j]) {
+                    b = b or (1 shl (7 - j))
+                }
+            }
+            entropy[i] = b.toByte()
+        }
+
+        val digest = MessageDigest.getInstance("SHA-256").digest(entropy)
+        var checksumMatch = true
+        val b = digest[0].toInt()
+        for (j in 0..7) {
+            val expected = (b and (1 shl (7 - j))) != 0
+            if (bitArray[256 + j] != expected) {
+                checksumMatch = false
+            }
+        }
+        return checksumMatch
+    }
+
+    /** Null when [phrase] is an enrollable list phrase; otherwise the problem, in plain words. */
+    fun listPhraseProblem(wordList: List<String>, phrase: List<String>): String? {
+        val words = normalize(phrase)
+        if (words.size != WORD_COUNT) return "Enter all $WORD_COUNT words."
+        val bad = words.firstOrNull { it !in wordList }
+        if (bad != null) return "\"$bad\" isn't in the recovery word list."
+        if (!validate(wordList, words)) {
+            return "These words don't form a valid phrase — one of them doesn't fit the phrase's checksum. The last word is the usual suspect."
+        }
+        return null
+    }
+
+    /** Null when a typed phrase is enrollable: exactly 24 non-empty words, any words at all. */
+    fun typedPhraseProblem(phrase: List<String>): String? {
+        return if (normalize(phrase).size != WORD_COUNT) "Enter all $WORD_COUNT words." else null
+    }
+
+    /**
+     * The wordlist words that can follow [first23] and still form a valid
+     * phrase — the last word carries the checksum, so only a handful fit.
+     */
+    fun validFinalWords(wordList: List<String>, first23: List<String>): List<String> {
+        val head = normalize(first23)
+        if (head.size != WORD_COUNT - 1) return emptyList()
+        if (head.any { it !in wordList }) return emptyList()
+        return wordList.filter { validate(wordList, head + it) }
+    }
 }
 
 object SovereignVault {
@@ -711,55 +815,40 @@ object SovereignVault {
         return phrase
     }
 
-    fun validateRecoveryPhrase(context: Context, phrase: List<String>): Boolean {
-        if (phrase.size != 24) return false
-        val words = loadWordList(context)
-        val bitArray = BooleanArray(264)
-        for (i in 0 until 24) {
-            val index = words.indexOf(phrase[i])
-            if (index == -1) return false
-            for (j in 0..10) {
-                bitArray[i * 11 + j] = (index and (1 shl (10 - j))) != 0
-            }
-        }
+    /** The BIP39 wordlist recovery phrases are drawn from (asset-backed). */
+    fun recoveryWordList(context: Context): List<String> = loadWordList(context)
 
-        val entropy = ByteArray(32)
-        for (i in 0 until 32) {
-            var b = 0
-            for (j in 0..7) {
-                if (bitArray[i * 8 + j]) {
-                    b = b or (1 shl (7 - j))
-                }
-            }
-            entropy[i] = b.toByte()
-        }
+    fun validateRecoveryPhrase(context: Context, phrase: List<String>): Boolean =
+        RecoveryPhraseRules.validate(loadWordList(context), phrase)
 
-        val digest = MessageDigest.getInstance("SHA-256").digest(entropy)
-        var checksumMatch = true
-        val b = digest[0].toInt()
-        for (j in 0..7) {
-            val expected = (b and (1 shl (7 - j))) != 0
-            if (bitArray[256 + j] != expected) {
-                checksumMatch = false
-            }
-        }
-        return checksumMatch
-    }
+    private fun deriveRecoveryKey(phrase: List<String>): ByteArray =
+        RecoveryPhraseRules.deriveKey(phrase)
 
-    private fun deriveRecoveryKey(phrase: List<String>): ByteArray {
-        val mnemonic = phrase.joinToString(" ").toCharArray()
-        val salt = "mnemonic".toByteArray(Charsets.UTF_8)
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
-        val spec = PBEKeySpec(mnemonic, salt, 2048, 256)
-        return factory.generateSecret(spec).encoded
-    }
-
-    fun enrollRecovery(context: Context, phrase: List<String>) {
+    /**
+     * Enroll [phrase] as the vault's recovery phrase and record its kind in
+     * the metadata. List phrases must pass full wordlist + checksum
+     * validation; typed phrases (the founder's call) accept any 24 words —
+     * their key comes from the phrase material itself, and recovery derives
+     * it the same way (see RecoveryPhraseRules).
+     */
+    fun enrollRecovery(context: Context, phrase: List<String>, kind: String = RecoveryPhraseRules.KIND_BIP39) {
         synchronized(this) {
             if (activeIsDecoy) throw IllegalStateException("Recovery belongs to the real vault only")
             if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
-            val rk = deriveRecoveryKey(phrase)
+            val words = RecoveryPhraseRules.normalize(phrase)
+            when (kind) {
+                RecoveryPhraseRules.KIND_TYPED -> {
+                    RecoveryPhraseRules.typedPhraseProblem(words)?.let { throw IllegalArgumentException(it) }
+                }
+                else -> {
+                    if (!validateRecoveryPhrase(context, words)) {
+                        throw IllegalArgumentException("That phrase isn't a valid recovery phrase.")
+                    }
+                }
+            }
+            val rk = deriveRecoveryKey(words)
             currentMetadata?.recoveryWrapper = wrapKey(inMemoryKey!!, rk)
+            currentMetadata?.recoveryKind = kind
             saveVault(context)
         }
     }
@@ -771,9 +860,20 @@ object SovereignVault {
             val metadata = stored.metadata
             if (metadata.recoveryWrapper == null) return false
 
-            if (!validateRecoveryPhrase(context, phrase)) return false
+            // The enrollment kind decides what a phrase must pass here.
+            // Typed phrases were enrolled from the phrase material itself
+            // (any 24 words), so there is no wordlist/checksum gate — the
+            // unwrap below is the test, and a wrong phrase fails it.
+            // List phrases (and every vault enrolled before kinds existed)
+            // keep the original wordlist + checksum validation.
+            val words = RecoveryPhraseRules.normalize(phrase)
+            if (metadata.recoveryKind == RecoveryPhraseRules.KIND_TYPED) {
+                if (RecoveryPhraseRules.typedPhraseProblem(words) != null) return false
+            } else {
+                if (!validateRecoveryPhrase(context, words)) return false
+            }
 
-            val rk = deriveRecoveryKey(phrase)
+            val rk = deriveRecoveryKey(words)
             try {
                 val mk = try { unwrapKey(metadata.recoveryWrapper!!, rk) } finally { rk.fill(0) }
                 val decrypted = VaultFormat.openPayload(stored.container, mk)
