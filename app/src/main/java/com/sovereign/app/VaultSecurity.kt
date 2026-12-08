@@ -57,6 +57,76 @@ object VaultSecurity {
         prefs(context).edit().putBoolean(KEY_WIPE_ENABLED, enabled).apply()
     }
 
+    // ---- Automatic backup (per store) ----
+    // Each store (real / decoy) has its own destination folder, its own
+    // on/off switch, its own backup file base name, and its own
+    // last-backup bookkeeping. Nothing here is shared between stores:
+    // one store's automatic backup never reads or touches the other's
+    // settings. The backup passphrase itself is NOT here — it lives
+    // inside each store's encrypted payload (see SovereignVault).
+    private const val KEY_AB_ENABLED = "ab_enabled"
+    private const val KEY_AB_TREE_URI = "ab_tree_uri"
+    private const val KEY_AB_BASE_NAME = "ab_base_name"
+    private const val KEY_AB_LAST_AT = "ab_last_at"
+    private const val KEY_AB_LAST_ERROR = "ab_last_error"
+
+    private fun abKey(base: String, decoy: Boolean): String =
+        if (decoy) base + "_decoy" else base + "_real"
+
+    fun autoBackupEnabled(context: Context, decoy: Boolean): Boolean =
+        prefs(context).getBoolean(abKey(KEY_AB_ENABLED, decoy), false)
+
+    fun setAutoBackupEnabled(context: Context, decoy: Boolean, enabled: Boolean) {
+        prefs(context).edit().putBoolean(abKey(KEY_AB_ENABLED, decoy), enabled).apply()
+    }
+
+    /** The SAF tree URI of the folder this store backs up to; null when not chosen. */
+    fun autoBackupTreeUri(context: Context, decoy: Boolean): String? =
+        prefs(context).getString(abKey(KEY_AB_TREE_URI, decoy), null)
+
+    fun setAutoBackupTreeUri(context: Context, decoy: Boolean, uri: String?) {
+        val edit = prefs(context).edit()
+        if (uri == null) edit.remove(abKey(KEY_AB_TREE_URI, decoy)) else edit.putString(abKey(KEY_AB_TREE_URI, decoy), uri)
+        edit.apply()
+    }
+
+    /** This store's backup file base name (see VaultBackupNames). */
+    fun autoBackupBaseName(context: Context, decoy: Boolean): String =
+        prefs(context).getString(abKey(KEY_AB_BASE_NAME, decoy), null) ?: VaultBackupNames.DEFAULT_BASE
+
+    fun setAutoBackupBaseName(context: Context, decoy: Boolean, base: String) {
+        prefs(context).edit().putString(abKey(KEY_AB_BASE_NAME, decoy), base).apply()
+    }
+
+    /** When this store's last automatic backup succeeded, epoch ms; 0 when never. */
+    fun autoBackupLastAt(context: Context, decoy: Boolean): Long =
+        prefs(context).getLong(abKey(KEY_AB_LAST_AT, decoy), 0L)
+
+    fun setAutoBackupLastAt(context: Context, decoy: Boolean, at: Long) {
+        prefs(context).edit().putLong(abKey(KEY_AB_LAST_AT, decoy), at).apply()
+    }
+
+    /** Why this store's last automatic backup failed, in plain words; null when it worked. */
+    fun autoBackupLastError(context: Context, decoy: Boolean): String? =
+        prefs(context).getString(abKey(KEY_AB_LAST_ERROR, decoy), null)
+
+    fun setAutoBackupLastError(context: Context, decoy: Boolean, error: String?) {
+        val edit = prefs(context).edit()
+        if (error == null) edit.remove(abKey(KEY_AB_LAST_ERROR, decoy)) else edit.putString(abKey(KEY_AB_LAST_ERROR, decoy), error)
+        edit.apply()
+    }
+
+    /** Forget one store's automatic-backup bookkeeping (its vault was deleted). */
+    fun clearAutoBackup(context: Context, decoy: Boolean) {
+        prefs(context).edit()
+            .remove(abKey(KEY_AB_ENABLED, decoy))
+            .remove(abKey(KEY_AB_TREE_URI, decoy))
+            .remove(abKey(KEY_AB_BASE_NAME, decoy))
+            .remove(abKey(KEY_AB_LAST_AT, decoy))
+            .remove(abKey(KEY_AB_LAST_ERROR, decoy))
+            .apply()
+    }
+
     fun failedAttempts(context: Context): Int =
         prefs(context).getInt(KEY_FAILED_ATTEMPTS, 0)
 
