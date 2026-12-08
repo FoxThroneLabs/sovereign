@@ -144,7 +144,12 @@ object RootAppRepositoryClient {
  * always states plainly which check passed or stopped the install. */
 data class RootAppInstallResult(
     val success: Boolean,
-    val message: String
+    val message: String,
+    /** Signing-certificate SHA-256 computed from the downloaded APK.
+     * Set by the repo-search install path, whose cert is shown, not
+     * pinned (see RepoSearchBackend.kt). Null for curated installs,
+     * where the cert was checked against the catalog instead. */
+    val certSha256: String? = null
 )
 
 object RootAppInstaller {
@@ -318,6 +323,26 @@ object RootAppInstaller {
             )
         }
 
+        return stageAndPmInstall(
+            context, apkFile, app.name, app.packageName, app.sha256!!
+        )
+    }
+
+    /**
+     * Stage a hash-verified APK under /data/local/tmp and run
+     * `pm install -r`, claiming success only after the package
+     * manager confirms the package is installed. Shared by the
+     * curated installer (developer-pinned hash + cert) and the
+     * repo-search installer (repo-index hash) — the staging rules
+     * below were earned round by round and apply to both.
+     */
+    private suspend fun stageAndPmInstall(
+        context: Context,
+        apkFile: File,
+        displayName: String,
+        packageName: String,
+        expectedSha256: String
+    ): RootAppInstallResult {
         // Round 19/20: staging diagnostics. Round 20
         // retargets the ladder at the staging COPY:
         // Stage A.23 opened the shared-storage read
@@ -420,7 +445,7 @@ object RootAppInstaller {
             val sourceHash = hashOut.lineSequence().firstOrNull()?.trim()
                 ?.split(Regex("\\s+"))?.firstOrNull()
             if (sourceHash == null ||
-                !sourceHash.equals(app.sha256, ignoreCase = true)
+                !sourceHash.equals(expectedSha256, ignoreCase = true)
             ) {
                 if (stageError == null) {
                     stageError = "source hash check: " +
@@ -444,7 +469,7 @@ object RootAppInstaller {
         if (!stagedOk) {
             return RootAppInstallResult(
                 false,
-                "Could not stage ${app.name} for install: " +
+                "Could not stage ${displayName} for install: " +
                     (stageError?.lineSequence()?.firstOrNull()?.trim()
                         ?.takeIf { it.isNotEmpty() }
                         ?: "copy failed") +
@@ -454,10 +479,10 @@ object RootAppInstaller {
         val output = RootShell.executeWithErr("pm install -r $stagedPath")
         RootShell.execute("rm -f $stagedPath")
         val pmSaysSuccess = output.contains("Success", ignoreCase = true)
-        val confirmed = installedVersionName(context, app.packageName) != null
+        val confirmed = installedVersionName(context, packageName) != null
         return if (pmSaysSuccess && confirmed) {
             apkFile.delete()
-            RootAppInstallResult(true, "${app.name} installed and confirmed.")
+            RootAppInstallResult(true, "${displayName} installed and confirmed.")
         } else {
             RootAppInstallResult(
                 false,
@@ -465,5 +490,66 @@ object RootAppInstaller {
                     output.lineSequence().firstOrNull().orEmpty()
             )
         }
+    }
+
+    /**
+     * Download, verify, and install one repo-search result
+     * (round 1.0.18). The verification contract is the repo's, and
+     * the messages say so: the file's SHA-256 must equal the hash
+     * the repo's index published for that exact APK, or the file is
+     * deleted and the install stops. The signing-certificate hash is
+     * computed from the downloaded APK and returned for display in
+     * the detail panel — it is shown, not pinned; the repo vouches
+     * for the file, not the developer's key.
+     */
+    suspend fun installRepoApp(
+        context: Context,
+        request: RepoInstallRequest,
+        onProgress: (percent: Int) -> Unit = {}
+    ): RootAppInstallResult {
+        val download = RomDownloader.download(
+            url = request.apkUrl,
+            fileName = request.packageName + ".apk",
+            onProgress = { percent, _, _ ->
+                if (percent >= 0) onProgress(percent)
+            }
+        )
+        if (!download.success || download.file == null) {
+            return RootAppInstallResult(
+                false,
+                "Download failed: " + (download.error ?: "unknown error")
+            )
+        }
+        val apkFile = download.file
+
+        // Same rule as the curated path: hash the finished file on
+        // disk, never the stream.
+        val downloadedHash = sha256OfFile(apkFile)
+        if (!repoHashMatches(request.sha256, downloadedHash)) {
+            apkFile.delete()
+            return RootAppInstallResult(
+                false,
+                "Hash mismatch — the downloaded file does not match the ${request.repoDisplayName} index entry for ${request.appName}. Install stopped and the file was deleted."
+            )
+        }
+
+        val certHash = apkCertificateSha256(context, apkFile)
+            ?: certificateViaPrivateCopy(context, apkFile)
+        if (certHash == null) {
+            apkFile.delete()
+            return RootAppInstallResult(
+                false,
+                "Could not read the signing certificate of the downloaded ${request.appName} APK. Install stopped and the file was deleted."
+            )
+        }
+
+        val staged = stageAndPmInstall(
+            context,
+            apkFile,
+            request.appName,
+            request.packageName,
+            request.sha256
+        )
+        return staged.copy(certSha256 = certHash)
     }
 }

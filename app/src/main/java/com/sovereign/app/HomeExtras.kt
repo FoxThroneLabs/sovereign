@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.18" to listOf(
+        "The Root App Store learned to search. The hand-verified list is still there at the top, unchanged — every app on it pinned to its developer's own hash and signing key. Below it, a new search section reaches into the two big open catalogs, F-Droid and IzzyOnDroid, thousands of apps instead of a fixed list. The checks are honest about being different: a search result is verified against the hash that repo published for the file, and the install stops if the download doesn't match it. The signing certificate is read from the downloaded APK and shown in the app's details — shown, not pinned — and every result wears its repo's name so the two levels never blur."
+    ),
     "1.0.17" to listOf(
         "The install gate — an outside review caught that the Module Store showed a module's signature verdict but didn't enforce it, so here is the enforcement. Right before installing, the Store now checks the signature against the exact bytes it just downloaded: a catalog module whose signature doesn't verify can't be installed at all, and a revoked release stays refused everywhere, including the update button in the Modules tab. A module you install from your own storage asks first when it isn't signed — module scripts run as root, so the warning says exactly that — and a zip claiming to be a signed Sovereign module whose signature doesn't match is refused outright, no override. Honest labeling, too: Magisk-format support is partial compatibility. The engine runs the core format; customize.sh, sepolicy.rule, boot-completed.sh, .replace files and Zygisk modules aren't supported yet, and the Store now says so up front."
     ),
