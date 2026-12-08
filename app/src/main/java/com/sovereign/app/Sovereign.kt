@@ -7848,6 +7848,9 @@ fun SovereignBoost() {
 
     var cpuInfo by remember { mutableStateOf<Map<String, String>?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
+    // True once we know an executor (Foxlink lane or root) is available, so a
+    // failed read can honestly say "connect the lane" instead of "unable to read".
+    var hasExecutor by remember { mutableStateOf(false) }
 
     var chargeLimit by remember { mutableStateOf(prefs.getInt("charge_limit", 85)) }
     var cpuMaxFreqPct by remember { mutableStateOf(prefs.getFloat("cpu_max_freq", 1.0f)) }
@@ -7895,6 +7898,10 @@ fun SovereignBoost() {
                 gpuMaxFreqPath = path
                 maxGpuClkHz = gpuRes.trim().toLongOrNull() ?: 0L
             }
+            // Did any executor answer? The CPU freq node is world-readable, so a
+            // nonzero read proves the lane/daemon is up; also check the lane and
+            // root directly in case only those are available.
+            hasExecutor = bigMaxFreqKhz > 0 || FoxlinkLane.isConnected() || SovereignSu.isRoot()
         }
     }
 
@@ -7932,7 +7939,7 @@ fun SovereignBoost() {
             if (info == null) {
                 StatusRow("CPU", "Loading...", true)
             } else if (fetchFailed || info.isEmpty()) {
-                StatusRow("CPU", "Unable to read", false)
+                StatusRow("CPU", if (hasExecutor) "Unable to read" else "Connect the Foxlink lane to read", false)
             } else {
                 StatusRow("Big Cluster Max", info["bigMax"] ?: "N/A", true)
                 StatusRow("Little Cluster Max", info["littleMax"] ?: "N/A", true)
@@ -7957,6 +7964,11 @@ fun SovereignBoost() {
                 steps = 9,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Reading works through the Foxlink lane; changing the CPU max needs root (the kernel won't let the shell write this).",
+                color = Color(0xFF9CA3AF), fontSize = 12.sp
+            )
         }
         InfoCard("GPU Tuning") {
             val gpuFreqText = when {
@@ -7967,9 +7979,9 @@ fun SovereignBoost() {
             if (gpuFreqText != null) {
                 StatusRow("GPU Max Freq", gpuFreqText, true)
             } else {
-                StatusRow("GPU Max Freq", "Unable to read", false)
+                StatusRow("GPU Max Freq", if (hasExecutor) "No GPU clock node on this device" else "Connect the Foxlink lane to read", false)
             }
-            StatusRow("GPU Governor", "Not read", false)
+            StatusRow("GPU Governor", if (hasExecutor) "Not exposed" else "Connect the Foxlink lane to read", false)
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "GPU Max: ${(gpuMaxFreqPct * 100).roundToInt()}%", color = Color.Gray, fontSize = 14.sp)
             Slider(
@@ -7990,10 +8002,10 @@ fun SovereignBoost() {
                 steps = 9,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (gpuMaxFreqPath == null) {
+            if (gpuMaxFreqPath == null && hasExecutor) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "This device doesn't expose a GPU clock node Sovereign can read, so the slider can't apply anything here.",
+                    "This device (Tensor, not Qualcomm) exposes no GPU clock node Sovereign can read, so the slider can't apply anything here.",
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -9434,6 +9446,7 @@ fun SovereignSuperuser() {
             }
         }
         GrantLedgerCard()
+        DenialExplainerCard()
         InfoCard("Root Settings") {
             StatusRow("Auto-response", "Ask", true)
             StatusRow("Request Timeout", "60s", true)
@@ -10003,6 +10016,141 @@ private fun LedgerStat(label: String, value: String, color: Color) {
     }
 }
 
+// --- Throne: Denial explainer (root-lane build #2) ------------------------
+// Reads SELinux "avc: denied" lines from logcat through the graduated
+// executor (daemon when rooted, Foxlink lane as the adb shell otherwise),
+// parses each, and explains it in plain words with a Sovereign-aware hint.
+// Honest about its blind spot: on a stock phone the kernel audit log is
+// locked and auditd may not mirror denials to logcat, so an empty result
+// does not mean there were no denials.
+data class SovDenial(
+    val domain: String,
+    val perm: String,
+    val target: String,
+    val tclass: String,
+    val permissive: Boolean,
+    val comm: String?
+)
+
+fun parseDenialLine(line: String): SovDenial? {
+    if (!line.contains("avc: denied")) return null
+    val perm = Regex("""denied\s+\{\s*([^}]+?)\s*\}""").find(line)?.groupValues?.get(1)?.trim() ?: return null
+    val domain = Regex("""scontext=u:r:([^:\s]+)""").find(line)?.groupValues?.get(1) ?: "unknown"
+    val target = Regex("""tcontext=u:[^:]+:([^:\s]+)""").find(line)?.groupValues?.get(1) ?: "unknown"
+    val tclass = Regex("""tclass=(\S+)""").find(line)?.groupValues?.get(1) ?: "unknown"
+    val permissive = Regex("""permissive=(\d)""").find(line)?.groupValues?.get(1) == "1"
+    val comm = Regex("""comm="([^"]*)"""").find(line)?.groupValues?.get(1)
+    return SovDenial(domain, perm, target, tclass, permissive, comm)
+}
+
+fun explainDenial(d: SovDenial): Pair<String, String> {
+    val verb = when (d.perm.substringBefore(' ')) {
+        "connectto" -> "connect to"
+        "read" -> "read"
+        "write" -> "write"
+        "open" -> "open"
+        "execute", "execute_no_trans" -> "run"
+        "search" -> "search"
+        "getattr" -> "inspect"
+        "find" -> "look up"
+        "ioctl" -> "control"
+        "call" -> "call"
+        else -> d.perm
+    }
+    val who = d.comm?.takeIf { it.isNotBlank() } ?: d.domain
+    val plain = "\"$who\" (${d.domain}) tried to $verb ${d.target} (${d.tclass}), and SELinux blocked it."
+    val hint = when {
+        d.target == "sovereignd" && d.perm.contains("connectto") ->
+            "This app couldn't reach the Sovereign daemon. Its domain (${d.domain}) is missing the connectto grant (Stage A.37). If root isn't working for this app, this is exactly why — the loaded policy doesn't let that domain knock on the daemon."
+        d.target.startsWith("sovereignd") ->
+            "Involves the Sovereign daemon — the loaded policy may be missing a grant for ${d.domain} on ${d.tclass}."
+        d.permissive ->
+            "Permissive: this was logged but NOT actually blocked (that domain runs permissive)."
+        else ->
+            "A stock-policy restriction, not Sovereign — harmless unless it's blocking something you're trying to do."
+    }
+    return plain to hint
+}
+
+@Composable
+private fun DenialExplainerCard() {
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(true) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var denials by remember { mutableStateOf<List<Pair<SovDenial, Int>>>(emptyList()) }
+
+    val scan: () -> Unit = {
+        loading = true
+        note = null
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                RootShell.executeWithErr("logcat -b all -d | grep 'avc: denied'")
+            }
+            if (raw.startsWith("Error:")) {
+                note = "Can't read the log right now — connect the Foxlink lane (or get root) and scan again."
+                denials = emptyList()
+            } else {
+                val parsed = raw.lineSequence().mapNotNull { parseDenialLine(it) }.toList()
+                // de-duplicate by signature, keep a count
+                val grouped = parsed.groupingBy {
+                    "${it.domain}|${it.perm}|${it.target}|${it.tclass}"
+                }.eachCount()
+                val firstBySig = parsed.associateBy { "${it.domain}|${it.perm}|${it.target}|${it.tclass}" }
+                denials = grouped.entries
+                    .sortedByDescending { it.value }
+                    .mapNotNull { e -> firstBySig[e.key]?.let { it to e.value } }
+                    .take(12)
+                if (denials.isEmpty()) {
+                    note = "No SELinux denials visible to the app. On a stock phone the kernel audit log is locked and auditd may not mirror denials to logcat, so this can be empty even when denials happened."
+                }
+            }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { scan() }
+
+    InfoCard("Denial explainer") {
+        Text(
+            "SELinux denials, in plain words — what an app tried, what policy blocked, and the likely fix.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        when {
+            loading -> Text("Scanning the log…", color = Color.Gray, fontSize = 14.sp)
+            note != null -> Text(note!!, color = Color.Gray, fontSize = 13.sp)
+            else -> {
+                denials.forEach { (d, count) ->
+                    val (plain, hint) = explainDenial(d)
+                    val accent = when {
+                        d.target.startsWith("sovereignd") -> Color(0xFFF97316)
+                        d.permissive -> Color(0xFFF59E0B)
+                        else -> Color(0xFF9CA3AF)
+                    }
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("{ ${d.perm} }", color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                            if (count > 1) Text("×$count", color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Text(plain, color = Color.White, fontSize = 13.sp)
+                        Text(hint, color = Color.Gray, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = scan,
+            enabled = !loading,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(if (loading) "Scanning…" else "Scan again", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+        }
+    }
+}
+
 // --- Throne: root roadmap (what's coming, honest status) ------------------
 // Lists the root-lane features and where each truly stands. "Live" means it
 // works today; nothing here claims to work before it does.
@@ -10018,7 +10166,7 @@ private fun ThroneRoadmapCard() {
         ThroneRoadmapRow("One-shot root grants", "su for a single use or a few minutes, then auto-revoked — least-privilege root.", "Planned")
         ThroneRoadmapRow("Pre-flight check", "Warns \"this could bootloop\" before a flash, not after.", "Partial")
         ThroneRoadmapRow("Module integrity watch", "Verifies modules are unchanged after an update or reboot.", "Planned")
-        ThroneRoadmapRow("Denial explainer", "Turns a raw SELinux denial into plain words.", "Planned")
+        ThroneRoadmapRow("Denial explainer", "Turns a raw SELinux denial into plain words.", "Live")
     }
 }
 
