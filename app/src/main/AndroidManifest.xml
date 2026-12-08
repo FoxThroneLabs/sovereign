@@ -16,6 +16,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_WIPE_DATA" />
+    <!-- Declared so Android will offer the cross-profile consent screen:
+         the grant itself comes from the user's one-time OK (or a profile
+         owner's designation), never from this line alone. Without the
+         declaration, CrossProfileApps refuses to even ask. -->
+    <uses-permission android:name="android.permission.INTERACT_ACROSS_PROFILES" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -164,6 +169,45 @@
                 <action android:name="com.sovereign.app.SECONDSPACE_FREEZE" />
                 <action android:name="com.sovereign.app.SECONDSPACE_UNFREEZE" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Command doors for the two payload-free space orders.
+             CrossProfileApps.startMainActivity can start a MAIN activity
+             in a sibling profile without the INTERACT_ACROSS_PROFILES
+             grant (it is the profile-switching route), but it carries no
+             extras - so each order gets its own door activity, and the
+             door's identity IS the order. (An activity-alias was tried
+             first; the platform rewrites an alias's component to its
+             target on delivery, erasing the order - proven on device
+             Dec 8, 2026. These are real subclasses instead.) Both ship
+             disabled and are enabled only inside the space, like the
+             action activity itself. No door for WIPE on purpose: a
+             launcher-reachable door that deletes the space on tap would
+             be a footgun. -->
+        <activity
+            android:name=".SecondSpaceFreezeActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Second Space Off"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".SecondSpaceUnfreezeActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Second Space On"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
