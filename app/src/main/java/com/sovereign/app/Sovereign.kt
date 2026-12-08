@@ -45,6 +45,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
@@ -66,7 +69,6 @@ import org.json.JSONObject
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -2099,31 +2101,24 @@ fun SovereignApp() {
                         Scaffold(
                             containerColor = Color.Transparent,
                             bottomBar = {
-                                androidx.compose.material3.NavigationBar(
-                                    containerColor = Color(0xFF121216),
-                                    modifier = Modifier.height(80.dp)
-                                ) {
-                                    standardTabs.forEachIndexed { index, (title, iconEmoji) ->
-                                        val isSelected = standardSelectedTab == index
-                                        NavigationBarItem(
-                                            selected = isSelected,
-                                            onClick = { standardSelectedTab = index },
-                                            label = {
-                                                M3Text(
-                                                    text = title,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    color = if (isSelected) Color(0xFFFF7A1A) else Color(0xFF9A97A3)
-                                                )
-                                            },
-                                            icon = {
-                                                androidx.compose.foundation.layout.Box(
+                                Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF121216))) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        standardTabs.forEachIndexed { index, (title, iconEmoji) ->
+                                            val isSelected = standardSelectedTab == index
+                                            Column(
+                                                modifier = Modifier.weight(1f).fillMaxHeight()
+                                                    .clickable { standardSelectedTab = index },
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
                                                     modifier = Modifier
-                                                        .size(width = 40.dp, height = 26.dp)
+                                                        .size(width = 36.dp, height = 26.dp)
                                                         .then(
-                                                            if (isSelected) Modifier.background(Color(0xFF1D1D23), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                                            if (isSelected) Modifier.background(Color(0xFF1D1D23), RoundedCornerShape(999.dp))
                                                             else Modifier
                                                         ),
                                                     contentAlignment = Alignment.Center
@@ -2133,16 +2128,19 @@ fun SovereignApp() {
                                                         fontSize = 20.sp
                                                     )
                                                 }
-                                            },
-                                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                                selectedIconColor = Color(0xFFFF7A1A),
-                                                selectedTextColor = Color(0xFFFF7A1A),
-                                                unselectedIconColor = Color(0xFF9A97A3),
-                                                unselectedTextColor = Color(0xFF9A97A3),
-                                                indicatorColor = Color.Transparent
-                                            )
-                                        )
+                                                Spacer(modifier = Modifier.height(3.dp))
+                                                M3Text(
+                                                    text = title,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    color = if (isSelected) Color(0xFFFF7A1A) else Color(0xFF9A97A3)
+                                                )
+                                            }
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                 }
                             }
                         ) { innerPadding ->
@@ -2166,24 +2164,52 @@ fun SovereignApp() {
                             bottomBar = {
                                 val theme = currentTheme()
                                 val isPill = theme.navPill
-                                androidx.compose.material3.NavigationBar(
-                                    containerColor = if (currentInterfaceStyle == "custom") theme.cardFill else if (isPill) Color(0xFF0A0D20).copy(alpha = 0.75f) else Color(0xFF1A1A24),
-                                    modifier = Modifier
-                                        .height(80.dp)
-                                        .then(
-                                            if (isPill) Modifier
-                                                .padding(horizontal = 14.dp).padding(bottom = 14.dp)
-                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
-                                                .border(1.dp, Color.White.copy(alpha = 0.1f), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
-                                            else Modifier
-                                        )
-                                ) {
-                                    tabs.forEachIndexed { index, (title, iconEmoji) ->
-                                        val isSelected = selectedTab == index
-                                        NavigationBarItem(
-                                            selected = isSelected,
-                                            onClick = { selectedTab = index },
-                                            label = {
+                                val barContainerColor = if (currentInterfaceStyle == "custom") theme.cardFill else if (isPill) Color(0xFF0A0D20).copy(alpha = 0.75f) else Color(0xFF1A1A24)
+                                val barOuterMod = if (isPill) {
+                                    Modifier
+                                        .padding(horizontal = 14.dp).padding(bottom = 14.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(barContainerColor)
+                                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(999.dp))
+                                } else {
+                                    Modifier.background(barContainerColor)
+                                }
+                                Column(modifier = Modifier.fillMaxWidth().then(barOuterMod)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        tabs.forEachIndexed { index, (title, iconEmoji) ->
+                                            val isSelected = selectedTab == index
+                                            Column(
+                                                modifier = Modifier.weight(1f).fillMaxHeight()
+                                                    .clickable { selectedTab = index },
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(width = 36.dp, height = 26.dp)
+                                                        .then(
+                                                            if (isSelected) {
+                                                                if (theme.primaryButtonGradient != null) {
+                                                                    Modifier.background(theme.primaryButtonGradient, RoundedCornerShape(999.dp))
+                                                                } else {
+                                                                    Modifier.background(Color(0xFF2A2A35), RoundedCornerShape(999.dp))
+                                                                }
+                                                            } else Modifier
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    M3Text(
+                                                        text = iconEmoji,
+                                                        fontSize = 20.sp,
+                                                        color = if (isSelected) {
+                                                            if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent
+                                                        } else theme.mutedText
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(3.dp))
                                                 M3Text(
                                                     text = title,
                                                     fontSize = 9.sp,
@@ -2192,36 +2218,11 @@ fun SovereignApp() {
                                                     softWrap = false,
                                                     color = if (isSelected) theme.accent else theme.mutedText
                                                 )
-                                            },
-                                            icon = {
-                                                androidx.compose.foundation.layout.Box(
-                                                    modifier = Modifier
-                                                        .size(width = 40.dp, height = 26.dp)
-                                                        .then(
-                                                            if (isSelected) {
-                                                                if (theme.primaryButtonGradient != null) {
-                                                                    Modifier.background(theme.primaryButtonGradient, androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
-                                                                } else {
-                                                                    Modifier.background(Color(0xFF2A2A35), androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
-                                                                }
-                                                            } else Modifier
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    M3Text(
-                                                        text = iconEmoji,
-                                                        fontSize = 20.sp
-                                                    )
-                                                }
-                                            },
-                                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                                selectedIconColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
-                                                selectedTextColor = theme.accent,
-                                                unselectedIconColor = theme.mutedText,
-                                                unselectedTextColor = theme.mutedText,
-                                                indicatorColor = Color.Transparent
-                                            )
-                                        )
+                                            }
+                                        }
+                                    }
+                                    if (!isPill) {
+                                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                     }
                                 }
                             }
