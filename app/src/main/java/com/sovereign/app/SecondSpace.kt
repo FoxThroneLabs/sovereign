@@ -621,6 +621,40 @@ object SecondSpace {
         launchable.any { it != ownPackage }
 
     /**
+     * The standard apps a space is provisioned with. The unfreeze
+     * restores these BY NAME (see unfreezeTargets): hidden apps are
+     * invisible to in-profile enumeration, so an app hidden by an
+     * older build - one whose freeze predates the freeze journal -
+     * appears in neither the journal nor the enumerated universe and
+     * could never be restored by enumeration alone.
+     * setApplicationHidden works by package name and needs no
+     * enumeration, so naming the provisioned set is the heal. This
+     * also future-proofs the unfreeze against any app an older build
+     * ever hides.
+     */
+    val STANDARD_SPACE_PACKAGES: Set<String> = setOf(
+        "com.android.vending",
+        "com.google.android.contacts",
+        "com.google.android.documentsui",
+        "com.google.android.gms",
+    )
+
+    /**
+     * Pure unfreeze target rule, unit-tested: the freeze journal,
+     * plus every enumerated app the owner currently has hidden, plus
+     * the space's standard provisioned set and Sovereign itself -
+     * restored by name, because hidden apps cannot be enumerated.
+     * Per-package failures are ignored at apply time, so a standard
+     * package absent on another device never breaks the unfreeze.
+     */
+    fun unfreezeTargets(
+        journal: Set<String>,
+        enumeratedHidden: Set<String>,
+        ownPackage: String,
+    ): Set<String> =
+        (journal + enumeratedHidden + STANDARD_SPACE_PACKAGES + ownPackage).toSortedSet()
+
+    /**
      * Profile-owner call - only works from the in-space instance. Hides or
      * unhides every app in the space except Sovereign itself (Sovereign
      * stays reachable so the space can always be turned back on). This is
@@ -690,19 +724,26 @@ object SecondSpace {
             } else {
                 // Targets: the freeze's journal, plus every enumerated
                 // app the owner currently has hidden (asked one by one -
-                // the census truth, not the enumeration's word for it).
+                // the census truth, not the enumeration's word for it),
+                // plus the standard provisioned set restored by name -
+                // hidden apps are invisible to enumeration, so a freeze
+                // from an older build (pre-journal) leaves apps no
+                // enumeration can find; naming them is the only way
+                // back. See unfreezeTargets.
                 val journal = prefs.getStringSet("hidden_journal", emptySet()) ?: emptySet()
-                val targets = sortedSetOf<String>()
-                targets += journal
+                val enumeratedHidden = sortedSetOf<String>()
                 for (pkg in universe) {
                     if (pkg == context.packageName) continue
                     val isHidden = try {
                         dpm.isApplicationHidden(admin, pkg)
                     } catch (e: Exception) { false }
-                    if (isHidden) targets += pkg
+                    if (isHidden) enumeratedHidden += pkg
                 }
+                val targets = unfreezeTargets(journal, enumeratedHidden, context.packageName)
                 for (pkg in targets) {
-                    if (pkg == context.packageName) continue
+                    // No skip for our own package here: unhiding is
+                    // one-directional (false can only restore), and the
+                    // by-name set includes Sovereign itself.
                     try {
                         if (dpm.setApplicationHidden(admin, pkg, false)) changed++
                     } catch (e: Exception) { }
