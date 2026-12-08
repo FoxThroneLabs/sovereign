@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.14" to listOf(
+        "Second Space heal — turning the space back on now also restores its standard apps (Play Store, Contacts, Files, Play services) by name. Apps hidden by an older build were invisible to the space's own app list, so the restore could never find them; naming them brings them back, and unfreeze is future-proofed against any app an older build ever hid."
+    ),
     "1.0.13" to listOf(
         "Second Space, finished — the space's on/off switch now works from the space's full app list (the same list Space Home shows), so turning the space off hides its real apps — Contacts, Files, Play Store — and turning it back on restores everything the freeze recorded, including anything an older build left hidden. The rest of the 1.0.10 repair (Exit to Main Space, the title fix) is unchanged."
     ),
