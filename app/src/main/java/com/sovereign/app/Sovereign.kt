@@ -162,6 +162,25 @@ val NewsprintTheme = SovereignThemeTokens("newsprint", Color(0xFFFBF9F4), false,
 
 val ClarityTheme = SovereignThemeTokens("clarity", Color(0xFF000000), false, emptyList(), Color(0xFF0A0A0A), Color(0xFFFFFFFF), 0.dp, Color(0xFFFFD600), Color(0xFFFFFFFF), null, Color.Black, Color(0xFFFFD600), Color.White, Color(0xFFD9D9D9), true, true, false, false, true)
 
+/**
+ * This theme's card surface made fully opaque: translucent card fills
+ * (Aurora and Prism sit near 5% alpha) are composited over the page
+ * background they would actually be read against. Surfaces that must
+ * never show what sits behind them - modal dialogs, the update
+ * banner - use this instead of cardFill directly.
+ */
+fun SovereignThemeTokens.opaqueCardFill(): Color {
+    if (cardFill.alpha >= 0.99f) return cardFill
+    val bg = backgroundFill ?: backgroundGradientColors.lastOrNull()
+        ?: backgroundGradientColors.firstOrNull() ?: Color(0xFF0B0E1A)
+    val a = cardFill.alpha
+    return Color(
+        red = cardFill.red * a + bg.red * (1f - a),
+        green = cardFill.green * a + bg.green * (1f - a),
+        blue = cardFill.blue * a + bg.blue * (1f - a)
+    )
+}
+
 var currentInterfaceStyle by mutableStateOf("classic")
 var isOledProtect by mutableStateOf(false)
 /**
@@ -1710,7 +1729,13 @@ fun SovereignApp() {
             // Idle View keeps the UI composed (only faded out) so scroll
             // positions and tab state survive a wake tap. Disposing the
             // content here used to reset every scroll position to the top.
-            Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = idleContentAlpha }) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                UpdateBannerHost(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = idleContentAlpha }) {
                 SecureCodeRoot(
                     styleIsSecureCode = currentInterfaceStyle == "citadel_secure_code",
                     oledProtect = isOledProtect
@@ -2221,12 +2246,7 @@ fun SovereignApp() {
                     }
                 }
             }
-            UpdateBannerHost(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+            }
 
             if (!uiVisible) {
                 // Absorb the wake tap so it cannot also press whatever sits

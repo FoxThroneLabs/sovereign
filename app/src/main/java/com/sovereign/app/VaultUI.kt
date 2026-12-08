@@ -198,7 +198,7 @@ fun VaultLockScreen(
                     onDismissRequest = { showResetDialog = false },
                     title = { Text("Reset Vault?", color = currentTheme().headingText) },
                     text = { Text("This permanently deletes EVERY entry in this vault. There is no recovery and no undo.", color = currentTheme().bodyText) },
-                    containerColor = currentTheme().cardFill,
+                    containerColor = currentTheme().opaqueCardFill(),
                     confirmButton = {
                         TextButton(onClick = {
                             showResetDialog = false
@@ -567,7 +567,7 @@ fun VaultPasskeysScreen(
                     )
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = pk
@@ -591,7 +591,7 @@ fun VaultPasskeysScreen(
                     fontSize = 13.sp
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(pk.id)
@@ -1201,7 +1201,7 @@ fun VaultSettingsScreen(
                             color = currentTheme().bodyText
                         )
                     },
-                    containerColor = currentTheme().cardFill,
+                    containerColor = currentTheme().opaqueCardFill(),
                     confirmButton = {
                         TextButton(onClick = {
                             showWipeWarning = false
@@ -1792,7 +1792,7 @@ fun VaultCodesScreen(
                     fontSize = 13.sp
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(tp.id)
@@ -2217,7 +2217,7 @@ fun VaultCardsScreen(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     selected = null
@@ -2250,7 +2250,7 @@ fun VaultCardsScreen(
                     fontSize = 13.sp
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(card.id)
@@ -2466,7 +2466,7 @@ fun VaultCardEditorScreen(
                     fontSize = 13.sp
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
