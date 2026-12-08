@@ -23,8 +23,8 @@ android {
         applicationId = "com.sovereign.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 22
-        versionName = "1.0.19"
+        versionCode = 23
+        versionName = "1.0.20"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -53,6 +53,10 @@ android {
     productFlavors {
         create("beta") {
             dimension = "channel"
+            // 1.0.20: beta installs side-by-side with the public app as
+            // its own package (com.sovereign.app.beta, "Sovereign Beta"),
+            // so both channels can live on one phone.
+            applicationIdSuffix = ".beta"
             versionNameSuffix = "-beta"
             buildConfigField("String", "CHANNEL", "\"beta\"")
             buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "true")
