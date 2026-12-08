@@ -60,9 +60,31 @@ point at `/dev/sovereign/token`.
 - **panther's own kernel loading A.38** — unproven (same residual as attempt 60;
   A.38 is A.37 + one trivial avtab entry). Bind-race timing on panther unverified.
 - **App token path** — `SovereignSu.kt` `TOKEN_PATH` still reads
-  `/vendor/etc/sovereign/token`; it must move to `/dev/sovereign/token` for the
-  in-app path (which also needs a uid-0/2000 bridge — the app is `untrusted_app`,
-  so it cannot pass `SO_PEERCRED` directly; the `su` path is the proven one).
+  `/vendor/etc/sovereign/token`; it must move to `/dev/sovereign/token`. That is
+  the ONLY blocker for in-app root — **proven in CF (Enforcing) 2026-12-08** with
+  a stand-in APK (`tools/cf-app-door-test/`: package `com.sovereign.app`,
+  targetSdk 37 → `untrusted_app`, mirrors SovereignSu.kt's handshake+exec
+  byte-for-byte, token from `/dev/sovereign/token`):
+  `peer uid=10124 ctx=untrusted_app → nonce → token read OK → exec id →
+  uid=0(root)`; daemon log `app-uid resolved=10124` (it parses the ABX
+  packages.xml itself — A.10's `system_data_file` read is in A.38) →
+  `auth ok uid=10124` → `exec ... result=exit 0`. Zero new policy. The daemon's
+  peer gate is three-way: root/shell by uid; the Sovereign app by uid resolved
+  fresh from packages.xml (pkg `com.sovereign.app` — matches the app, no beta
+  suffix); any other app via the grants door (owner approves in-app).
+- **Rescue guard is inert (harmless to root).** sovereignd can't write
+  `/metadata` (only dir `search`), so rescue state falls back to ephemeral
+  `/dev/sovstate/rescue` — "boot attempt 1" every boot, never trips. It also
+  can't read `boot_status_prop` (avc every 2 s; "boot never confirmed completed;
+  counter NOT reset"). The init's gate reads `/metadata/sovereign/{degraded,
+  boot_count}`, which nothing writes, so it always arms root. Net: root does not
+  self-disarm; automatic bootloop detection is not functional (the init.real
+  fail-safe + manual stock-init_boot rescue remain the safety nets). Residual:
+  a STALE `/metadata/sovereign` from some earlier on-device run would make the
+  init skip root (no evidence one exists).
+- **Grants persistence** — `grants.json` lives in the ephemeral state dir, so
+  "Always" grants for OTHER apps are lost on reboot (the Sovereign app itself
+  needs no grant).
 - **State is ephemeral** (`/dev/sovstate` tmpfs, per-boot). Persistent state
   (`/data/misc/vold/sovereign`) is a later rung (needs `/data` traversal).
 - **Phone shim linkage**: the CF proof used an x86_64 musl-static shim; the arm64
