@@ -1,0 +1,205 @@
+package com.sovereign.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.widget.Toast
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+// Home extras (Dec 8, 2026 round): What's New card + Device Report card.
+//
+// What's New: a bundled, in-code changelog is the source of truth. The
+// beta flavor appends "-beta" to versionName, so lookups and the
+// dismissal record both key on the base version ("1.0.3", not
+// "1.0.3-beta") — dismissing on beta also dismisses on public.
+val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.2" to listOf(
+        "Card Vault — keep payment cards encrypted in your Vault, ready to copy when you need one.",
+        "Quick Toggles grid tidied into a neat, uniform layout."
+    ),
+    "1.0.3" to listOf(
+        "Device Report — build a plain-text summary of your phone and app, then share or copy it in one tap.",
+        "What's New — Home now shows what changed after an update, right here.",
+        "Quick Toggles widget — put your toggles on the home screen."
+    )
+)
+
+fun whatsNewBaseVersion(versionName: String): String = versionName.substringBefore('-').trim()
+
+fun whatsNewNotes(versionName: String): List<String> =
+    SOVEREIGN_CHANGELOG[whatsNewBaseVersion(versionName)] ?: emptyList()
+
+@Composable
+fun WhatsNewCard() {
+    val context = LocalContext.current
+    val base = whatsNewBaseVersion(BuildConfig.VERSION_NAME)
+    val notes = whatsNewNotes(BuildConfig.VERSION_NAME)
+    if (notes.isEmpty()) return
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    var dismissed by remember(base) {
+        mutableStateOf(prefs.getString("whatsnew_dismissed_version", "") == base)
+    }
+    if (dismissed) return
+    InfoCard("What's New in $base") {
+        notes.forEach { note ->
+            Text(
+                text = "•  $note",
+                color = Color.Gray,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
+        }
+        TextButton(onClick = {
+            prefs.edit().putString("whatsnew_dismissed_version", base).apply()
+            dismissed = true
+        }) {
+            Text("Got it", color = sovereignAccent)
+        }
+    }
+}
+
+private suspend fun buildDeviceReport(context: Context): String {
+    val batIntent = try {
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    } catch (e: Exception) {
+        null
+    }
+    val level = try {
+        getBatteryLevel(context)
+    } catch (e: Exception) {
+        -1
+    }
+    val healthText = when (batIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Voltage"
+        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
+        else -> "unknown"
+    }
+    val tempTenths = batIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+    val tempText = if (tempTenths > 0) String.format(Locale.US, "%.1f°C", tempTenths / 10f) else "unknown"
+
+    val storageText = try {
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val totalGb = stat.totalBytes / 1_000_000_000.0
+        val freeGb = stat.availableBytes / 1_000_000_000.0
+        String.format(Locale.US, "%.1f GB total · %.1f GB free", totalGb, freeGb)
+    } catch (e: Exception) {
+        "unknown"
+    }
+
+    val slotText = try {
+        when (RootShell.execute("getprop ro.boot.slot_suffix").trim()) {
+            "_a" -> "A"
+            "_b" -> "B"
+            else -> "unknown"
+        }
+    } catch (e: Exception) {
+        "unknown"
+    }
+
+    val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "unknown"
+    val manufacturer = Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "unknown"
+    val androidVersion = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "unknown"
+    val androidBuild = Build.DISPLAY?.takeIf { it.isNotBlank() } ?: "unknown"
+    val levelText = if (level >= 0) "$level%" else "unknown"
+
+    return listOf(
+        "Sovereign Device Report",
+        "Device: $model",
+        "Manufacturer: $manufacturer",
+        "Android: $androidVersion ($androidBuild)",
+        "App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        "Battery: $levelText · Health: $healthText · Temp: $tempText",
+        "Storage: $storageText",
+        "Boot slot: $slotText"
+    ).joinToString("\n")
+}
+
+@Composable
+fun DeviceReportCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var report by remember { mutableStateOf<String?>(null) }
+    var building by remember { mutableStateOf(false) }
+    InfoCard("Device Report") {
+        Text(
+            text = "A plain-text summary of this phone and app — handy to send along with feedback or a bug report.",
+            color = Color.Gray,
+            fontSize = 14.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                if (!building) {
+                    building = true
+                    scope.launch {
+                        report = try {
+                            buildDeviceReport(context)
+                        } catch (e: Exception) {
+                            "Could not build the report on this device."
+                        }
+                        building = false
+                    }
+                }
+            }
+        ) {
+            Text(if (building) "Building…" else if (report == null) "Build report" else "Rebuild report")
+        }
+        report?.let { text ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = text,
+                color = Color(0xFFD1D5DB),
+                fontSize = 13.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            Row {
+                TextButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share device report"))
+                }) {
+                    Text("Share", color = sovereignAccent)
+                }
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Sovereign device report", text))
+                    Toast.makeText(context, "Report copied", Toast.LENGTH_SHORT).show()
+                }) {
+                    Text("Copy", color = sovereignAccent)
+                }
+            }
+        }
+    }
+}
