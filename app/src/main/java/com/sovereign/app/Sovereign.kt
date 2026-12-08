@@ -3013,7 +3013,31 @@ fun StandardModules() {
                                                     Toast.makeText(context, "Updating ${mod.name}...", Toast.LENGTH_SHORT).show()
                                                     val res = RomDownloader.download(rm.zipUrl, rm.id + ".zip") { _, _, _ -> }
                                                     if (res.success && res.file != null) {
-                                                        if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
+                                                        // Install gate (1.0.17), same as the
+                                                        // Store: verify the signature over
+                                                        // the exact downloaded bytes before
+                                                        // anything installs them.
+                                                        val dlFile = res.file
+                                                        val gate = withContext(Dispatchers.IO) {
+                                                            val bytes = try {
+                                                                dlFile.readBytes()
+                                                            } catch (e: Exception) {
+                                                                null
+                                                            }
+                                                            val state = if (bytes != null) {
+                                                                ModuleSigning.stateFor(rm.signature, bytes)
+                                                            } else {
+                                                                ModuleSigning.State.SIGNED_UNVERIFIED
+                                                            }
+                                                            ModuleInstallGate.decide(
+                                                                ModuleInstallGate.Source.CATALOG,
+                                                                state,
+                                                                revoked = remoteRevocation != null
+                                                            )
+                                                        }
+                                                        if (gate is ModuleInstallGate.Decision.Block) {
+                                                            Toast.makeText(context, gate.reason, Toast.LENGTH_LONG).show()
+                                                        } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
                                                             val installRes = ModuleEngine.installZip(context, res.file)
                                                             Toast.makeText(context, if (installRes == mod.id) "${mod.name} updated — reboot to activate" else installRes, Toast.LENGTH_LONG).show()
                                                         } else {

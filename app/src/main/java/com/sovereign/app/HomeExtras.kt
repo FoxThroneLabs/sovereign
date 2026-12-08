@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.17" to listOf(
+        "The install gate — an outside review caught that the Module Store showed a module's signature verdict but didn't enforce it, so here is the enforcement. Right before installing, the Store now checks the signature against the exact bytes it just downloaded: a catalog module whose signature doesn't verify can't be installed at all, and a revoked release stays refused everywhere, including the update button in the Modules tab. A module you install from your own storage asks first when it isn't signed — module scripts run as root, so the warning says exactly that — and a zip claiming to be a signed Sovereign module whose signature doesn't match is refused outright, no override. Honest labeling, too: Magisk-format support is partial compatibility. The engine runs the core format; customize.sh, sepolicy.rule, boot-completed.sh, .replace files and Zygisk modules aren't supported yet, and the Store now says so up front."
+    ),
     "1.0.16" to listOf(
         "Revocation — the other half of module signing. Sovereign now publishes a signed revocation list beside the module catalog. If a genuine Sovereign module ever turns out bad, that release lands on the list: the Module Store shows 'Revoked by Sovereign' with the reason and refuses to install it, and an installed copy carries the same warning on its card in the Modules tab. Nothing is uninstalled or deleted behind your back — the warning is loud, the choice stays yours. The list is signed with the same dedicated module key and checked against the key pinned in the app; a list whose signature doesn't verify is ignored entirely, and the last verified list stays on your device so a revocation still counts offline. Magisk-format modules are unchanged."
     ),

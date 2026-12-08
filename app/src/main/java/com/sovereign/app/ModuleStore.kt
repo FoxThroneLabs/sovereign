@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,13 +54,49 @@ fun ModuleStoreContent() {
     var viewingId by remember { mutableStateOf<String?>(null) }
     var codeSource by remember { mutableStateOf<ModuleCodeSource?>(null) }
     var progress by remember { mutableStateOf(0) }
+    // A local zip the install gate sent to the confirmation dialog;
+    // non-null while the dialog is up.
+    var pendingLocalFile by remember { mutableStateOf<File?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    // The two install routes for a local zip, shared by the direct
+    // path and the post-confirmation path: the Module Engine on
+    // SOVEREINED devices, magisk under a foreign root.
+    fun installLocalZip(picked: File) {
+        scope.launch {
+            if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
+                status = "Installing via the Module Engine..."
+                val installRes = ModuleEngine.installZip(context, picked)
+                status = if (installRes.startsWith("Error")) {
+                    installRes
+                } else {
+                    "Module $installRes installed — reboot to activate!"
+                }
+            } else {
+                status = "Flashing..."
+                val out = RootShell.execute(
+                    "magisk --install-module " + picked.absolutePath
+                )
+                status = if (
+                    out.contains("Success", ignoreCase = true) ||
+                    out.contains("Done", ignoreCase = true)
+                ) {
+                    "Module installed — reboot to activate!"
+                } else {
+                    "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
+                }
+            }
+        }
+    }
+
     // Round 14c: install a module zip the user already has on the
-    // phone (outside the catalog). Same two routes as the catalog
-    // Install button: the Module Engine on SOVEREINED devices,
-    // magisk under a foreign root.
+    // phone (outside the catalog). Since 1.0.17 the install gate
+    // (ModuleInstallGate) decides first, from the picked bytes:
+    // the zip's own module.prop names the release it claims to be,
+    // so a catalog module is checked against its published
+    // signature and the revocation list; anything else is unsigned
+    // and goes through the confirmation dialog.
     val storageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -71,26 +108,33 @@ fun ModuleStoreContent() {
                 }
                 if (picked == null) {
                     status = "Error: could not read the picked file"
-                } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
-                    status = "Installing via the Module Engine..."
-                    val installRes = ModuleEngine.installZip(context, picked)
-                    status = if (installRes.startsWith("Error")) {
-                        installRes
-                    } else {
-                        "Module $installRes installed — reboot to activate!"
-                    }
                 } else {
-                    status = "Flashing..."
-                    val out = RootShell.execute(
-                        "magisk --install-module " + picked.absolutePath
-                    )
-                    status = if (
-                        out.contains("Success", ignoreCase = true) ||
-                        out.contains("Done", ignoreCase = true)
-                    ) {
-                        "Module installed — reboot to activate!"
-                    } else {
-                        "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
+                    val decision = withContext(Dispatchers.IO) {
+                        val prop = ModuleInstallGate.readModuleProp(picked)
+                        val id = prop?.get("id")
+                        val versionCode = prop?.get("versionCode")?.toLongOrNull() ?: 0L
+                        val catalogModule = id?.let { cid ->
+                            modules.firstOrNull { it.id == cid }
+                        }
+                        val revoked = id != null &&
+                            revocationStatus.revocationFor(id, versionCode) != null
+                        val bytes = try { picked.readBytes() } catch (e: Exception) { null }
+                        val state = if (bytes != null) {
+                            ModuleSigning.stateFor(catalogModule?.signature, bytes)
+                        } else {
+                            ModuleSigning.State.SIGNED_UNVERIFIED
+                        }
+                        ModuleInstallGate.decide(
+                            ModuleInstallGate.Source.LOCAL, state, revoked
+                        )
+                    }
+                    when (decision) {
+                        is ModuleInstallGate.Decision.Block -> status = decision.reason
+                        ModuleInstallGate.Decision.NeedsConfirmation -> {
+                            status = null
+                            pendingLocalFile = picked
+                        }
+                        ModuleInstallGate.Decision.Allow -> installLocalZip(picked)
                     }
                 }
             }
@@ -113,6 +157,18 @@ fun ModuleStoreContent() {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         RiddlebookSection()
+        // Honest compatibility labeling (1.0.17): the engine runs
+        // the core Magisk module format, not all of it — say so
+        // where modules are installed, not in fine print elsewhere.
+        Text(
+            "Magisk-format modules — partial compatibility. Sovereign's engine runs the " +
+                "core format (module.prop, system/ overlay, system.prop, post-fs-data.sh, " +
+                "service.sh). Not supported yet: customize.sh, sepolicy.rule, " +
+                "boot-completed.sh, .replace files, Zygisk modules.",
+            color = Color.Gray,
+            fontSize = 11.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
         when {
             loading -> {
                 Text("Loading modules...", color = Color.Gray, fontSize = 14.sp)
@@ -184,7 +240,34 @@ fun ModuleStoreContent() {
                                     }
                                 )
                                 if (result.success && result.file != null) {
-                                    if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
+                                    val dlFile = result.file
+                                    // Install gate (1.0.17): the verdict is
+                                    // computed from the bytes just
+                                    // downloaded — the exact file about to
+                                    // be installed — never from the row's
+                                    // earlier display state. A catalog
+                                    // module installs only when its
+                                    // signature verifies over those bytes.
+                                    val gate = withContext(Dispatchers.IO) {
+                                        val bytes = try {
+                                            dlFile.readBytes()
+                                        } catch (e: Exception) {
+                                            null
+                                        }
+                                        val state = if (bytes != null) {
+                                            ModuleSigning.stateFor(module.signature, bytes)
+                                        } else {
+                                            ModuleSigning.State.SIGNED_UNVERIFIED
+                                        }
+                                        ModuleInstallGate.decide(
+                                            ModuleInstallGate.Source.CATALOG,
+                                            state,
+                                            revoked = rev != null
+                                        )
+                                    }
+                                    if (gate is ModuleInstallGate.Decision.Block) {
+                                        status = gate.reason
+                                    } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
                                         status = "Installing ${module.name} via the Module Engine..."
                                         val installRes = ModuleEngine.installZip(context, result.file)
                                         status = if (installRes == module.id) {
@@ -236,6 +319,41 @@ fun ModuleStoreContent() {
 
     codeSource?.let { src ->
         ModuleCodeViewerDialog(source = src, onDismiss = { codeSource = null })
+    }
+
+    // The install gate's confirmation for a local zip that is
+    // unsigned or unverifiable. Shown only after the gate has
+    // already let everything else through — a blocked module
+    // never reaches this dialog.
+    pendingLocalFile?.let { file ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingLocalFile = null
+                status = "Install cancelled."
+            },
+            title = { Text(ModuleInstallGate.CONFIRM_TITLE) },
+            text = { Text(ModuleInstallGate.CONFIRM_BODY) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingLocalFile = null
+                        installLocalZip(file)
+                    }
+                ) {
+                    Text("Install anyway", color = Color(0xFFF97316))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingLocalFile = null
+                        status = "Install cancelled."
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
