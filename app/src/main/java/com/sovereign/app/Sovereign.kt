@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7836,6 +7837,258 @@ fun OneTapCleanupCard() {
         if (result != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(result!!, color = Color.White, fontSize = 12.sp)
+        }
+    }
+}
+
+// --- Boost: Battery Guardian (Doze controls, wired via the Foxlink lane) ---
+// Everything here runs at the shell tier (no root): dumpsys deviceidle and the
+// device_idle_constants global setting are both writable by the adb-shell user.
+// Proven on panther 2026-12-08 (force-idle works even while charging).
+// The Light/Deep delay controls bind to the light_after_inactive_to and
+// idle_after_inactive_to keys of that same setting; DozeTiming holds the math.
+@Composable
+fun BatteryGuardianCard() {
+    val scope = rememberCoroutineScope()
+    var deepState by remember { mutableStateOf("checking…") }
+    var lightState by remember { mutableStateOf("checking…") }
+    var hasLane by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var constsMap by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var lightMin by remember { mutableStateOf(DozeTiming.STOCK_LIGHT_MIN) }
+    var deepMin by remember { mutableStateOf(DozeTiming.STOCK_DEEP_MIN) }
+    // Which control's typed-value dialog is open: "light", "deep", or null.
+    var editTarget by remember { mutableStateOf<String?>(null) }
+    var editText by remember { mutableStateOf("") }
+    var editError by remember { mutableStateOf(false) }
+
+    fun firstState(s: String): String =
+        s.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "unknown"
+
+    val refresh: () -> Unit = {
+        scope.launch {
+            val deep = withContext(Dispatchers.IO) { RootShell.executeWithErr("dumpsys deviceidle get deep") }
+            if (deep.startsWith("Error:")) {
+                hasLane = false
+            } else {
+                hasLane = true
+                deepState = firstState(deep)
+                val light = withContext(Dispatchers.IO) { RootShell.executeWithErr("dumpsys deviceidle get light") }
+                lightState = firstState(light)
+                val consts = withContext(Dispatchers.IO) { RootShell.executeWithErr("settings get global device_idle_constants") }
+                constsMap = DozeTiming.parseConstants(consts)
+                lightMin = DozeTiming.effectiveMinutes(constsMap, DozeTiming.LIGHT_KEY, DozeTiming.STOCK_LIGHT_MIN)
+                deepMin = DozeTiming.effectiveMinutes(constsMap, DozeTiming.DEEP_KEY, DozeTiming.STOCK_DEEP_MIN)
+            }
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    fun run(cmd: String) {
+        busy = true
+        scope.launch {
+            withContext(Dispatchers.IO) { RootShell.executeWithErr(cmd) }
+            refresh()
+            busy = false
+        }
+    }
+
+    val aggressive = DozeTiming.isAggressive(lightMin, deepMin)
+    val hasOverride = constsMap.isNotEmpty()
+
+    fun applyControls(newLight: Int, newDeep: Int) {
+        run(DozeTiming.applyCommand(DozeTiming.withControlValues(constsMap, newLight, newDeep)))
+    }
+
+    InfoCard("Battery Guardian") {
+        Text(
+            "Doze is Android's deep-sleep. Guardian reads it live and can force the phone to sleep now or make Doze kick in faster — through the Foxlink lane, no root. Doze only saves power with the screen off, and aggressive timers can delay some notifications.",
+            color = Color(0xFF9CA3AF), fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (!hasLane) {
+            StatusRow("Doze", "Connect the Foxlink lane to read", false)
+        } else {
+            StatusRow("Deep Doze", deepState, deepState.contains("IDLE"))
+            StatusRow("Light Doze", lightState, lightState.contains("IDLE"))
+            StatusRow(
+                "Aggressive timers",
+                when {
+                    aggressive -> "On"
+                    hasOverride -> "Custom"
+                    else -> "Stock"
+                },
+                aggressive
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            DozeDelayControl(
+                label = "Light Doze delay",
+                minutes = lightMin,
+                stockMin = DozeTiming.STOCK_LIGHT_MIN,
+                enabled = !busy,
+                onApply = { applyControls(it, deepMin) },
+                onEditRequest = {
+                    editText = lightMin.toString(); editError = false; editTarget = "light"
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            DozeDelayControl(
+                label = "Deep Doze delay",
+                minutes = deepMin,
+                stockMin = DozeTiming.STOCK_DEEP_MIN,
+                enabled = !busy,
+                onApply = { applyControls(lightMin, it) },
+                onEditRequest = {
+                    editText = deepMin.toString(); editError = false; editTarget = "deep"
+                }
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Short delays make Doze kick in sooner — and can delay some notifications. Tap a value to type exact minutes.",
+                color = Color(0xFF9CA3AF), fontSize = 11.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { run("dumpsys deviceidle force-idle") },
+                enabled = hasLane && !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
+                modifier = Modifier.weight(1f)
+            ) { Text("Force Doze now") }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = { run("dumpsys deviceidle unforce") },
+                enabled = hasLane && !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
+                modifier = Modifier.weight(1f)
+            ) { Text("Resume") }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { run("settings put global device_idle_constants ${DozeTiming.AGGRO_STRING}") },
+                enabled = hasLane && !busy && !aggressive,
+                colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
+                modifier = Modifier.weight(1f)
+            ) { Text("Make Doze aggressive") }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = { run("settings delete global device_idle_constants") },
+                enabled = hasLane && !busy && hasOverride,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
+                modifier = Modifier.weight(1f)
+            ) { Text("Reset Doze to stock") }
+        }
+    }
+
+    if (editTarget != null) {
+        val isLight = editTarget == "light"
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text(if (isLight) "Light Doze delay" else "Deep Doze delay") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = editText,
+                        onValueChange = {
+                            editText = it.filter { c -> c.isDigit() }.take(3)
+                            editError = false
+                        },
+                        label = { Text("Minutes") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (editError) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Enter a whole number from ${DozeTiming.MIN_MINUTES} to ${DozeTiming.MAX_MINUTES}.",
+                            color = Color(0xFFEF4444), fontSize = 12.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val v = DozeTiming.parseTypedMinutes(editText)
+                    if (v == null) {
+                        editError = true
+                    } else {
+                        editTarget = null
+                        if (isLight) applyControls(v, deepMin) else applyControls(lightMin, v)
+                    }
+                }) { Text("Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+// One Doze delay control: a slider over round-number stops with a white tick
+// marking the stock stop, and a tappable value that opens the typed-minutes
+// dialog. The slider thumb sits at the stop nearest the live value; a typed
+// value between stops is applied exactly and the thumb shows the nearest stop.
+@Composable
+fun DozeDelayControl(
+    label: String,
+    minutes: Int,
+    stockMin: Int,
+    enabled: Boolean,
+    onApply: (Int) -> Unit,
+    onEditRequest: () -> Unit
+) {
+    val stops = DozeTiming.STOPS_MIN
+    val stockIndex = DozeTiming.stopIndexOf(stockMin)
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    val shownIndex = dragIndex ?: DozeTiming.nearestStopIndex(minutes)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(
+                text = "$minutes min" + if (minutes == stockMin) " · stock" else "",
+                color = sovereignAccent,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable(enabled = enabled) { onEditRequest() }
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Slider(
+                value = shownIndex.toFloat(),
+                onValueChange = { dragIndex = it.roundToInt() },
+                onValueChangeFinished = {
+                    dragIndex?.let { onApply(stops[it]) }
+                    dragIndex = null
+                },
+                valueRange = 0f..(stops.size - 1).toFloat(),
+                steps = stops.size - 2,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth()
+            )
+            // Stock tick over the track. The Material track is inset by the
+            // thumb radius (~10.dp) on each side; the tick mirrors that inset.
+            BoxWithConstraints(modifier = Modifier.matchParentSize()) {
+                val tickX = 10.dp + (maxWidth - 20.dp) * (stockIndex.toFloat() / (stops.size - 1))
+                Box(
+                    modifier = Modifier
+                        .offset(x = tickX - 1.dp)
+                        .align(Alignment.CenterStart)
+                        .width(2.dp)
+                        .height(16.dp)
+                        .background(Color.White.copy(alpha = 0.55f))
+                )
+            }
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+            val tickX = 10.dp + (maxWidth - 20.dp) * (stockIndex.toFloat() / (stops.size - 1))
+            Text("1 min", color = Color(0xFF9CA3AF), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterStart))
+            Text(
+                "stock",
+                color = Color(0xFF9CA3AF), fontSize = 9.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.offset(x = tickX - 12.dp).width(24.dp).align(Alignment.CenterStart)
+            )
+            Text("4 h", color = Color(0xFF9CA3AF), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }
