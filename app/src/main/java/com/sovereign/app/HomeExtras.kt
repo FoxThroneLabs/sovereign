@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.20" to listOf(
+        "Two Sovereigns on one phone -- the beta now installs as its own app, Sovereign Beta, side by side with the public app instead of replacing it. Same code, same checks; the beta just gets its own package and its own data, so testing a beta can never disturb the public install (or the other way round). The public app is unchanged."
+    ),
     "1.0.19" to listOf(
         "The Root App Store can finish an install without Sovereign's root. Downloads were never the problem -- every file is hashed and checked before anything else happens, and that hasn't changed. Installing was: the last step ran through Sovereign's own root service, which isn't live yet on most phones, so installs stopped at the door with a confusing error. Now, when Sovereign's root isn't there, the verified file goes to Android's own system installer instead -- you get the normal Android confirm prompt, for the exact file Sovereign already verified. On a phone where Sovereign root is live, installs stay silent the way they were. Same checks, same verified files; the store just stops requiring root it doesn't have."
     ),
