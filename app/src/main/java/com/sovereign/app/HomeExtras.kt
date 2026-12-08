@@ -56,6 +56,9 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
     ),
     "1.0.5" to listOf(
         "Automatic Vault backups — after every change, your Vault writes an encrypted backup to a folder you choose, under a passphrase you set. The newest three are kept, and the decoy vault backs itself up separately, in its own folder, saying nothing about this one."
+    ),
+    "1.0.6" to listOf(
+        "Update banner — when a newer Sovereign is out, a banner at the top of the app says so on the first open of the day, with the download one tap away."
     )
 )
 

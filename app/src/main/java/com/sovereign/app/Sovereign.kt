@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -820,41 +821,15 @@ suspend fun detectCustomRom(): String? = withContext(Dispatchers.IO) {
     }
 }
 
-suspend fun checkAppUpdates(): String = withContext(Dispatchers.IO) {
-    try {
-        // Public update channel: metadata only (version + notes) in the
-        // sovereign-releases repo. The APK itself is never hosted there;
-        // beta downloads stay behind the Worker roster gate.
-        val channel = BuildConfig.CHANNEL
-        val url = java.net.URL("https://raw.githubusercontent.com/biohazard12/sovereign-releases/main/update-$channel.json")
-        val connection = url.openConnection() as java.net.HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.setRequestProperty("User-Agent", "SovereignApp")
-        connection.connectTimeout = 10000
-        connection.readTimeout = 10000
-
-        if (connection.responseCode != 200) {
-            return@withContext "Check failed"
-        }
-
-        val response = connection.inputStream.bufferedReader().readText()
-        connection.disconnect()
-
-        val json = org.json.JSONObject(response)
-        val latestCode = json.optInt("versionCode", -1)
-        val latestName = json.optString("versionName")
-
-        if (latestCode < 0 || latestName.isNullOrBlank()) {
-            return@withContext "Check failed"
-        }
-
-        if (latestCode > BuildConfig.VERSION_CODE) {
-            "Update available: $latestName"
-        } else {
-            "Up to date"
-        }
-    } catch (e: Exception) {
-        "Check failed"
+suspend fun checkAppUpdates(): String {
+    // Thin wrapper over the shared fetch (fetchAppUpdateInfo in
+    // UpdateBanner.kt) so the Settings card and the update banner read
+    // the same channel metadata from the same single check.
+    val info = fetchAppUpdateInfo() ?: return "Check failed"
+    return if (info.versionCode > BuildConfig.VERSION_CODE) {
+        "Update available: ${info.versionName}"
+    } else {
+        "Up to date"
     }
 }
 
@@ -2246,6 +2221,13 @@ fun SovereignApp() {
                     }
                 }
             }
+            UpdateBannerHost(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+
             if (!uiVisible) {
                 // Absorb the wake tap so it cannot also press whatever sits
                 // under the finger in the faded-out UI beneath.
