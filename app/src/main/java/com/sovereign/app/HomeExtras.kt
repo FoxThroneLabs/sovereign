@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.12" to listOf(
+        "View code — Sovereign's own modules now open their books. In the Module Store, tap View code on a module to download its package and read every file in it before installing anything; on an installed Sovereign module, View code reads the exact files the engine holds, live. Everything is read-only, every file carries its SHA-256, and the package hash is shown as what it is — computed from the file you're reading, not a verification. Magisk-format modules are unchanged: Sovereign only opens up its own."
+    ),
     "1.0.11" to listOf(
         "The Riddlebook — Sovereign's first Foxlink module, in the Modules tab: the easter-egg hunter's companion. One riddle per hidden egg, three hint tiers each (Whisper, Riddle, Nudge), and even the last tier won't hand you the answer. It's a universal reader: riddle packs are data, matched automatically to the current egg set, so future sets arrive as new pages — no app update needed."
     ),

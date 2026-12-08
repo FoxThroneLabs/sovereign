@@ -2770,6 +2770,7 @@ fun StandardModules() {
     var newSpaceName by remember { mutableStateOf("") }
     var assignDialogSpaceIndex by remember { mutableStateOf<Int?>(null) }
     var showRebootPromptDialog by remember { mutableStateOf(false) }
+    var codeViewerModuleId by remember { mutableStateOf<String?>(null) }
 
     val reloadModules: () -> Unit = {
         coroutineScope.launch {
@@ -2974,6 +2975,13 @@ fun StandardModules() {
                                         Text("UPDATE", color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
+                                if (mod.id in sovereignEngineModuleIds) {
+                                    TextButton(
+                                        onClick = { codeViewerModuleId = mod.id }
+                                    ) {
+                                        Text("VIEW CODE", color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
                                 TextButton(
                                     onClick = {
                                         coroutineScope.launch {
@@ -3000,6 +3008,13 @@ fun StandardModules() {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text("Changes take effect after reboot", color = Color(0xFF9A97A3), fontSize = 12.sp)
+        }
+
+        codeViewerModuleId?.let { mid ->
+            ModuleCodeViewerDialog(
+                source = ModuleCodeSource.Installed(mid),
+                onDismiss = { codeViewerModuleId = null }
+            )
         }
 
         InfoCard("Virtual Spaces") {
@@ -8977,6 +8992,7 @@ fun SovereignModules() {
     var newSpaceName by remember { mutableStateOf("") }
     var assignDialogSpaceIndex by remember { mutableStateOf<Int?>(null) }
     var showRebootPromptDialog by remember { mutableStateOf(false) }
+    var codeViewerModuleId by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -9158,6 +9174,7 @@ fun SovereignModules() {
                 StatusRow("Modules", "No modules found or not rooted", false)
             } else {
                 currentModules.forEach { (name, isEnabled) ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -9191,10 +9208,30 @@ fun SovereignModules() {
                     ) {
                         StatusRow(name, if (isEnabled) "ON" else "OFF", isEnabled)
                     }
+                    if (name in sovereignEngineModuleIds) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { codeViewerModuleId = name },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Text("VIEW CODE", color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Changes take effect after reboot", color = Color.Gray, fontSize = 12.sp)
+        }
+        codeViewerModuleId?.let { mid ->
+            ModuleCodeViewerDialog(
+                source = ModuleCodeSource.Installed(mid),
+                onDismiss = { codeViewerModuleId = null }
+            )
         }
         InfoCard("Module Store") {
             StatusRow("Source", "Sovereign Repo + GitHub", true)
