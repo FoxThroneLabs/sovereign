@@ -31,6 +31,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Real Module Store UI -- lists the curated catalog from ModuleRepositoryClient
@@ -140,7 +141,8 @@ fun ModuleStoreContent() {
                                     codeSource = ModuleCodeSource.Package(
                                         zipFile = result.file,
                                         downloadSha256 = result.sha256,
-                                        displayName = module.name
+                                        displayName = module.name,
+                                        signature = module.signature
                                     )
                                 } else {
                                     status = "Couldn't download ${module.name} to inspect: " +
@@ -226,6 +228,31 @@ private fun ModuleStoreRow(
     onViewCode: () -> Unit,
     onInstall: () -> Unit
 ) {
+    // Signature state for this row: UNSIGNED straight from the
+    // catalog when no signature is published; otherwise checked
+    // against the downloaded package on this device (the same file
+    // View code reads) whenever a copy is on disk. Recomputed after
+    // an install/view download lands.
+    var sigState by remember(module.id) { mutableStateOf<ModuleSigning.State?>(null) }
+    LaunchedEffect(module.id, isInstalling, isViewing) {
+        sigState = withContext(Dispatchers.IO) {
+            val info = module.signature
+            if (info == null) {
+                ModuleSigning.State.UNSIGNED
+            } else {
+                val dir = File("/sdcard/Download/${RomDownloader.DOWNLOAD_SUBDIR}")
+                val zip = listOf(
+                    File(dir, module.id + ".zip"),
+                    File(dir, module.id + "-new.zip")
+                ).firstOrNull { it.isFile }
+                val bytes = zip?.let {
+                    try { it.readBytes() } catch (e: Exception) { null }
+                }
+                ModuleSigning.stateFor(info, bytes)
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -245,6 +272,17 @@ private fun ModuleStoreRow(
                 )
                 if (module.description.isNotBlank()) {
                     Text(module.description, color = Color.Gray, fontSize = 12.sp)
+                }
+                sigState?.let { state ->
+                    Text(
+                        ModuleSigning.labelFor(state),
+                        color = when (state) {
+                            ModuleSigning.State.VERIFIED -> Color(0xFF4ADE80)
+                            ModuleSigning.State.MISMATCH -> Color(0xFFEF4444)
+                            else -> Color.Gray
+                        },
+                        fontSize = 11.sp
+                    )
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))

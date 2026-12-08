@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.15" to listOf(
+        "Signed modules — Sovereign's own modules are now signed with a dedicated module key, kept separate from the app's release key, and the Module Store checks the signature against the key pinned in the app. A genuine, untampered module shows 'Signed by Sovereign — signature verified'; a repacked or altered copy loses the badge and shows 'Signature does not match'; a module with no signature published says so. The code viewer shows the same verdict beside the package hash. Signing proves a module is really Sovereign's and untouched — it is not a promise that any module is safe, which is why View code exists. Magisk-format modules are unchanged."
+    ),
     "1.0.14" to listOf(
         "Second Space heal — turning the space back on now also restores its standard apps (Play Store, Contacts, Files, Play services) by name. Apps hidden by an older build were invisible to the space's own app list, so the restore could never find them; naming them brings them back, and unfreeze is future-proofed against any app an older build ever hid."
     ),

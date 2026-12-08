@@ -54,9 +54,12 @@ import java.util.zip.ZipFile
  * Two sources:
  *  - Package: a store zip on disk (downloaded by RomDownloader to
  *    /sdcard/Download/Sovereign). Read with ZipFile — never unpacked,
- *    never installed by viewing. The catalog carries no hash for a
- *    module, so the package SHA-256 shown is the computed hash of the
- *    exact file being read, stated plainly with NO verification claim.
+ *    never installed by viewing. The package SHA-256 shown is the
+ *    computed hash of the exact file being read. When the catalog
+ *    publishes a signature for the module, the viewer also shows the
+ *    ModuleSigning verdict for those exact bytes against the pinned
+ *    module key; when it publishes none, the hash stands alone,
+ *    stated plainly with NO verification claim.
  *  - Installed: the engine tree at ModuleEngine.MODULES_DIR/<id>, read
  *    live through RootShell (find / sha256sum / stat / base64-cat —
  *    the same shell door the module lists use), so the user reads the
@@ -227,7 +230,9 @@ sealed interface ModuleCodeSource {
     data class Package(
         val zipFile: File,
         val downloadSha256: String?,
-        val displayName: String
+        val displayName: String,
+        /** Catalog signature material for this module; null when unsigned. */
+        val signature: ModuleSigning.Info? = null
     ) : ModuleCodeSource
 
     data class Installed(val moduleId: String) : ModuleCodeSource
@@ -238,6 +243,12 @@ class ModuleCodeListing(
     val sourceLine: String,
     /** Zip sources only: the computed SHA-256 of the package file itself. */
     val packageSha256: String?,
+    /**
+     * Zip sources only: the signature verdict for the package bytes
+     * against the pinned module key. Null for installed sources —
+     * installed files are read live, they are not the signed zip.
+     */
+    val verification: ModuleSigning.State? = null,
     /** module.prop, parsed with the engine's own parser. */
     val declaration: Map<String, String>,
     val entries: List<ModuleCodeEntry>,
@@ -273,6 +284,11 @@ object ModuleCodeReader {
         val zipFile = source.zipFile
         if (!zipFile.isFile) return null
         val packageSha = sha256OfFile(zipFile) ?: source.downloadSha256
+        // The signature verdict covers the exact package bytes.
+        val verification = ModuleSigning.stateFor(
+            source.signature,
+            try { zipFile.readBytes() } catch (e: Exception) { null }
+        )
         val contents = mutableMapOf<String, ByteArray>()
         val raws = mutableListOf<ModuleCodeRules.RawEntry>()
         var declaration: Map<String, String> = emptyMap()
@@ -336,6 +352,7 @@ object ModuleCodeReader {
             title = declaration["name"] ?: source.displayName,
             sourceLine = "Store package — downloaded only to read. Nothing was installed.",
             packageSha256 = packageSha,
+            verification = verification,
             declaration = declaration,
             entries = listingEntries,
             loadContent = { entry ->
@@ -591,8 +608,37 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
                             )
+                            if (current.verification == null) {
+                                Text(
+                                    text = "The catalog publishes no hash for this module, so this is the computed hash of the exact file you are reading — not a verification.",
+                                    color = theme.mutedText,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        current.verification?.let { state ->
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "The catalog publishes no hash for this module, so this is the computed hash of the exact file you are reading — not a verification.",
+                                text = ModuleSigning.labelFor(state),
+                                color = when (state) {
+                                    ModuleSigning.State.VERIFIED -> Color(0xFF4ADE80)
+                                    ModuleSigning.State.MISMATCH -> Color(0xFFEF4444)
+                                    else -> theme.bodyText
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = when (state) {
+                                    ModuleSigning.State.VERIFIED ->
+                                        "The signature checks out against Sovereign's pinned module key: this package is genuine and untampered. Signing proves where a module came from — it is not a guarantee that a module is safe, which is why this viewer exists."
+                                    ModuleSigning.State.MISMATCH ->
+                                        "This package does NOT check out against Sovereign's signing key. It is not the package Sovereign published — do not trust it as a genuine Sovereign module."
+                                    ModuleSigning.State.UNSIGNED ->
+                                        "The catalog publishes no signature for this module, so the hash above is only the computed hash of the exact file you are reading — not a verification."
+                                    ModuleSigning.State.SIGNED_UNVERIFIED ->
+                                        "The catalog publishes a signature for this module, but this copy of the package could not be read back for checking."
+                                },
                                 color = theme.mutedText,
                                 fontSize = 11.sp
                             )
