@@ -66,6 +66,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.material3.TextButton
@@ -852,18 +853,6 @@ suspend fun detectCustomRom(): String? = withContext(Dispatchers.IO) {
         null
     } catch (e: Exception) {
         null
-    }
-}
-
-suspend fun checkAppUpdates(): String {
-    // Thin wrapper over the shared fetch (fetchAppUpdateInfo in
-    // UpdateBanner.kt) so the Settings card and the update banner read
-    // the same channel metadata from the same single check.
-    val info = fetchAppUpdateInfo() ?: return "Check failed"
-    return if (info.versionCode > BuildConfig.VERSION_CODE) {
-        "Update available: ${info.versionName}"
-    } else {
-        "Up to date"
     }
 }
 
@@ -17003,9 +16992,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     updateResult = null
                     updateInfo = null
                     coroutineScope.launch {
-                        // Same shared fetch checkAppUpdates() wraps; keeping
-                        // the metadata itself lets Download Update open the
-                        // real APK link below instead of just reporting text.
+                        // The card keeps the metadata itself: the
+                        // Download Update button below needs the channel
+                        // URL for the in-app download, not just the text.
                         val info = fetchAppUpdateInfo()
                         updateInfo = info
                         updateResult = when {
@@ -17030,17 +17019,13 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Text(text = if (isCheckingUpdates) "Checking..." else "Check for Updates", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
             }
 
-            if (updateResult != null && updateResult!!.startsWith("Update available")) {
+            val availableInfo = updateInfo
+            if (updateResult != null && updateResult!!.startsWith("Update available") && availableInfo != null) {
+                val updateAction = rememberUpdateAction(availableInfo)
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
-                    onClick = {
-                        // Mirror the banner: APK link first, then the release
-                        // page, with the repo page only as a last resort.
-                        val target = updateInfo?.let { it.url.ifBlank { it.page } }
-                            ?.takeIf { it.isNotBlank() }
-                            ?: "https://github.com/biohazard12/sovereign-releases"
-                        try { uriHandler.openUri(target) } catch (e: Exception) { }
-                    },
+                    onClick = updateAction.onUpdateClick,
+                    enabled = updateAction.state !is UpdateDownloadState.Downloading,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFF97316),
@@ -17048,7 +17033,49 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = "Download Update", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = when (val s = updateAction.state) {
+                            is UpdateDownloadState.Downloading ->
+                                if (s.percent != null) "Downloading ${s.percent}%" else "Downloading..."
+                            UpdateDownloadState.Failed -> "Retry Download"
+                            else -> "Download Update"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                when (val s = updateAction.state) {
+                    is UpdateDownloadState.Downloading -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (s.percent != null) {
+                            LinearProgressIndicator(
+                                progress = { s.percent / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFFF97316)
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFFF97316)
+                            )
+                        }
+                    }
+                    UpdateDownloadState.Failed -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "The update could not be downloaded -- check your connection and tap Retry Download.",
+                            color = Color.Gray,
+                            fontSize = 12.sp
+                        )
+                    }
+                    UpdateDownloadState.NeedsInstallPermission -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Android needs Sovereign allowed under \"Install unknown apps\". Allow it in the Settings screen that opened, then tap Download Update again -- the file is already downloaded.",
+                            color = Color.Gray,
+                            fontSize = 12.sp
+                        )
+                    }
+                    UpdateDownloadState.Idle -> Unit
                 }
             }
         }
