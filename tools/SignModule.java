@@ -36,6 +36,12 @@ import java.util.Properties;
  *       Print the "signature" JSON fragment for the catalog.
  *   java SignModule.java --props <module-signing.properties> verify <module.zip> <signature-base64>
  *       Self-check a signature against this keystore's key: OK / FAIL.
+ *   java SignModule.java --props <module-signing.properties> sign-file <file>
+ *       Print a detached signature document for ANY file's exact
+ *       bytes (used for revocations.json -> revocations.json.sig):
+ *       { "algorithm": ..., "value": ..., "signer": ... } on one line.
+ *   java SignModule.java --props <module-signing.properties> verify-file <file> <signature-base64>
+ *       Same check as verify, named for non-zip files.
  *
  * The properties file mirrors keystore.properties:
  *   storeFile, storePassword, keyAlias, keyPassword.
@@ -61,11 +67,13 @@ public class SignModule {
                 case "--cert" -> mode = "cert";
                 case "sign" -> { mode = "sign"; zipPath = args[++i]; }
                 case "verify" -> { mode = "verify"; zipPath = args[++i]; sigArg = args[++i]; }
+                case "sign-file" -> { mode = "sign-file"; zipPath = args[++i]; }
+                case "verify-file" -> { mode = "verify"; zipPath = args[++i]; sigArg = args[++i]; }
                 default -> throw new IllegalArgumentException("unknown arg: " + args[i]);
             }
         }
         if (propsPath == null || mode == null) {
-            System.err.println("usage: SignModule --props <properties> (--cert | sign <zip> | verify <zip> <sig>)");
+            System.err.println("usage: SignModule --props <properties> (--cert | sign <zip> | verify <zip> <sig> | sign-file <file> | verify-file <file> <sig>)");
             System.exit(2);
         }
 
@@ -104,6 +112,17 @@ public class SignModule {
                 System.out.println("  \"value\": \"" + value + "\",");
                 System.out.println("  \"signer\": \"" + fingerprint + "\"");
                 System.out.println("}");
+            }
+            case "sign-file" -> {
+                byte[] fileBytes = Files.readAllBytes(Path.of(zipPath));
+                Signature fileSigner = Signature.getInstance("SHA256withRSA");
+                fileSigner.initSign(privateKey);
+                fileSigner.update(fileBytes);
+                String fileValue = Base64.getEncoder().encodeToString(fileSigner.sign());
+                System.out.println(
+                    "{\"algorithm\": \"SHA256withRSA\", \"value\": \"" + fileValue +
+                    "\", \"signer\": \"" + fingerprint + "\"}"
+                );
             }
             case "verify" -> {
                 byte[] zipBytes = Files.readAllBytes(Path.of(zipPath));

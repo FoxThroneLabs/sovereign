@@ -2751,7 +2751,9 @@ data class StandardModuleInfo(
     val version: String,
     val author: String,
     val description: String,
-    val isEnabled: Boolean
+    val isEnabled: Boolean,
+    /** module.prop versionCode — the release identity revocation entries key on. */
+    val versionCode: Long = 0
 )
 
 @Composable
@@ -2762,6 +2764,7 @@ fun StandardModules() {
     var searchQuery by remember { mutableStateOf("") }
     var modulesList by remember { mutableStateOf<List<StandardModuleInfo>?>(null) }
     var remoteModules by remember { mutableStateOf<List<RemoteModule>>(emptyList()) }
+    var revocationStatus by remember { mutableStateOf(ModuleRevocation.NOT_CHECKED) }
 
     var selectedManager by remember { mutableStateOf(SpaceManager.ROOT) }
     var rootSpaces by remember { mutableStateOf(loadRootVirtualSpaces(context)) }
@@ -2781,6 +2784,7 @@ fun StandardModules() {
                     var version = "v1.0"
                     var author = "—"
                     var description = "System module"
+                    var versionCode = 0L
                     try {
                         var propText = RootShell.execute("cat /data/misc/vold/sovereign/modules/$id/module.prop")
                         if (propText.isBlank() || propText.startsWith("Error")) {
@@ -2795,6 +2799,7 @@ fun StandardModules() {
                                     when (key) {
                                         "name" -> if (value.isNotBlank()) name = value
                                         "version" -> if (value.isNotBlank()) version = if (value.startsWith("v", ignoreCase = true)) value else "v$value"
+                                        "versionCode" -> versionCode = value.toLongOrNull() ?: 0L
                                         "author" -> if (value.isNotBlank()) author = value
                                         "description" -> if (value.isNotBlank()) description = value
                                     }
@@ -2802,7 +2807,7 @@ fun StandardModules() {
                             }
                         }
                     } catch (e: Exception) { }
-                    StandardModuleInfo(id, name, version, author, description, isEnabled)
+                    StandardModuleInfo(id, name, version, author, description, isEnabled, versionCode)
                 }
             }
             modulesList = detailed
@@ -2814,6 +2819,7 @@ fun StandardModules() {
         try {
             remoteModules = ModuleRepositoryClient.fetchAvailableModules()
         } catch (e: Exception) { }
+        revocationStatus = ModuleRevocationClient.load(context)
     }
 
     val filteredModules = remember(searchQuery, modulesList) {
@@ -2938,7 +2944,61 @@ fun StandardModules() {
                                 )
                             }
 
-                            val hasRemoteUpdate = remoteModules.any { rm -> rm.id == mod.id && rm.version != mod.version }
+                            // Revocation: Sovereign-native modules only
+                            // (engine-owned, or present in the catalog).
+                            // The foreign/Magisk tree is never flagged —
+                            // the kill-list names Sovereign's own
+                            // releases, matched on id + versionCode
+                            // from module.prop. An unverified status
+                            // (NOT_CHECKED) resolves to null here:
+                            // unchecked revokes nothing.
+                            val isNativeModule = mod.id in sovereignEngineModuleIds ||
+                                remoteModules.any { rm -> rm.id == mod.id }
+                            val installedRevocation = if (isNativeModule) {
+                                revocationStatus.revocationFor(mod.id, mod.versionCode)
+                            } else {
+                                null
+                            }
+                            val remoteRevocation = remoteModules
+                                .find { rm -> rm.id == mod.id }
+                                ?.let { rm -> revocationStatus.revocationFor(rm.id, rm.versionCode) }
+                            if (installedRevocation != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF3B1518))
+                                        .padding(10.dp)
+                                ) {
+                                    Text(
+                                        "⚠ REVOKED BY SOVEREIGN",
+                                        color = Color(0xFFF87171),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (installedRevocation.reason.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            installedRevocation.reason,
+                                            color = Color(0xFFFCA5A5),
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        "Sovereign pulled this release. It has NOT been removed — that choice stays yours. REMOVE below takes effect at the next reboot.",
+                                        color = Color(0xFF9A97A3),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            // A revoked catalog release is not offered
+                            // as an update either — installing it is
+                            // blocked in the Store, and here too.
+                            val hasRemoteUpdate = remoteRevocation == null &&
+                                remoteModules.any { rm -> rm.id == mod.id && rm.version != mod.version }
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 horizontalArrangement = Arrangement.End,

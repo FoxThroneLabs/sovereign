@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.16" to listOf(
+        "Revocation — the other half of module signing. Sovereign now publishes a signed revocation list beside the module catalog. If a genuine Sovereign module ever turns out bad, that release lands on the list: the Module Store shows 'Revoked by Sovereign' with the reason and refuses to install it, and an installed copy carries the same warning on its card in the Modules tab. Nothing is uninstalled or deleted behind your back — the warning is loud, the choice stays yours. The list is signed with the same dedicated module key and checked against the key pinned in the app; a list whose signature doesn't verify is ignored entirely, and the last verified list stays on your device so a revocation still counts offline. Magisk-format modules are unchanged."
+    ),
     "1.0.15" to listOf(
         "Signed modules — Sovereign's own modules are now signed with a dedicated module key, kept separate from the app's release key, and the Module Store checks the signature against the key pinned in the app. A genuine, untampered module shows 'Signed by Sovereign — signature verified'; a repacked or altered copy loses the badge and shows 'Signature does not match'; a module with no signature published says so. The code viewer shows the same verdict beside the package hash. Signing proves a module is really Sovereign's and untouched — it is not a promise that any module is safe, which is why View code exists. Magisk-format modules are unchanged."
     ),

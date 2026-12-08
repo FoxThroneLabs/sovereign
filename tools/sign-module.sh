@@ -6,6 +6,10 @@
 #   tools/sign-module.sh --cert                  signer fingerprint + public key
 #   tools/sign-module.sh sign <module.zip>       print the catalog signature fragment
 #   tools/sign-module.sh verify <zip> <sig-b64>  self-check a signature (OK / FAIL)
+#   tools/sign-module.sh sign-file <file>        print a detached signature document
+#                                                (revocations.json -> revocations.json.sig)
+#   tools/sign-module.sh verify-file <file> <sig-b64>
+#                                                self-check a file signature (OK / FAIL)
 #
 # Reads module-signing.properties in the repo root (gitignored —
 # storeFile / storePassword / keyAlias / keyPassword), or the file

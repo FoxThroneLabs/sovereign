@@ -20,6 +20,8 @@ data class RemoteModule(
     val version: String,
     val zipUrl: String,
     val iconUrl: String?,
+    /** Catalog version_code — the release identity revocation entries key on. */
+    val versionCode: Long = 0,
     /** Published signature material (additive catalog field); null when unsigned. */
     val signature: ModuleSigning.Info? = null
 )
@@ -61,6 +63,7 @@ object ModuleRepositoryClient {
                         version = item.optString("version", ""),
                         zipUrl = item.optString("zip_url", ""),
                         iconUrl = if (item.isNull("icon_url")) null else item.optString("icon_url"),
+                        versionCode = item.optLong("version_code", 0),
                         signature = item.optJSONObject("signature")?.let { sig ->
                             ModuleSigning.fromFields(
                                 sig.optString("algorithm"),
