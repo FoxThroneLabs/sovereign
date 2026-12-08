@@ -109,15 +109,6 @@ object UpdateBannerRules {
      */
     fun shouldShowBanner(installedCode: Int, remoteCode: Int, lastShownDate: String?, today: String): Boolean =
         remoteCode > installedCode && lastShownDate != today
-
-    /** "1.0.6-beta" -> "1.0.7": bump the last numeric segment of the base version. */
-    fun nextVersionName(installedVersionName: String): String {
-        val base = installedVersionName.substringBefore('-').trim()
-        val parts = base.split('.').toMutableList()
-        val last = parts.lastOrNull()?.toIntOrNull() ?: return base
-        parts[parts.lastIndex] = (last + 1).toString()
-        return parts.joinToString(".")
-    }
 }
 
 /**
@@ -142,22 +133,6 @@ fun UpdateBannerHost(modifier: Modifier = Modifier) {
             info != null && UpdateBannerRules.shouldShowBanner(installedCode, info.versionCode, lastShown, today) -> {
                 prefs.edit().putString(UpdateBannerRules.PREF_LAST_SHOWN_DATE, today).apply()
                 bannerInfo = info
-            }
-            // Beta-only test display (BuildConfig.UPDATE_BANNER_SAMPLE is
-            // true only in the beta flavor): with no real update pending,
-            // show a sample banner for the next version once a day so it
-            // can be judged in place. The public flavor never shows one.
-            (info == null || info.versionCode <= installedCode) &&
-                BuildConfig.UPDATE_BANNER_SAMPLE &&
-                UpdateBannerRules.shouldShowBanner(installedCode, installedCode + 1, lastShown, today) -> {
-                prefs.edit().putString(UpdateBannerRules.PREF_LAST_SHOWN_DATE, today).apply()
-                bannerInfo = AppUpdateInfo(
-                    versionCode = installedCode + 1,
-                    versionName = UpdateBannerRules.nextVersionName(BuildConfig.VERSION_NAME),
-                    url = "",
-                    page = "https://github.com/biohazard12/sovereign-releases",
-                    notes = ""
-                )
             }
         }
     }
