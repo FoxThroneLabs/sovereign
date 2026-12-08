@@ -2531,6 +2531,7 @@ fun StandardHomeContent(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
+        WhatsNewCard()
         InfoCard("Device Information") {
             StatusRow("Device", "$modelName ($deviceCodename)", true)
             StatusRow("Android Version", androidVer, true)
@@ -2538,6 +2539,7 @@ fun StandardHomeContent(
             StatusRow("SELinux", selinuxMode.ifBlank { "—" }, selinuxGood)
             StatusRow("Battery", batteryText, chargingState)
         }
+        DeviceReportCard()
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -5288,6 +5290,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     fontSize = 14.sp
                 )
             }
+            WhatsNewCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
                 StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
                 StatusRow("Foxlink", when (wirelessStatus) {
@@ -5440,6 +5443,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 StatusRow("Contributors", contribStr, stats != null)
                 StatusRow("Version", versionStr, true)
             }
+            DeviceReportCard()
         }
         Box(
             modifier = Modifier
