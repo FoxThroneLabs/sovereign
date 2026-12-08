@@ -8282,21 +8282,7 @@ fun SovereignBoost() {
     ) {
         TabHeader("⚡", "BOOST", "Tune your phone to the max.")
         WakelockCard()
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Battery Guardian", color = sovereignAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Doze Controls", "Not wired yet", false)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Doze aggressiveness and background-limit controls aren't connected to anything yet, so the sliders that were here are gone. They land with root.",
-                    color = Color(0xFF9CA3AF), fontSize = 12.sp
-                )
-            }
-        }
+        BatteryGuardianCard()
         Spacer(modifier = Modifier.height(16.dp))
         ChargeAlarmCard()
         Spacer(modifier = Modifier.height(16.dp))
