@@ -103,7 +103,7 @@
  * increment. Keep a leading newline so we never glue onto the last line. */
 #ifndef RC_INJECT
 #define RC_INJECT    "\n# --- sovereign (injected) ---\n" \
-                     "service sovereignd /dev/sovereignd --socket sovereignd --token-file /dev/sov_token\n" \
+                     "service sovereignd /dev/sov/sovereignd --socket sovereignd --token-file /dev/sov/token --state-dir /dev/sovstate\n" \
                      "    class late_start\n" \
                      "    user root\n" \
                      "    group root\n" \
@@ -113,14 +113,34 @@
 #endif
 
 /* --- daemon staging --- */
-/* The real init execs this path (in ITS /dev) for the injected service; the
- * monitor writes it into PID 1's live /dev and labels it sovereignd_exec so
- * init's exec transitions into the sovereignd domain (policy A.1/A.37:
- * init->sovereignd_exec execute + type_transition init sovereignd_exec:process
- * sovereignd). Token is dropped alongside for the daemon's handshake. */
-#define DAEMON_DST   "/proc/1/root/dev/sovereignd"
-#define DAEMON_TMP   "/proc/1/root/dev/.sovereignd.tmp"
-#define TOKEN_DST    "/proc/1/root/dev/sov_token"
+/* The real init execs the daemon for the injected service. It must exec from a
+ * filesystem that is NOT nosuid, or the init->sovereignd domain transition is
+ * refused with `nosuid_transition` (process2) -- and /dev itself is mounted
+ * nosuid. So the monitor mounts its OWN small tmpfs at /dev/sov (mount flags
+ * clear: exec- and suid-capable) and, via the `context=` mount option, forces
+ * every inode in it to sovereignd_exec. That one option both (a) labels the
+ * binary sovereignd_exec so init's exec type_transitions into the sovereignd
+ * domain (policy A.1/A.37: init->sovereignd_exec execute + type_transition) and
+ * (b) is immune to init's /dev restorecon (superblock-fixed label), which was
+ * clobbering a plain setxattr back to tmpfs. The mount lives in the shared mount
+ * namespace, so real init (PID 1) sees it. Token is dropped alongside. */
+#define SOV_MNT      "/proc/1/root/dev/sov" /* exec mount in real init's /dev */
+#define SOV_MNT_DATA "mode=0755,context=u:object_r:sovereignd_exec:s0"
+#define DAEMON_DST   "/proc/1/root/dev/sov/sovereignd"
+#define DAEMON_TMP   "/proc/1/root/dev/sov/.sovereignd.tmp"
+#define TOKEN_DST    "/proc/1/root/dev/sov/token"
+/* The daemon's writable state dir. A.37 models sovereignd on vold and grants it
+ * create/read/write on *vold_data_file* (dir+file) -- NOT adb_data_file. The
+ * stock default /data/adb/sovereign is adb_data_file and the sovereignd domain
+ * cannot even search its parent (/data/adb), so the daemon exit(1)s before its
+ * first log line (the search denial is dontaudit'd -> silent). So the monitor
+ * mounts a second tmpfs at /dev/sovstate with context=vold_data_file: the exact
+ * type A.37 already lets sovereignd own, under /dev (which it can search),
+ * sidestepping /data entirely. On the phone the persistent /data/adb/sovereign
+ * needs a file_contexts entry labelling it vold_data_file + an adb_data_file
+ * dir-search grant -- its own later rung. */
+#define STATE_MNT      "/proc/1/root/dev/sovstate"
+#define STATE_MNT_DATA "mode=0770,context=u:object_r:vold_data_file:s0"
 #ifndef DAEMON_LABEL
 #define DAEMON_LABEL "u:object_r:sovereignd_exec:s0"
 #endif
@@ -192,9 +212,28 @@ static int write_policy_once(void)
  * -1 before that. Best-effort; never blocks the handoff. */
 static int write_daemon_once(void)
 {
+    static int mounted = 0;
+    if (!mounted) {
+        /* real init's /dev must be up and writable first */
+        if (mkdir(SOV_MNT, 0755) != 0 && errno != EEXIST)
+            return -1;
+        errno = 0;
+        /* flags: no MS_NOSUID / MS_NOEXEC -> the transition is permitted. */
+        if (mount("sovereign", SOV_MNT, "tmpfs", MS_NOATIME, SOV_MNT_DATA) != 0
+            && errno != EBUSY)
+            return -1;
+        /* the daemon's writable state dir, labelled vold_data_file */
+        if (mkdir(STATE_MNT, 0770) != 0 && errno != EEXIST)
+            return -1;
+        errno = 0;
+        if (mount("sovereignstate", STATE_MNT, "tmpfs", MS_NOATIME,
+                  STATE_MNT_DATA) != 0 && errno != EBUSY)
+            return -1;
+        mounted = 1;
+    }
     int fd = open(DAEMON_TMP, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
     if (fd < 0)
-        return -1; /* real init's /dev not mounted yet */
+        return -1;
     size_t off = 0;
     while (off < sov_daemon_len) {
         ssize_t w = write(fd, sov_daemon + off, sov_daemon_len - off);
@@ -202,7 +241,8 @@ static int write_daemon_once(void)
         off += (size_t)w;
     }
     close(fd);
-    /* Label it sovereignd_exec (SELinux xattr value carries a trailing NUL). */
+    /* The context= mount already labels every inode sovereignd_exec; this
+     * setxattr is a harmless belt-and-braces no-op on such a mount. */
     (void)setxattr(DAEMON_TMP, "security.selinux", DAEMON_LABEL,
                    strlen(DAEMON_LABEL) + 1, 0);
     return rename(DAEMON_TMP, DAEMON_DST);
@@ -215,7 +255,9 @@ static void write_token_once(void)
     if (access(TOKEN_DST, F_OK) == 0)
         return;
     unsigned char t[32];
-    int r = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    /* The monitor's own /dev (initramfs) has no urandom after switch_root;
+     * read the REAL init's urandom via /proc/1/root. urandom never blocks. */
+    int r = open("/proc/1/root/dev/urandom", O_RDONLY | O_CLOEXEC);
     if (r < 0)
         return;
     ssize_t n = read(r, t, sizeof(t));
