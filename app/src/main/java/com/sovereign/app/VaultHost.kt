@@ -1044,7 +1044,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     val weak = PassphrasePolicy.problem(pwd)
@@ -1104,7 +1104,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     val weak = PassphrasePolicy.problem(abPwd)
@@ -1164,7 +1164,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     val clean = VaultBackupNames.sanitizeBase(abName)
@@ -1195,7 +1195,7 @@ fun VaultHost(
                     colors = vaultTextFieldColors()
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     showRestorePasswordDialog = false
@@ -1233,7 +1233,7 @@ fun VaultHost(
                     color = currentTheme().bodyText
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     pendingRestore = null
@@ -1284,7 +1284,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     if (SovereignVault.verifyPassword(pwd)) {
@@ -1334,7 +1334,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     if (SovereignVault.verifyPassword(pwd)) {
@@ -1385,7 +1385,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     if (SovereignVault.verifyPassword(pwd)) {
@@ -1442,7 +1442,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     when {
@@ -1508,7 +1508,7 @@ fun VaultHost(
                     }
                 }
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     when {
@@ -1543,7 +1543,7 @@ fun VaultHost(
                     color = currentTheme().bodyText
                 )
             },
-            containerColor = currentTheme().cardFill,
+            containerColor = currentTheme().opaqueCardFill(),
             confirmButton = {
                 TextButton(onClick = {
                     SovereignVault.deleteDecoy(context)

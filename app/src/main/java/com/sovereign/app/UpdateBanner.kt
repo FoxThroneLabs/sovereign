@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -171,13 +172,21 @@ fun UpdateBannerHost(modifier: Modifier = Modifier) {
     }
 }
 
+/** [Color] scaled toward black by [factor]; the result is fully opaque. */
+private fun Color.darkened(factor: Float): Color =
+    Color(red = red * factor, green = green * factor, blue = blue * factor)
+
 @Composable
 private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val theme = currentTheme()
     val uriHandler = LocalUriHandler.current
+    // Fully opaque and a step darker than the card surface: several
+    // themes give cardFill a near-transparent alpha, which let the Home
+    // header artwork bleed through the banner and wreck the text.
+    val bannerFill = theme.opaqueCardFill().darkened(0.82f)
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = theme.cardFill),
+        colors = CardDefaults.cardColors(containerColor = bannerFill),
         shape = RoundedCornerShape(theme.cardRadius),
         border = BorderStroke(1.dp, theme.accent)
     ) {
@@ -201,14 +210,14 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                     color = theme.bodyText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = info.notes.ifBlank { "Tap Update to get the latest version" },
                     color = theme.mutedText,
                     fontSize = 12.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
