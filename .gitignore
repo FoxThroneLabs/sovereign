@@ -16,3 +16,6 @@ local.properties
 
 sovereign-release.jks
 keystore.properties
+
+module-signing.properties
+sovereign-modules.p12
