@@ -340,6 +340,21 @@ object SecondSpace {
             )
             "set"
         }
+        step("app census") {
+            // Every app in the space's real app universe (see
+            // spaceAppUniverse), with an H marker on the ones the
+            // profile owner currently has hidden. Written for the
+            // Dec 8, 2026 bridge round: the freeze/unfreeze pair
+            // disagreed with the launcher's view of the space, and
+            // this census is how the next diagnosis sees the truth
+            // instead of guessing.
+            spaceAppUniverse(context).map { pkg ->
+                val isHidden = try {
+                    dpm.isApplicationHidden(admin, pkg)
+                } catch (e: Exception) { false }
+                pkg + if (isHidden) ":H" else ""
+            }.sorted().joinToString(",")
+        }
         recordSetup(context, steps.joinToString(" · "))
     }
 
@@ -613,17 +628,87 @@ object SecondSpace {
      * disable the whole profile, so off = its apps vanish from the
      * launcher, Shelter-style. Returns how many apps changed state.
      */
+    /**
+     * The space's real app universe, from the in-space instance: every
+     * package with a launchable activity in this profile (LauncherApps -
+     * the same list Space Home shows) UNION every installed application
+     * PackageManager will name. Neither source alone is the truth on
+     * current builds (proven on device Dec 8, 2026: the installed-apps
+     * query returned only Sovereign plus nine system packages, while
+     * the space's actual apps - Contacts, Files, Play Store - are
+     * visible to LauncherApps but absent from that query, so a
+     * freeze/unfreeze built on the query alone never touched them).
+     */
+    fun spaceAppUniverse(context: Context): Set<String> {
+        val fromPm = try {
+            context.packageManager.getInstalledApplications(
+                android.content.pm.PackageManager.MATCH_ALL
+            ).map { it.packageName }
+        } catch (e: Exception) { emptyList() }
+        val fromLauncher = try {
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            launcherApps.getActivityList(null, android.os.Process.myUserHandle())
+                .map { it.componentName.packageName }
+        } catch (e: Exception) { emptyList() }
+        return (fromPm + fromLauncher).toSet()
+    }
+
     fun setAllAppsHidden(context: Context, hidden: Boolean): Int {
         var changed = 0
         try {
             val dpm = dpm(context)
             val admin = adminComponent(context)
-            val apps = context.packageManager.getInstalledApplications(0)
-            for (app in apps) {
-                if (app.packageName == context.packageName) continue
-                try {
-                    if (dpm.setApplicationHidden(admin, app.packageName, hidden)) changed++
-                } catch (e: Exception) { }
+            val universe = spaceAppUniverse(context)
+            val prefs = context.getSharedPreferences("second_space_local", Context.MODE_PRIVATE)
+            if (hidden) {
+                // Journal exactly what this freeze hides. The unfreeze
+                // restores the journal rather than trusting a fresh
+                // enumeration: package queries from inside a profile do
+                // not reliably surface the apps the freeze hid (proven
+                // on device Dec 8, 2026 - two unfreeze runs each
+                // restored the same 5-app subset and left the space's
+                // real apps hidden), so symmetry has to come from the
+                // record the freeze itself leaves behind.
+                val journal = sortedSetOf<String>()
+                for (pkg in universe) {
+                    if (pkg == context.packageName) continue
+                    // Journal the full hidden set after this freeze,
+                    // including apps that were already hidden (an older
+                    // build's freeze, say) - the unfreeze owes the user
+                    // every one of them back.
+                    val wasHidden = try {
+                        dpm.isApplicationHidden(admin, pkg)
+                    } catch (e: Exception) { false }
+                    val changedNow = try {
+                        dpm.setApplicationHidden(admin, pkg, true)
+                    } catch (e: Exception) { false }
+                    if (changedNow) changed++
+                    if (wasHidden || changedNow) journal += pkg
+                }
+                prefs.edit().putStringSet("hidden_journal", journal).apply()
+                Log.i("SovereignSpace", "freeze hid $changed of ${universe.size} in universe: $journal")
+            } else {
+                // Targets: the freeze's journal, plus every enumerated
+                // app the owner currently has hidden (asked one by one -
+                // the census truth, not the enumeration's word for it).
+                val journal = prefs.getStringSet("hidden_journal", emptySet()) ?: emptySet()
+                val targets = sortedSetOf<String>()
+                targets += journal
+                for (pkg in universe) {
+                    if (pkg == context.packageName) continue
+                    val isHidden = try {
+                        dpm.isApplicationHidden(admin, pkg)
+                    } catch (e: Exception) { false }
+                    if (isHidden) targets += pkg
+                }
+                for (pkg in targets) {
+                    if (pkg == context.packageName) continue
+                    try {
+                        if (dpm.setApplicationHidden(admin, pkg, false)) changed++
+                    } catch (e: Exception) { }
+                }
+                prefs.edit().remove("hidden_journal").apply()
+                Log.i("SovereignSpace", "unfreeze restored $changed of ${targets.size} targets (journal=${journal.size}, universe=${universe.size})")
             }
         } catch (e: Exception) { }
         return changed

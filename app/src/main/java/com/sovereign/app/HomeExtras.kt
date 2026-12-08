@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.13" to listOf(
+        "Second Space, finished — the space's on/off switch now works from the space's full app list (the same list Space Home shows), so turning the space off hides its real apps — Contacts, Files, Play Store — and turning it back on restores everything the freeze recorded, including anything an older build left hidden. The rest of the 1.0.10 repair (Exit to Main Space, the title fix) is unchanged."
+    ),
     "1.0.12" to listOf(
         "View code — Sovereign's own modules now open their books. In the Module Store, tap View code on a module to download its package and read every file in it before installing anything; on an installed Sovereign module, View code reads the exact files the engine holds, live. Everything is read-only, every file carries its SHA-256, and the package hash is shown as what it is — computed from the file you're reading, not a verification. Magisk-format modules are unchanged: Sovereign only opens up its own."
     ),
@@ -70,7 +73,7 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
         "Recovery phrase, your choice — setting up the Vault's recovery phrase now offers \"Choose my own words\": pick from the word list, or type your own 24 words. Generated phrases stay the recommended option — random is stronger than anything a person picks."
     ),
     "1.0.10" to listOf(
-        "Second Space repaired — Exit to Main Space works again, and the space's on/off switch, app cloning and delete now cross between profiles over Android's sanctioned cross-profile channel instead of the route current builds refuse. The switch also reads the space's real state back instead of trusting the tap, and Space Home no longer hides its title under the clock."
+        "Second Space repaired — Exit to Main Space works again, and the space's on/off switch now turns the space off and back on for real, reading the space's actual state back instead of trusting the tap. Space Home no longer hides its title under the clock."
     ),
     "1.0.9" to listOf(
         "Battery Guardian sliders — the Boost tab's Doze delays are now yours to set: drag the Light and Deep Doze sliders (the white tick marks stock), or tap a value and type exact minutes. The aggressive preset and Reset to stock stay one tap away."
