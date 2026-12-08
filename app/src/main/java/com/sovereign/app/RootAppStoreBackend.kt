@@ -24,9 +24,22 @@ package com.sovereign.app
 //   package manager confirms the package is installed.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +165,27 @@ data class RootAppInstallResult(
     val certSha256: String? = null
 )
 
+/** Which route finishes a verified store install (round 1.0.19). */
+enum class VerifiedInstallRoute { DAEMON_RESULT, SYSTEM_INSTALLER }
+
+/**
+ * The fallback rule, pure so it is unit-tested without a device:
+ * the daemon's silent install is claimed only when it actually
+ * succeeded. Every daemon failure -- staging, pm, or the daemon
+ * not being live at all, which is every phone whose root is
+ * Magisk or nothing -- routes the already-verified file to
+ * Android's system installer instead of stopping the install.
+ */
+fun verifiedInstallRoute(daemonSucceeded: Boolean): VerifiedInstallRoute =
+    if (daemonSucceeded) VerifiedInstallRoute.DAEMON_RESULT
+    else VerifiedInstallRoute.SYSTEM_INSTALLER
+
 object RootAppInstaller {
+
+    /** How long the system-installer fallback waits for the
+     * user to answer the system's confirm prompt before the
+     * outcome is reported as unconfirmed instead of guessed. */
+    private const val SYSTEM_INSTALL_TIMEOUT_MS = 5 * 60 * 1000L
 
     /** Installed versionName for a package, or null when not installed. */
     fun installedVersionName(context: Context, packageName: String): String? {
@@ -323,8 +356,11 @@ object RootAppInstaller {
             )
         }
 
-        return stageAndPmInstall(
+        val daemonResult = stageAndPmInstall(
             context, apkFile, app.name, app.packageName, app.sha256!!
+        )
+        return finishVerifiedInstall(
+            context, apkFile, app.name, app.packageName, daemonResult
         )
     }
 
@@ -493,6 +529,313 @@ object RootAppInstaller {
     }
 
     /**
+     * Round 1.0.19: finish a verified install. The daemon's
+     * silent install stays first choice -- on a phone where
+     * Sovereign's own root is live it is the better experience,
+     * and the staging rounds above were earned for it. ANY
+     * daemon failure falls back to Android's system installer
+     * (see installViaSystemInstaller): the founder's rule is
+     * that downloading and installing a verified app must not
+     * require root Sovereign doesn't have yet. The file handed
+     * to either route was hash-verified (and, on the curated
+     * path, cert-verified) before either ran -- the fallback
+     * changes who installs, never what was verified.
+     */
+    private suspend fun finishVerifiedInstall(
+        context: Context,
+        apkFile: File,
+        displayName: String,
+        packageName: String,
+        daemonResult: RootAppInstallResult
+    ): RootAppInstallResult {
+        return when (verifiedInstallRoute(daemonResult.success)) {
+            VerifiedInstallRoute.DAEMON_RESULT -> daemonResult
+            VerifiedInstallRoute.SYSTEM_INSTALLER ->
+                installViaSystemInstaller(
+                    context, apkFile, displayName, packageName
+                )
+        }
+    }
+
+    /** Outcome of one system-installer session, in the app's
+     * own words so the message built from it stays honest. */
+    private sealed class SystemInstallOutcome {
+        object Installed : SystemInstallOutcome()
+        object Aborted : SystemInstallOutcome()
+        object Unconfirmed : SystemInstallOutcome()
+        data class Failed(val reason: String?) : SystemInstallOutcome()
+    }
+
+    /**
+     * Install a hash-verified APK through Android's own
+     * package installer -- no root, no daemon, no RootShell.
+     * A PackageInstaller session is used (not an install
+     * intent) so the verdict comes back to us: success is
+     * claimed only when the session reports success AND the
+     * package manager confirms the package afterwards, the
+     * same standard the daemon path holds itself to. The
+     * user confirms in the normal system prompt; a cancel
+     * there is reported as a cancel, not a file failure.
+     */
+    private suspend fun installViaSystemInstaller(
+        context: Context,
+        apkFile: File,
+        displayName: String,
+        packageName: String
+    ): RootAppInstallResult {
+        val appContext = context.applicationContext
+        if (!appContext.packageManager.canRequestPackageInstalls()) {
+            // Android's per-app "Install unknown apps" switch
+            // is off for Sovereign. Send the user straight at
+            // it; the verified file stays in Downloads, so
+            // tapping Install again afterwards completes the
+            // same verified install.
+            try {
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + appContext.packageName)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                appContext.startActivity(settingsIntent)
+            } catch (e: Exception) {
+                // The message below still tells the user what
+                // to do if the settings screen didn't open.
+            }
+            return RootAppInstallResult(
+                false,
+                "$displayName is downloaded and verified, but " +
+                    "Android hasn't given Sovereign permission " +
+                    "to install apps. Allow \"Install unknown " +
+                    "apps\" for Sovereign, then tap Install again."
+            )
+        }
+        return when (val outcome = runSystemInstallSession(
+            appContext, apkFile, packageName
+        )) {
+            is SystemInstallOutcome.Installed -> {
+                if (installedVersionName(appContext, packageName)
+                    != null
+                ) {
+                    apkFile.delete()
+                    RootAppInstallResult(
+                        true,
+                        "$displayName installed and confirmed " +
+                            "-- through Android's system " +
+                            "installer, since Sovereign's own " +
+                            "root isn't live on this phone. The " +
+                            "download was verified before the " +
+                            "installer saw it."
+                    )
+                } else {
+                    RootAppInstallResult(
+                        false,
+                        "The system installer reported success " +
+                            "for $displayName, but Sovereign " +
+                            "couldn't confirm the package " +
+                            "afterwards, so it isn't claiming " +
+                            "the install. Check your app list."
+                    )
+                }
+            }
+            is SystemInstallOutcome.Aborted ->
+                RootAppInstallResult(
+                    false,
+                    "Install of $displayName was cancelled in " +
+                        "the system installer -- nothing was " +
+                        "installed. The verified file is still " +
+                        "in Downloads; tap Install to try again."
+                )
+            is SystemInstallOutcome.Unconfirmed ->
+                RootAppInstallResult(
+                    false,
+                    "$displayName was verified and handed to " +
+                        "Android's system installer. If you " +
+                        "confirmed there, it will finish " +
+                        "installing -- Sovereign couldn't " +
+                        "confirm the result itself."
+                )
+            is SystemInstallOutcome.Failed ->
+                RootAppInstallResult(
+                    false,
+                    "The system installer couldn't install " +
+                        "$displayName" +
+                        (outcome.reason
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { ": $it" } ?: ".") +
+                        " The verified file is still in Downloads."
+                )
+        }
+    }
+
+    /**
+     * Drive one PackageInstaller session to a verdict. The
+     * session's status callback arrives on a one-shot
+     * broadcast; STATUS_PENDING_USER_ACTION carries the
+     * system's own confirm screen, which we open -- on a
+     * root-free install the user always gets the final say.
+     * The wait is capped: a confirm screen left unanswered
+     * past the cap ends the wait and the outcome is reported
+     * as unconfirmed rather than guessed at.
+     */
+    private suspend fun runSystemInstallSession(
+        context: Context,
+        apkFile: File,
+        packageName: String
+    ): SystemInstallOutcome {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL
+        )
+        params.setAppPackageName(packageName)
+        var session: PackageInstaller.Session? = null
+        try {
+            val opened = installer.openSession(
+                installer.createSession(params)
+            )
+            session = opened
+            opened.openWrite(
+                "sovereign-store.apk", 0, apkFile.length()
+            ).use { out ->
+                apkFile.inputStream().use { input ->
+                    input.copyTo(out)
+                }
+                opened.fsync(out)
+            }
+            return withTimeoutOrNull(SYSTEM_INSTALL_TIMEOUT_MS) {
+                awaitSessionVerdict(context, opened)
+            } ?: SystemInstallOutcome.Unconfirmed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            try {
+                session?.abandon()
+            } catch (ignored: Exception) {
+            }
+            return SystemInstallOutcome.Failed(
+                e.message ?: e.javaClass.simpleName
+            )
+        }
+    }
+
+    private suspend fun awaitSessionVerdict(
+        context: Context,
+        session: PackageInstaller.Session
+    ): SystemInstallOutcome = suspendCancellableCoroutine { cont ->
+        val action = context.packageName +
+            ".SYSTEM_INSTALL_STATUS." + System.nanoTime()
+        var receiver: BroadcastReceiver? = null
+        fun finish(outcome: SystemInstallOutcome) {
+            receiver?.let {
+                try {
+                    context.unregisterReceiver(it)
+                } catch (ignored: Exception) {
+                }
+            }
+            if (cont.isActive) cont.resume(outcome)
+        }
+        receiver = object : BroadcastReceiver() {
+            override fun onReceive(
+                ctx: Context,
+                intent: Intent
+            ) {
+                when (intent.getIntExtra(
+                    PackageInstaller.EXTRA_STATUS,
+                    PackageInstaller.STATUS_FAILURE
+                )) {
+                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        val confirmIntent =
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                intent.getParcelableExtra(
+                                    Intent.EXTRA_INTENT,
+                                    Intent::class.java
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                intent.getParcelableExtra<Intent>(
+                                    Intent.EXTRA_INTENT
+                                )
+                            }
+                        if (confirmIntent == null) {
+                            finish(
+                                SystemInstallOutcome.Failed(
+                                    "the system installer did " +
+                                        "not provide its confirm " +
+                                        "screen"
+                                )
+                            )
+                        } else {
+                            try {
+                                context.startActivity(
+                                    confirmIntent.addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                finish(
+                                    SystemInstallOutcome.Failed(
+                                        "could not open the " +
+                                            "system installer: " +
+                                            (e.message
+                                                ?: "unknown error")
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    PackageInstaller.STATUS_SUCCESS ->
+                        finish(SystemInstallOutcome.Installed)
+                    PackageInstaller.STATUS_FAILURE_ABORTED ->
+                        finish(SystemInstallOutcome.Aborted)
+                    else -> finish(
+                        SystemInstallOutcome.Failed(
+                            intent.getStringExtra(
+                                PackageInstaller.EXTRA_STATUS_MESSAGE
+                            )
+                        )
+                    )
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(action),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        val statusIntent = Intent(action)
+            .setPackage(context.packageName)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            statusIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_MUTABLE
+        )
+        cont.invokeOnCancellation {
+            receiver?.let {
+                try {
+                    context.unregisterReceiver(it)
+                } catch (ignored: Exception) {
+                }
+            }
+            try {
+                session.abandon()
+            } catch (ignored: Exception) {
+            }
+        }
+        try {
+            session.commit(pendingIntent.intentSender)
+            session.close()
+        } catch (e: Exception) {
+            finish(
+                SystemInstallOutcome.Failed(
+                    e.message
+                        ?: "could not start the system installer"
+                )
+            )
+        }
+    }
+
+    /**
      * Download, verify, and install one repo-search result
      * (round 1.0.18). The verification contract is the repo's, and
      * the messages say so: the file's SHA-256 must equal the hash
@@ -543,13 +886,17 @@ object RootAppInstaller {
             )
         }
 
-        val staged = stageAndPmInstall(
+        val daemonResult = stageAndPmInstall(
             context,
             apkFile,
             request.appName,
             request.packageName,
             request.sha256
         )
-        return staged.copy(certSha256 = certHash)
+        val finished = finishVerifiedInstall(
+            context, apkFile, request.appName, request.packageName,
+            daemonResult
+        )
+        return finished.copy(certSha256 = certHash)
     }
 }

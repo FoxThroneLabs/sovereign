@@ -39,6 +39,9 @@ import java.util.Locale
 // dismissal record both key on the base version ("1.0.3", not
 // "1.0.3-beta") — dismissing on beta also dismisses on public.
 val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
+    "1.0.19" to listOf(
+        "The Root App Store can finish an install without Sovereign's root. Downloads were never the problem -- every file is hashed and checked before anything else happens, and that hasn't changed. Installing was: the last step ran through Sovereign's own root service, which isn't live yet on most phones, so installs stopped at the door with a confusing error. Now, when Sovereign's root isn't there, the verified file goes to Android's own system installer instead -- you get the normal Android confirm prompt, for the exact file Sovereign already verified. On a phone where Sovereign root is live, installs stay silent the way they were. Same checks, same verified files; the store just stops requiring root it doesn't have."
+    ),
     "1.0.18" to listOf(
         "The Root App Store learned to search. The hand-verified list is still there at the top, unchanged — every app on it pinned to its developer's own hash and signing key. Below it, a new search section reaches into the two big open catalogs, F-Droid and IzzyOnDroid, thousands of apps instead of a fixed list. The checks are honest about being different: a search result is verified against the hash that repo published for the file, and the install stops if the download doesn't match it. The signing certificate is read from the downloaded APK and shown in the app's details — shown, not pinned — and every result wears its repo's name so the two levels never blur."
     ),
