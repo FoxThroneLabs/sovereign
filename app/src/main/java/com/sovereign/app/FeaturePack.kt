@@ -112,6 +112,16 @@ fun ModuleXRayCard() {
     var fileLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var scannedZip by remember { mutableStateOf<File?>(null) }
     var installResult by remember { mutableStateOf<String?>(null) }
+    // Install gate (1.0.17): true while the unsigned-module
+    // confirmation for the scanned zip is up.
+    var confirmUnsigned by remember { mutableStateOf(false) }
+
+    fun doXRayInstall(zip: File) {
+        scope.launch {
+            installResult = "Installing…"
+            installResult = ModuleEngine.installZip(context, zip)
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -213,8 +223,46 @@ fun ModuleXRayCard() {
                     onClick = {
                         val zip = scannedZip!!
                         scope.launch {
-                            installResult = "Installing…"
-                            installResult = ModuleEngine.installZip(context, zip)
+                            // Install gate (1.0.17): a picked zip goes
+                            // through the same gate as the Store's
+                            // Install from storage — the zip's own
+                            // module.prop names the release, so a
+                            // catalog module is checked against its
+                            // published signature and the verified
+                            // revocation list; anything unverifiable
+                            // asks first, and a mismatched signature
+                            // or a revoked release never installs.
+                            installResult = "Checking module…"
+                            val decision = withContext(Dispatchers.IO) {
+                                val catalog = ModuleRepositoryClient.fetchAvailableModules()
+                                val revocations = ModuleRevocationClient.load(context)
+                                val prop = ModuleInstallGate.readModuleProp(zip)
+                                val id = prop?.get("id")
+                                val versionCode = prop?.get("versionCode")?.toLongOrNull() ?: 0L
+                                val catalogModule = id?.let { cid ->
+                                    catalog.firstOrNull { it.id == cid }
+                                }
+                                val revoked = id != null &&
+                                    revocations.revocationFor(id, versionCode) != null
+                                val bytes = try { zip.readBytes() } catch (e: Exception) { null }
+                                val state = if (bytes != null) {
+                                    ModuleSigning.stateFor(catalogModule?.signature, bytes)
+                                } else {
+                                    ModuleSigning.State.SIGNED_UNVERIFIED
+                                }
+                                ModuleInstallGate.decide(
+                                    ModuleInstallGate.Source.LOCAL, state, revoked
+                                )
+                            }
+                            when (decision) {
+                                is ModuleInstallGate.Decision.Block ->
+                                    installResult = decision.reason
+                                ModuleInstallGate.Decision.NeedsConfirmation -> {
+                                    installResult = null
+                                    confirmUnsigned = true
+                                }
+                                ModuleInstallGate.Decision.Allow -> doXRayInstall(zip)
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
@@ -226,6 +274,38 @@ fun ModuleXRayCard() {
                 }
             }
         }
+    }
+
+    if (confirmUnsigned) {
+        val zip = scannedZip
+        AlertDialog(
+            onDismissRequest = {
+                confirmUnsigned = false
+                installResult = "Install cancelled."
+            },
+            title = { Text(ModuleInstallGate.CONFIRM_TITLE) },
+            text = { Text(ModuleInstallGate.CONFIRM_BODY) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmUnsigned = false
+                        if (zip != null) doXRayInstall(zip)
+                    }
+                ) {
+                    Text("Install anyway")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        confirmUnsigned = false
+                        installResult = "Install cancelled."
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
