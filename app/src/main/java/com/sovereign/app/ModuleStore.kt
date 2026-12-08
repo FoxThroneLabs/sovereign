@@ -11,6 +11,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +47,8 @@ fun ModuleStoreContent() {
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
+    var viewingId by remember { mutableStateOf<String?>(null) }
+    var codeSource by remember { mutableStateOf<ModuleCodeSource?>(null) }
     var progress by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -114,8 +117,38 @@ fun ModuleStoreContent() {
                     ModuleStoreRow(
                         module = module,
                         isInstalling = installingId == module.id,
-                        progress = if (installingId == module.id) progress else 0,
-                        installEnabled = installingId == null,
+                        isViewing = viewingId == module.id,
+                        progress = if (installingId == module.id || viewingId == module.id) progress else 0,
+                        installEnabled = installingId == null && viewingId == null,
+                        onViewCode = {
+                            // Native catalog modules only: download the
+                            // package purely to READ it in the code
+                            // viewer. Viewing never installs.
+                            scope.launch {
+                                viewingId = module.id
+                                progress = 0
+                                status = "Downloading ${module.name} to inspect — viewing never installs..."
+                                val result = RomDownloader.download(
+                                    url = module.zipUrl,
+                                    fileName = module.id + ".zip",
+                                    onProgress = { percent, _, _ ->
+                                        if (percent >= 0) progress = percent
+                                    }
+                                )
+                                if (result.success && result.file != null) {
+                                    status = "Viewing ${module.name} — read-only, nothing installed."
+                                    codeSource = ModuleCodeSource.Package(
+                                        zipFile = result.file,
+                                        downloadSha256 = result.sha256,
+                                        displayName = module.name
+                                    )
+                                } else {
+                                    status = "Couldn't download ${module.name} to inspect: " +
+                                        (result.error ?: "unknown error")
+                                }
+                                viewingId = null
+                            }
+                        },
                         onInstall = {
                             scope.launch {
                                 installingId = module.id
@@ -177,14 +210,20 @@ fun ModuleStoreContent() {
             Text(it, color = Color(0xFFF97316), fontSize = 13.sp)
         }
     }
+
+    codeSource?.let { src ->
+        ModuleCodeViewerDialog(source = src, onDismiss = { codeSource = null })
+    }
 }
 
 @Composable
 private fun ModuleStoreRow(
     module: RemoteModule,
     isInstalling: Boolean,
+    isViewing: Boolean,
     progress: Int,
     installEnabled: Boolean,
+    onViewCode: () -> Unit,
     onInstall: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -209,6 +248,17 @@ private fun ModuleStoreRow(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
+            TextButton(
+                onClick = onViewCode,
+                enabled = installEnabled
+            ) {
+                Text(
+                    if (isViewing) "..." else "View code",
+                    color = Color(0xFFF97316),
+                    fontSize = 13.sp
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
             Button(
                 onClick = onInstall,
                 enabled = installEnabled,
@@ -217,7 +267,7 @@ private fun ModuleStoreRow(
                 Text(if (isInstalling) "..." else "Install", fontSize = 13.sp)
             }
         }
-        if (isInstalling && progress > 0) {
+        if ((isInstalling || isViewing) && progress > 0) {
             Spacer(modifier = Modifier.height(4.dp))
             LinearProgressIndicator(
                 progress = { progress / 100f },
