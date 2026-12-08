@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import java.io.File
 @Composable
 fun ModuleStoreContent() {
     var modules by remember { mutableStateOf<List<RemoteModule>>(emptyList()) }
+    var revocationStatus by remember { mutableStateOf(ModuleRevocation.NOT_CHECKED) }
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
@@ -100,6 +102,15 @@ fun ModuleStoreContent() {
         loading = false
     }
 
+    // Revocation list, on the same refresh path as the catalog:
+    // fetched + signature-verified by ModuleRevocationClient (last
+    // verified copy cached for offline). Until a verified list
+    // exists the status stays NOT_CHECKED and nothing shows as
+    // revoked — an unchecked list revokes nothing.
+    LaunchedEffect(Unit) {
+        revocationStatus = ModuleRevocationClient.load(context)
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         RiddlebookSection()
         when {
@@ -117,6 +128,7 @@ fun ModuleStoreContent() {
                 modules.forEach { module ->
                     ModuleStoreRow(
                         module = module,
+                        revocation = revocationStatus.revocationFor(module.id, module.versionCode),
                         isInstalling = installingId == module.id,
                         isViewing = viewingId == module.id,
                         progress = if (installingId == module.id || viewingId == module.id) progress else 0,
@@ -152,6 +164,14 @@ fun ModuleStoreContent() {
                             }
                         },
                         onInstall = {
+                            // Revocation gate, enforced here as well as
+                            // on the button: a release on the verified
+                            // kill-list does not install, full stop.
+                            val rev = revocationStatus.revocationFor(module.id, module.versionCode)
+                            if (!ModuleRevocation.installAllowed(rev)) {
+                                status = "Revoked by Sovereign — ${module.name} can't be installed." +
+                                    if (rev?.reason?.isNotBlank() == true) " ${rev.reason}" else ""
+                            } else {
                             scope.launch {
                                 installingId = module.id
                                 progress = 0
@@ -191,6 +211,7 @@ fun ModuleStoreContent() {
                                 }
                                 installingId = null
                             }
+                            }
                         }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -221,6 +242,7 @@ fun ModuleStoreContent() {
 @Composable
 private fun ModuleStoreRow(
     module: RemoteModule,
+    revocation: ModuleRevocation.Entry?,
     isInstalling: Boolean,
     isViewing: Boolean,
     progress: Int,
@@ -269,39 +291,61 @@ private fun ModuleStoreRow(
         }
     }
 
+    // Layout: the text stacks at FULL card width — name, version
+    // line, description, revocation and signature labels — and the
+    // View code / Install actions sit on their own row beneath it.
+    // (The old side-by-side row squeezed the text into a skinny
+    // column beside the buttons and every line wrapped after a few
+    // words; the founder flagged the scrambled wording three times.)
     Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            module.name,
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "v${module.version} by ${module.author}",
+            color = Color.Gray,
+            fontSize = 12.sp
+        )
+        if (module.description.isNotBlank()) {
+            Text(module.description, color = Color.Gray, fontSize = 12.sp)
+        }
+        if (revocation != null) {
+            // On the verified kill-list: louder than the
+            // signature line, and the reason is the
+            // publisher's own words, shown verbatim.
+            Text(
+                "Revoked by Sovereign",
+                color = Color(0xFFEF4444),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (revocation.reason.isNotBlank()) {
+                Text(
+                    revocation.reason,
+                    color = Color(0xFFEF4444),
+                    fontSize = 11.sp
+                )
+            }
+        }
+        sigState?.let { state ->
+            Text(
+                ModuleSigning.labelFor(state),
+                color = when (state) {
+                    ModuleSigning.State.VERIFIED -> Color(0xFF4ADE80)
+                    ModuleSigning.State.MISMATCH -> Color(0xFFEF4444)
+                    else -> Color.Gray
+                },
+                fontSize = 11.sp
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    module.name,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "v${module.version} by ${module.author}",
-                    color = Color.Gray,
-                    fontSize = 12.sp
-                )
-                if (module.description.isNotBlank()) {
-                    Text(module.description, color = Color.Gray, fontSize = 12.sp)
-                }
-                sigState?.let { state ->
-                    Text(
-                        ModuleSigning.labelFor(state),
-                        color = when (state) {
-                            ModuleSigning.State.VERIFIED -> Color(0xFF4ADE80)
-                            ModuleSigning.State.MISMATCH -> Color(0xFFEF4444)
-                            else -> Color.Gray
-                        },
-                        fontSize = 11.sp
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
             TextButton(
                 onClick = onViewCode,
                 enabled = installEnabled
@@ -315,10 +359,13 @@ private fun ModuleStoreRow(
             Spacer(modifier = Modifier.width(4.dp))
             Button(
                 onClick = onInstall,
-                enabled = installEnabled,
+                enabled = installEnabled && ModuleRevocation.installAllowed(revocation),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
             ) {
-                Text(if (isInstalling) "..." else "Install", fontSize = 13.sp)
+                Text(
+                    if (revocation != null) "Revoked" else if (isInstalling) "..." else "Install",
+                    fontSize = 13.sp
+                )
             }
         }
         if ((isInstalling || isViewing) && progress > 0) {
