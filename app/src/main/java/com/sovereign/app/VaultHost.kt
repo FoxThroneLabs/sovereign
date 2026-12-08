@@ -203,12 +203,19 @@ fun VaultHost(
     val context = LocalContext.current
     val activity = context as? Activity
 
-    // FLAG_SECURE on every Vault screen, in every build: no
+    // FLAG_SECURE on every Vault screen in the PUBLIC build: no
     // screenshots, no screen recording, blank in the app switcher.
+    // The BETA build leaves the flag off (BuildConfig.SECURE_VAULT_SCREEN
+    // is false there) so Vault screens can be captured when reporting a
+    // problem. The vault still locks on dispose in every build.
     DisposableEffect(Unit) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (BuildConfig.SECURE_VAULT_SCREEN) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         onDispose {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (BuildConfig.SECURE_VAULT_SCREEN) {
+                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
             SovereignVault.lock()
         }
     }

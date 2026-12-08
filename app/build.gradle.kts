@@ -23,8 +23,8 @@ android {
         applicationId = "com.sovereign.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.5"
+        versionCode = 8
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -55,10 +55,14 @@ android {
             dimension = "channel"
             versionNameSuffix = "-beta"
             buildConfigField("String", "CHANNEL", "\"beta\"")
+            buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "true")
+            buildConfigField("boolean", "SECURE_VAULT_SCREEN", "false")
         }
         create("public") {
             dimension = "channel"
             buildConfigField("String", "CHANNEL", "\"public\"")
+            buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "false")
+            buildConfigField("boolean", "SECURE_VAULT_SCREEN", "true")
         }
     }
 
