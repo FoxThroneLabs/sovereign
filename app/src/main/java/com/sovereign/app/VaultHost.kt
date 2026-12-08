@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
@@ -238,6 +239,11 @@ fun VaultHost(
     var showRestorePasswordDialog by remember { mutableStateOf(false) }
     // A backup that opened, waiting for "Replace" or "Cancel". Memory only.
     var pendingRestore by remember { mutableStateOf<VaultBackupContents?>(null) }
+    // Automatic-backup setup (Security & Privacy): passphrase + name
+    // dialogs, and whether finishing setup should switch it on.
+    var showAutoBackupPassphraseDialog by remember { mutableStateOf(false) }
+    var showAutoBackupNameDialog by remember { mutableStateOf(false) }
+    var pendingAutoBackupEnable by remember { mutableStateOf(false) }
 
     // Re-auth gate (Security & Privacy): revealing a stored secret or
     // exporting a backup needs a fresh biometric or password check —
@@ -427,6 +433,34 @@ fun VaultHost(
         if (uri != null) {
             restoreUri = uri
             showRestorePasswordDialog = true
+        }
+    }
+
+    // Automatic backup's folder: the store that is unlocked right now
+    // owns this pick — its URI goes to that store's settings only.
+    val autoBackupTreeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (e: Exception) { }
+            val decoy = SovereignVault.isDecoySession()
+            VaultSecurity.setAutoBackupTreeUri(context, decoy, uri.toString())
+            if (pendingAutoBackupEnable) {
+                pendingAutoBackupEnable = false
+                VaultSecurity.setAutoBackupEnabled(context, decoy, true)
+                SovereignVault.requestAutoBackupNow(context)
+                Toast.makeText(context, "Automatic backup is on", Toast.LENGTH_SHORT).show()
+            } else if (VaultSecurity.autoBackupEnabled(context, decoy)) {
+                SovereignVault.requestAutoBackupNow(context)
+            }
+            vaultUiTick++
+        } else {
+            pendingAutoBackupEnable = false
         }
     }
 
@@ -786,6 +820,29 @@ fun VaultHost(
             val autoLockMode = remember(settingsTick, vaultUiTick) { VaultSecurity.autoLockMode(context) }
             val wipeOn = remember(settingsTick, vaultUiTick) { VaultSecurity.wipeEnabled(context) }
             val decoySet = remember(settingsTick, vaultUiTick) { SovereignVault.decoyExists(context) }
+            val abEnabled = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupEnabled(context, decoyMode) }
+            val abTreeUri = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupTreeUri(context, decoyMode) }
+            val abFolderName = remember(settingsTick, vaultUiTick) {
+                abTreeUri?.let { uriStr ->
+                    try {
+                        val docId = android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(uriStr))
+                        docId.substringAfterLast('/').substringAfterLast(':').ifBlank { "Chosen folder" }
+                    } catch (e: Exception) { "Chosen folder" }
+                }
+            }
+            val abPassphraseSet = remember(settingsTick, vaultUiTick) { SovereignVault.backupPassphrase() != null }
+            val abBaseName = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupBaseName(context, decoyMode) }
+            val abLastText = remember(settingsTick, vaultUiTick) {
+                val at = VaultSecurity.autoBackupLastAt(context, decoyMode)
+                if (at > 0L) java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date(at)) else null
+            }
+            val abError = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupLastError(context, decoyMode) }
+            val abStatus = when {
+                !abEnabled -> "Off"
+                abTreeUri == null || !abPassphraseSet -> "Not set up"
+                abLastText != null -> "On - last $abLastText"
+                else -> "On"
+            }
 
             VaultSettingsScreen(
                 accent = sovereignAccent,
@@ -854,7 +911,37 @@ fun VaultHost(
                     pickerOpenedAt = System.currentTimeMillis()
                     restoreLauncher.launch(arrayOf("*/*"))
                 },
-                autoBackupStatus = "Not available",
+                autoBackupStatus = abStatus,
+                autoBackupEnabled = abEnabled,
+                autoBackupFolderName = abFolderName,
+                autoBackupPassphraseSet = abPassphraseSet,
+                autoBackupBaseName = abBaseName,
+                autoBackupLastText = abLastText,
+                autoBackupError = abError,
+                onToggleAutoBackup = { wantOn ->
+                    if (!wantOn) {
+                        VaultSecurity.setAutoBackupEnabled(context, decoyMode, false)
+                        VaultAutoBackup.onStoreDisabled(decoyMode)
+                        settingsTick++
+                    } else if (SovereignVault.backupPassphrase() == null) {
+                        pendingAutoBackupEnable = true
+                        showAutoBackupPassphraseDialog = true
+                    } else if (VaultSecurity.autoBackupTreeUri(context, decoyMode) == null) {
+                        pendingAutoBackupEnable = true
+                        pickerOpenedAt = System.currentTimeMillis()
+                        autoBackupTreeLauncher.launch(null)
+                    } else {
+                        VaultSecurity.setAutoBackupEnabled(context, decoyMode, true)
+                        SovereignVault.requestAutoBackupNow(context)
+                        settingsTick++
+                    }
+                },
+                onPickAutoBackupFolder = {
+                    pickerOpenedAt = System.currentTimeMillis()
+                    autoBackupTreeLauncher.launch(null)
+                },
+                onSetAutoBackupPassphrase = { showAutoBackupPassphraseDialog = true },
+                onEditAutoBackupName = { showAutoBackupNameDialog = true },
                 onBack = {
                     currentScreen = VaultScreenState.List
                 }
@@ -970,6 +1057,118 @@ fun VaultHost(
             },
             dismissButton = {
                 TextButton(onClick = { showExportPasswordDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    if (showAutoBackupPassphraseDialog) {
+        var abPwd by remember { mutableStateOf("") }
+        var abPwdConfirm by remember { mutableStateOf("") }
+        var abPwdError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showAutoBackupPassphraseDialog = false; pendingAutoBackupEnable = false },
+            title = { Text("Backup Passphrase", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "Automatic backups of this vault are encrypted under this passphrase, and it is stored only inside this vault's encrypted data. Use at least ${PassphrasePolicy.MIN_LENGTH} characters — without it, a backup file cannot be opened.",
+                        color = currentTheme().mutedText, fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = abPwd,
+                        onValueChange = { abPwd = it; abPwdError = null },
+                        label = { Text("Backup Passphrase") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    OutlinedTextField(
+                        value = abPwdConfirm,
+                        onValueChange = { abPwdConfirm = it; abPwdError = null },
+                        label = { Text("Confirm Passphrase") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    abPwdError?.let {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(it, color = Color(0xFFF87171), fontSize = 13.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    val weak = PassphrasePolicy.problem(abPwd)
+                    if (weak != null) { abPwdError = weak; return@TextButton }
+                    if (abPwd != abPwdConfirm) { abPwdError = "Passphrases do not match."; return@TextButton }
+                    try {
+                        SovereignVault.setBackupPassphrase(context, abPwd)
+                    } catch (e: Exception) {
+                        abPwdError = e.message ?: "Could not save the passphrase."
+                        return@TextButton
+                    }
+                    showAutoBackupPassphraseDialog = false
+                    if (pendingAutoBackupEnable) {
+                        val decoy = SovereignVault.isDecoySession()
+                        if (VaultSecurity.autoBackupTreeUri(context, decoy) == null) {
+                            pickerOpenedAt = System.currentTimeMillis()
+                            autoBackupTreeLauncher.launch(null)
+                        } else {
+                            pendingAutoBackupEnable = false
+                            VaultSecurity.setAutoBackupEnabled(context, decoy, true)
+                            SovereignVault.requestAutoBackupNow(context)
+                            Toast.makeText(context, "Automatic backup is on", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    vaultUiTick++
+                }) { Text("Save", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAutoBackupPassphraseDialog = false; pendingAutoBackupEnable = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    if (showAutoBackupNameDialog) {
+        var abName by remember { mutableStateOf(VaultSecurity.autoBackupBaseName(context, SovereignVault.isDecoySession())) }
+        var abNameError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showAutoBackupNameDialog = false },
+            title = { Text("Backup File Name", color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text(
+                        "New backups of this vault are named with this plus the date and time, ending in .svault. Both vaults start with the same standard name; whatever you type here applies to this vault only, and older backups under a previous name are left as they are.",
+                        color = currentTheme().mutedText, fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = abName,
+                        onValueChange = { abName = it; abNameError = null },
+                        label = { Text("File name") },
+                        singleLine = true,
+                        colors = vaultTextFieldColors()
+                    )
+                    abNameError?.let {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(it, color = Color(0xFFF87171), fontSize = 13.sp)
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    val clean = VaultBackupNames.sanitizeBase(abName)
+                    if (clean == null) { abNameError = "That name has nothing usable in it — try letters or numbers."; return@TextButton }
+                    VaultSecurity.setAutoBackupBaseName(context, SovereignVault.isDecoySession(), clean)
+                    showAutoBackupNameDialog = false
+                    vaultUiTick++
+                }) { Text("Save", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAutoBackupNameDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
             }
         )
     }

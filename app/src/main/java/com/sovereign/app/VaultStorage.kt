@@ -288,3 +288,70 @@ object VaultFormat {
     fun openPayload(c: Container, key: ByteArray): ByteArray =
         open(c.ciphertext, key, c.iv, if (c.version == V3) c.header else null)
 }
+
+/**
+ * Automatic-backup file names. A backup file is
+ * "<base>-<yyyyMMdd-HHmmss-SSS>.svault" in the folder the user picked
+ * for that store.
+ *
+ * Both stores share the same default base name and the same pattern:
+ * a file's name never says which store wrote it (the founder's rule —
+ * a decoy backup must be silent about the real vault, and vice versa).
+ * The base name is user-editable per store; rotation only ever touches
+ * files matching the store's CURRENT base name, so renaming leaves
+ * older backups untouched.
+ *
+ * Pure string work, so unit tests cover it.
+ */
+object VaultBackupNames {
+    /** The standard base name every store starts with. */
+    const val DEFAULT_BASE = "sovereign-backup"
+    const val EXTENSION = ".svault"
+
+    /** How many automatic backups are kept per store. */
+    const val KEEP = 3
+
+    private const val MAX_BASE_LENGTH = 60
+    private val TIMESTAMP_SHAPE = Regex("""\d{8}-\d{6}-\d{3}""")
+
+    /**
+     * Clean a user-typed base name: path separators and characters
+     * that are invalid in file names are stripped, leading dots (which
+     * would hide the file) go too. Null when nothing usable remains —
+     * the UI rejects the name instead of guessing.
+     */
+    fun sanitizeBase(raw: String): String? {
+        val stripped = raw.trim().filter { ch ->
+            ch != '/' && ch != '\\' && ch != ':' && ch != '*' && ch != '?' &&
+                ch != '"' && ch != '<' && ch != '>' && ch != '|' && !ch.isISOControl()
+        }.trim().trimStart('.').trimEnd('.', ' ')
+        if (stripped.isBlank()) return null
+        return stripped.take(MAX_BASE_LENGTH).trimEnd('.', ' ').ifBlank { null }
+    }
+
+    /** The full file name for a backup of [base] written at [timestampMs].
+     *  Fixed-width timestamp fields, so names sort in write order. */
+    fun fileName(base: String, timestampMs: Long): String {
+        val format = java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", java.util.Locale.US)
+        return base + "-" + format.format(java.util.Date(timestampMs)) + EXTENSION
+    }
+
+    /** True when [name] is an automatic backup written under [base]. */
+    fun isBackupOf(name: String, base: String): Boolean {
+        val prefix = "$base-"
+        if (!name.startsWith(prefix) || !name.endsWith(EXTENSION)) return false
+        val stamp = name.substring(prefix.length, name.length - EXTENSION.length)
+        return TIMESTAMP_SHAPE.matches(stamp)
+    }
+
+    /**
+     * Of the file [names] found in a store's backup folder, the ones to
+     * delete so only the newest [keep] backups under [base] remain.
+     * Files under any other name are never listed.
+     */
+    fun expiredBackups(names: List<String>, base: String, keep: Int = KEEP): List<String> {
+        val ours = names.filter { isBackupOf(it, base) }.sortedDescending()
+        return if (ours.size <= keep) emptyList() else ours.drop(keep)
+    }
+}
+

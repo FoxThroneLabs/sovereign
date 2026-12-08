@@ -138,6 +138,12 @@ object SovereignVault {
     private val inMemoryCards = mutableListOf<VaultCard>()
     private var unlocked: Boolean = false
 
+    // This store's automatic-backup passphrase, carried inside the
+    // encrypted payload itself (payloadToJson / parsePayload), so it
+    // exists only while this store is unlocked — which is exactly
+    // when its automatic backups run. Null when not set.
+    private var inMemoryBackupPassphrase: String? = null
+
     // Which vault file the current session belongs to. The decoy vault
     // is a fully separate store (own file, own master key); a session
     // opened with the decoy PIN reads and writes only the decoy file,
@@ -220,6 +226,18 @@ object SovereignVault {
         VaultFiles.atomicWrite(activeFile(context), bytes)
     }
 
+    /**
+     * Save after the payload changed, and tell the automatic-backup
+     * engine this store changed. Unlock reseals and metadata-only
+     * saves keep using plain [saveVault]: they do not change what a
+     * backup of this store would hold.
+     */
+    private fun saveVaultAfterChange(context: Context) {
+        saveVault(context)
+        val pp = inMemoryBackupPassphrase ?: return
+        VaultAutoBackup.onStoreChanged(context.applicationContext, activeIsDecoy, payloadToJson(), pp)
+    }
+
     /** Re-seal after an unlock: records the metadata change and upgrades
      *  a v2 file to v3. Failing is harmless (the old file stays valid and
      *  the next save retries), so it must not fail the unlock. */
@@ -299,7 +317,8 @@ object SovereignVault {
                 val derivedKey = deriveKey(password, salt)
                 try {
                     val decrypted = decrypt(ciphertext, derivedKey, iv)
-                    val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                    val parsedPayload = parsePayload(String(decrypted, Charsets.UTF_8))
+                    val (entriesList, passkeyList, totpList, cardList) = parsedPayload
 
                     // Migration. No pre-upgrade copy is needed: the save
                     // below is atomic, so the v1 file stays whole until
@@ -324,6 +343,7 @@ object SovereignVault {
                     inMemoryPasskeys.addAll(passkeyList)
                     inMemoryTotps.addAll(totpList)
                     inMemoryCards.addAll(cardList)
+                    inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                     currentMetadata = metadata
                     unlocked = true
                     saveVault(context)
@@ -347,7 +367,8 @@ object SovereignVault {
                         mk.fill(0)
                         throw e
                     }
-                    val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                    val parsedPayload = parsePayload(String(decrypted, Charsets.UTF_8))
+                    val (entriesList, passkeyList, totpList, cardList) = parsedPayload
 
                     metadata.lastPasswordUnlockAt = System.currentTimeMillis()
 
@@ -357,6 +378,7 @@ object SovereignVault {
                     inMemoryPasskeys.addAll(passkeyList)
                     inMemoryTotps.addAll(totpList)
                     inMemoryCards.addAll(cardList)
+                    inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                     currentMetadata = metadata
                     unlocked = true
                     resealAfterUnlock(context)
@@ -420,7 +442,8 @@ object SovereignVault {
                     mk.fill(0)
                     throw e
                 }
-                val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                val parsedPayload = parsePayload(String(decrypted, Charsets.UTF_8))
+                val (entriesList, passkeyList, totpList, cardList) = parsedPayload
 
                 metadata.lastPasswordUnlockAt = System.currentTimeMillis()
 
@@ -431,6 +454,7 @@ object SovereignVault {
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
                 inMemoryCards.addAll(cardList)
+                inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                 currentMetadata = metadata
                 unlocked = true
                 resealAfterUnlock(context)
@@ -489,6 +513,7 @@ object SovereignVault {
             file.delete()
             VaultFiles.tempFor(file).delete()
             File(context.filesDir, VaultFiles.LEGACY_DECOY_AUTO_BACKUP).delete()
+            VaultAutoBackup.onStoreDeleted(context.applicationContext, true)
         }
     }
 
@@ -619,7 +644,8 @@ object SovereignVault {
                     mk.fill(0)
                     throw e
                 }
-                val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                val parsedPayload = parsePayload(String(decrypted, Charsets.UTF_8))
+                val (entriesList, passkeyList, totpList, cardList) = parsedPayload
 
                 lock()
                 inMemoryKey = mk
@@ -627,6 +653,7 @@ object SovereignVault {
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
                 inMemoryCards.addAll(cardList)
+                inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                 currentMetadata = metadata
                 unlocked = true
                 if (stored.container.version != VaultFormat.V3) resealAfterUnlock(context)
@@ -750,7 +777,8 @@ object SovereignVault {
             try {
                 val mk = try { unwrapKey(metadata.recoveryWrapper!!, rk) } finally { rk.fill(0) }
                 val decrypted = VaultFormat.openPayload(stored.container, mk)
-                val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                val parsedPayload = parsePayload(String(decrypted, Charsets.UTF_8))
+                val (entriesList, passkeyList, totpList, cardList) = parsedPayload
 
                 val newSalt = ByteArray(16)
                 secureRandom.nextBytes(newSalt)
@@ -772,6 +800,7 @@ object SovereignVault {
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
                 inMemoryCards.addAll(cardList)
+                inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                 currentMetadata = metadata
                 unlocked = true
                 saveVault(context)
@@ -797,12 +826,17 @@ object SovereignVault {
                 if (v.isNotBlank()) keysObj.put(name, v)
             }
             wrapper.put("sageKeys", keysObj)
-            val jsonStr = wrapper.toString()
-            val salt = ByteArray(16)
-            secureRandom.nextBytes(salt)
-            val kek = deriveKey(passphrase, salt)
-            val (iv, ct) = encrypt(jsonStr.toByteArray(Charsets.UTF_8), kek)
+            return sealBackupBytes(wrapper.toString(), passphrase)
+        }
+    }
 
+    /** Seal an export wrapper JSON under [passphrase]: the "SVLT" v1 framing every backup file uses. */
+    private fun sealBackupBytes(wrapperJson: String, passphrase: String): ByteArray {
+        val salt = ByteArray(16)
+        secureRandom.nextBytes(salt)
+        val kek = deriveKey(passphrase, salt)
+        try {
+            val (iv, ct) = encrypt(wrapperJson.toByteArray(Charsets.UTF_8), kek)
             val buffer = ByteBuffer.allocate(4 + 1 + 16 + 12 + ct.size)
             buffer.put("SVLT".toByteArray(Charsets.UTF_8))
             buffer.put(1.toByte())
@@ -810,6 +844,60 @@ object SovereignVault {
             buffer.put(iv)
             buffer.put(ct)
             return buffer.array()
+        } finally {
+            kek.fill(0)
+        }
+    }
+
+    /**
+     * The automatic-backup blob for ONE store, built from a payload
+     * snapshot taken when that store changed: byte-for-byte the sealed
+     * export a manual export produces. Sage keys ride along only for
+     * the real store — a decoy backup holds the decoy store and
+     * nothing else, so it never references the real vault.
+     */
+    fun sealAutoBackupBlob(context: Context, payloadJson: String, passphrase: String, isDecoy: Boolean): ByteArray {
+        PassphrasePolicy.require(passphrase)
+        val wrapper = JSONObject()
+        wrapper.put("vaultPayload", payloadJson)
+        if (!isDecoy) {
+            val keysObj = JSONObject()
+            for (name in listOf(SageKeyStore.CLAUDE_KEY, SageKeyStore.GROQ_KEY)) {
+                val v = SageKeyStore.get(context, name)
+                if (v.isNotBlank()) keysObj.put(name, v)
+            }
+            wrapper.put("sageKeys", keysObj)
+        }
+        return sealBackupBytes(wrapper.toString(), passphrase)
+    }
+
+    /** The active store's automatic-backup passphrase; null when unset or locked. */
+    fun backupPassphrase(): String? {
+        synchronized(this) {
+            return if (unlocked) inMemoryBackupPassphrase else null
+        }
+    }
+
+    /**
+     * Set (or, with null, remove) the active store's automatic-backup
+     * passphrase. It lives inside the encrypted payload, so it can only
+     * change while this store is unlocked.
+     */
+    fun setBackupPassphrase(context: Context, passphrase: String?) {
+        if (passphrase != null) PassphrasePolicy.require(passphrase)
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
+            inMemoryBackupPassphrase = passphrase
+            saveVaultAfterChange(context)
+        }
+    }
+
+    /** Ask the automatic-backup engine to write the active store's backup now (setup just finished). */
+    fun requestAutoBackupNow(context: Context) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            val pp = inMemoryBackupPassphrase ?: return
+            VaultAutoBackup.requestWriteNow(context.applicationContext, activeIsDecoy, payloadToJson(), pp)
         }
     }
 
@@ -883,7 +971,7 @@ object SovereignVault {
             inMemoryTotps.addAll(contents.totps)
             inMemoryCards.clear()
             inMemoryCards.addAll(contents.cards)
-            saveVault(context)
+            saveVaultAfterChange(context)
             for ((n, v) in contents.sageKeys) SageKeyStore.put(context, n, v)
             return true
         }
@@ -893,6 +981,7 @@ object SovereignVault {
         synchronized(this) {
             inMemoryKey?.fill(0)
             inMemoryKey = null
+            inMemoryBackupPassphrase = null
             currentMetadata = null
             inMemoryEntries.clear()
             inMemoryPasskeys.clear()
@@ -910,6 +999,7 @@ object SovereignVault {
             if (file.exists()) file.delete()
             VaultFiles.tempFor(file).delete()
             deleteRetiredFiles(context)
+            VaultAutoBackup.onStoreDeleted(context.applicationContext, false)
         }
     }
 
@@ -917,7 +1007,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryEntries.add(entry)
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -930,7 +1020,7 @@ object SovereignVault {
             } else {
                 inMemoryEntries.add(entry)
             }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -938,7 +1028,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryEntries.removeAll { it.id == id }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -953,7 +1043,7 @@ object SovereignVault {
             if (!unlocked || inMemoryKey == null) return
             inMemoryPasskeys.removeAll { it.credentialId == passkey.credentialId }
             inMemoryPasskeys.add(passkey)
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -961,7 +1051,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryPasskeys.removeAll { it.id == id }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -975,7 +1065,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryTotps.add(totp)
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -988,7 +1078,7 @@ object SovereignVault {
             } else {
                 inMemoryTotps.add(totp)
             }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -996,7 +1086,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryTotps.removeAll { it.id == id }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -1010,7 +1100,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryCards.add(card)
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -1023,7 +1113,7 @@ object SovereignVault {
             } else {
                 inMemoryCards.add(card)
             }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -1031,7 +1121,7 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryCards.removeAll { it.id == id }
-            saveVault(context)
+            saveVaultAfterChange(context)
         }
     }
 
@@ -1057,7 +1147,7 @@ object SovereignVault {
                     signCount = old.signCount + 1,
                     lastUsedAt = System.currentTimeMillis()
                 )
-                saveVault(context)
+                saveVaultAfterChange(context)
             }
         }
     }
@@ -1115,6 +1205,7 @@ object SovereignVault {
             cardArr.put(obj)
         }
         root.put("cards", cardArr)
+        inMemoryBackupPassphrase?.let { root.put("backupPassphrase", it) }
         return root.toString()
     }
 
@@ -1122,7 +1213,8 @@ object SovereignVault {
         val entries: List<VaultEntry>,
         val passkeys: List<VaultPasskey>,
         val totps: List<VaultTotp>,
-        val cards: List<VaultCard>
+        val cards: List<VaultCard>,
+        val backupPassphrase: String? = null
     )
 
     private fun parsePayload(jsonStr: String): ParsedPayload {
@@ -1198,7 +1290,7 @@ object SovereignVault {
                 )
             }
         }
-        return ParsedPayload(entriesList, passkeyList, totpList, cardList)
+        return ParsedPayload(entriesList, passkeyList, totpList, cardList, root.optString("backupPassphrase").ifBlank { null })
     }
 
     private fun entriesToJson(entries: List<VaultEntry>): String {

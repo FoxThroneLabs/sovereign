@@ -53,6 +53,9 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
         "Notification Journal — a private, on-device history of recent notifications. Titles, apps, and times only.",
         "Privacy Diary — a timeline of app installs, updates, removals, and permission grants.",
         "Mic & Camera Log — which apps most recently used your camera and microphone, via the shell lane."
+    ),
+    "1.0.5" to listOf(
+        "Automatic Vault backups — after every change, your Vault writes an encrypted backup to a folder you choose, under a passphrase you set. The newest three are kept, and the decoy vault backs itself up separately, in its own folder, saying nothing about this one."
     )
 )
 

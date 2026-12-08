@@ -761,6 +761,16 @@ fun VaultSettingsScreen(
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
     autoBackupStatus: String,
+    autoBackupEnabled: Boolean = false,
+    autoBackupFolderName: String? = null,
+    autoBackupPassphraseSet: Boolean = false,
+    autoBackupBaseName: String = VaultBackupNames.DEFAULT_BASE,
+    autoBackupLastText: String? = null,
+    autoBackupError: String? = null,
+    onToggleAutoBackup: (Boolean) -> Unit = {},
+    onPickAutoBackupFolder: () -> Unit = {},
+    onSetAutoBackupPassphrase: () -> Unit = {},
+    onEditAutoBackupName: () -> Unit = {},
     onBack: () -> Unit,
     onRunPasskeySelfTest: () -> Unit = {},
     passkeySelfTestReport: String? = null,
@@ -973,6 +983,100 @@ fun VaultSettingsScreen(
                             )
                         }
                         Text("On", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Automatic backup — this store only: its own
+                    // folder, its own passphrase, its own files. The
+                    // other store's setup is separate and nothing here
+                    // reads or touches it. Shown on both sides.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Automatic backup", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(
+                                "After every change, an encrypted backup of this vault is written to a folder you choose — no plaintext, ever.",
+                                color = currentTheme().mutedText, fontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = autoBackupEnabled,
+                            onCheckedChange = onToggleAutoBackup,
+                            colors = SwitchDefaults.colors(checkedThumbColor = currentTheme().accent, checkedTrackColor = currentTheme().accent.copy(alpha = 0.5f))
+                        )
+                    }
+
+                    if (autoBackupEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onPickAutoBackupFolder() }.padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Backup folder", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(
+                                    "If this folder syncs to a cloud account, this backup's safety is its passphrase.",
+                                    color = currentTheme().mutedText, fontSize = 12.sp
+                                )
+                            }
+                            Text(
+                                text = autoBackupFolderName ?: "Not chosen",
+                                color = if (autoBackupFolderName != null) currentTheme().accent else Color(0xFFF87171),
+                                fontSize = 14.sp, fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Backup passphrase", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(
+                                    "Stored only inside this vault's encrypted data.",
+                                    color = currentTheme().mutedText, fontSize = 12.sp
+                                )
+                            }
+                            TextButton(onClick = onSetAutoBackupPassphrase) {
+                                Text(
+                                    if (autoBackupPassphraseSet) "Change" else "Set",
+                                    color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onEditAutoBackupName() }.padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Backup file name", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(
+                                    "New backups are named with this plus the date and time. Older backups under a previous name are left as they are.",
+                                    color = currentTheme().mutedText, fontSize = 12.sp
+                                )
+                            }
+                            Text(
+                                text = autoBackupBaseName,
+                                color = currentTheme().accent,
+                                fontSize = 14.sp, fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        Text(
+                            text = if (autoBackupLastText != null) "Last backup: $autoBackupLastText" else "Last backup: not yet",
+                            color = currentTheme().mutedText, fontSize = 12.sp
+                        )
+                        if (autoBackupError != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(autoBackupError, color = Color(0xFFF87171), fontSize = 12.sp)
+                        }
                     }
 
                     if (!isDecoySession) {
