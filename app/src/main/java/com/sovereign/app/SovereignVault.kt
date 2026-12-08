@@ -76,6 +76,7 @@ data class VaultMetadata(
     var biometricWrapper: String? = null,
     var recoveryWrapper: String? = null,
     var recoveryKind: String? = null,
+    var recoveryExtraSet: Boolean = false,
     var lastPasswordUnlockAt: Long = 0L
 ) {
     fun toJson(): String {
@@ -85,6 +86,7 @@ data class VaultMetadata(
         biometricWrapper?.let { obj.put("biometricWrapper", it) }
         recoveryWrapper?.let { obj.put("recoveryWrapper", it) }
         recoveryKind?.let { obj.put("recoveryKind", it) }
+        if (recoveryExtraSet) obj.put("recoveryExtraSet", true)
         obj.put("lastPasswordUnlockAt", lastPasswordUnlockAt)
         return obj.toString()
     }
@@ -103,6 +105,7 @@ data class VaultMetadata(
                 biometricWrapper = optNullableString("biometricWrapper"),
                 recoveryWrapper = optNullableString("recoveryWrapper"),
                 recoveryKind = optNullableString("recoveryKind"),
+                recoveryExtraSet = obj.optBoolean("recoveryExtraSet", false),
                 lastPasswordUnlockAt = obj.optLong("lastPasswordUnlockAt", 0L)
             )
         }
@@ -151,9 +154,25 @@ object RecoveryPhraseRules {
     /** The exact string the recovery key is derived from. */
     fun material(words: List<String>): String = normalize(words).joinToString(" ")
 
-    /** PBKDF2-HMAC-SHA512 over the phrase material — the BIP39 seed derivation. */
-    fun deriveKey(words: List<String>): ByteArray {
-        val mnemonic = material(words).toCharArray()
+    /** Canonical form of the optional 25th word: trimmed, lowercased, whitespace collapsed. */
+    fun normalizeExtra(extraWord: String?): String =
+        extraWord?.trim()?.lowercase()?.replace(Regex("\\s+"), " ").orEmpty()
+
+    /** True when [extraWord] actually carries a word once normalized. */
+    fun hasExtra(extraWord: String?): Boolean = normalizeExtra(extraWord).isNotEmpty()
+
+    /**
+     * PBKDF2-HMAC-SHA512 over the phrase material — the BIP39 seed
+     * derivation. When a 25th word is set it rides along as the material's
+     * final token, so enrollment and recovery derive identically. With no
+     * word set, the material is exactly what it has always been and the
+     * key is byte-identical to phrases enrolled before the 25th word
+     * existed — old enrollments are untouched.
+     */
+    fun deriveKey(words: List<String>, extraWord: String? = null): ByteArray {
+        val extra = normalizeExtra(extraWord)
+        val base = material(words)
+        val mnemonic = (if (extra.isEmpty()) base else "$base $extra").toCharArray()
         val salt = "mnemonic".toByteArray(Charsets.UTF_8)
         val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
         val spec = PBEKeySpec(mnemonic, salt, 2048, 256)
@@ -267,6 +286,10 @@ object SovereignVault {
     // lock screen offers, never for a security decision.
     fun hasRecoveryPhrase(context: Context): Boolean =
         readStored(context)?.metadata?.recoveryWrapper != null
+
+    /** True when the enrolled recovery phrase also requires its 25th word. */
+    fun recoveryExtraRequired(context: Context): Boolean =
+        readStored(context)?.metadata?.recoveryExtraSet == true
 
     fun hasBiometricsEnabled(context: Context): Boolean =
         readStored(context)?.metadata?.biometricWrapper != null
@@ -821,8 +844,8 @@ object SovereignVault {
     fun validateRecoveryPhrase(context: Context, phrase: List<String>): Boolean =
         RecoveryPhraseRules.validate(loadWordList(context), phrase)
 
-    private fun deriveRecoveryKey(phrase: List<String>): ByteArray =
-        RecoveryPhraseRules.deriveKey(phrase)
+    private fun deriveRecoveryKey(phrase: List<String>, extraWord: String? = null): ByteArray =
+        RecoveryPhraseRules.deriveKey(phrase, extraWord)
 
     /**
      * Enroll [phrase] as the vault's recovery phrase and record its kind in
@@ -830,8 +853,18 @@ object SovereignVault {
      * validation; typed phrases (the founder's call) accept any 24 words —
      * their key comes from the phrase material itself, and recovery derives
      * it the same way (see RecoveryPhraseRules).
+     *
+     * The optional 25th word ([extraWord]) joins the derivation as the
+     * material's final token; only the fact that one was set is recorded
+     * (recoveryExtraSet) — the word itself is never stored anywhere.
+     * Re-enrolling overwrites phrase, kind and flag together.
      */
-    fun enrollRecovery(context: Context, phrase: List<String>, kind: String = RecoveryPhraseRules.KIND_BIP39) {
+    fun enrollRecovery(
+        context: Context,
+        phrase: List<String>,
+        kind: String = RecoveryPhraseRules.KIND_BIP39,
+        extraWord: String? = null
+    ) {
         synchronized(this) {
             if (activeIsDecoy) throw IllegalStateException("Recovery belongs to the real vault only")
             if (!unlocked || inMemoryKey == null) throw IllegalStateException("Vault is locked")
@@ -846,14 +879,20 @@ object SovereignVault {
                     }
                 }
             }
-            val rk = deriveRecoveryKey(words)
+            val rk = deriveRecoveryKey(words, extraWord)
             currentMetadata?.recoveryWrapper = wrapKey(inMemoryKey!!, rk)
             currentMetadata?.recoveryKind = kind
+            currentMetadata?.recoveryExtraSet = RecoveryPhraseRules.hasExtra(extraWord)
             saveVault(context)
         }
     }
 
-    fun resetPasswordWithRecovery(context: Context, phrase: List<String>, newPassword: String): Boolean {
+    fun resetPasswordWithRecovery(
+        context: Context,
+        phrase: List<String>,
+        newPassword: String,
+        extraWord: String? = null
+    ): Boolean {
         if (PassphrasePolicy.problem(newPassword) != null) return false
         synchronized(this) {
             val stored = readStored(context) ?: return false
@@ -873,7 +912,11 @@ object SovereignVault {
                 if (!validateRecoveryPhrase(context, words)) return false
             }
 
-            val rk = deriveRecoveryKey(words)
+            // If a 25th word was set at enrollment it must come along:
+            // without it (or with a wrong one) the derived key is simply
+            // wrong, and the unwrap below fails exactly like a wrong
+            // phrase — nothing reveals which part was off.
+            val rk = deriveRecoveryKey(words, extraWord)
             try {
                 val mk = try { unwrapKey(metadata.recoveryWrapper!!, rk) } finally { rk.fill(0) }
                 val decrypted = VaultFormat.openPayload(stored.container, mk)
