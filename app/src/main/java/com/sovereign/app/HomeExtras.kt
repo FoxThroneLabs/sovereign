@@ -47,6 +47,12 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
         "Device Report — build a plain-text summary of your phone and app, then share or copy it in one tap.",
         "What's New — Home now shows what changed after an update, right here.",
         "Quick Toggles widget — put your toggles on the home screen."
+    ),
+    "1.0.4" to listOf(
+        "Sideload Update Watch — link apps installed outside the Play Store to their GitHub repos and see when a different version is out.",
+        "Notification Journal — a private, on-device history of recent notifications. Titles, apps, and times only.",
+        "Privacy Diary — a timeline of app installs, updates, removals, and permission grants.",
+        "Mic & Camera Log — which apps most recently used your camera and microphone, via the shell lane."
     )
 )
 
@@ -202,4 +208,7 @@ fun DeviceReportCard() {
             }
         }
     }
+    // Stock-lane round (1.0.4): the four no-root features live under the
+    // Device Report card on both Home variants.
+    StockLaneCards()
 }
