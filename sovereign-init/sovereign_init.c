@@ -68,6 +68,7 @@
 
 #include "sepolicy_data.h" /* unsigned char sov_sepolicy[]; unsigned int sov_sepolicy_len; */
 #include "sovereignd_data.h" /* unsigned char sov_daemon[]; unsigned int sov_daemon_len; */
+#include "su_data.h" /* unsigned char sov_su[]; unsigned int sov_su_len; (the su shim) */
 
 #define POLICY_SRC   "/dev/sov_sepolicy"
 #define POLICY_TMP   "/dev/.sov_sepolicy.tmp"
@@ -103,7 +104,7 @@
  * increment. Keep a leading newline so we never glue onto the last line. */
 #ifndef RC_INJECT
 #define RC_INJECT    "\n# --- sovereign (injected) ---\n" \
-                     "service sovereignd /dev/sov/sovereignd --socket @sovereignd --token-file /dev/sovstate/token --state-dir /dev/sovstate\n" \
+                     "service sovereignd /dev/sov/sovereignd --socket @sovereignd --token-file /dev/sovereign/token --state-dir /dev/sovstate\n" \
                      "    class late_start\n" \
                      "    user root\n" \
                      "    group root\n" \
@@ -128,12 +129,17 @@
 #define SOV_MNT_DATA "mode=0755,context=u:object_r:sovereignd_exec:s0"
 #define DAEMON_DST   "/proc/1/root/dev/sov/sovereignd"
 #define DAEMON_TMP   "/proc/1/root/dev/sov/.sovereignd.tmp"
-/* Token lives in the STATE mount (vold_data_file), NOT the exec mount
- * (sovereignd_exec): the running daemon has no search on sovereignd_exec:dir,
- * so it cannot traverse /dev/sov to read a token there, but it fully owns
- * /dev/sovstate (vold_data_file dir+file). Written by the monitor (permissive
- * early window) after STATE_MNT is mounted. */
-#define TOKEN_DST    "/proc/1/root/dev/sovstate/token"
+/* Token + su shim live in the PUBLIC SHARE mount (SHARE_MNT, below), labelled
+ * system_file so clients can reach them: the daemon reads the token, and so do
+ * its clients (shell uid 2000, untrusted_app) -- all three have read+open on
+ * system_file:file and search on system_file:dir (verified via policypatch
+ * query on A.38). The token is world-READABLE by design (0444): the real gate
+ * is the daemon's SO_PEERCRED check (peer uid must be 0 or 2000), so a readable
+ * token grants nothing to an ordinary app that cannot pass that uid check.
+ * Written by the monitor in the permissive early window, so system_file needs
+ * no self:filesystem associate rule (that rung, A.38, is only for the daemon's
+ * RUNTIME writes into the vold_data_file state mount, under Enforcing). */
+#define TOKEN_DST    "/proc/1/root/dev/sovereign/token"
 /* The daemon's writable state dir. A.37 models sovereignd on vold and grants it
  * create/read/write on *vold_data_file* (dir+file). So the monitor mounts a
  * tmpfs at /dev/sovstate with context=vold_data_file -- the exact type A.37
@@ -152,6 +158,17 @@
  * connectto on sovereignd:unix_stream_socket (the A.37 connectto legs). */
 #define STATE_MNT      "/proc/1/root/dev/sovstate"
 #define STATE_MNT_DATA "mode=0770,context=u:object_r:vold_data_file:s0"
+/* Public share mount: holds the per-boot token and the su shim, labelled
+ * system_file (context=) so clients can READ the token and EXECUTE su -- shell
+ * execs system_file binaries (execute_no_trans) and both shell + untrusted_app
+ * read system_file. Mounted exec-capable (no MS_NOEXEC) so su can run; the
+ * context= label is superblock-fixed, immune to init's /dev restorecon. All
+ * writes here are the monitor's (permissive early window). The su shim is
+ * invoked by full path (/dev/sovereign/su) -- systemless, no /system overlay. */
+#define SHARE_MNT      "/proc/1/root/dev/sovereign"
+#define SHARE_MNT_DATA "mode=0755,context=u:object_r:system_file:s0"
+#define SU_DST         "/proc/1/root/dev/sovereign/su"
+#define SU_TMP         "/proc/1/root/dev/sovereign/.su.tmp"
 #ifndef DAEMON_LABEL
 #define DAEMON_LABEL "u:object_r:sovereignd_exec:s0"
 #endif
@@ -240,6 +257,14 @@ static int write_daemon_once(void)
         if (mount("sovereignstate", STATE_MNT, "tmpfs", MS_NOATIME,
                   STATE_MNT_DATA) != 0 && errno != EBUSY)
             return -1;
+        /* the public share dir (token + su shim), labelled system_file */
+        if (mkdir(SHARE_MNT, 0755) != 0 && errno != EEXIST)
+            return -1;
+        errno = 0;
+        /* exec-capable (no MS_NOEXEC): clients run /dev/sovereign/su */
+        if (mount("sovereignshare", SHARE_MNT, "tmpfs", MS_NOATIME,
+                  SHARE_MNT_DATA) != 0 && errno != EBUSY)
+            return -1;
         mounted = 1;
     }
     int fd = open(DAEMON_TMP, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
@@ -256,7 +281,28 @@ static int write_daemon_once(void)
      * setxattr is a harmless belt-and-braces no-op on such a mount. */
     (void)setxattr(DAEMON_TMP, "security.selinux", DAEMON_LABEL,
                    strlen(DAEMON_LABEL) + 1, 0);
-    return rename(DAEMON_TMP, DAEMON_DST);
+    if (rename(DAEMON_TMP, DAEMON_DST) != 0)
+        return -1;
+
+    /* Stage the su shim on the public share mount (system_file, 0755). Clients
+     * invoke it by full path; it reads the token (same mount) and connects to
+     * @sovereignd. Best-effort: a su staging failure must not abort the daemon. */
+    int sfd = open(SU_TMP, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
+    if (sfd >= 0) {
+        size_t so = 0;
+        int ok = 1;
+        while (so < sov_su_len) {
+            ssize_t w = write(sfd, sov_su + so, sov_su_len - so);
+            if (w <= 0) { ok = 0; break; }
+            so += (size_t)w;
+        }
+        close(sfd);
+        if (ok)
+            (void)rename(SU_TMP, SU_DST);
+        else
+            (void)unlink(SU_TMP);
+    }
+    return 0;
 }
 
 /* Drop a per-boot auth token (hex, matches core-module/service.sh format) next
@@ -282,7 +328,9 @@ static void write_token_once(void)
         hex[i * 2 + 1] = H[t[i] & 0xf];
     }
     hex[64] = 0;
-    int o = open(TOKEN_DST, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    /* 0444: world-readable by design -- clients need it, and SO_PEERCRED (not
+     * token secrecy) is the daemon's real access gate. */
+    int o = open(TOKEN_DST, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0444);
     if (o >= 0) { (void)write(o, hex, 64); close(o); }
 }
 

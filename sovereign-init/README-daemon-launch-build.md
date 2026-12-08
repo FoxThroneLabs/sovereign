@@ -34,16 +34,41 @@ Proven in CF (x86_64 twin of this exact source), under Enforcing:
    Enforcing (`permissive=0`). A.38 adds exactly this one benign rule
    (filesystem labeling; grants nothing over real data).
 
+### External `su` — PROVEN serving root in CF (Enforcing), 2026-12-08
+Shell (uid 2000) runs the staged shim and gets **real root**, with nothing
+manual (no `adb root`, no push, no env):
+```
+monitor auto-stages  /dev/sovereign/su     (system_file, 0755)
+                     /dev/sovereign/token  (system_file, 0444)
+shell(2000) → /dev/sovereign/su -c id → uid=0(root) ... context=u:r:sovereignd:s0
+root write  → /data/local/tmp/rootwrote owned root:root
+```
+Design: the monitor mounts a **public share tmpfs at `/dev/sovereign`
+(`context=system_file`)** in its permissive early window and drops both the
+0444 token and the su shim there. `system_file` is read+open by `sovereignd`,
+`shell` and `untrusted_app`, and `shell` execs it (`execute_no_trans`) — all
+verified via `policypatch query` on A.38; the monitor's early writes mean no
+`associate` rule is needed for `system_file`. The token is world-readable **by
+design**: the daemon's real gate is `SO_PEERCRED` (peer uid must be 0 or 2000),
+so an ordinary app that can read the token still cannot pass the uid check.
+**Zero new policy beyond A.38.** The shim is invoked by full path (systemless;
+no `/system/bin/su` overlay). All three — daemon `--token-file`, shim
+`DEFAULT_TOKEN_FILE`, and the app's `TOKEN_PATH` (app change still pending) —
+point at `/dev/sovereign/token`.
+
 ### Not yet done (honest residual)
 - **panther's own kernel loading A.38** — unproven (same residual as attempt 60;
   A.38 is A.37 + one trivial avtab entry). Bind-race timing on panther unverified.
-- **External `su` shim plant** — the daemon copies `su` from `/vendor/bin/su`
-  (`SHIM_SRC`), which exists on neither CF nor stock panther, so the plant at
-  `/data/local/{tmp/su,su}` fails (non-fatal; logged). Staging `su` is a
-  separate next increment. In-app root (the app talks to `@sovereignd` directly)
-  does not depend on it.
+- **App token path** — `SovereignSu.kt` `TOKEN_PATH` still reads
+  `/vendor/etc/sovereign/token`; it must move to `/dev/sovereign/token` for the
+  in-app path (which also needs a uid-0/2000 bridge — the app is `untrusted_app`,
+  so it cannot pass `SO_PEERCRED` directly; the `su` path is the proven one).
 - **State is ephemeral** (`/dev/sovstate` tmpfs, per-boot). Persistent state
   (`/data/misc/vold/sovereign`) is a later rung (needs `/data` traversal).
+- **Phone shim linkage**: the CF proof used an x86_64 musl-static shim; the arm64
+  phone shim is bionic-dynamic (`/system/bin/linker64`). Same SELinux chain (the
+  allow rules are linkage-independent; shell loads dynamic system_file binaries
+  routinely), but not yet exercised on panther.
 
 ## Inputs (hash-verified by the patcher)
 
@@ -59,10 +84,15 @@ Proven in CF (x86_64 twin of this exact source), under Enforcing:
 
 | Artifact | Size | sha256 |
 |---|---|---|
-| `init_boot_panther.sovdaemon-a38.img` | 8388608 | `333cb6fd5cf2b0a2622f47305d54063e87b91461611cf251ca2510ca67cdcf77` |
+| `init_boot_panther.sovdaemon-a38.img` (daemon-serving; **tonight's flash**) | 8388608 | `333cb6fd5cf2b0a2622f47305d54063e87b91461611cf251ca2510ca67cdcf77` |
+| `init_boot_panther.sovsu-a38.img` (+ su shim; follow-up, CF-proven) | 8388608 | `02d3dd40cce5ea729a50165a5342f39ed07dcd59eb67cfdf12a06522d93a2c06` |
 
-Durable (not git-tracked): `~/cuttlefish-test/init_boot_panther.sovdaemon-a38.img`,
-`~/cuttlefish-test/sovereign_init.a38.arm64`, `~/cuttlefish-test/panther_a38.sepolicy`.
+Durable (not git-tracked), in `~/cuttlefish-test/`: `init_boot_panther.sovdaemon-a38.img`,
+`init_boot_panther.sovsu-a38.img`, `sovereign_init.a38.arm64`, `sovereign_init.su-a38.arm64`,
+`su.arm64` (arm64 shim), `panther_a38.sepolicy`, `panther_stock.sepolicy`.
+
+The su image embeds, additionally, the su shim (`su_data.h`): arm64 bionic
+`331392 B`. Its init round-trips bit-exact and `init.real` == genuine stock.
 
 ## Reproduce
 
@@ -71,8 +101,14 @@ NDK=$HOME/android-ndk-dl/android-ndk-r27c
 BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 cd policypatch && cargo build --release && cd ..
 
+# stock panther precompiled_sepolicy (sha 6ea6cbe4…, 1190632 B) from the rom:
+debugfs -R "dump /etc/selinux/precompiled_sepolicy panther_stock.sepolicy" \
+        "$HOME/Desktop/Pixel 7 Stock Rom/images/vendor.img"
+
 # panther A.38 = patch-a37(stock panther) + the one associate rung
-policypatch/target/release/policypatch patch-a37 <stock-panther-precompiled> panther_a37.sepolicy
+#   verified 2026-12-08: patch-a37(genuine stock) == 6bbd3279… (all gates pass),
+#   + add-allow == 990f076d… (byte-identical to the policy in 333cb6fd)
+policypatch/target/release/policypatch patch-a37 panther_stock.sepolicy panther_a37.sepolicy
 policypatch/target/release/policypatch add-allow panther_a37.sepolicy panther_a38.sepolicy \
         vold_data_file vold_data_file filesystem associate
 

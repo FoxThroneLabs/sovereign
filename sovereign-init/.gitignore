@@ -2,6 +2,7 @@
 sepolicy_data.h
 sovereignd_data.h
 preload_data.h
+su_data.h
 # Compiled init binaries
 *.arm64
 *.x86_64
