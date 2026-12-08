@@ -113,6 +113,55 @@ class ModuleSigningTest {
     }
 
     @Test
+    fun storeStateDownloadsWhenNoLocalCopy() {
+        val pair = newKeyPair()
+        val fp = ModuleSigning.fingerprintOf(pair.public.encoded)
+        val info = infoFor(pair)
+        // No local copy: the downloaded bytes decide — a genuine
+        // package verifies on a fresh store open.
+        assertEquals(
+            ModuleSigning.State.VERIFIED,
+            ModuleSigning.stateForStore(info, null, zipBytes, pair.public, fp)
+        )
+        // No local copy and the download produced nothing (offline):
+        // only then is the row "signed, not yet verified".
+        assertEquals(
+            ModuleSigning.State.SIGNED_UNVERIFIED,
+            ModuleSigning.stateForStore(info, null, null, pair.public, fp)
+        )
+        // A tampered download shows the mismatch, not a shrug.
+        assertEquals(
+            ModuleSigning.State.MISMATCH,
+            ModuleSigning.stateForStore(
+                info, null, zipBytes + byteArrayOf(0x02), pair.public, fp
+            )
+        )
+    }
+
+    @Test
+    fun storeStatePrefersLocalCopy() {
+        val pair = newKeyPair()
+        val fp = ModuleSigning.fingerprintOf(pair.public.encoded)
+        val info = infoFor(pair)
+        // Local bytes present: they decide, download never consulted.
+        assertEquals(
+            ModuleSigning.State.VERIFIED,
+            ModuleSigning.stateForStore(info, zipBytes, null, pair.public, fp)
+        )
+        assertEquals(
+            ModuleSigning.State.MISMATCH,
+            ModuleSigning.stateForStore(
+                info, zipBytes + byteArrayOf(0x03), zipBytes, pair.public, fp
+            )
+        )
+        // Unsigned stays unsigned however the bytes arrive.
+        assertEquals(
+            ModuleSigning.State.UNSIGNED,
+            ModuleSigning.stateForStore(null, null, zipBytes, pair.public, fp)
+        )
+    }
+
+    @Test
     fun pinnedKeyMatchesPinnedFingerprint() {
         // Guards the shipped constants: the pinned public key in the
         // app must hash to the pinned fingerprint, or every real
@@ -136,6 +185,10 @@ class ModuleSigningTest {
         assertEquals(
             "Unsigned — no signature published",
             ModuleSigning.labelFor(ModuleSigning.State.UNSIGNED)
+        )
+        assertEquals(
+            "Signed by Sovereign — verifies on download",
+            ModuleSigning.labelFor(ModuleSigning.State.SIGNED_UNVERIFIED)
         )
     }
 }
