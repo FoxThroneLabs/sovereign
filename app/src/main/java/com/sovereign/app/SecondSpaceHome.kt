@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -69,6 +70,12 @@ private fun loadSpaceApps(context: Context): List<SpaceApp> {
         val me = Process.myUserHandle()
         launcherApps.getActivityList(null, me)
             .filter { it.componentName.className != SecondSpaceHomeActivity::class.java.name }
+            // The command doors are doors, not apps - keep them out of
+            // the space's app list.
+            .filter {
+                it.componentName.className != SecondSpace.FREEZE_DOOR &&
+                    it.componentName.className != SecondSpace.UNFREEZE_DOOR
+            }
             .map { info ->
                 SpaceApp(
                     info.label?.toString() ?: info.applicationInfo.packageName,
@@ -88,6 +95,7 @@ private fun SpaceHomeScreen(activity: SecondSpaceHomeActivity) {
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0B0B10))
+            .statusBarsPadding()
             .padding(20.dp)
     ) {
         Text("Second Space", color = sovereignAccent, fontSize = 24.sp, fontWeight = FontWeight.Bold)

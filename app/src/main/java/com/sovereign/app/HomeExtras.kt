@@ -63,6 +63,9 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
     "1.0.7" to listOf(
         "Recovery phrase, your choice — setting up the Vault's recovery phrase now offers \"Choose my own words\": pick from the word list, or type your own 24 words. Generated phrases stay the recommended option — random is stronger than anything a person picks."
     ),
+    "1.0.10" to listOf(
+        "Second Space repaired — Exit to Main Space works again, and the space's on/off switch, app cloning and delete now cross between profiles over Android's sanctioned cross-profile channel instead of the route current builds refuse. The switch also reads the space's real state back instead of trusting the tap, and Space Home no longer hides its title under the clock."
+    ),
     "1.0.9" to listOf(
         "Battery Guardian sliders — the Boost tab's Doze delays are now yours to set: drag the Light and Deep Doze sliders (the white tick marks stock), or tap a value and type exact minutes. The aggressive preset and Reset to stock stay one tap away."
     ),
