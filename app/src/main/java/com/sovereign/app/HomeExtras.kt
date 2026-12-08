@@ -59,6 +59,9 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
     ),
     "1.0.6" to listOf(
         "Update banner — when a newer Sovereign is out, a banner at the top of the app says so on the first open of the day, with the download one tap away."
+    ),
+    "1.0.7" to listOf(
+        "Recovery phrase, your choice — setting up the Vault's recovery phrase now offers \"Choose my own words\": pick from the word list, or type your own 24 words. Generated phrases stay the recommended option — random is stronger than anything a person picks."
     )
 )
 

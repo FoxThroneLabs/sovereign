@@ -955,13 +955,11 @@ fun VaultHost(
             )
         }
         is VaultScreenState.RecoverySetup -> {
-            val phrase = remember { SovereignVault.generateRecoveryPhrase(context) }
-            VaultRecoverySetupScreen(
-                phrase = phrase,
+            VaultRecoverySetupRoot(
                 accent = sovereignAccent,
-                onConfirmComplete = {
+                onConfirmComplete = { phrase, kind ->
                     try {
-                        SovereignVault.enrollRecovery(context, phrase)
+                        SovereignVault.enrollRecovery(context, phrase, kind)
                         Toast.makeText(context, "Recovery phrase set!", Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Settings
                     } catch (e: Exception) {
