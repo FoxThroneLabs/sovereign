@@ -1385,6 +1385,29 @@ fn a36_allow_specs() -> Vec<AllowSpec> {
     ]
 }
 
+/// Stage A.37 (grants-door completion, from attempt 59, 2026-11-23):
+/// the base `untrusted_app` was granted the connectto doorbell to
+/// sovereignd in A.1's ladder (Leg C), but modern apps run in the
+/// VERSIONED app domains, which never inherited it. Root Checker's su
+/// was denied `{ connectto }` in untrusted_app_34. This adds the same
+/// one grant to each versioned domain. See policypatch/STAGE-A37-spec.md.
+fn a37_allow_specs() -> Vec<AllowSpec> {
+    vec![
+        AllowSpec { source: "untrusted_app_25", target: "sovereignd",
+            class: "unix_stream_socket", perms: &["connectto"] },
+        AllowSpec { source: "untrusted_app_27", target: "sovereignd",
+            class: "unix_stream_socket", perms: &["connectto"] },
+        AllowSpec { source: "untrusted_app_29", target: "sovereignd",
+            class: "unix_stream_socket", perms: &["connectto"] },
+        AllowSpec { source: "untrusted_app_30", target: "sovereignd",
+            class: "unix_stream_socket", perms: &["connectto"] },
+        AllowSpec { source: "untrusted_app_32", target: "sovereignd",
+            class: "unix_stream_socket", perms: &["connectto"] },
+        AllowSpec { source: "untrusted_app_34", target: "sovereignd",
+            class: "unix_stream_socket", perms: &["connectto"] },
+    ]
+}
+
 /// Stage A.3 (attempt 19): exactly one allow beyond Stage A.2 —
 /// the daemon's lifecycle permissions on its OWN processes.
 ///
@@ -1889,113 +1912,117 @@ pub enum Stage {
     A34,
     A35,
     A36,
+    A37,
 }
 
 impl Stage {
     fn includes_a1(self) -> bool {
-        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A1 | Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a2(self) -> bool {
-        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A2 | Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a3(self) -> bool {
-        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A3 | Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a4(self) -> bool {
-        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A4 | Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a5(self) -> bool {
-        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A5 | Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a6(self) -> bool {
-        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A6 | Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a7(self) -> bool {
-        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A7 | Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a8(self) -> bool {
-        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A8 | Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a9(self) -> bool {
-        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A9 | Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a10(self) -> bool {
-        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A10 | Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a11(self) -> bool {
-        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A11 | Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a12(self) -> bool {
-        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A12 | Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a13(self) -> bool {
-        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A13 | Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a14(self) -> bool {
-        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A14 | Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a15(self) -> bool {
-        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A15 | Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a17(self) -> bool {
-        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A17 | Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a18(self) -> bool {
-        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A18 | Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a19(self) -> bool {
-        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A19 | Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a20(self) -> bool {
-        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A20 | Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a21(self) -> bool {
-        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A21 | Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a22(self) -> bool {
-        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A22 | Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a23(self) -> bool {
-        matches!(self, Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A23 | Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a24(self) -> bool {
-        matches!(self, Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A24 | Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a25(self) -> bool {
-        matches!(self, Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A25 | Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a26(self) -> bool {
-        matches!(self, Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A26 | Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a27(self) -> bool {
-        matches!(self, Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A27 | Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a28(self) -> bool {
-        matches!(self, Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A28 | Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a29(self) -> bool {
-        matches!(self, Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A29 | Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a30(self) -> bool {
-        matches!(self, Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A30 | Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a31(self) -> bool {
-        matches!(self, Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A31 | Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a32(self) -> bool {
-        matches!(self, Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A32 | Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a33(self) -> bool {
-        matches!(self, Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A33 | Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a34(self) -> bool {
-        matches!(self, Stage::A34 | Stage::A35 | Stage::A36)
+        matches!(self, Stage::A34 | Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a35(self) -> bool {
-        matches!(self, Stage::A35 | Stage::A36)
+        matches!(self, Stage::A35 | Stage::A36 | Stage::A37)
     }
     fn includes_a36(self) -> bool {
-        matches!(self, Stage::A36)
+        matches!(self, Stage::A36 | Stage::A37)
+    }
+    fn includes_a37(self) -> bool {
+        matches!(self, Stage::A37)
     }
     /// Label for verification reports.
     fn specs_label(self) -> &'static str {
@@ -2036,6 +2063,7 @@ impl Stage {
             Stage::A34 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34",
             Stage::A35 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34 + Stage A.35",
             Stage::A36 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34 + Stage A.35 + Stage A.36",
+            Stage::A37 => "§6 + Stage A.1 + Stage A.2 + Stage A.3 + Stage A.4 + Stage A.5 + Stage A.6 + Stage A.7 + Stage A.8 + Stage A.9 + Stage A.10 + Stage A.11 + Stage A.12 + Stage A.13 + Stage A.14 + Stage A.15 + Stage A.17 + Stage A.18 + Stage A.19 + Stage A.20 + Stage A.21 + Stage A.22 + Stage A.23 + Stage A.24 + Stage A.25 + Stage A.26 + Stage A.27 + Stage A.28 + Stage A.29 + Stage A.30 + Stage A.31 + Stage A.32 + Stage A.33 + Stage A.34 + Stage A.35 + Stage A.36 + Stage A.37",
         }
     }
     /// Success banner for the patch CLI.
@@ -2077,6 +2105,7 @@ impl Stage {
             Stage::A34 => "STAGE A.34 PATCH VERIFIED",
             Stage::A35 => "STAGE A.35 PATCH VERIFIED",
             Stage::A36 => "STAGE A.36 PATCH VERIFIED",
+            Stage::A37 => "STAGE A.37 PATCH VERIFIED",
         }
     }
     /// Default output file name under policypatch/out/.
@@ -2118,6 +2147,7 @@ impl Stage {
             Stage::A34 => "precompiled_sepolicy.stageA34",
             Stage::A35 => "precompiled_sepolicy.stageA35",
             Stage::A36 => "precompiled_sepolicy.stageA36",
+            Stage::A37 => "precompiled_sepolicy.stageA37",
         }
     }
 }
@@ -3145,6 +3175,9 @@ fn apply_stage(p: &mut PolicyPrefix, stage: Stage) -> PResult<StageAChanges> {
         }
         if stage.includes_a36() {
             specs.extend(a36_allow_specs());
+        }
+        if stage.includes_a37() {
+            specs.extend(a37_allow_specs());
         }
         for spec in specs.iter() {
             entries.push(AvtabEntry {
@@ -4395,6 +4428,9 @@ fn verify_stage(stock: &[u8], patched: &[u8], stage: Stage) -> PResult<Vec<Strin
         }
         if stage.includes_a36() {
             all_specs.extend(a36_allow_specs());
+        }
+        if stage.includes_a37() {
+            all_specs.extend(a37_allow_specs());
         }
         for spec in all_specs.iter() {
             expected.push(AvtabEntry {

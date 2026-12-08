@@ -19,7 +19,7 @@
 //!   SOVEREIGN_SOCKET      '@name' = abstract socket, else a fs path
 //!                         (default: @sovereignd)
 //!   SOVEREIGN_TOKEN_FILE  token hex file (default:
-//!                         /vendor/etc/sovereign/token)
+//!                         /dev/sovereign/token)
 
 mod b64;
 mod sha256;
@@ -28,13 +28,16 @@ use sha256::{hex_decode, hex_encode, hmac_sha256};
 use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Read, Write};
+#[cfg(target_os = "linux")]
 use std::os::linux::net::SocketAddrExt as _;
+#[cfg(target_os = "android")]
+use std::os::android::net::SocketAddrExt as _;
 use std::os::unix::net::{SocketAddr, UnixStream};
 
 const MAX_FRAME: usize = 1024 * 1024;
 const MAX_STDIN_FRAME: usize = 1024 * 1024;
 const DEFAULT_SOCKET: &str = "@sovereignd";
-const DEFAULT_TOKEN_FILE: &str = "/vendor/etc/sovereign/token";
+const DEFAULT_TOKEN_FILE: &str = "/dev/sovereign/token";
 const SHELL: &str = "/system/bin/sh";
 
 // ---------------------------------------------------------------------------

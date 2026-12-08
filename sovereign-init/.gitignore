@@ -1,0 +1,10 @@
+# Generated build artifacts (reproduced by tools/gen_cheader.py + the build pipeline)
+sepolicy_data.h
+sovereignd_data.h
+preload_data.h
+su_data.h
+# Compiled init binaries
+*.arm64
+*.x86_64
+*.o
+vm-artifacts/
