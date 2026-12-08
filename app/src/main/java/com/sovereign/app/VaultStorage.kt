@@ -110,6 +110,99 @@ object PassphrasePolicy {
     }
 }
 
+/** Card networks, detected from the number's prefix alone. */
+enum class CardBrand(val label: String) {
+    VISA("Visa"),
+    MASTERCARD("Mastercard"),
+    AMEX("Amex"),
+    DISCOVER("Discover"),
+    OTHER("Card")
+}
+
+/**
+ * Payment-card checks for the Vault's Cards section: prefix brand
+ * detection, the Luhn checksum every real card number satisfies,
+ * expiry validation, and display masking. Pure functions of their
+ * inputs (the current date is passed in) so unit tests cover them.
+ * Nothing here makes a card chargeable: the Cards section is storage
+ * only, and these rules only keep mistyped numbers out of it.
+ */
+object CardRules {
+
+    fun digitsOnly(raw: String): String = raw.filter { it.isDigit() }
+
+    fun brandOf(raw: String): CardBrand {
+        val d = digitsOnly(raw)
+        fun prefix(len: Int): Int = if (d.length >= len) d.substring(0, len).toInt() else -1
+        return when {
+            d.startsWith("4") -> CardBrand.VISA
+            d.startsWith("34") || d.startsWith("37") -> CardBrand.AMEX
+            d.startsWith("6011") || d.startsWith("65") ||
+                prefix(3) in 644..649 || prefix(6) in 622126..622925 -> CardBrand.DISCOVER
+            prefix(2) in 51..55 || prefix(4) in 2221..2720 -> CardBrand.MASTERCARD
+            else -> CardBrand.OTHER
+        }
+    }
+
+    /** The Luhn checksum, plus the 12–19 digit length real cards use. */
+    fun luhnValid(raw: String): Boolean {
+        if (raw.any { !it.isDigit() && it != ' ' && it != '-' }) return false
+        val d = digitsOnly(raw)
+        if (d.length < 12 || d.length > 19) return false
+        var sum = 0
+        var doubleIt = false
+        for (i in d.length - 1 downTo 0) {
+            var n = d[i] - '0'
+            if (doubleIt) {
+                n *= 2
+                if (n > 9) n -= 9
+            }
+            sum += n
+            doubleIt = !doubleIt
+        }
+        return sum % 10 == 0
+    }
+
+    /** Why [raw] cannot be stored as a card number; null when it can. */
+    fun numberProblem(raw: String): String? {
+        val d = digitsOnly(raw)
+        return when {
+            d.isEmpty() -> "Card number is required."
+            raw.any { !it.isDigit() && it != ' ' && it != '-' } -> "Card number can only contain digits."
+            d.length < 12 || d.length > 19 -> "Card numbers are 12 to 19 digits."
+            !luhnValid(d) -> "That number doesn't check out — re-check the digits."
+            else -> null
+        }
+    }
+
+    /** Why [expiry] (MM/YY) is unusable; null when it is a future or
+     *  current month. A card stays valid through its expiry month. */
+    fun expiryProblem(expiry: String, nowYear: Int, nowMonth: Int): String? {
+        val m = Regex("""^(\d{2})/(\d{2})$""").matchEntire(expiry.trim())
+            ?: return "Use MM/YY, like 08/28."
+        val month = m.groupValues[1].toInt()
+        val year = 2000 + m.groupValues[2].toInt()
+        if (month < 1 || month > 12) return "Month must be 01 to 12."
+        if (year < nowYear || (year == nowYear && month < nowMonth)) return "This card has expired."
+        return null
+    }
+
+    /** MM/YY as the user types: digits only, slash after the month. */
+    fun formatExpiryInput(raw: String): String {
+        val d = digitsOnly(raw).take(4)
+        return if (d.length <= 2) d else d.substring(0, 2) + "/" + d.substring(2)
+    }
+
+    /** Only the last four digits ever show: "•••• 4242". */
+    fun masked(raw: String): String {
+        val d = digitsOnly(raw)
+        return if (d.length <= 4) d else "•••• " + d.takeLast(4)
+    }
+
+    /** The full number grouped in fours, for the revealed detail view. */
+    fun grouped(raw: String): String = digitsOnly(raw).chunked(4).joinToString(" ")
+}
+
 /**
  * The vault file format and its AES-256-GCM sealing.
  *

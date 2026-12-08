@@ -59,6 +59,17 @@ data class VaultTotp(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+data class VaultCard(
+    val id: String = UUID.randomUUID().toString(),
+    val label: String,
+    val cardholderName: String = "",
+    val number: String = "",          // digits only — encrypted at rest by the vault payload
+    val expiry: String = "",           // MM/YY
+    val cvv: String = "",              // optional; encrypted at rest, shown only in the detail view
+    val note: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 data class VaultMetadata(
     var salt: String,
     var passwordWrapper: String? = null,
@@ -100,6 +111,7 @@ class VaultBackupContents(
     val entries: List<VaultEntry>,
     val passkeys: List<VaultPasskey>,
     val totps: List<VaultTotp>,
+    val cards: List<VaultCard>,
     val sageKeys: Map<String, String>
 )
 
@@ -123,6 +135,7 @@ object SovereignVault {
     private val inMemoryEntries = mutableListOf<VaultEntry>()
     private val inMemoryPasskeys = mutableListOf<VaultPasskey>()
     private val inMemoryTotps = mutableListOf<VaultTotp>()
+    private val inMemoryCards = mutableListOf<VaultCard>()
     private var unlocked: Boolean = false
 
     // Which vault file the current session belongs to. The decoy vault
@@ -286,7 +299,7 @@ object SovereignVault {
                 val derivedKey = deriveKey(password, salt)
                 try {
                     val decrypted = decrypt(ciphertext, derivedKey, iv)
-                    val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                    val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                     // Migration. No pre-upgrade copy is needed: the save
                     // below is atomic, so the v1 file stays whole until
@@ -310,6 +323,7 @@ object SovereignVault {
                     inMemoryEntries.addAll(entriesList)
                     inMemoryPasskeys.addAll(passkeyList)
                     inMemoryTotps.addAll(totpList)
+                    inMemoryCards.addAll(cardList)
                     currentMetadata = metadata
                     unlocked = true
                     saveVault(context)
@@ -333,7 +347,7 @@ object SovereignVault {
                         mk.fill(0)
                         throw e
                     }
-                    val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                    val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                     metadata.lastPasswordUnlockAt = System.currentTimeMillis()
 
@@ -342,6 +356,7 @@ object SovereignVault {
                     inMemoryEntries.addAll(entriesList)
                     inMemoryPasskeys.addAll(passkeyList)
                     inMemoryTotps.addAll(totpList)
+                    inMemoryCards.addAll(cardList)
                     currentMetadata = metadata
                     unlocked = true
                     resealAfterUnlock(context)
@@ -378,7 +393,7 @@ object SovereignVault {
                 passwordWrapper = wrapKey(mk, kek),
                 lastPasswordUnlockAt = System.currentTimeMillis()
             )
-            val emptyPayload = "{\"entries\":[],\"passkeys\":[],\"totps\":[]}"
+            val emptyPayload = "{\"entries\":[],\"passkeys\":[],\"totps\":[],\"cards\":[]}"
             val bytes = VaultFormat.encode(
                 metadata.toJson().toByteArray(Charsets.UTF_8),
                 emptyPayload.toByteArray(Charsets.UTF_8),
@@ -405,7 +420,7 @@ object SovereignVault {
                     mk.fill(0)
                     throw e
                 }
-                val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                 metadata.lastPasswordUnlockAt = System.currentTimeMillis()
 
@@ -415,6 +430,7 @@ object SovereignVault {
                 inMemoryEntries.addAll(entriesList)
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
+                inMemoryCards.addAll(cardList)
                 currentMetadata = metadata
                 unlocked = true
                 resealAfterUnlock(context)
@@ -603,13 +619,14 @@ object SovereignVault {
                     mk.fill(0)
                     throw e
                 }
-                val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                 lock()
                 inMemoryKey = mk
                 inMemoryEntries.addAll(entriesList)
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
+                inMemoryCards.addAll(cardList)
                 currentMetadata = metadata
                 unlocked = true
                 if (stored.container.version != VaultFormat.V3) resealAfterUnlock(context)
@@ -733,7 +750,7 @@ object SovereignVault {
             try {
                 val mk = try { unwrapKey(metadata.recoveryWrapper!!, rk) } finally { rk.fill(0) }
                 val decrypted = VaultFormat.openPayload(stored.container, mk)
-                val (entriesList, passkeyList, totpList) = parsePayload(String(decrypted, Charsets.UTF_8))
+                val (entriesList, passkeyList, totpList, cardList) = parsePayload(String(decrypted, Charsets.UTF_8))
 
                 val newSalt = ByteArray(16)
                 secureRandom.nextBytes(newSalt)
@@ -754,6 +771,7 @@ object SovereignVault {
                 inMemoryEntries.addAll(entriesList)
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
+                inMemoryCards.addAll(cardList)
                 currentMetadata = metadata
                 unlocked = true
                 saveVault(context)
@@ -835,8 +853,8 @@ object SovereignVault {
                     }
                 }
             } catch (e: Exception) { /* legacy bare payload */ }
-            val (entriesList, passkeyList, totpList) = parsePayload(payloadText)
-            VaultBackupContents(entriesList, passkeyList, totpList, sageKeys)
+            val (entriesList, passkeyList, totpList, cardList) = parsePayload(payloadText)
+            VaultBackupContents(entriesList, passkeyList, totpList, cardList, sageKeys)
         } catch (e: Exception) {
             null
         } finally {
@@ -863,6 +881,8 @@ object SovereignVault {
             inMemoryPasskeys.addAll(contents.passkeys)
             inMemoryTotps.clear()
             inMemoryTotps.addAll(contents.totps)
+            inMemoryCards.clear()
+            inMemoryCards.addAll(contents.cards)
             saveVault(context)
             for ((n, v) in contents.sageKeys) SageKeyStore.put(context, n, v)
             return true
@@ -877,6 +897,7 @@ object SovereignVault {
             inMemoryEntries.clear()
             inMemoryPasskeys.clear()
             inMemoryTotps.clear()
+            inMemoryCards.clear()
             unlocked = false
             activeIsDecoy = false
         }
@@ -979,6 +1000,41 @@ object SovereignVault {
         }
     }
 
+    fun cards(): List<VaultCard> {
+        synchronized(this) {
+            return inMemoryCards.toList()
+        }
+    }
+
+    fun addCard(context: Context, card: VaultCard) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            inMemoryCards.add(card)
+            saveVault(context)
+        }
+    }
+
+    fun updateCard(context: Context, card: VaultCard) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            val index = inMemoryCards.indexOfFirst { it.id == card.id }
+            if (index != -1) {
+                inMemoryCards[index] = card
+            } else {
+                inMemoryCards.add(card)
+            }
+            saveVault(context)
+        }
+    }
+
+    fun deleteCard(context: Context, id: String) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            inMemoryCards.removeAll { it.id == id }
+            saveVault(context)
+        }
+    }
+
     fun passkeysForRp(rpId: String): List<VaultPasskey> {
         synchronized(this) {
             return inMemoryPasskeys.filter { it.rpId == rpId }
@@ -1044,14 +1100,36 @@ object SovereignVault {
             totpArr.put(obj)
         }
         root.put("totps", totpArr)
+        val cardArr = JSONArray()
+        for (card in inMemoryCards) {
+            val obj = JSONObject().apply {
+                put("id", card.id)
+                put("label", card.label)
+                put("cardholderName", card.cardholderName)
+                put("number", card.number)
+                put("expiry", card.expiry)
+                put("cvv", card.cvv)
+                put("note", card.note)
+                put("updatedAt", card.updatedAt)
+            }
+            cardArr.put(obj)
+        }
+        root.put("cards", cardArr)
         return root.toString()
     }
 
-    private fun parsePayload(jsonStr: String): Triple<List<VaultEntry>, List<VaultPasskey>, List<VaultTotp>> {
+    private data class ParsedPayload(
+        val entries: List<VaultEntry>,
+        val passkeys: List<VaultPasskey>,
+        val totps: List<VaultTotp>,
+        val cards: List<VaultCard>
+    )
+
+    private fun parsePayload(jsonStr: String): ParsedPayload {
         val trimmed = jsonStr.trim()
         if (trimmed.startsWith("[")) {
             // Legacy payload: bare entries array, no passkeys.
-            return Triple(jsonToEntries(trimmed), emptyList(), emptyList())
+            return ParsedPayload(jsonToEntries(trimmed), emptyList(), emptyList(), emptyList())
         }
         val root = JSONObject(trimmed)
         val entriesList = root.optJSONArray("entries")?.let { jsonToEntries(it.toString()) } ?: emptyList()
@@ -1098,7 +1176,29 @@ object SovereignVault {
                 )
             }
         }
-        return Triple(entriesList, passkeyList, totpList)
+        // Cards arrived after v3 shipped: a payload without the array
+        // (every vault saved before the Cards section) opens with an
+        // empty card list, and gains the array on its next save.
+        val cardList = mutableListOf<VaultCard>()
+        val cardArr = root.optJSONArray("cards")
+        if (cardArr != null) {
+            for (i in 0 until cardArr.length()) {
+                val obj = cardArr.getJSONObject(i)
+                cardList.add(
+                    VaultCard(
+                        id = obj.optString("id", UUID.randomUUID().toString()),
+                        label = obj.optString("label", ""),
+                        cardholderName = obj.optString("cardholderName", ""),
+                        number = obj.optString("number", ""),
+                        expiry = obj.optString("expiry", ""),
+                        cvv = obj.optString("cvv", ""),
+                        note = obj.optString("note", ""),
+                        updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+        return ParsedPayload(entriesList, passkeyList, totpList, cardList)
     }
 
     private fun entriesToJson(entries: List<VaultEntry>): String {

@@ -225,6 +225,8 @@ fun VaultListScreen(
     passkeyCount: Int = 0,
     onCodes: () -> Unit = {},
     totpCount: Int = 0,
+    onCards: () -> Unit = {},
+    cardCount: Int = 0,
     onEntryClick: (VaultEntryUi) -> Unit = {},
     onCopyUsername: (String) -> Unit = {},
     onCopyPassword: (String) -> Unit = {}
@@ -346,6 +348,26 @@ fun VaultListScreen(
         ) {
             Text(
                 text = if (totpCount > 0) "🔢 2FA Codes ($totpCount)" else "🔢 2FA Codes",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onCards,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = if (cardCount > 0) "💳 Cards ($cardCount)" else "💳 Cards",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -1924,5 +1946,432 @@ fun VaultTotpEditorScreen(
                 Text("Delete Code", fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+@Composable
+fun VaultCardsScreen(
+    cards: List<VaultCard>,
+    accent: Color = currentTheme().accent,
+    onBack: () -> Unit,
+    onAddCard: () -> Unit,
+    onEditCard: (String) -> Unit,
+    onCopyNumber: (VaultCard) -> Unit,
+    onDelete: (String) -> Unit,
+    onRevealRequest: ((() -> Unit) -> Unit)? = null
+) {
+    var items by remember(cards) { mutableStateOf(cards) }
+    var selected by remember { mutableStateOf<VaultCard?>(null) }
+    var confirmDelete by remember { mutableStateOf<VaultCard?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            "← Back",
+            color = currentTheme().accent,
+            fontSize = 14.sp,
+            modifier = Modifier.clickable { onBack() }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "💳 Cards",
+            color = currentTheme().headingText,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "Your cards, stored encrypted in your vault for safekeeping and quick copy. This is storage, not a payment wallet — Sovereign can't charge these cards or tap to pay with them.",
+            color = currentTheme().mutedText,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onAddCard,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().accent,
+                contentColor = currentTheme().buttonText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("+ Add Card", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (items.isEmpty()) {
+            Text(
+                "No cards yet. Add one and its number stays encrypted in your vault, ready to copy when you need it.",
+                color = currentTheme().mutedText,
+                fontSize = 13.sp
+            )
+        }
+
+        items.forEach { card ->
+            val brand = CardRules.brandOf(card.number)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(currentTheme().cardFill)
+                    .clickable { selected = card }
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        card.label.ifBlank { brand.label },
+                        color = currentTheme().headingText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        brand.label,
+                        color = currentTheme().mutedText,
+                        fontSize = 11.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        CardRules.masked(card.number),
+                        color = currentTheme().bodyText,
+                        fontSize = 14.sp
+                    )
+                    if (card.expiry.isNotBlank()) {
+                        Text(
+                            "Exp ${card.expiry}",
+                            color = currentTheme().mutedText,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    selected?.let { card ->
+        val brand = CardRules.brandOf(card.number)
+        var revealed by remember(card.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(card.label.ifBlank { brand.label }, color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text("Brand: ${brand.label}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    if (card.cardholderName.isNotBlank()) {
+                        Text("Name on card: ${card.cardholderName}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    Text(
+                        "Number: ${if (revealed) CardRules.grouped(card.number) else CardRules.masked(card.number)}",
+                        color = currentTheme().bodyText,
+                        fontSize = 13.sp
+                    )
+                    if (card.expiry.isNotBlank()) {
+                        Text("Expires: ${card.expiry}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    if (revealed && card.cvv.isNotBlank()) {
+                        Text("CVV: ${card.cvv}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    if (card.note.isNotBlank()) {
+                        Text("Note: ${card.note}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    if (!revealed) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(onClick = {
+                            if (onRevealRequest != null) {
+                                // Seeing the full number or CVV is
+                                // revealing a stored secret: fresh
+                                // re-auth first, like a saved password.
+                                onRevealRequest { revealed = true }
+                            } else {
+                                revealed = true
+                            }
+                        }) {
+                            Text("Show number & CVV", color = currentTheme().accent, fontSize = 13.sp)
+                        }
+                    }
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    selected = null
+                    onEditCard(card.id)
+                }) { Text("Edit", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onCopyNumber(card) }) {
+                        Text("Copy number", color = currentTheme().accent)
+                    }
+                    TextButton(onClick = {
+                        confirmDelete = card
+                        selected = null
+                    }) { Text("Delete", color = Color(0xFFEF4444)) }
+                    TextButton(onClick = { selected = null }) { Text("Close", color = currentTheme().bodyText) }
+                }
+            }
+        )
+    }
+
+    confirmDelete?.let { card ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete this card?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "${card.label.ifBlank { "This card" }} (${CardRules.masked(card.number)}) will be removed from your vault. This cannot be undone.",
+                    color = currentTheme().bodyText,
+                    fontSize = 13.sp
+                )
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(card.id)
+                    items = items.filterNot { it.id == card.id }
+                    confirmDelete = null
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+}
+
+@Composable
+fun VaultCardEditorScreen(
+    existing: VaultCard? = null,
+    accent: Color = currentTheme().accent,
+    onSave: (VaultCard) -> Unit = {},
+    onDelete: (String) -> Unit = {},
+    onBack: () -> Unit = {}
+) {
+    var label by remember { mutableStateOf(existing?.label ?: "") }
+    var cardholderName by remember { mutableStateOf(existing?.cardholderName ?: "") }
+    var number by remember { mutableStateOf(existing?.number ?: "") }
+    var expiry by remember { mutableStateOf(existing?.expiry ?: "") }
+    var cvv by remember { mutableStateOf(existing?.cvv ?: "") }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+            }
+            Text(
+                text = if (existing == null || existing.id.isBlank()) "New Card" else "Edit Card",
+                color = currentTheme().headingText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    val cal = java.util.Calendar.getInstance()
+                    val digits = CardRules.digitsOnly(number)
+                    localError = when {
+                        label.isBlank() -> "Give the card a label."
+                        else -> CardRules.numberProblem(number)
+                            ?: CardRules.expiryProblem(
+                                expiry,
+                                cal.get(java.util.Calendar.YEAR),
+                                cal.get(java.util.Calendar.MONTH) + 1
+                            )
+                            ?: if (cvv.isNotBlank() && (cvv.length < 3 || cvv.length > 4)) {
+                                "CVV is 3 or 4 digits."
+                            } else null
+                    }
+                    if (localError == null) {
+                        val base = existing
+                        val toSave = if (base != null && base.id.isNotBlank()) {
+                            base.copy(
+                                label = label.trim(),
+                                cardholderName = cardholderName.trim(),
+                                number = digits,
+                                expiry = expiry,
+                                cvv = cvv,
+                                note = note.trim(),
+                                updatedAt = System.currentTimeMillis()
+                            )
+                        } else {
+                            VaultCard(
+                                label = label.trim(),
+                                cardholderName = cardholderName.trim(),
+                                number = digits,
+                                expiry = expiry,
+                                cvv = cvv,
+                                note = note.trim()
+                            )
+                        }
+                        onSave(toSave)
+                    }
+                }
+            ) {
+                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = label,
+            onValueChange = { label = it },
+            label = { Text("Label (e.g. Bank debit)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = cardholderName,
+            onValueChange = { cardholderName = it },
+            label = { Text("Name on card") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = number,
+            onValueChange = { number = it.filter { ch -> ch.isDigit() || ch == ' ' }.take(23) },
+            label = { Text("Card number") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        if (number.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Detected: ${CardRules.brandOf(number).label}",
+                color = currentTheme().mutedText,
+                fontSize = 11.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = expiry,
+                onValueChange = { expiry = CardRules.formatExpiryInput(it) },
+                label = { Text("Expiry (MM/YY)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = vaultTextFieldColors()
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            OutlinedTextField(
+                value = cvv,
+                onValueChange = { cvv = it.filter { ch -> ch.isDigit() }.take(4) },
+                label = { Text("CVV (optional)") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = vaultTextFieldColors()
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Note (optional)") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            "Stored encrypted in your vault for safekeeping and quick copy. This is storage, not a payment wallet — the card can't be charged from here.",
+            color = currentTheme().mutedText,
+            fontSize = 11.sp
+        )
+
+        if (!localError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = localError!!, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+
+        if (existing != null && existing.id.isNotBlank()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = { confirmDelete = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = currentTheme().cardFill,
+                    contentColor = Color(0xFFF87171)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Delete Card", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    if (confirmDelete && existing != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this card?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "${existing.label.ifBlank { "This card" }} (${CardRules.masked(existing.number)}) will be removed from your vault. This cannot be undone.",
+                    color = currentTheme().bodyText,
+                    fontSize = 13.sp
+                )
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete(existing.id)
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
     }
 }

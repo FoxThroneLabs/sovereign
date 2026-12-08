@@ -65,6 +65,8 @@ sealed class VaultScreenState {
     object List : VaultScreenState()
     object Passkeys : VaultScreenState()
     object Codes : VaultScreenState()
+    object Cards : VaultScreenState()
+    data class CardEditor(val cardId: String?) : VaultScreenState()
     object TotpScan : VaultScreenState()
     data class Editor(val entryUi: VaultEntryUi) : VaultScreenState()
     data class TotpEditor(val totpId: String?, val draft: VaultTotp? = null) : VaultScreenState()
@@ -610,6 +612,10 @@ fun VaultHost(
                     currentScreen = VaultScreenState.Codes
                 },
                 totpCount = SovereignVault.totps().size,
+                onCards = {
+                    currentScreen = VaultScreenState.Cards
+                },
+                cardCount = SovereignVault.cards().size,
                 onEntryClick = { entryUi ->
                     currentScreen = VaultScreenState.Editor(entryUi)
                 },
@@ -666,6 +672,50 @@ fun VaultHost(
                 },
                 onAdvanceHotp = { totp ->
                     SovereignVault.updateTotp(context, totp.copy(counter = totp.counter + 1))
+                }
+            )
+        }
+        is VaultScreenState.Cards -> {
+            VaultCardsScreen(
+                cards = SovereignVault.cards(),
+                accent = sovereignAccent,
+                onBack = {
+                    currentScreen = VaultScreenState.List
+                },
+                onAddCard = {
+                    currentScreen = VaultScreenState.CardEditor(null)
+                },
+                onEditCard = { id ->
+                    currentScreen = VaultScreenState.CardEditor(id)
+                },
+                onCopyNumber = { card ->
+                    requestReauth { copyToClipboard(context, "Card number", card.number) }
+                },
+                onDelete = { id ->
+                    SovereignVault.deleteCard(context, id)
+                },
+                onRevealRequest = { grant -> requestReauth(grant) }
+            )
+        }
+        is VaultScreenState.CardEditor -> {
+            val existingCard = screen.cardId?.let { id -> SovereignVault.cards().firstOrNull { it.id == id } }
+            VaultCardEditorScreen(
+                existing = existingCard,
+                accent = sovereignAccent,
+                onSave = { card ->
+                    if (existingCard == null) {
+                        SovereignVault.addCard(context, card)
+                    } else {
+                        SovereignVault.updateCard(context, card)
+                    }
+                    currentScreen = VaultScreenState.Cards
+                },
+                onDelete = { id ->
+                    SovereignVault.deleteCard(context, id)
+                    currentScreen = VaultScreenState.Cards
+                },
+                onBack = {
+                    currentScreen = VaultScreenState.Cards
                 }
             )
         }
@@ -964,8 +1014,8 @@ fun VaultHost(
         )
     }
     pendingRestore?.let { contents ->
-        val now = "${SovereignVault.entries().size} logins, ${SovereignVault.passkeys().size} passkeys, ${SovereignVault.totps().size} 2FA codes"
-        val incoming = "${contents.entries.size} logins, ${contents.passkeys.size} passkeys, ${contents.totps.size} 2FA codes"
+        val now = "${SovereignVault.entries().size} logins, ${SovereignVault.passkeys().size} passkeys, ${SovereignVault.totps().size} 2FA codes, ${SovereignVault.cards().size} cards"
+        val incoming = "${contents.entries.size} logins, ${contents.passkeys.size} passkeys, ${contents.totps.size} 2FA codes, ${contents.cards.size} cards"
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
             title = { Text("Replace vault contents?", color = currentTheme().headingText) },
