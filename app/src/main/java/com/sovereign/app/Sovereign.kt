@@ -436,6 +436,14 @@ object RootShell {
     suspend fun execute(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
         if (r.daemonError != null) {
+            // Daemon can't answer -> try a foreign provider's root (Magisk/
+            // KernelSU/APatch) before dropping to the shell-tier Foxlink lane.
+            val foreign = ForeignRoot.execute(command)
+            if (foreign != null) {
+                return@withContext if (foreign.exitCode != 0)
+                    "Error: exit ${foreign.exitCode}: ${foreign.output.trim()}"
+                else foreign.output.trim()
+            }
             val lane = FoxlinkLane.execute(command)
             when {
                 lane == null -> "Error: ${r.daemonError}"
@@ -460,6 +468,12 @@ object RootShell {
     suspend fun executeWithErr(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
         if (r.daemonError != null) {
+            val foreign = ForeignRoot.execute(command)
+            if (foreign != null) {
+                return@withContext if (foreign.exitCode != 0)
+                    "Error: exit ${foreign.exitCode}: ${foreign.output.trim()}"
+                else foreign.output.trim()
+            }
             // The ADB shell protocol merges stderr into the lane output,
             // so the lane result already carries both streams.
             val lane = FoxlinkLane.execute(command)
@@ -482,7 +496,7 @@ object RootShell {
     }
 
     suspend fun isRooted(): Boolean = withContext(Dispatchers.IO) {
-        SovereignSu.isRoot()
+        SovereignSu.isRoot() || ForeignRoot.isRooted()
     }
 }
 
