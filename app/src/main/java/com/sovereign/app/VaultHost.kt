@@ -957,9 +957,9 @@ fun VaultHost(
         is VaultScreenState.RecoverySetup -> {
             VaultRecoverySetupRoot(
                 accent = sovereignAccent,
-                onConfirmComplete = { phrase, kind ->
+                onConfirmComplete = { phrase, kind, extraWord ->
                     try {
-                        SovereignVault.enrollRecovery(context, phrase, kind)
+                        SovereignVault.enrollRecovery(context, phrase, kind, extraWord)
                         Toast.makeText(context, "Recovery phrase set!", Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Settings
                     } catch (e: Exception) {
@@ -982,8 +982,9 @@ fun VaultHost(
                 accent = sovereignAccent,
                 error = recoveryError,
                 backoffRemainingSeconds = recoveryBackoffRemaining,
-                onRestore = { phrase, newPassword ->
-                    val ok = SovereignVault.resetPasswordWithRecovery(context, phrase, newPassword)
+                extraRequired = remember { SovereignVault.recoveryExtraRequired(context) },
+                onRestore = { phrase, newPassword, extraWord ->
+                    val ok = SovereignVault.resetPasswordWithRecovery(context, phrase, newPassword, extraWord)
                     if (ok) {
                         Toast.makeText(context, "Password reset successfully!", Toast.LENGTH_LONG).show()
                         recoveryError = null

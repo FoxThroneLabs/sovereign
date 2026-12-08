@@ -1465,10 +1465,12 @@ fun VaultRecoveryEntryScreen(
     accent: Color = currentTheme().accent,
     error: String?,
     backoffRemainingSeconds: Int = 0,
-    onRestore: (List<String>, String) -> Unit,
+    extraRequired: Boolean = false,
+    onRestore: (List<String>, String, String?) -> Unit,
     onBack: () -> Unit
 ) {
     var phraseInput by remember { mutableStateOf("") }
+    var extraWord by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
@@ -1511,6 +1513,27 @@ fun VaultRecoveryEntryScreen(
             colors = vaultTextFieldColors()
         )
 
+        if (extraRequired) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                "This vault's recovery also needs the 25th word set at enrollment:",
+                color = currentTheme().mutedText
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = extraWord,
+                onValueChange = {
+                    extraWord = it
+                    localError = null
+                },
+                label = { Text("25th word") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = vaultTextFieldColors()
+            )
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
             value = newPassword,
@@ -1550,12 +1573,14 @@ fun VaultRecoveryEntryScreen(
                 val words = phraseInput.trim().split("\\s+".toRegex())
                 if (words.size != 24) {
                     localError = "Please enter exactly 24 words."
+                } else if (extraRequired && extraWord.isBlank()) {
+                    localError = "Enter your 25th word."
                 } else if (PassphrasePolicy.problem(newPassword) != null) {
                     localError = PassphrasePolicy.problem(newPassword)
                 } else if (newPassword != confirmPassword) {
                     localError = "Passwords do not match."
                 } else {
-                    onRestore(words, newPassword)
+                    onRestore(words, newPassword, if (extraRequired) extraWord else null)
                 }
             },
             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -2492,33 +2517,44 @@ fun VaultCardEditorScreen(
  * [VaultRecoverySetupScreen] unchanged; "Choose my own words" shows the
  * one-time warning (the founder's wording) and then opens
  * [VaultRecoveryChooseScreen]. The chosen path reports its phrase kind so
- * enrollment can record it in the vault metadata.
+ * enrollment can record it in the vault metadata. Both paths then pass
+ * through [VaultRecoveryExtraWordStep], where the optional 25th word is
+ * set (or skipped) before enrollment fires.
  */
 @Composable
 fun VaultRecoverySetupRoot(
     accent: Color = currentTheme().accent,
-    onConfirmComplete: (List<String>, String) -> Unit,
+    onConfirmComplete: (List<String>, String, String?) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     var path by remember { mutableStateOf(0) } // 0 = choose a path, 1 = generate, 2 = choose own
     var showWarning by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<Pair<List<String>, String>?>(null) }
 
-    when (path) {
-        1 -> {
+    when {
+        pending != null -> {
+            val (phrase, kind) = pending!!
+            VaultRecoveryExtraWordStep(
+                accent = accent,
+                onDone = { extra -> onConfirmComplete(phrase, kind, extra) },
+                onBack = { pending = null }
+            )
+        }
+        path == 1 -> {
             val phrase = remember { SovereignVault.generateRecoveryPhrase(context) }
             VaultRecoverySetupScreen(
                 phrase = phrase,
                 accent = accent,
-                onConfirmComplete = { onConfirmComplete(phrase, RecoveryPhraseRules.KIND_BIP39) },
+                onConfirmComplete = { pending = phrase to RecoveryPhraseRules.KIND_BIP39 },
                 onBack = { path = 0 }
             )
         }
-        2 -> {
+        path == 2 -> {
             VaultRecoveryChooseScreen(
                 wordList = remember { SovereignVault.recoveryWordList(context) },
                 accent = accent,
-                onComplete = onConfirmComplete,
+                onComplete = { phrase, kind -> pending = phrase to kind },
                 onBack = { path = 0 }
             )
         }
@@ -2643,6 +2679,126 @@ private fun RecoverySlotCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * Optional last step of recovery enrollment: a 25th word — one extra
+ * secret, typed password-style and confirmed, that recovery will require
+ * alongside the 24 words. Skippable; skipping enrolls the phrase alone,
+ * exactly as before this step existed. The word is never stored — it
+ * only feeds the recovery key derivation at enrollment and recovery.
+ */
+@Composable
+fun VaultRecoveryExtraWordStep(
+    accent: Color = currentTheme().accent,
+    onDone: (String?) -> Unit,
+    onBack: () -> Unit
+) {
+    var word by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        TextButton(onClick = onBack) {
+            Text("← Back", color = Color(0xFFF97316), fontSize = 16.sp)
+        }
+
+        Text(
+            text = "Add a 25th word (optional)",
+            color = Color(0xFFF97316),
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "One extra word of your own, on top of the 24. Recovery will ask for it together with your phrase — someone holding only the written phrase still can't get in.",
+            color = Color(0xFFBDBDBD),
+            fontSize = 14.sp
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Recovery will need this word as well as your phrase. If you forget it, the phrase alone won't recover your vault — there is no way around that.",
+            color = currentTheme().bodyText,
+            fontSize = 14.sp
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = word,
+            onValueChange = {
+                word = it
+                error = null
+            },
+            label = { Text("25th word") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = confirm,
+            onValueChange = {
+                confirm = it
+                error = null
+            },
+            label = { Text("Confirm 25th word") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
+            colors = vaultTextFieldColors()
+        )
+
+        if (error != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(error!!, color = Color(0xFFF87171), fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = {
+                when {
+                    !RecoveryPhraseRules.hasExtra(word) ->
+                        error = "Type the word first — or skip this step below."
+                    word.trim() != confirm.trim() ->
+                        error = "The two don't match. Type the same word in both fields."
+                    else -> onDone(word)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accent,
+                contentColor = currentTheme().buttonText
+            )
+        ) {
+            Text("Set 25th word", fontSize = 16.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = { onDone(null) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Skip — no extra word", fontSize = 16.sp, color = accent)
+        }
     }
 }
 

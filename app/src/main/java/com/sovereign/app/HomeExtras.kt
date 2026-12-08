@@ -62,6 +62,9 @@ val SOVEREIGN_CHANGELOG: Map<String, List<String>> = mapOf(
     ),
     "1.0.7" to listOf(
         "Recovery phrase, your choice — setting up the Vault's recovery phrase now offers \"Choose my own words\": pick from the word list, or type your own 24 words. Generated phrases stay the recommended option — random is stronger than anything a person picks."
+    ),
+    "1.0.8" to listOf(
+        "Recovery 25th word — recovery setup now offers an optional extra word, set by you, that recovery asks for alongside the 24 words. A vault with one set can't be recovered by the phrase alone — that's the point of it. Skip it and recovery works exactly as before."
     )
 )
 
