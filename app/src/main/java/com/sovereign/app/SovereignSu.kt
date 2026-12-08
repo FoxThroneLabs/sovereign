@@ -41,7 +41,8 @@ import javax.crypto.spec.SecretKeySpec
  *     two-verb world as shell (ping + exec only). Against an older
  *     daemon every call honestly returns daemonError
  *     "root-or-shell-only" — surface it, never swallow it.
- *   - The token is read from /vendor/etc/sovereign/token (mode 0444).
+ *   - The token is read from /dev/sovereign/token (systemless init, mode 0444),
+ *     falling back to the legacy /vendor/etc/sovereign/token on older setups.
  *     It is used only as the HMAC key. Never log it, never print it,
  *     never send it over the wire (the handshake sends only the MAC).
  *
@@ -70,7 +71,11 @@ import javax.crypto.spec.SecretKeySpec
 object SovereignSu {
 
     private const val SOCKET_NAME = "sovereignd"
-    private const val TOKEN_PATH = "/vendor/etc/sovereign/token"
+    // Systemless init (attempt 60+) drops the per-boot token at TOKEN_PATH; the
+    // legacy vendor-seat path is kept as a fallback for older on-device setups.
+    // Both are 0444 and used only as the HMAC key (SO_PEERCRED is the real gate).
+    private const val TOKEN_PATH = "/dev/sovereign/token"
+    private const val TOKEN_PATH_LEGACY = "/vendor/etc/sovereign/token"
     private const val HANDSHAKE_TIMEOUT_MS = 10_000
     private const val EXEC_READ_TIMEOUT_MS = 130_000
     private const val MAX_STDIN_BYTES = 1024 * 1024
@@ -352,7 +357,9 @@ object SovereignSu {
                 ?: throw IOException("protocol-error")
 
             val tokenHex = try {
-                File(TOKEN_PATH).readText().trim()
+                val primary = File(TOKEN_PATH)
+                val src = if (primary.canRead()) primary else File(TOKEN_PATH_LEGACY)
+                src.readText().trim()
             } catch (e: Exception) {
                 throw IOException("token-unreadable")
             }
