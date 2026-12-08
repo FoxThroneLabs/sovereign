@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="support_bundles" path="support-bundles/" />
+    <cache-path name="updates" path="updates/" />
 </paths>
