@@ -2190,7 +2190,7 @@ fun SovereignApp() {
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     softWrap = false,
-                                                    color = if (isSelected) (if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent) else theme.mutedText
+                                                    color = if (isSelected) theme.accent else theme.mutedText
                                                 )
                                             },
                                             icon = {
@@ -2216,7 +2216,7 @@ fun SovereignApp() {
                                             },
                                             colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                                                 selectedIconColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
-                                                selectedTextColor = if (theme.primaryButtonGradient != null) theme.buttonText else theme.accent,
+                                                selectedTextColor = theme.accent,
                                                 unselectedIconColor = theme.mutedText,
                                                 unselectedTextColor = theme.mutedText,
                                                 indicatorColor = Color.Transparent
