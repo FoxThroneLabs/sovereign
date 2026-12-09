@@ -329,20 +329,25 @@ static int write_daemon_once(void)
 
 /* Drop a per-boot auth token (hex, matches core-module/service.sh format) next
  * to the daemon so the injected service can hand it --token-file. Once only. */
-static void write_token_once(void)
+/* Returns 0 when the token exists (already, or newly written), -1 when it
+ * could not be produced THIS attempt (urandom or the dest not ready yet) so
+ * the caller retries next monitor iteration. Single-shot staging raced /dev
+ * setup: urandom could be absent at the one instant we tried, leaving the
+ * daemon with no token forever (it then loops "token file missing"). */
+static int write_token_once(void)
 {
     if (access(TOKEN_DST, F_OK) == 0)
-        return;
+        return 0;
     unsigned char t[32];
     /* The monitor's own /dev (initramfs) has no urandom after switch_root;
      * read the REAL init's urandom via /proc/1/root. urandom never blocks. */
     int r = open("/proc/1/root/dev/urandom", O_RDONLY | O_CLOEXEC);
     if (r < 0)
-        return;
+        return -1;
     ssize_t n = read(r, t, sizeof(t));
     close(r);
     if (n <= 0)
-        return;
+        return -1;
     static const char H[] = "0123456789abcdef";
     char hex[65];
     for (int i = 0; i < 32; i++) {
@@ -353,7 +358,12 @@ static void write_token_once(void)
     /* 0444: world-readable by design -- clients need it, and SO_PEERCRED (not
      * token secrecy) is the daemon's real access gate. */
     int o = open(TOKEN_DST, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0444);
-    if (o >= 0) { (void)write(o, hex, 64); close(o); }
+    if (o < 0)
+        return -1;
+    int ok = (write(o, hex, 64) == 64);
+    close(o);
+    if (!ok) { (void)unlink(TOKEN_DST); return -1; }
+    return 0;
 }
 
 /* Rescue gate: should we arm the daemon this boot? Returns 1 = arm (proceed
@@ -459,6 +469,7 @@ static void spawn_monitor(void)
     int bound = 0;
     int injected = 0;   /* rc bind done (or decided-skip) */
     int daemon_staged = 0; /* sovereignd dropped+labeled in live /dev */
+    int token_staged = 0;  /* per-boot auth token dropped in the share mount */
     int dropped_after = 0;
     marker("/dev/sov_mon_start", "entered\n"); /* proof the child reached the loop */
     /* ~12s of fast coverage: the window from /odm mount to policy load is
@@ -512,7 +523,6 @@ static void spawn_monitor(void)
             errno = 0;
             if (write_daemon_once() == 0) {
                 daemon_staged = 1;
-                write_token_once();
                 marker(MARK_DAEMON, "staged\n");
                 kmsg("<6>[sovereign] init-mon: sovereignd staged in /dev (sovereignd_exec)\n");
             } else {
@@ -520,7 +530,17 @@ static void spawn_monitor(void)
             }
         }
 
-        if (bound && injected && daemon_staged) {
+        /* Drop the per-boot token into the share mount. RETRIED every iteration
+         * until it lands: urandom or the share dir may not be ready the first
+         * time, and a daemon with no token loops "token file missing". */
+        if (daemon_staged && !token_staged) {
+            if (write_token_once() == 0) {
+                token_staged = 1;
+                marker("/dev/sov_token_staged", "staged\n");
+            }
+        }
+
+        if (bound && injected && daemon_staged && token_staged) {
             /* re-assert the policy source a few times post-bind, then slow */
             if (++dropped_after > 50)
                 break;
