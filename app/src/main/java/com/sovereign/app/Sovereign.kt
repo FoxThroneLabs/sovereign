@@ -7953,7 +7953,7 @@ fun OneTapCleanupCard() {
 private suspend fun guardianShell(command: String): String =
     withContext(Dispatchers.IO) {
         val first = RootShell.executeWithErr(command)
-        if (!first.contains("Can't find service")) return@withContext first
+        if (!first.startsWith("Error:") && !first.contains("Can't find service")) return@withContext first
         val lane = FoxlinkLane.execute(command) ?: return@withContext first
         if (lane.exitCode != 0) "Error: exit ${lane.exitCode}: ${lane.output.trim()}"
         else lane.output.trim()
@@ -7987,7 +7987,7 @@ fun BatteryGuardianCard() {
                 deepState = firstState(deep)
                 val light = guardianShell("dumpsys deviceidle get light")
                 lightState = firstState(light)
-                val consts = withContext(Dispatchers.IO) { RootShell.executeWithErr("settings get global device_idle_constants") }
+                val consts = guardianShell("settings get global device_idle_constants")
                 constsMap = DozeTiming.parseConstants(consts)
                 lightMin = DozeTiming.effectiveMinutes(constsMap, DozeTiming.LIGHT_KEY, DozeTiming.STOCK_LIGHT_MIN)
                 deepMin = DozeTiming.effectiveMinutes(constsMap, DozeTiming.DEEP_KEY, DozeTiming.STOCK_DEEP_MIN)
