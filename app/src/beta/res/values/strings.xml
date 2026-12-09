@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Beta flavor only: side-by-side installs show as "Sovereign Beta". -->
-    <string name="app_name">Sovereign Beta</string>
+    <!-- Beta flavor only: the test app is named just "Debug" (founder ruling 2026-12-09). -->
+    <string name="app_name">Debug</string>
 </resources>
