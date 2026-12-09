@@ -228,6 +228,15 @@ class FoxlinkDiscoveryService : Service() {
     private fun stopPairingSearch() {
         stopPairingSearchInternal()
         pairingActive = false
+        // Restore the plain listening text on the foreground entry if
+        // the service lives on for the connect search.
+        if (connectActive) {
+            try {
+                getSystemService(NotificationManager::class.java)
+                    ?.notify(SEARCH_NOTIF_ID, buildSearchNotification())
+            } catch (ignored: Exception) {
+            }
+        }
         updateForegroundState()
     }
 
@@ -398,6 +407,19 @@ class FoxlinkDiscoveryService : Service() {
             WirelessDebuggingManager.lastDiscoveredPairingPort = port
             WirelessDebuggingManager.setStatus(WirelessStatus.FoundPairing(host, port))
             WirelessDebuggingManager.postPairingNotification(applicationContext, host, port)
+            // The standalone alert can be swallowed by the shade before
+            // the user ever sees it (founder report 2026-12-09: posted,
+            // high importance, yet no entry to tap). The foreground
+            // entry always renders, so mirror the same prompt onto it.
+            try {
+                getSystemService(NotificationManager::class.java)?.notify(
+                    SEARCH_NOTIF_ID,
+                    WirelessDebuggingManager.buildPairingNotification(
+                        applicationContext, host, port, ongoing = true
+                    )
+                )
+            } catch (ignored: Exception) {
+            }
         } else {
             WirelessDebuggingManager.lastDiscoveredConnectHost = host
             WirelessDebuggingManager.lastDiscoveredConnectPort = port
