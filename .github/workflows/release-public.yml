@@ -40,7 +40,7 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then SDKMANAGER=$(find /usr/local/lib/android /opt -name sdkmanager -type f 2>/dev/null | head -1); fi
           echo "sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0"
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Decode keystore and write keystore.properties
         env:
