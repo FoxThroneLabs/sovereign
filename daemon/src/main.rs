@@ -1183,6 +1183,9 @@ struct Daemon {
     /// Reduced mode (rescue). Set at start from the flag files;
     /// rescue-clear turns it off without a reboot.
     degraded: AtomicBool,
+    /// Stage 2 of the tiered bootloop guard: root OFF (rescue-only). Set at
+    /// start from the `hard_degraded` flag; rescue-clear turns it off.
+    hard_degraded: AtomicBool,
     /// Where rescue keeps its state (v0.9.0): /metadata/sovereign,
     /// falling back to <state-dir>/rescue; `rescue_dir` is the one
     /// selected for this boot.
@@ -1207,6 +1210,12 @@ struct Daemon {
 impl Daemon {
     fn is_degraded(&self) -> bool {
         self.degraded.load(Ordering::SeqCst)
+    }
+
+    /// Stage 2 (root off, rescue-only). When true the daemon stays reachable
+    /// for status + rescue-clear but grants no root to anyone.
+    fn is_hard_degraded(&self) -> bool {
+        self.hard_degraded.load(Ordering::SeqCst)
     }
 
     fn rescue_ctx<'a>(&'a self, log: &'a dyn Fn(&str)) -> rescue::Ctx<'a> {
@@ -1234,7 +1243,13 @@ impl Daemon {
             "ok version={} protocol={} mode={} pid={} uptime_s={} boot_attempts={} shim_install={} shim_install_local={}",
             env!("CARGO_PKG_VERSION"),
             PROTOCOL_VERSION,
-            if self.is_degraded() { "degraded" } else { "full" },
+            if self.is_hard_degraded() {
+                "rescue-only"
+            } else if self.is_degraded() {
+                "degraded"
+            } else {
+                "full"
+            },
             std::process::id(),
             self.started.elapsed().as_secs(),
             self.boot_attempts().unwrap_or_else(|| "unknown".to_string()),
@@ -1730,6 +1745,7 @@ impl Daemon {
             Err(e) => return format!("err could not remove legacy degraded flag: {}", e),
         }
         self.degraded.store(false, Ordering::SeqCst);
+        self.hard_degraded.store(false, Ordering::SeqCst);
         format!("ok cleared reenabled={}", reenabled.join(","))
     }
 
@@ -1877,6 +1893,17 @@ impl Daemon {
         };
         let _ = stream.set_read_timeout(None);
 
+        if self.is_hard_degraded() {
+            // Stage 2 (root off): rescue-only. No peer execs — not even root
+            // or the adb shell. Root returns only when the user re-enables it
+            // (rescue-clear), the one path out of a bootloop the guard caught.
+            let _ = write_frame(stream, b"err rescue-only");
+            self.log.log(&format!(
+                "exec uid={} pid={} result=rescue-only (root disabled; bootloop Stage 2)",
+                cred.uid, cred.pid
+            ));
+            return;
+        }
         if self.is_degraded() && !exec_allowed_in_degraded(class) {
             let _ = write_frame(stream, b"err degraded-mode");
             self.log.log(&format!(
@@ -2946,6 +2973,10 @@ fn main() {
         log.log("legacy Core-module degraded flag present; rescue-clear removes it");
     }
     let degraded = rescue::is_degraded(&rescue_dirs) || legacy_degraded;
+    let hard_degraded = rescue::is_hard_degraded(&rescue_dirs);
+    if hard_degraded {
+        log.log("rescue: hard_degraded (Stage 2) — root is OFF this boot; serving status + rescue-clear only");
+    }
     // Stock-Android hosting (v0.3.0): init may hand us a ready-made socket
     // via the rc `socket` option (ANDROID_SOCKET_<name> holds the fd). No
     // stock SELinux domain may create its own sock_file, so when the fd is
@@ -3020,6 +3051,7 @@ fn main() {
         log,
         token_key,
         degraded: AtomicBool::new(degraded),
+        hard_degraded: AtomicBool::new(hard_degraded),
         rescue_dirs,
         rescue_dir,
         started: Instant::now(),
@@ -3130,6 +3162,7 @@ mod tests {
             },
             token_key: Vec::new(),
             degraded: AtomicBool::new(degraded),
+            hard_degraded: AtomicBool::new(false),
             rescue_dirs: rescue::RescueDirs {
                 primary: dir.join("metadata-sovereign"),
                 fallback: dir.join("rescue"),

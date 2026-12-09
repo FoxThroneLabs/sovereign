@@ -55,6 +55,10 @@ pub const PRIMARY_DIR: &str = "/metadata/sovereign";
 
 pub const COUNTER_FILE: &str = "boot_count";
 pub const DEGRADED_FILE: &str = "degraded";
+/// Stage 2 of the tiered bootloop guard: root OFF (rescue-only). Set when
+/// the phone keeps failing to boot even with modules disabled (Stage 1 =
+/// `degraded`). Sticky until the user re-enables root (`rescue-clear`).
+pub const HARD_DEGRADED_FILE: &str = "hard_degraded";
 pub const FLAG_FILE: &str = "skip_modules";
 pub const BREADCRUMB_FILE: &str = "breadcrumb";
 pub const RECORD_FILE: &str = "rescue.json";
@@ -161,6 +165,12 @@ pub fn is_degraded(dirs: &RescueDirs) -> bool {
     dirs.both().iter().any(|d| d.join(DEGRADED_FILE).exists())
 }
 
+/// Stage 2 latch: the phone kept failing to boot even with modules off, so
+/// root was turned off entirely. Sticky until `rescue-clear`.
+pub fn is_hard_degraded(dirs: &RescueDirs) -> bool {
+    dirs.both().iter().any(|d| d.join(HARD_DEGRADED_FILE).exists())
+}
+
 pub fn flag_present(dirs: &RescueDirs) -> bool {
     dirs.both().iter().any(|d| d.join(FLAG_FILE).exists())
 }
@@ -222,6 +232,9 @@ impl Trigger {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Inputs {
+    /// Stage 2 latch: root off (rescue-only). Checked first.
+    pub hard_degraded: bool,
+    /// Stage 1 latch: modules off, root kept.
     pub degraded: bool,
     pub flag_file: bool,
     pub volume_down: bool,
@@ -230,15 +243,39 @@ pub struct Inputs {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Decision {
+    /// Stage 0 (healthy): run modules; this boot is attempt `next_count`.
     RunModules { next_count: u32 },
-    StayDegraded,
+    /// Stage 1 (modules off, root kept): skip modules, but keep counting
+    /// so a run of failures with modules already off can escalate.
+    StayDegraded { next_count: u32 },
+    /// Stage 0 -> Stage 1: too many failed boots; disable modules, keep root.
     EnterRescue(Trigger),
+    /// Stage 1 -> Stage 2: still failing with modules off; turn root OFF.
+    EscalateHard(Trigger),
+    /// Stage 2 (root off): rescue-only; nothing to run, stay latched.
+    StayHardDegraded,
 }
 
 pub fn decide(i: &Inputs) -> Decision {
-    if i.degraded {
-        return Decision::StayDegraded;
+    // Stage 2 wins: root is already off, sticky until re-enabled.
+    if i.hard_degraded {
+        return Decision::StayHardDegraded;
     }
+    // Stage 1: modules already off, root kept. Keep counting failed boots;
+    // if they keep failing even with modules off, the fault is not a module,
+    // so escalate to Stage 2 (root off).
+    if i.degraded {
+        return match i.counter {
+            CounterRead::Corrupt => Decision::EscalateHard(Trigger::CounterUnreadable),
+            CounterRead::Value(n) if n >= TRIP_THRESHOLD => {
+                Decision::EscalateHard(Trigger::Counter(n))
+            }
+            CounterRead::Value(n) => Decision::StayDegraded { next_count: n + 1 },
+            CounterRead::Missing => Decision::StayDegraded { next_count: 1 },
+        };
+    }
+    // Stage 0: healthy. An explicit flag/gesture or too many failed boots
+    // drops to Stage 1 (modules off, root kept).
     if i.flag_file {
         return Decision::EnterRescue(Trigger::FlagFile);
     }
@@ -557,24 +594,90 @@ pub fn enter_rescue(
     record
 }
 
+/// Stage 1 -> Stage 2: the phone kept failing even with modules off, so the
+/// fault is not a module. Turn root off (write the `hard_degraded` latch) and
+/// reset the counter. Modules were already disabled when Stage 1 was entered,
+/// so there is nothing more to turn off here. Sticky until `rescue-clear`.
+pub fn enter_hard_rescue(ctx: &Ctx, trigger: Trigger, failed_boots: u32, now: i64) {
+    let log = ctx.log;
+    let flag_text = format!("{} failed_boots={} at={}\n", trigger.reason(), failed_boots, now);
+    let mut flagged = write_durable(ctx.dir, HARD_DEGRADED_FILE, flag_text.as_bytes()).is_ok();
+    if !flagged {
+        for d in ctx.dirs.both() {
+            if d != ctx.dir && write_durable(d, HARD_DEGRADED_FILE, flag_text.as_bytes()).is_ok() {
+                flagged = true;
+                break;
+            }
+        }
+    }
+    if !flagged {
+        log("rescue: could not write the hard_degraded flag anywhere; root stays on this boot");
+    }
+    if let Err(e) = write_counter(ctx.dir, 0) {
+        log(&format!("rescue: counter reset failed: {}", e));
+    }
+    log(&format!(
+        "rescue: ESCALATED to Stage 2 (root OFF); still failing with modules off ({}); failed_boots={}",
+        trigger.reason(),
+        failed_boots
+    ));
+}
+
 /// The whole post-fs-data rescue step. `volume_down` comes from
 /// volume_down_held() on the device and is injected so tests are
 /// hermetic.
 pub fn pre_modules(ctx: &Ctx, volume_down: bool, now: i64) -> PreModules {
     let log = ctx.log;
     let inputs = Inputs {
+        hard_degraded: is_hard_degraded(ctx.dirs),
         degraded: is_degraded(ctx.dirs),
         flag_file: flag_present(ctx.dirs),
         volume_down,
         counter: read_counter(ctx.dir),
     };
     match decide(&inputs) {
-        Decision::StayDegraded => {
-            // Already skipping: a flag file set meanwhile is satisfied.
+        Decision::StayHardDegraded => {
+            // Stage 2: root is off; modules stay off too. Nothing to run.
             for d in ctx.dirs.both() {
                 let _ = remove_durable(d, FLAG_FILE);
             }
-            log("rescue: degraded flag present; modules skipped until it is cleared");
+            log("rescue: hard_degraded (Stage 2); root off, modules skipped until root is re-enabled");
+            PreModules {
+                run_modules: false,
+                entered: None,
+            }
+        }
+        Decision::EscalateHard(trigger) => {
+            let failed = match inputs.counter {
+                CounterRead::Value(n) => n,
+                _ => 0,
+            };
+            enter_hard_rescue(ctx, trigger, failed, now);
+            PreModules {
+                run_modules: false,
+                entered: None,
+            }
+        }
+        Decision::StayDegraded { next_count } => {
+            // Stage 1: modules off, root kept. Keep counting so a run of
+            // failures with modules already off escalates to Stage 2.
+            for d in ctx.dirs.both() {
+                let _ = remove_durable(d, FLAG_FILE);
+            }
+            if let Err(e) = write_counter(ctx.dir, next_count) {
+                // A counter that cannot be saved cannot escalate: fail toward
+                // stability by turning root off now.
+                log(&format!("rescue: degraded counter write failed ({}); escalating to Stage 2", e));
+                enter_hard_rescue(ctx, Trigger::CounterUnreadable, 0, now);
+                return PreModules {
+                    run_modules: false,
+                    entered: None,
+                };
+            }
+            log(&format!(
+                "rescue: degraded (Stage 1); modules off, root kept; boot attempt {}",
+                next_count
+            ));
             PreModules {
                 run_modules: false,
                 entered: None,
@@ -901,6 +1004,9 @@ pub fn clear_rescue(ctx: &Ctx, mode: ReEnable) -> Result<Vec<String>, String> {
     for d in ctx.dirs.both() {
         remove_durable(d, DEGRADED_FILE)
             .map_err(|e| format!("could not remove degraded flag in {}: {}", d.display(), e))?;
+        // Stage 2 latch too: re-enabling root clears both stages.
+        remove_durable(d, HARD_DEGRADED_FILE)
+            .map_err(|e| format!("could not remove hard_degraded flag in {}: {}", d.display(), e))?;
     }
     write_counter(ctx.dir, 0).map_err(|e| format!("counter reset: {}", e))?;
     let _ = remove_durable(ctx.dir, BREADCRUMB_FILE);
@@ -1248,6 +1354,7 @@ mod tests {
 
     fn inputs(degraded: bool, flag: bool, vol: bool, counter: CounterRead) -> Inputs {
         Inputs {
+            hard_degraded: false,
             degraded,
             flag_file: flag,
             volume_down: vol,
@@ -1258,8 +1365,13 @@ mod tests {
     #[test]
     fn decide_order() {
         use CounterRead::*;
-        // Degraded wins over everything.
-        assert_eq!(decide(&inputs(true, true, true, Corrupt)), Decision::StayDegraded);
+        // Stage 1 (degraded) with an unreadable counter escalates to Stage 2
+        // (a counter we cannot trust means we cannot keep tracking, so fail
+        // toward the safest state). Flag/volume are Stage-0-only triggers.
+        assert_eq!(
+            decide(&inputs(true, true, true, Corrupt)),
+            Decision::EscalateHard(Trigger::CounterUnreadable)
+        );
         // Flag file before volume key before counter.
         assert_eq!(
             decide(&inputs(false, true, true, Value(9))),
@@ -1284,6 +1396,43 @@ mod tests {
         assert_eq!(
             decide(&inputs(false, false, false, Missing)),
             Decision::RunModules { next_count: 1 }
+        );
+    }
+
+    #[test]
+    fn decide_tiered_stages() {
+        use CounterRead::*;
+        let hard = |c| Inputs {
+            hard_degraded: true,
+            degraded: true,
+            flag_file: false,
+            volume_down: false,
+            counter: c,
+        };
+        // Stage 2 wins over everything: root stays off, sticky.
+        assert_eq!(decide(&hard(Missing)), Decision::StayHardDegraded);
+        assert_eq!(decide(&hard(Value(9))), Decision::StayHardDegraded);
+
+        // Stage 1 (modules off, root kept) keeps counting; below the
+        // threshold it stays degraded and advances the count.
+        assert_eq!(
+            decide(&inputs(true, false, false, Missing)),
+            Decision::StayDegraded { next_count: 1 }
+        );
+        assert_eq!(
+            decide(&inputs(true, false, false, Value(2))),
+            Decision::StayDegraded { next_count: 3 }
+        );
+        // Still failing with modules off at the threshold -> the fault is not
+        // a module, so escalate to Stage 2 (root off).
+        assert_eq!(
+            decide(&inputs(true, false, false, Value(3))),
+            Decision::EscalateHard(Trigger::Counter(3))
+        );
+        // A Stage-0 trip only disables modules (Stage 1), never jumps to root-off.
+        assert_eq!(
+            decide(&inputs(false, false, false, Value(3))),
+            Decision::EnterRescue(Trigger::Counter(3))
         );
     }
 
@@ -1356,6 +1505,52 @@ mod tests {
         assert!(!r5.run_modules);
         assert_eq!(r5.entered, None);
         assert_eq!(read_record(&fx.dirs).unwrap().1, rec);
+    }
+
+    #[test]
+    fn stage1_keeps_failing_escalates_to_stage2_root_off() {
+        // From a clean Stage 0, trip into Stage 1 (modules off, root kept),
+        // then keep failing with modules off -> escalate to Stage 2 (root off).
+        let fx = Fixture::new("escalate");
+        fx.add_module("aaa", true);
+        let log = |_: &str| {};
+        let ctx = fx.ctx(&log);
+        let d = &fx.dirs.primary;
+
+        // Stage 0: three failed boots then the trip to Stage 1.
+        assert!(pre_modules(&ctx, false, 1).run_modules);
+        assert!(pre_modules(&ctx, false, 2).run_modules);
+        assert!(pre_modules(&ctx, false, 3).run_modules);
+        assert!(pre_modules(&ctx, false, 4).entered.is_some()); // -> Stage 1
+        assert!(is_degraded(&fx.dirs));
+        assert!(!is_hard_degraded(&fx.dirs));
+        assert_eq!(read_counter(d), CounterRead::Value(0));
+
+        // Stage 1: modules stay off (never run), counter climbs with each
+        // still-failing boot. Not yet escalated.
+        for expect in [1u32, 2, 3] {
+            let r = pre_modules(&ctx, false, 10);
+            assert!(!r.run_modules, "modules must stay off in Stage 1");
+            assert!(!is_hard_degraded(&fx.dirs));
+            assert_eq!(read_counter(d), CounterRead::Value(expect));
+        }
+
+        // The next boot sees count>=3 while degraded -> Stage 2 (root off).
+        let r = pre_modules(&ctx, false, 20);
+        assert!(!r.run_modules);
+        assert!(is_hard_degraded(&fx.dirs), "should have escalated to Stage 2");
+        // Counter reset on escalation; Stage 2 is now sticky.
+        assert_eq!(read_counter(d), CounterRead::Value(0));
+        assert!(matches!(
+            decide(&Inputs {
+                hard_degraded: true,
+                degraded: true,
+                flag_file: false,
+                volume_down: false,
+                counter: read_counter(d),
+            }),
+            Decision::StayHardDegraded
+        ));
     }
 
     #[test]

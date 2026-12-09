@@ -432,7 +432,29 @@ object RootShell {
      * reconnect from the paired endpoint succeeds); otherwise the
      * original daemon error stands. Public API and error-string
      * contract unchanged: failures still come back as "Error: <word>".
+     *
+     * Service-manager denial fallback: some binder services (deviceidle,
+     * thermalservice, …) are looked up by name, and sovereignd's confined
+     * SELinux domain lacks the service_manager { find } grant for them, so
+     * `dumpsys <svc>` run as root comes back as "Can't find service: <svc>".
+     * The Foxlink shell user HAS that find permission, so when the daemon
+     * ran the command but produced that exact denial, retry on the shell
+     * lane and take its answer when the lane itself succeeds. (The native
+     * fix is to grant sovereignd the find; this keeps the read working on
+     * any image, and on an unrooted phone the daemonError path already uses
+     * the lane.)
      */
+
+    // The servicemanager-denial signature dumpsys/cmd print when a named
+    // binder lookup is refused. Scoped exactly so ordinary output never trips it.
+    private const val SVC_DENIAL = "Can't find service:"
+
+    private suspend fun laneRetry(command: String, rootOut: String): String {
+        if (!rootOut.contains(SVC_DENIAL)) return rootOut
+        val lane = FoxlinkLane.execute(command) ?: return rootOut
+        return if (lane.exitCode == 0 && !lane.output.contains(SVC_DENIAL)) lane.output.trim()
+        else rootOut
+    }
 
     suspend fun execute(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
@@ -462,7 +484,7 @@ object RootShell {
             if (errText.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $errText"
             else "Error: exit ${r.exitCode ?: "signal"}"
         } else {
-            r.stdoutText.trim()
+            laneRetry(command, r.stdoutText.trim())
         }
     }
 
@@ -491,7 +513,7 @@ object RootShell {
                 if (merged.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $merged"
                 else "Error: exit ${r.exitCode ?: "signal"}"
             } else {
-                merged
+                laneRetry(command, merged)
             }
         }
     }
