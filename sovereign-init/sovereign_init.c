@@ -40,14 +40,14 @@
  *   BIND-MOUNTS our copy over the original before init parses it. init then
  *   reads original+ours; every stock service is preserved, ours is added.
  *
- *   RESCUE GATE (reuses the rescue guard's state, daemon rescue.rs): the
- *   DANGEROUS part is the daemon, not the additive policy. So the policy bind
- *   is ALWAYS armed, but the rc injection (daemon launch) is gated: if
- *   /metadata/sovereign says `degraded` or boot_count >= 3, we skip the
- *   injection and the phone boots with no daemon — effectively unrooted —
- *   until a clean boot or an app-side rescue-clear. Absence of the state
- *   (a fresh install) means proceed; we skip only on a POSITIVE failure
- *   signal, so first boot is never mistaken for a failed one.
+ *   RESCUE GATE (tiered design, 2026-12-09): the daemon (rescue.rs) owns ALL
+ *   bootloop tiering — it counts boots, trips Stage 1 (modules off, root kept)
+ *   then Stage 2 (root off, rescue-only daemon still reachable for the app to
+ *   re-enable), and resets on a healthy boot. So init ALWAYS arms both the
+ *   policy bind AND the daemon (the rescue-only daemon must run so tiering
+ *   advances and the app can re-arm); init no longer reads boot_count or the
+ *   degraded flag. The one remaining init-level skip is the NUCLEAR volume-key
+ *   escape (hold a volume key at boot → no daemon at all), a separate increment.
  *
  * THE ONE INVARIANT: always hand off. Any failure still execs the real init,
  * so a broken Sovereign degrades to "boots without Sovereign", never a brick.
@@ -367,44 +367,33 @@ static int write_token_once(void)
 }
 
 /* Rescue gate: should we arm the daemon this boot? Returns 1 = arm (proceed
- * with rc injection), 0 = skip (boot effectively unrooted). We skip ONLY on a
- * positive failure signal the rescue guard wrote: the `degraded` flag exists,
- * or boot_count >= RESCUE_TRIP. Absence/unreadable = fresh or not-yet-mounted
- * = proceed (first boot must never be mistaken for a failed one). Call this
- * only once /metadata is mounted (checked by the caller via the counter file
- * or the degraded flag being reachable). Best-effort; never blocks. */
+ * with rc injection), 0 = skip (boot with NO daemon at all this boot).
+ *
+ * TIERED-DESIGN REVERSAL (2026-12-09): the daemon now owns ALL bootloop
+ * tiering. It increments boot_count at startup, trips Stage 1 (`degraded`,
+ * modules off, root kept) at 3 failed boots, escalates to Stage 2
+ * (`hard_degraded`, root off, rescue-only daemon still reachable) after 3 more,
+ * and resets the counter on any healthy boot. For that machine to advance -- and
+ * for the app to read `status` and re-enable root -- THE DAEMON MUST RUN EVERY
+ * BOOT, including when degraded/hard_degraded. So init must ALWAYS arm it.
+ *
+ * This is the deliberate revert of increment-1's counter/degraded skip: init
+ * reading boot_count>=3 or the degraded flag and NOT arming the daemon would
+ * stop the counter from ever incrementing (daemon owns the increment) and leave
+ * the rescue-only daemon unreachable, breaking both tiering and the app's
+ * re-arm. Init no longer touches boot_count or the degraded/hard_degraded flags
+ * at all -- those belong to the daemon (see daemon/src/rescue.rs).
+ *
+ * The ONLY remaining init-level skip is the NUCLEAR volume-key escape: a
+ * physical "boot with no Sovereign daemon at all" hatch for the pathological
+ * case where even the rescue-only daemon will not boot. That input-reading
+ * hatch is a separate increment (not yet wired here); when added it is the sole
+ * path that returns 0. Until then, always arm. Best-effort; never blocks. */
 static int rescue_allows_daemon(void)
 {
-    if (access(RESCUE_DEGRADED, F_OK) == 0)
-        return 0; /* guard put us in safe mode: no daemon */
-
-    int fd = open(RESCUE_COUNTER, O_RDONLY | O_CLOEXEC);
-    if (fd >= 0) {
-        char buf[16];
-        ssize_t n = read(fd, buf, sizeof(buf) - 1);
-        close(fd);
-        if (n > 0) {
-            buf[n] = 0;
-            long c = strtol(buf, NULL, 10);
-            if (c >= RESCUE_TRIP) {
-                /* Too many failed boots: skip the daemon this boot (safe,
-                 * unrooted). Self-recovery: reset the counter to 0 so the NEXT
-                 * boot re-arms automatically -- the guard yields one safe boot
-                 * but never leaves the phone permanently unrooted. (The daemon
-                 * is skipped this boot, so there is no writer to race with.)
-                 * A reopen for write; init owns metadata_file. */
-                int w = open(RESCUE_COUNTER, O_WRONLY | O_TRUNC | O_CLOEXEC);
-                if (w >= 0) {
-                    (void)write(w, "0\n", 2);
-                    close(w);
-                }
-                kmsg("<3>[sovereign] rescue: boot counter tripped -> safe boot; "
-                     "counter reset for next-boot recovery\n");
-                return 0; /* no daemon this boot */
-            }
-        }
-    }
-    return 1; /* no failure signal -> arm */
+    /* NUCLEAR vol-key escape slots in here (separate increment): if a volume
+     * key is held at boot, return 0 to skip the daemon entirely. */
+    return 1; /* daemon owns tiering -> always arm (rescue-only daemon runs too) */
 }
 
 /* Build our augmented *.rc in /dev: original bytes + RC_INJECT, carrying the
@@ -512,9 +501,11 @@ static void spawn_monitor(void)
          * bind above is always armed; only this daemon step is gated. */
         if (!injected) {
             if (!rescue_allows_daemon()) {
+                /* Only reachable once the nuclear vol-key escape is wired;
+                 * the daemon otherwise owns tiering and is always armed. */
                 injected = 1; /* decided: no daemon this boot */
-                marker(MARK_RC_SKIPPED, "rescue-degraded\n");
-                kmsg("<4>[sovereign] init-mon: rescue gate closed, daemon NOT armed\n");
+                marker(MARK_RC_SKIPPED, "nuclear-escape\n");
+                kmsg("<4>[sovereign] init-mon: nuclear escape, daemon NOT armed\n");
             } else if (build_inject_rc() == 0) {
                 errno = 0;
                 if (mount(RC_SRC, g_rc_tgt, NULL, MS_BIND, NULL) == 0) {
