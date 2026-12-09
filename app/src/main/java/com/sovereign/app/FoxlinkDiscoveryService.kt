@@ -429,6 +429,7 @@ class FoxlinkDiscoveryService : Service() {
             .setContentTitle("Foxlink")
             .setContentText("Listening for wireless debugging on this Wi-Fi…")
             .setOngoing(true)
+            .setGroup("sovereign_foxlink_status")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
