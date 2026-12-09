@@ -9918,8 +9918,6 @@ fun SovereignSuperuser() {
                 }
             }
         }
-        SecondSpaceCard()
-        Spacer(modifier = Modifier.height(16.dp))
         RootSecondSpaceCard()
         Spacer(modifier = Modifier.height(16.dp))
         InfoCard("OTA Survival") {
@@ -14359,6 +14357,8 @@ fun SovereignSpiritLink() {
         Stage3ShizukuCard()
 
         ShizukuAppsCard()
+
+        SecondSpaceCard()
 
         SpiritSectionHeader("PRIVACY & SECURITY")
         PermissionAuditorCard()

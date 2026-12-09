@@ -137,7 +137,7 @@ private fun SpaceHomeScreen(activity: SecondSpaceHomeActivity) {
         Spacer(modifier = Modifier.height(8.dp))
         if (apps.isEmpty()) {
             Text(
-                "No apps yet. Clone some in from Main Space: Sovereign, Throne tab, Second Space card, Add apps.",
+                "No apps yet. Clone some in from Main Space: Sovereign, Spirit tab, Second Space card, Add apps.",
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         } else {

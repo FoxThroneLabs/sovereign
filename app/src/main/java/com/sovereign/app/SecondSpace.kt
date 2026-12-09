@@ -776,11 +776,21 @@ fun SecondSpaceCard() {
     var cloneApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var showCloneList by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    var shizukuReady by remember { mutableStateOf(false) }
+    var shizukuBinder by remember { mutableStateOf(false) }
+    var spacePkgs by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     fun refresh() {
         spaceExists = SecondSpace.spaceHandle(context) != null
         oursInSpace = SecondSpace.sovereignInSpace(context)
         crossProfileAllowed = SecondSpace.canInteractAcrossProfiles(context)
+        shizukuBinder = SecondSpaceShizuku.binderAlive()
+        shizukuReady = SecondSpaceShizuku.hasAccess()
+        if (spaceExists && shizukuReady) {
+            scope.launch {
+                spacePkgs = withContext(Dispatchers.IO) { SecondSpaceShizuku.spacePackages() }
+            }
+        }
         if (spaceExists) {
             // The switch state comes from the space itself, not from the
             // last tap: frozen spaces hide every app but Sovereign, so
@@ -855,9 +865,9 @@ fun SecondSpaceCard() {
         return
     }
 
-    InfoCard("Second Space") {
+    InfoCard("Second Space (Shizuku)") {
         Text(
-            "A second phone inside your phone: its own apps, accounts, files and lock, kept apart from your main space. Hand the phone over without handing over your life. No root needed, and deleting the space removes only the space.",
+            "A second phone inside your phone: its own apps, accounts, files and lock, kept apart from your main space. Hand the phone over without handing over your life. This edition runs on the Shizuku lane - no root needed - and deleting the space removes only the space.",
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -890,6 +900,20 @@ fun SecondSpaceCard() {
                     colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White)
                 ) { Text("Open", fontWeight = FontWeight.Bold) }
             }
+            if (shizukuReady) {
+                Spacer(modifier = Modifier.height(8.dp))
+                StatusRow("Shizuku lane", "Connected - Clone and Delete run directly", true)
+            } else if (shizukuBinder) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        SecondSpaceShizuku.requestAccess()
+                        note = "Approve Sovereign in the Shizuku prompt, then tap Refresh. With the Shizuku lane live, Clone and Delete run directly - no cross-profile permission needed."
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
+                ) { Text("Grant Shizuku access", fontWeight = FontWeight.Bold) }
+            }
             if (!crossProfileAllowed) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -903,7 +927,11 @@ fun SecondSpaceCard() {
                         if (intent != null) {
                             consentLauncher.launch(intent)
                         } else {
-                            note = "Android won't offer the permission screen on this build. The on/off switch works without it - cloning and delete are the parts that wait on that permission."
+                            note = if (shizukuReady) {
+                                "Android won't offer the permission screen on this build - and it doesn't matter here: Clone and Delete run through the Shizuku lane."
+                            } else {
+                                "Android won't offer the permission screen on this build. The on/off switch works without it - cloning and delete are the parts that wait on that permission."
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -990,14 +1018,38 @@ fun SecondSpaceCard() {
                 cloneApps.take(60).forEach { (pkg, label) ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Button(
-                            onClick = {
-                                val sent = SecondSpace.sendToSpace(context, SecondSpace.ACTION_CLONE, pkg)
-                                note = if (sent) "Sent $label to the space - watch for its toast there."
-                                else "Couldn't reach the space - open it once, then try again."
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
-                        ) { Text("Clone", fontSize = 11.sp) }
+                        if (shizukuReady && spacePkgs.contains(pkg)) {
+                            Text("In space", color = Color(0xFF22C55E), fontSize = 11.sp)
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        val err = withContext(Dispatchers.IO) { SecondSpaceShizuku.removeApp(pkg) }
+                                        note = if (err == null) "Removed $label from Second Space (Shizuku lane). Its main-space copy is untouched."
+                                        else "Remove of $label failed: $err"
+                                        if (err == null) refresh()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
+                            ) { Text("Remove", fontSize = 11.sp) }
+                        } else {
+                            Button(
+                                onClick = {
+                                    if (shizukuReady) {
+                                        scope.launch {
+                                            val err = withContext(Dispatchers.IO) { SecondSpaceShizuku.cloneApp(pkg) }
+                                            note = if (err == null) "Cloned $label into Second Space (Shizuku lane)."
+                                            else "Clone of $label failed: $err"
+                                            if (err == null) refresh()
+                                        }
+                                    } else {
+                                        val sent = SecondSpace.sendToSpace(context, SecondSpace.ACTION_CLONE, pkg)
+                                        note = if (sent) "Sent $label to the space - watch for its toast there."
+                                        else "Couldn't reach the space - open it once, then try again."
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
+                            ) { Text("Clone", fontSize = 11.sp) }
+                        }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                 }
@@ -1015,10 +1067,20 @@ fun SecondSpaceCard() {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
-                            val sent = SecondSpace.sendToSpace(context, SecondSpace.ACTION_WIPE)
-                            confirmDelete = false
-                            note = if (sent) "Delete sent to the space."
-                            else "Couldn't reach the space - open it once, then try again."
+                            if (shizukuReady) {
+                                scope.launch {
+                                    val err = withContext(Dispatchers.IO) { SecondSpaceShizuku.deleteSpace() }
+                                    confirmDelete = false
+                                    note = if (err == null) "Second Space deleted (Shizuku lane)."
+                                    else "Delete failed: $err"
+                                    refresh()
+                                }
+                            } else {
+                                val sent = SecondSpace.sendToSpace(context, SecondSpace.ACTION_WIPE)
+                                confirmDelete = false
+                                note = if (sent) "Delete sent to the space."
+                                else "Couldn't reach the space - open it once, then try again."
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White)
