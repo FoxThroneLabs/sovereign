@@ -7942,6 +7942,22 @@ fun OneTapCleanupCard() {
 // Proven on panther 2026-12-08 (force-idle works even while charging).
 // The Light/Deep delay controls bind to the light_after_inactive_to and
 // idle_after_inactive_to keys of that same setting; DozeTiming holds the math.
+/**
+ * Battery Guardian command runner: RootShell first (sovereignd), but
+ * sovereignd's SELinux domain cannot look up the deviceidle service, so
+ * its dumpsys calls come back "Can't find service: deviceidle" even
+ * though the daemon answered. When that exact failure shows up, retry
+ * once on the Foxlink lane, where dumpsys runs as the shell user and
+ * the lookup works. Any other result stands as-is.
+ */
+private suspend fun guardianShell(command: String): String {
+    val first = RootShell.executeWithErr(command)
+    if (!first.contains("Can't find service")) return first
+    val lane = FoxlinkLane.execute(command) ?: return first
+    return if (lane.exitCode != 0) "Error: exit ${lane.exitCode}: ${lane.output.trim()}"
+           else lane.output.trim()
+}
+
 @Composable
 fun BatteryGuardianCard() {
     val scope = rememberCoroutineScope()
@@ -7962,13 +7978,13 @@ fun BatteryGuardianCard() {
 
     val refresh: () -> Unit = {
         scope.launch {
-            val deep = withContext(Dispatchers.IO) { RootShell.executeWithErr("dumpsys deviceidle get deep") }
+            val deep = guardianShell("dumpsys deviceidle get deep")
             if (deep.startsWith("Error:")) {
                 hasLane = false
             } else {
                 hasLane = true
                 deepState = firstState(deep)
-                val light = withContext(Dispatchers.IO) { RootShell.executeWithErr("dumpsys deviceidle get light") }
+                val light = guardianShell("dumpsys deviceidle get light")
                 lightState = firstState(light)
                 val consts = withContext(Dispatchers.IO) { RootShell.executeWithErr("settings get global device_idle_constants") }
                 constsMap = DozeTiming.parseConstants(consts)
@@ -7982,7 +7998,7 @@ fun BatteryGuardianCard() {
     fun run(cmd: String) {
         busy = true
         scope.launch {
-            withContext(Dispatchers.IO) { RootShell.executeWithErr(cmd) }
+            guardianShell(cmd)
             refresh()
             busy = false
         }
