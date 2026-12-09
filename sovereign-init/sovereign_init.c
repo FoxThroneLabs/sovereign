@@ -386,8 +386,22 @@ static int rescue_allows_daemon(void)
         if (n > 0) {
             buf[n] = 0;
             long c = strtol(buf, NULL, 10);
-            if (c >= RESCUE_TRIP)
-                return 0; /* too many failed boots: no daemon */
+            if (c >= RESCUE_TRIP) {
+                /* Too many failed boots: skip the daemon this boot (safe,
+                 * unrooted). Self-recovery: reset the counter to 0 so the NEXT
+                 * boot re-arms automatically -- the guard yields one safe boot
+                 * but never leaves the phone permanently unrooted. (The daemon
+                 * is skipped this boot, so there is no writer to race with.)
+                 * A reopen for write; init owns metadata_file. */
+                int w = open(RESCUE_COUNTER, O_WRONLY | O_TRUNC | O_CLOEXEC);
+                if (w >= 0) {
+                    (void)write(w, "0\n", 2);
+                    close(w);
+                }
+                kmsg("<3>[sovereign] rescue: boot counter tripped -> safe boot; "
+                     "counter reset for next-boot recovery\n");
+                return 0; /* no daemon this boot */
+            }
         }
     }
     return 1; /* no failure signal -> arm */
