@@ -228,6 +228,23 @@ object WirelessDebuggingManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         )
 
+        // Founder fix 2026-12-09: tapping the notification itself must
+        // open a real code-entry screen. Before this the notification had
+        // no content intent, so its "Tap to enter 6-digit code" text was
+        // a dead promise - the only entry was the RemoteInput action
+        // hidden in the expanded notification.
+        val tapIntent = Intent(context, PairingActivity::class.java).apply {
+            putExtra("extra_host", host)
+            putExtra("extra_port", port)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIF_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val action = NotificationCompat.Action.Builder(
             android.R.drawable.ic_menu_send,
             "Enter pairing code",
@@ -241,6 +258,7 @@ object WirelessDebuggingManager {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
             .addAction(action)
 
         val notificationManager = NotificationManagerCompat.from(context)
