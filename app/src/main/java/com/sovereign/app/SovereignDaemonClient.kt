@@ -15,15 +15,24 @@ class SovereignDaemonClient {
 
     companion object {
 
-        private const val TOKEN_PATH = "/data/adb/sovereign/token"
-        private const val SOCKET_PATH = "/data/adb/sovereign/sovereignd.sock"
+        // Repointed to the Attempt 60+ systemless daemon: it listens on the
+        // ABSTRACT socket @sovereignd (a filesystem sock_file is denied under
+        // the daemon's SELinux domain) and drops the per-boot token at
+        // /dev/sovereign/token (system_file, 0444). Legacy /data/adb paths
+        // kept only as read fallbacks for older on-device setups.
+        private const val SOCKET_NAME = "sovereignd"
+        private const val TOKEN_PATH = "/dev/sovereign/token"
+        private const val TOKEN_PATH_LEGACY = "/vendor/etc/sovereign/token"
+        private const val TOKEN_PATH_LEGACY2 = "/data/adb/sovereign/token"
 
         @JvmStatic
         fun main(args: Array<String>) {
             val command = if (args.isNotEmpty()) args.joinToString(" ") else "status"
             try {
-                val tokenFile = File(TOKEN_PATH)
-                if (!tokenFile.exists()) {
+                val tokenFile = sequenceOf(TOKEN_PATH, TOKEN_PATH_LEGACY, TOKEN_PATH_LEGACY2)
+                    .map { File(it) }
+                    .firstOrNull { it.canRead() }
+                if (tokenFile == null) {
                     println("err Token file not found")
                     exitProcess(1)
                 }
@@ -31,7 +40,7 @@ class SovereignDaemonClient {
                 val tokenBytes = hexDecode(tokenHex)
 
                 val socket = LocalSocket()
-                val address = LocalSocketAddress(SOCKET_PATH, LocalSocketAddress.Namespace.FILESYSTEM)
+                val address = LocalSocketAddress(SOCKET_NAME, LocalSocketAddress.Namespace.ABSTRACT)
                 socket.connect(address)
                 socket.soTimeout = 5000
 
