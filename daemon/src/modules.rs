@@ -16,13 +16,17 @@
 //! to foreign roots, and modules installed there keep working there.
 //! Home/Throne counts read this ledger only.
 //!
-//! Boot sequence (run once at daemon start, off the accept loop):
+//! Boot sequence, in two phases (v0.9.0; rescue.rs decides first
+//! whether modules run at all and supplies the hooks):
+//!   Phase 1, post-fs-data (run_post_fs_data, blocks boot):
 //!   1. purge trash; honor `remove` flags (tree deleted, ledger
-//!      entry closed — no residue);
-//!   2. degraded mode (Rescue Guard) disables ALL modules;
+//!      entry closed — no residue), also in degraded mode;
+//!   2. degraded mode (rescue) skips ALL modules;
 //!   3. per enabled module, in id order: merge system.prop via
 //!      setprop, bind-mount the system/ overlay onto existing
-//!      targets, run post-fs-data.sh, then service.sh detached.
+//!      targets, run post-fs-data.sh under its time limit. Each step
+//!      leaves a breadcrumb first.
+//!   Phase 2, late start (run_service): service.sh, detached.
 //! `.replace` directory markers and overlay files whose target does
 //! not exist on a read-only partition are LOGGED limitations of v1,
 //! never silently pretended away.
@@ -33,10 +37,12 @@
 //! at the NEXT boot run, never mid-session.
 
 use crate::json::Json;
+use crate::rescue::{self, Stage};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub const MODULES_DIR: &str = "modules";
 pub const INCOMING_DIR: &str = "modules-incoming";
@@ -405,7 +411,28 @@ pub fn shared_zip_path_ok(path: &str) -> bool {
     if path.split('/').any(|c| c == ".." || c == ".") {
         return false;
     }
-    SHARED_ZIP_PREFIXES.iter().any(|pre| path.starts_with(pre))
+    SHARED_ZIP_PREFIXES.iter().any(|pre| path.starts_with(pre)) || test_shared_ok(path)
+}
+
+#[cfg(not(test))]
+fn test_shared_ok(_path: &str) -> bool {
+    false
+}
+
+/// Test builds only: a stand-in for shared storage under the host's
+/// temp dir, so the zip-install tests run off-device. Production
+/// builds never compile this in.
+#[cfg(test)]
+pub fn test_shared_prefix() -> String {
+    format!(
+        "{}/",
+        std::env::temp_dir().join("sovereignd-fake-sdcard").display()
+    )
+}
+
+#[cfg(test)]
+fn test_shared_ok(path: &str) -> bool {
+    path.starts_with(&test_shared_prefix())
 }
 
 static ZIP_STAGING_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -677,13 +704,50 @@ pub fn plan_overlay(module_dir_path: &Path) -> OverlayPlan {
 // the only place mount(2)/setprop/sh are invoked.
 // ---------------------------------------------------------------------------
 
+/// How a time-limited lifecycle script ended.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScriptRun {
+    pub timed_out: bool,
+    pub exit_code: Option<i32>,
+}
+
 pub trait BootExec {
     fn mount_bind(&self, src: &Path, dst: &str) -> io::Result<()>;
     fn set_prop(&self, key: &str, value: &str) -> io::Result<()>;
-    /// Run a lifecycle script to completion, returning combined output.
-    fn run_script(&self, script: &Path, module_dir: &Path) -> io::Result<String>;
+    /// Run a lifecycle script for at most `limit` (then its whole
+    /// process group is stopped), output appended to the module's
+    /// engine.log.
+    fn run_script(&self, script: &Path, module_dir: &Path, limit: Duration) -> io::Result<ScriptRun>;
     /// Start a lifecycle script without waiting (service.sh).
     fn run_script_detached(&self, script: &Path, module_dir: &Path) -> io::Result<()>;
+}
+
+/// What the rescue layer plugs into a boot run.
+pub struct BootHooks<'a> {
+    /// Called before each module step: the breadcrumb.
+    pub step: &'a dyn Fn(&str, Stage),
+    /// The time limit for the next post-fs-data.sh; None when the
+    /// stage budget is spent and the script must be skipped.
+    pub script_limit: &'a dyn Fn() -> Option<Duration>,
+}
+
+#[cfg(test)]
+fn no_step(_id: &str, _stage: Stage) {}
+
+#[cfg(test)]
+fn default_script_limit() -> Option<Duration> {
+    Some(rescue::PFD_SCRIPT_LIMIT)
+}
+
+#[cfg(test)]
+impl BootHooks<'static> {
+    /// No breadcrumbs, the plain per-script limit, no stage budget.
+    pub fn none() -> BootHooks<'static> {
+        BootHooks {
+            step: &no_step,
+            script_limit: &default_script_limit,
+        }
+    }
 }
 
 pub struct SystemBootExec;
@@ -726,15 +790,19 @@ impl BootExec for SystemBootExec {
         }
     }
 
-    fn run_script(&self, script: &Path, module_dir: &Path) -> io::Result<String> {
-        let out = std::process::Command::new("/system/bin/sh")
-            .arg(script)
-            .env("MODDIR", module_dir)
-            .env("SOVEREIGN_MODULE_ENGINE", "1")
-            .output()?;
-        let mut text = String::from_utf8_lossy(&out.stdout).to_string();
-        text.push_str(&String::from_utf8_lossy(&out.stderr));
-        Ok(text)
+    fn run_script(&self, script: &Path, module_dir: &Path, limit: Duration) -> io::Result<ScriptRun> {
+        let run = rescue::run_bounded(
+            Path::new("/system/bin/sh"),
+            script,
+            module_dir,
+            &module_dir.join("engine.log"),
+            limit,
+            rescue::PFD_KILL_GRACE,
+        )?;
+        Ok(ScriptRun {
+            timed_out: run.timed_out,
+            exit_code: run.exit_code,
+        })
     }
 
     fn run_script_detached(&self, script: &Path, module_dir: &Path) -> io::Result<()> {
@@ -768,6 +836,13 @@ pub struct BootReport {
     pub props_failed: usize,
     pub scripts_run: usize,
     pub scripts_failed: usize,
+    /// post-fs-data.sh scripts stopped at their time limit.
+    pub scripts_timed_out: usize,
+    /// post-fs-data.sh scripts not started: the stage budget was spent.
+    pub scripts_skipped_budget: usize,
+    /// (module id, timed out?) for every post-fs-data.sh that ran —
+    /// the input to rescue's two-timeouts-in-a-row rule.
+    pub pfd_outcomes: Vec<(String, bool)>,
 }
 
 fn append_engine_log(module_dir_path: &Path, text: &str) {
@@ -782,15 +857,36 @@ fn append_engine_log(module_dir_path: &Path, text: &str) {
     }
 }
 
-/// The full boot run. Never fatal: every failure is counted in the
-/// report and logged; a broken module must not stop the daemon or
-/// the modules after it.
+/// Test convenience: the full boot run in one go (both phases back
+/// to back), with no rescue hooks. Never fatal: every failure is counted in the report
+/// and logged; a broken module must not stop the modules after it.
+#[cfg(test)]
 pub fn run_boot(
     root: &Path,
     degraded: bool,
     ledger: &mut Ledger,
     log: &dyn Fn(&str),
     exec: &dyn BootExec,
+) -> BootReport {
+    let hooks = BootHooks::none();
+    let mut report = run_post_fs_data(root, degraded, ledger, log, exec, &hooks);
+    let svc = run_service(root, degraded, log, exec, &hooks);
+    report.scripts_run += svc.scripts_run;
+    report.scripts_failed += svc.scripts_failed;
+    report
+}
+
+/// Phase 1, at post-fs-data (blocks boot): purge trash, honor remove
+/// flags (also in degraded mode), then per enabled module in id
+/// order: system.prop, system/ overlay, post-fs-data.sh under its
+/// time limit. Each step is announced through `hooks.step` first.
+pub fn run_post_fs_data(
+    root: &Path,
+    degraded: bool,
+    ledger: &mut Ledger,
+    log: &dyn Fn(&str),
+    exec: &dyn BootExec,
+    hooks: &BootHooks,
 ) -> BootReport {
     let mut report = BootReport::default();
     let mut ledger_dirty = false;
@@ -850,6 +946,7 @@ pub fn run_boot(
         report.activated += 1;
 
         // system.prop merge.
+        (hooks.step)(&id, Stage::Props);
         if let Ok(text) = fs::read_to_string(dir.join("system.prop")) {
             let (pairs, skipped) = parse_system_prop(&text);
             if skipped > 0 {
@@ -870,6 +967,7 @@ pub fn run_boot(
         }
 
         // system/ overlay.
+        (hooks.step)(&id, Stage::Mounts);
         let plan = plan_overlay(&dir);
         for rd in &plan.replace_dirs {
             log(&format!(
@@ -895,14 +993,40 @@ pub fn run_boot(
             }
         }
 
-        // Lifecycle: post-fs-data.sh synchronously, service.sh detached.
+        // post-fs-data.sh, synchronously, under its time limit.
         let pfd = dir.join("post-fs-data.sh");
         if pfd.is_file() {
-            match exec.run_script(&pfd, &dir) {
-                Ok(out) => {
+            let limit = match (hooks.script_limit)() {
+                Some(l) => l,
+                None => {
+                    report.scripts_skipped_budget += 1;
+                    log(&format!(
+                        "modules: {} post-fs-data.sh SKIPPED — the post-fs-data time budget is spent",
+                        id
+                    ));
+                    continue;
+                }
+            };
+            (hooks.step)(&id, Stage::PostFsData);
+            append_engine_log(&dir, "[post-fs-data]\n");
+            match exec.run_script(&pfd, &dir, limit) {
+                Ok(run) if run.timed_out => {
+                    report.scripts_timed_out += 1;
+                    report.pfd_outcomes.push((id.clone(), true));
+                    log(&format!(
+                        "modules: {} post-fs-data.sh TIMED OUT after {} ms and was stopped",
+                        id,
+                        limit.as_millis()
+                    ));
+                }
+                Ok(run) => {
                     report.scripts_run += 1;
-                    if !out.trim().is_empty() {
-                        append_engine_log(&dir, &format!("[post-fs-data]\n{}\n", out));
+                    report.pfd_outcomes.push((id.clone(), false));
+                    if run.exit_code != Some(0) {
+                        log(&format!(
+                            "modules: {} post-fs-data.sh exited {:?}",
+                            id, run.exit_code
+                        ));
                     }
                 }
                 Err(e) => {
@@ -911,21 +1035,50 @@ pub fn run_boot(
                 }
             }
         }
-        let svc = dir.join("service.sh");
-        if svc.is_file() {
-            match exec.run_script_detached(&svc, &dir) {
-                Ok(()) => report.scripts_run += 1,
-                Err(e) => {
-                    report.scripts_failed += 1;
-                    log(&format!("modules: {} service.sh failed to start: {}", id, e));
-                }
-            }
-        }
     }
 
     if ledger_dirty {
         if let Err(e) = save_ledger(root, ledger) {
             log(&format!("modules: ledger save after boot failed: {}", e));
+        }
+    }
+    report
+}
+
+/// Phase 2, at late start (does not block boot): start every enabled
+/// module's service.sh, detached, in id order. Skips are not counted
+/// here — phase 1 already reported them.
+pub fn run_service(
+    root: &Path,
+    degraded: bool,
+    log: &dyn Fn(&str),
+    exec: &dyn BootExec,
+    hooks: &BootHooks,
+) -> BootReport {
+    let mut report = BootReport::default();
+    if degraded {
+        return report;
+    }
+    for id in installed_ids(root) {
+        let state = match read_module_state(root, &id) {
+            Some(s) => s,
+            None => continue,
+        };
+        if state.pending_remove || !state.enabled {
+            continue;
+        }
+        let dir = module_dir(root, &id);
+        let svc = dir.join("service.sh");
+        if !svc.is_file() {
+            continue;
+        }
+        (hooks.step)(&id, Stage::ServiceStart);
+        match exec.run_script_detached(&svc, &dir) {
+            Ok(()) => report.scripts_run += 1,
+            Err(e) => {
+                report.scripts_failed += 1;
+                log(&format!("modules: {} service.sh failed to start: {}", id, e));
+            }
         }
     }
     report
@@ -996,11 +1149,12 @@ mod tests {
     const PROP: &str = "id=demo.mod\nname=Demo Mod\nversion=1.2\nversionCode=12\nauthor=Tester\ndescription=A demo\n";
 
     fn shared_zip_file(tag: &str, bytes: &[u8]) -> (PathBuf, String) {
-        // The production gate only admits shared-storage
-        // prefixes, so the fixture zip must really live there.
+        // The gate only admits shared-storage prefixes; test
+        // builds add a fake sdcard under the host temp dir.
         let n = COUNTER.fetch_add(1, AtomicOrdering::SeqCst);
         let dir = PathBuf::from(format!(
-            "/data/media/0/sovereignd-zip-test-{}-{}-{}",
+            "{}zip-test-{}-{}-{}",
+            test_shared_prefix(),
             std::process::id(),
             tag,
             n
@@ -1023,6 +1177,12 @@ mod tests {
         assert!(!shared_zip_path_ok("/sdcard/mod.apk"));
         assert!(!shared_zip_path_ok("/sdcard/../vendor/mod.zip"));
         assert!(!shared_zip_path_ok("/data/media/0/./mod.zip"));
+        // The test-only fake sdcard, and nothing else under temp.
+        assert!(shared_zip_path_ok(&format!("{}x/mod.zip", test_shared_prefix())));
+        assert!(!shared_zip_path_ok(&format!(
+            "{}/mod.zip",
+            std::env::temp_dir().display()
+        )));
     }
 
     #[test]
@@ -1089,6 +1249,8 @@ mod tests {
         scripts: RefCell<Vec<String>>,
         detached: RefCell<Vec<String>>,
         fail_mounts: bool,
+        /// Module dirs (by name) whose post-fs-data.sh "hangs".
+        hang: Vec<&'static str>,
     }
 
     impl BootExec for FakeExec {
@@ -1103,11 +1265,15 @@ mod tests {
             self.props.borrow_mut().push(format!("{}={}", key, value));
             Ok(())
         }
-        fn run_script(&self, script: &Path, _md: &Path) -> io::Result<String> {
+        fn run_script(&self, script: &Path, md: &Path, _limit: Duration) -> io::Result<ScriptRun> {
             self.scripts
                 .borrow_mut()
                 .push(script.file_name().unwrap().to_string_lossy().to_string());
-            Ok("script-out".to_string())
+            let name = md.file_name().unwrap().to_string_lossy().to_string();
+            Ok(ScriptRun {
+                timed_out: self.hang.contains(&name.as_str()),
+                exit_code: Some(0),
+            })
         }
         fn run_script_detached(&self, script: &Path, _md: &Path) -> io::Result<()> {
             self.detached
@@ -1251,14 +1417,78 @@ mod tests {
         assert_eq!(exec.detached.borrow()[0], "service.sh");
         assert!(ledger.get("ccc").is_none());
         assert!(!root.join(MODULES_DIR).join("ccc").exists());
-        // engine.log captured the post-fs-data output.
+        // engine.log got the post-fs-data section header.
         let elog = fs::read_to_string(root.join(MODULES_DIR).join("aaa/engine.log")).unwrap();
-        assert!(elog.contains("script-out"));
+        assert!(elog.contains("[post-fs-data]"));
+        assert_eq!(report.pfd_outcomes, vec![("aaa".to_string(), false)]);
 
         // Degraded mode: everything still installed is skipped.
         let report2 = run_boot(&root, true, &mut ledger, &|_| {}, &exec);
         assert_eq!(report2.skipped_degraded, 2);
         assert_eq!(report2.activated, 0);
+    }
+
+    #[test]
+    fn phases_breadcrumbs_timeouts_and_budget() {
+        let root = temp_root("phases");
+        let mut ledger = Ledger::default();
+        for (staging, id) in [("s1", "aaa"), ("s2", "bbb"), ("s3", "ccc")] {
+            let d = stage_module(
+                &root,
+                staging,
+                &format!("id={}\nname={}\nversion=1\nversionCode=1\n", id, id),
+            );
+            fs::write(d.join("post-fs-data.sh"), "true").unwrap();
+            fs::write(d.join("service.sh"), "true").unwrap();
+            install_from_incoming(&root, staging, &mut ledger, 1).unwrap();
+        }
+        let exec = FakeExec {
+            hang: vec!["bbb"],
+            ..FakeExec::default()
+        };
+        let crumbs: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let step = |id: &str, st: Stage| crumbs.borrow_mut().push(format!("{} {}", id, st.as_str()));
+        // Budget for exactly two scripts: ccc's is skipped.
+        let left = RefCell::new(2u32);
+        let limit = || {
+            let mut l = left.borrow_mut();
+            if *l == 0 {
+                None
+            } else {
+                *l -= 1;
+                Some(Duration::from_secs(10))
+            }
+        };
+        let hooks = BootHooks {
+            step: &step,
+            script_limit: &limit,
+        };
+        let r = run_post_fs_data(&root, false, &mut ledger, &|_| {}, &exec, &hooks);
+        assert_eq!(r.activated, 3);
+        assert_eq!(r.scripts_run, 1);
+        assert_eq!(r.scripts_timed_out, 1);
+        assert_eq!(r.scripts_skipped_budget, 1);
+        assert_eq!(
+            r.pfd_outcomes,
+            vec![("aaa".to_string(), false), ("bbb".to_string(), true)]
+        );
+        assert_eq!(
+            crumbs.borrow()[..3],
+            ["aaa props".to_string(), "aaa mounts".to_string(), "aaa post-fs-data".to_string()]
+        );
+        assert_eq!(crumbs.borrow().last().unwrap(), "ccc mounts");
+        assert!(exec.detached.borrow().is_empty()); // service.sh waits for phase 2
+
+        crumbs.borrow_mut().clear();
+        set_enabled(&root, "ccc", false).unwrap();
+        let s = run_service(&root, false, &|_| {}, &exec, &hooks);
+        assert_eq!(s.scripts_run, 2);
+        assert_eq!(
+            *crumbs.borrow(),
+            vec!["aaa service-start".to_string(), "bbb service-start".to_string()]
+        );
+        // Degraded: phase 2 starts nothing.
+        assert_eq!(run_service(&root, true, &|_| {}, &exec, &hooks).scripts_run, 0);
     }
 
     #[test]
