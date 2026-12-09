@@ -311,6 +311,19 @@ object SecondSpace {
                     android.content.pm.PackageManager.DONT_KILL_APP
                 )
             }
+            // Space Home gets the same treatment: it ships DISABLED in
+            // the manifest so the main profile's app list never shows a
+            // stray "Second Space" entry (founder report Dec 9, 2026 -
+            // it sat in his drawer next to Sovereign itself). In here
+            // it is the space's home screen, so switch it on. For a
+            // space created before this change, the first in-space
+            // Sovereign open runs this setup and heals it.
+            val home = ComponentName(context.packageName, SecondSpaceHomeActivity::class.java.name)
+            pm.setComponentEnabledSetting(
+                home,
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP
+            )
             "enabled state now ${pm.getComponentEnabledSetting(component)}"
         }
         step("profile name") {

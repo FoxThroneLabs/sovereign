@@ -218,8 +218,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Ships DISABLED so it never appears as a stray "Second Space"
+             entry in the MAIN profile's app list. The space's own setup
+             (SecondSpace.ensureSpaceSetup) enables it inside the space,
+             where it is the space's home screen - the same treatment the
+             action activity and the command doors get. -->
         <activity
             android:name=".SecondSpaceHomeActivity"
+            android:enabled="false"
             android:exported="true"
             android:label="Second Space"
             android:launchMode="singleTask">
