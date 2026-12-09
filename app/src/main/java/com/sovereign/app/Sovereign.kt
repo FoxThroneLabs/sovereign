@@ -12190,7 +12190,7 @@ fun FoxlinkGuidedStartCard(
                 val statusText = when (val s = wirelessStatus) {
                     is WirelessStatus.Idle -> "Idle"
                     is WirelessStatus.Searching -> "Searching for wireless debugging service..."
-                    is WirelessStatus.FoundPairing -> "Found pairing service on ${s.host}:${s.port}. Enter code in notification."
+                    is WirelessStatus.FoundPairing -> "Found pairing service on ${s.host}:${s.port}. Enter the code below, or tap the notification."
                     is WirelessStatus.Pairing -> "Pairing with device..."
                     is WirelessStatus.Paired -> "Paired ✓"
                     is WirelessStatus.FoundConnect -> "Found connect service on ${s.host}:${s.port}..."
@@ -12211,6 +12211,65 @@ fun FoxlinkGuidedStartCard(
                     },
                     fontSize = 12.sp
                 )
+                // Founder fix 2026-12-09: when discovery finds the pairing
+                // service, the code box belongs HERE on the card - not only
+                // in a notification, and not buried in the manual fallback.
+                if (wirelessStatus is WirelessStatus.FoundPairing) {
+                    val found = wirelessStatus as WirelessStatus.FoundPairing
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = pairingCode,
+                            onValueChange = { pairingCode = it },
+                            label = { Text("Pairing code", maxLines = 1) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedBorderColor = sovereignAccent, unfocusedBorderColor = Color.Gray
+                            )
+                        )
+                        Button(
+                            onClick = {
+                                val codeStr = pairingCode.trim()
+                                if (codeStr.isEmpty()) {
+                                    WirelessDebuggingManager.setStatus(
+                                        WirelessStatus.Failed("Enter the 6-digit code first")
+                                    )
+                                    return@Button
+                                }
+                                WirelessDebuggingManager.setStatus(WirelessStatus.Pairing)
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    val res = WirelessAdb.pairWithCode(context, found.host, found.port, codeStr)
+                                    withContext(Dispatchers.Main) {
+                                        if (res.isSuccess) {
+                                            isPaired = true
+                                            prefs.edit().putBoolean("shizuku_wireless_paired", true).apply()
+                                            WirelessDebuggingManager.setStatus(WirelessStatus.Paired)
+                                            WirelessDebuggingManager.cancelNotification(context)
+                                            WirelessDebuggingManager.stopPairingDiscovery()
+                                            WirelessDebuggingManager.startConnectDiscovery(
+                                                context, coroutineScope
+                                            ) { }
+                                        } else {
+                                            val err = res.exceptionOrNull()?.message ?: "Pairing failed"
+                                            WirelessDebuggingManager.setStatus(WirelessStatus.Failed(err))
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Pair", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
                 if (wirelessStatus is WirelessStatus.Searching) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
