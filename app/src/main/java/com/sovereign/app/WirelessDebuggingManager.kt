@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -209,6 +210,28 @@ object WirelessDebuggingManager {
     }
 
     fun postPairingNotification(context: Context, host: String, port: Int) {
+        val notificationManager = NotificationManagerCompat.from(context)
+        try {
+            notificationManager.notify(
+                NOTIF_ID,
+                buildPairingNotification(context, host, port, ongoing = false)
+            )
+        } catch (e: SecurityException) {
+            // Notification permission not granted
+        }
+    }
+
+    /**
+     * The pairing prompt as a notification object, so the Foxlink
+     * foreground service can also mirror it onto its own
+     * always-visible shade entry (FoxlinkDiscoveryService).
+     */
+    fun buildPairingNotification(
+        context: Context,
+        host: String,
+        port: Int,
+        ongoing: Boolean
+    ): Notification {
         createNotificationChannel(context)
 
         val remoteInput = RemoteInput.Builder("key_pairing_code")
@@ -228,6 +251,23 @@ object WirelessDebuggingManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         )
 
+        // Founder fix 2026-12-09: tapping the notification itself must
+        // open a real code-entry screen. Before this the notification had
+        // no content intent, so its "Tap to enter 6-digit code" text was
+        // a dead promise - the only entry was the RemoteInput action
+        // hidden in the expanded notification.
+        val tapIntent = Intent(context, PairingActivity::class.java).apply {
+            putExtra("extra_host", host)
+            putExtra("extra_port", port)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIF_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val action = NotificationCompat.Action.Builder(
             android.R.drawable.ic_menu_send,
             "Enter pairing code",
@@ -240,15 +280,15 @@ object WirelessDebuggingManager {
             .setContentText("Pairing service found on port $port. Tap to enter 6-digit code.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(true)
+            .setAutoCancel(!ongoing)
+            .setOngoing(ongoing)
+            .setContentIntent(tapPendingIntent)
+            // Own group: keeps this alert a separate shade entry instead of being
+            // folded into the Foxlink listening (FGS) entry (founder report 2026-12-09).
+            .setGroup("sovereign_pairing_alert")
             .addAction(action)
 
-        val notificationManager = NotificationManagerCompat.from(context)
-        try {
-            notificationManager.notify(NOTIF_ID, builder.build())
-        } catch (e: SecurityException) {
-            // Notification permission not granted
-        }
+        return builder.build()
     }
 
     fun cancelNotification(context: Context) {
