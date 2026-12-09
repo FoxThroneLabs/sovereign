@@ -77,7 +77,9 @@ jobs:
           git push
 
       - name: Build signed public release
-        run: ./gradlew :app:assemblePublicRelease --no-configuration-cache
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assemblePublicRelease --no-configuration-cache
 
       - name: Verify signer certificate
         run: |
