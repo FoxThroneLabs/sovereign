@@ -259,6 +259,9 @@ object WirelessDebuggingManager {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(tapPendingIntent)
+            // Own group: keeps this alert a separate shade entry instead of being
+            // folded into the Foxlink listening (FGS) entry (founder report 2026-12-09).
+            .setGroup("sovereign_pairing_alert")
             .addAction(action)
 
         val notificationManager = NotificationManagerCompat.from(context)
