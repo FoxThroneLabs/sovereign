@@ -68,7 +68,7 @@ jobs:
           echo "Bumped $CURRENT -> $NEW (${{ inputs.version_name }})"
 
       - name: Commit and push the bump
-        if: ${{ !inputs.dry_run }}
+        if: ${{ inputs.dry_run == false }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -90,7 +90,7 @@ jobs:
           echo "Signer certificate OK"
 
       - name: Publish release to sovereign-releases
-        if: ${{ !inputs.dry_run }}
+        if: ${{ inputs.dry_run == false }}
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           NOTES_FULL: "${{ inputs.version_name }}: ${{ inputs.notes }}"
@@ -102,7 +102,7 @@ jobs:
           gh release create "v${{ inputs.version_name }}" "/tmp/$ASSET" --repo biohazard12/sovereign-releases --title "Sovereign ${{ inputs.version_name }}" --notes "$NOTES_FULL"
 
       - name: Round-trip hash check
-        if: ${{ !inputs.dry_run }}
+        if: ${{ inputs.dry_run == false }}
         run: |
           curl -sL -o "/tmp/verify-$ASSET" "https://github.com/biohazard12/sovereign-releases/releases/download/v${{ inputs.version_name }}/$ASSET"
           REMOTE_SHA=$(sha256sum "/tmp/verify-$ASSET" | cut -d' ' -f1)
@@ -110,7 +110,7 @@ jobs:
           echo "Round-trip hash OK: $REMOTE_SHA"
 
       - name: Flip update-public.json
-        if: ${{ !inputs.dry_run }}
+        if: ${{ inputs.dry_run == false }}
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           NOTES_FULL: "${{ inputs.version_name }}: ${{ inputs.notes }}"
