@@ -218,6 +218,15 @@
             </intent-filter>
         </activity>
 
+        <!-- The Parallel Space-style door: the space's app list, shown
+             INSIDE the main app. No intent filters and not exported, so
+             it adds no entry to any app list itself. -->
+        <activity
+            android:name=".SecondSpaceListActivity"
+            android:exported="false"
+            android:label="Second Space"
+            android:launchMode="singleTask" />
+
         <!-- Ships DISABLED so it never appears as a stray "Second Space"
              entry in the MAIN profile's app list. The space's own setup
              (SecondSpace.ensureSpaceSetup) enables it inside the space,

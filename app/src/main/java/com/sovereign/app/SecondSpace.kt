@@ -908,11 +908,27 @@ fun SecondSpaceCard() {
         } else {
             Row(modifier = Modifier.fillMaxWidth()) {
                 Button(
-                    onClick = { SecondSpace.openSovereignInSpace(context) },
+                    onClick = {
+                        // The Parallel Space shape (founder, Dec 9, 2026):
+                        // Open shows the space's app list INSIDE this
+                        // app - not a jump into the in-space Sovereign,
+                        // which reads as just a clone of the app.
+                        try {
+                            context.startActivity(Intent(context, SecondSpaceListActivity::class.java))
+                        } catch (e: Exception) {
+                            note = "Couldn't open the space's app list: ${e.message}"
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White)
                 ) { Text("Open", fontWeight = FontWeight.Bold) }
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = { SecondSpace.openSovereignInSpace(context) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
+            ) { Text("Enter the space itself", fontSize = 12.sp) }
             if (shizukuReady) {
                 Spacer(modifier = Modifier.height(8.dp))
                 StatusRow("Shizuku lane", "Connected - Clone and Delete run directly", true)
