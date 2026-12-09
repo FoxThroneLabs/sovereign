@@ -6,8 +6,8 @@ token = os.urandom(32)
 token_file = os.path.join(state, "token")
 with open(token_file, "w") as f:
     f.write(token.hex())
-with open(os.path.join(state, "boot_attempts"), "w") as f:
-    f.write("1")
+# boot-state's attempts= is rescue's counter (v0.9.0): with no
+# post-fs-data hook, the daemon's own rescue check makes it 1.
 
 proc = subprocess.Popen([DAEMON, "--socket", "sovereignd", "--token-file", token_file,
                          "--state-dir", state],
