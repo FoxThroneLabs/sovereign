@@ -7950,13 +7950,14 @@ fun OneTapCleanupCard() {
  * once on the Foxlink lane, where dumpsys runs as the shell user and
  * the lookup works. Any other result stands as-is.
  */
-private suspend fun guardianShell(command: String): String {
-    val first = RootShell.executeWithErr(command)
-    if (!first.contains("Can't find service")) return first
-    val lane = FoxlinkLane.execute(command) ?: return first
-    return if (lane.exitCode != 0) "Error: exit ${lane.exitCode}: ${lane.output.trim()}"
-           else lane.output.trim()
-}
+private suspend fun guardianShell(command: String): String =
+    withContext(Dispatchers.IO) {
+        val first = RootShell.executeWithErr(command)
+        if (!first.contains("Can't find service")) return@withContext first
+        val lane = FoxlinkLane.execute(command) ?: return@withContext first
+        if (lane.exitCode != 0) "Error: exit ${lane.exitCode}: ${lane.output.trim()}"
+        else lane.output.trim()
+    }
 
 @Composable
 fun BatteryGuardianCard() {
