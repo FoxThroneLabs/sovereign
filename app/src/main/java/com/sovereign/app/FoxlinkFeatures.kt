@@ -135,6 +135,7 @@ private fun FoxlinkTerminal() {
     // never assumed.
     var asRoot by remember { mutableStateOf<Boolean?>(null) }
     val history = remember { mutableStateListOf<TermEntry>() }
+    var terminalFoxFound by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         asRoot = try { RootShell.isRooted() } catch (e: Exception) { false }
@@ -143,6 +144,11 @@ private fun FoxlinkTerminal() {
     fun run(cmd: String) {
         val c = cmd.trim()
         if (c.isEmpty() || busy) return
+        // Easter egg first: this exact word never reaches sovereignd or a shell.
+        if (isBetaHuntChannel() && BetaEggRules.isTerminalEgg(c)) {
+            terminalFoxFound = true
+            return
+        }
         busy = true
         scope.launch {
             // The Terminal talks to sovereignd DIRECTLY through SovereignSu —
@@ -177,6 +183,10 @@ private fun FoxlinkTerminal() {
             history.add(0, TermEntry(c, out.ifBlank { "(no output)" }, root))
             busy = false
         }
+    }
+
+    if (terminalFoxFound) {
+        TerminalFoxEggDialog(onDismiss = { terminalFoxFound = false })
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
