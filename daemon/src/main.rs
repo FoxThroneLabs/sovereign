@@ -1116,7 +1116,13 @@ fn exec_allowed_in_degraded(class: PeerClass) -> bool {
 /// stranger or the shell reaching them would be holding root by
 /// another name.
 fn command_verb_allowed(verb: &str, class: PeerClass) -> bool {
-    if verb == "ping" {
+    // ping and status are read-only proof-of-life: every admitted class
+    // may call them. The app peer NEEDS `status` to read `mode=` so its
+    // bootloop-recovery UI (notification + Re-enable card) can tell which
+    // stage the daemon is in — without this the recovery UI is dead in
+    // degraded/rescue-only (where it matters most). status_line carries
+    // only non-sensitive operational info (version, mode, uptime, counts).
+    if verb == "ping" || verb == "status" {
         return true;
     }
     if is_module_verb(verb) {
@@ -2557,11 +2563,11 @@ impl Daemon {
             }
             return;
         }
-        // Non-root peers live in a small verb world: ping (proof of
-        // life) and exec (the su server, dispatched above) for every
-        // admitted class, plus the module verbs for the app peer —
-        // the module store is the app's own surface. Root keeps the
-        // full verb set.
+        // Non-root peers live in a small verb world: ping + status
+        // (read-only proof of life) and exec (the su server, dispatched
+        // above) for every admitted class, plus the module/rescue verbs
+        // for the app peer — the module store and bootloop recovery are
+        // the app's own surface. Root keeps the full verb set.
         if cred.uid != 0 && !command_verb_allowed(&verb, class) {
             self.log.log(&format!(
                 "forbidden verb={} uid={} pid={}",
@@ -4195,11 +4201,12 @@ mod tests {
         for verb in ["module", "modules-list", "module-installx", "module-install-zipx"] {
             assert!(!is_module_verb(verb));
         }
-        // ping stays every admitted class's proof of life, and the
+        // ping and status stay every admitted class's read-only proof of
+        // life (status so the app can read mode= for the recovery UI); the
         // rest of the full verb set stays root-only.
         for class in [PeerClass::App, PeerClass::Granted, PeerClass::Shell] {
             assert!(command_verb_allowed("ping", class));
-            assert!(!command_verb_allowed("status", class));
+            assert!(command_verb_allowed("status", class));
             assert!(!command_verb_allowed("shutdown", class));
         }
     }
