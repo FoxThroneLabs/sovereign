@@ -2388,22 +2388,6 @@ fun TabJumper(
 }
 
 @Composable
-fun TabPlaceholder(name: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF121218)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "$name\nComing soon!",
-            color = Color.Gray,
-            fontSize = 20.sp
-        )
-    }
-}
-
-@Composable
 fun TabHeader(icon: String, title: String, subtitle: String) {
     Text(
         text = "$icon $title",
