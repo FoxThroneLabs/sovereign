@@ -153,6 +153,11 @@ object RiddlebookPacks {
     const val BUNDLED_JSON: String = """{"pack":{"id":"first-set","lane":"foxlink","set_id":"set-2026-12","set_label":"The five who were here first","title":"The First Set","version":1},"riddles":[{"egg":"Winking Fox","id":"winking-fox","nudge":"Friends don't knock once and wander off. Keep greeting him, warmly and more than seems polite, and watch his face while you do. One of his eyes has a secret.","riddle":"Don't go digging through the deep menus for this one. Stay with the fox himself — his own face, on his own doorstep. Strangers tap once and leave; the wink is for visitors who greet him like they mean it.","whisper":"The fox sees everyone who walks into his house. Almost nobody ever sees him back."},{"egg":"Sage's Secret","id":"sages-secret","nudge":"Ask after the fox himself, plainly, the way you'd ask a friend about her family. She knows him better than she usually lets on — and she likes being asked properly.","riddle":"Don't ask the Sage about your phone — she'll talk settings all day. Ask her about the house instead: who built it, who haunts it, whose face is on the door. Her secret isn't a fact. It's a name.","whisper":"The Sage answers a thousand questions a day, and enjoys it. There is one subject she keeps behind her teeth."},{"egg":"Court Summons","id":"court-summons","nudge":"Somewhere in this house is a document with weight to it. Documents reward the patient: open the solemn pages and read like it matters, all the way down. Summonses are served to those who linger over paper.","riddle":"A summons is a legal thing, and legal things live in paperwork. Every house keeps fine print nobody reads — the solemn pages, the terms, the record of who agreed to what. The court hides where the reading is driest.","whisper":"Some doors you knock on. This one knocks on you."},{"egg":"Lineage Erasure","id":"lineage-erasure","nudge":"Genealogies live where the house remembers itself: its history, its versions, its what's-new and what's-gone. Visit the remembering places — and don't be gentle with the record. Some lines only vanish for the persistent.","riddle":"Look backward, not forward — to old names, old versions, the record of what this house used to be. An erasure isn't a place you find. It's what happens to a line that's been struck through once too often.","whisper":"Every house keeps a family record. One page of this one keeps going missing."},{"egg":"Sleeping Fox","id":"sleeping-fox","nudge":"Settle somewhere the fox's face can see you, and simply stay. Longer than feels reasonable. Sleep is slow magic, and it never performs for a fidgeting audience.","riddle":"Put your thumbs away for this one. The fox sleeps when the house goes quiet — no tapping, no swiping, no hurrying him along. This egg belongs to the patient and the perfectly still.","whisper":"Shh. Not every secret in this house is awake."}]}"""
 
     fun bundled(): RiddlePack? = RiddlePackParser.parse(BUNDLED_JSON)
+
+    // Beta hunt pages: themes and families only, never triggers or which door is real.
+    const val BETA_JSON: String = """{"pack":{"id":"beta-fifteen-doors","lane":"foxlink","set_id":"set-2026-12","set_label":"Fifteen doors, one real egg","title":"The Fifteen Doors","version":99},"riddles":[{"id":"door-01","egg":"The Door of Many Greetings","whisper":"Some doors in this house notice manners.","riddle":"A single hello is weather. A run of hellos becomes a season, and one painted face may answer in kind.","nudge":"Count the impatient doors together before you trust any one of them; a crowd of knocks is not a crown."},{"id":"door-02","egg":"The Margin Door","whisper":"Books keep their smallest footprints at the edge.","riddle":"The story is not always in the printed lines. Sometimes the author walks where the page was left blank.","nudge":"Pages can be hollow too. Cross off the paper doors as a family before you call one real."},{"id":"door-03","egg":"The Midnight Door","whisper":"The house changes its mind after dark.","riddle":"Moonlight makes shadows braver and old faces less careful. One door prefers an hour most hunters sleep through.","nudge":"Night has more than one window. Finding darkness narrows the hunt; it does not finish it."},{"id":"door-04","egg":"The Door That Asks a Question","whisper":"Some locks are shaped like empty boxes.","riddle":"A house full of names may hide one name it never catalogued. Ask for what should not be on the shelf.","nudge":"Word-doors are a small family, but not every answer is the egg. Compare them before you celebrate."},{"id":"door-05","egg":"The Still Door","whisper":"Hurry is a loud kind of blindness.","riddle":"One secret waits for the hunter who stops performing. Let a room grow quiet enough to notice you.","nudge":"Patience opens a door here, yet patience alone proves nothing. Hollow things can wait too."},{"id":"door-06","egg":"The Summons Door","whisper":"Authority dislikes being ignored repeatedly.","riddle":"A court may answer persistence with ceremony. Knock like you mean to be heard, then listen for dignity.","nudge":"Ceremony is camouflage in this house. Put the solemn doors in one pile and doubt them together."},{"id":"door-07","egg":"The Locked Door","whisper":"A lock can be a portrait of a secret.","riddle":"Not every guarded thing wants a key. Some guards respond to a knock they recognize as a game.","nudge":"Guarded does not mean genuine. The vault-hearted doors can be eliminated as a group."},{"id":"door-08","egg":"The Banner Door","whisper":"Titles are not always just titles.","riddle":"The names over rooms have weight. Touch a heading often enough and the room may object.","nudge":"There are several loud headings. One reaction is a clue to a family, never proof of the real egg."},{"id":"door-09","egg":"The Erased Door","whisper":"A missing line can still cast a shadow.","riddle":"Hold on to an old face longer than politeness allows. History sometimes peeks back.","nudge":"Peek-through doors share a trick. Learn the trick once and the whole family gets easier to cross off."},{"id":"door-10","egg":"The Engine Door","whisper":"Speed has a temper.","riddle":"Rooms built for power do not enjoy being poked. A name above the machinery may snap when teased.","nudge":"Power, tools and titles make a noisy cluster. Noise is not the same as truth."},{"id":"door-11","egg":"The Spirit Door","whisper":"Connections dream when the house sleeps.","riddle":"A link between rooms may carry more than signals after midnight. Look for the shadow crossing the wire.","nudge":"Two doors borrow the moon. Do not let the first night door speak for the second."},{"id":"door-12","egg":"The Throne Door","whisper":"A crown is excellent camouflage.","riddle":"The grandest word in the house may only be grand. Test whether majesty has patience.","nudge":"If a door brags, suspect it. The real egg need not be the loudest thing here."},{"id":"door-13","egg":"The Workshop Door","whisper":"Tools remember every hand.","riddle":"A working room can hide a joke in its sign. Persistence may make the sign answer back.","nudge":"Workshop, engine and banner are cousins. Eliminate cousins together when their trick repeats."},{"id":"door-14","egg":"The Checked Door","whisper":"Proof can be a door of its own.","riddle":"A place that asks what is true may not enjoy being asked too often. Behind its arch, something watches.","nudge":"Arches are a family, not a verdict. A face behind one does not make it the face you seek."},{"id":"door-15","egg":"The Speaking Door","whisper":"One room in the house listens for exact words.","riddle":"Where commands are given, a single honest word may matter more than a speech. Speak plainly, and only what you mean.","nudge":"Word-doors must be compared: one asks a catalogue, another gives an order. The book will not choose for you."}]}"""
+
+    fun betaBundled(): RiddlePack? = RiddlePackParser.parse(BETA_JSON)
 }
 
 /** Pack matching, pure and unit-tested: among all candidate packs,
@@ -251,7 +256,8 @@ object RiddlebookRepository {
 
     /** Everything already on the device: last feed pack + bundled. */
     fun localCandidates(context: Context): List<RiddlePack> =
-        listOfNotNull(cachedPack(context), RiddlebookPacks.bundled())
+        if (BuildConfig.CHANNEL == "beta") listOfNotNull(RiddlebookPacks.betaBundled())
+        else listOfNotNull(cachedPack(context), RiddlebookPacks.bundled())
 
     /** Downloads the catalog, finds the Riddlebook entry, downloads
      *  its pack, caches it, and returns it. Null on any failure —
@@ -334,7 +340,7 @@ fun RiddlebookSection() {
         }
         pack = RiddlebookResolver.resolve(RiddlebookSets.CURRENT_SET_ID, local)
         resolved = true
-        val feed = RiddlebookRepository.refreshFromFeed(context)
+        val feed = if (BuildConfig.CHANNEL == "beta") null else RiddlebookRepository.refreshFromFeed(context)
         if (feed != null) {
             pack = RiddlebookResolver.resolve(
                 RiddlebookSets.CURRENT_SET_ID,
@@ -344,6 +350,8 @@ fun RiddlebookSection() {
     }
 
     val currentPack = pack
+    // Same beta countdowns as Events; renders nothing in public.
+    BetaEggHuntProgressCard()
     when {
         !resolved -> {
             Text("Opening the Riddlebook...", color = Color.Gray, fontSize = 13.sp)
@@ -383,11 +391,7 @@ fun RiddlebookSection() {
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                Text(
-                    "The egg-hunter's companion. One riddle per hidden egg, three hints each — " +
-                        "and the last hint still won't tell you the answer.",
-                    color = Color.Gray, fontSize = 13.sp
-                )
+                RiddlebookMarginEggDescription()
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
                     onClick = {

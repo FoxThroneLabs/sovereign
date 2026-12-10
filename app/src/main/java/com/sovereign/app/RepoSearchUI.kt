@@ -395,6 +395,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
         )
 
         Spacer(modifier = Modifier.height(12.dp))
+        CatalogFoxEgg(query)
 
         when {
             allApps.isEmpty() && loading -> {
