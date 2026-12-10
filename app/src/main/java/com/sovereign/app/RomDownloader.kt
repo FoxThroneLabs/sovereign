@@ -55,6 +55,17 @@ object RomDownloader {
         url: String,
         fileName: String,
         onProgress: (percent: Int, bytesDone: Long, bytesTotal: Long) -> Unit = { _, _, _ -> }
+    ): DownloadResult = downloadImpl(url, fileName, onProgress, restarted = false)
+
+    // Round 33: the real body, with a `restarted` flag that bounds the 416
+    // retry to a single attempt. Kept private and separate so the public
+    // download() signature is unchanged — callers pass onProgress as a trailing
+    // lambda, so the flag must not be a trailing parameter on the public API.
+    private suspend fun downloadImpl(
+        url: String,
+        fileName: String,
+        onProgress: (percent: Int, bytesDone: Long, bytesTotal: Long) -> Unit,
+        restarted: Boolean
     ): DownloadResult = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
@@ -62,9 +73,15 @@ object RomDownloader {
             val dir = File("/sdcard/Download/$DOWNLOAD_SUBDIR")
             if (!dir.exists()) dir.mkdirs()
             val target = File(dir, fileName)
-            val partial = File(dir, "$fileName.part")
+            // Round 33: on a 416 restart, write to a partial this install is
+            // sure to own. The original .part can belong to another install's
+            // uid (scoped storage) and be undeletable; reusing it drew a 416 on
+            // every resume and recursed without end. The restart uses a fresh
+            // name and sends no Range, so the server answers 200 with the full
+            // body instead of another 416.
+            val partial = File(dir, if (restarted) "$fileName.part.new" else "$fileName.part")
 
-            val resumeFrom = if (partial.exists()) partial.length() else 0L
+            val resumeFrom = if (partial.exists() && !restarted) partial.length() else 0L
 
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -78,13 +95,18 @@ object RomDownloader {
             }
 
             val code = connection.responseCode
-            if (code == 416 && resumeFrom > 0) {
+            if (code == 416 && resumeFrom > 0 && !restarted) {
                 // Round 23: the stored partial is longer than the
                 // file the server has now - it can never resume.
-                // Drop it and start over, once.
+                // Drop it and start over, ONCE. Round 33: the `restarted`
+                // flag bounds this to a single retry, and that retry sends
+                // no Range (resumeFrom == 0) to a fresh partial name, so it
+                // cannot draw another 416 even when this stale .part cannot
+                // be deleted (cross-uid scoped-storage ownership) - which is
+                // what used to recurse without end and overflow the stack.
                 connection.disconnect()
                 partial.delete()
-                return@withContext download(url, fileName, onProgress)
+                return@withContext downloadImpl(url, fileName, onProgress, restarted = true)
             }
             // 206 = resumed partial content, 200 = fresh download
             if (code != 200 && code != 206) {
