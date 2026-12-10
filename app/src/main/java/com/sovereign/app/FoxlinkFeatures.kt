@@ -25,6 +25,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,6 +74,7 @@ private val FL_AMBER = Color(0xFFF59E0B)
 private val FL_GREEN = Color(0xFF4ADE80)
 private val FL_RED = Color(0xFFF87171)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FoxlinkToolsScreen(onBack: () -> Unit) {
     var section by remember { mutableStateOf(0) }
@@ -90,7 +93,10 @@ fun FoxlinkToolsScreen(onBack: () -> Unit) {
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 val names = listOf("Terminal", "Permissions", "Installer", "Monitor")
                 names.forEachIndexed { i, name ->
                     Button(
@@ -115,33 +121,89 @@ fun FoxlinkToolsScreen(onBack: () -> Unit) {
 
 // ---------------------------------------------------------------- Terminal
 
-private data class TermEntry(val command: String, val output: String)
+private data class TermEntry(val command: String, val output: String, val asRoot: Boolean)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FoxlinkTerminal() {
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // Is sovereignd answering right now: true = commands run as root,
+    // false = the daemon refused/unreachable and commands are refused,
+    // null = not checked yet. Checked live on open and after every run —
+    // never assumed.
+    var asRoot by remember { mutableStateOf<Boolean?>(null) }
     val history = remember { mutableStateListOf<TermEntry>() }
+
+    LaunchedEffect(Unit) {
+        asRoot = try { RootShell.isRooted() } catch (e: Exception) { false }
+    }
 
     fun run(cmd: String) {
         val c = cmd.trim()
         if (c.isEmpty() || busy) return
         busy = true
         scope.launch {
-            val out = try { RootShell.executeWithErr(c) } catch (e: Exception) { "Error: ${e.message}" }
-            history.add(0, TermEntry(c, out.ifBlank { "(no output)" }))
+            // The Terminal talks to sovereignd DIRECTLY through SovereignSu —
+            // the same call the Root Check screen makes — and never through
+            // RootShell. RootShell's silent lane fallback turned a refused
+            // root command into a shell result with no sign anything was
+            // wrong (founder's bug report, 2026-12-10). Here, if the daemon
+            // refuses, the entry shows the daemon's own error word and
+            // NOTHING runs. No silent downgrade, ever.
+            var root = false
+            val out = withContext(Dispatchers.IO) {
+                try {
+                    val r = SovereignSu.execShell(c)
+                    root = r.daemonError == null
+                    when {
+                        r.daemonError != null ->
+                            "Error: ${r.daemonError} — sovereignd refused, so nothing ran. This terminal does not fall back to the shell lane."
+                        !r.ok -> {
+                            val merged = listOf(r.stdoutText.trim(), r.stderrText.trim())
+                                .filter { it.isNotEmpty() }.joinToString("\n")
+                            if (merged.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $merged"
+                            else "Error: exit ${r.exitCode ?: "signal"}"
+                        }
+                        else -> listOf(r.stdoutText.trim(), r.stderrText.trim())
+                            .filter { it.isNotEmpty() }.joinToString("\n")
+                    }
+                } catch (e: Exception) {
+                    "Error: ${e.message}"
+                }
+            }
+            asRoot = root
+            history.add(0, TermEntry(c, out.ifBlank { "(no output)" }, root))
             busy = false
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            "Runs as the adb shell user through the Foxlink lane (or the daemon when rooted).",
+            text = when (asRoot) {
+                true -> "● ROOT — sovereignd runs your commands as root"
+                false -> "● NO DAEMON — sovereignd isn't answering; commands are refused here, never downgraded to the shell lane"
+                null -> "● Checking who answers…"
+            },
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = when (asRoot) {
+                true -> FL_GREEN
+                false -> FL_AMBER
+                null -> FL_GRAY
+            }
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "That badge is checked live, not assumed — and every result below is tagged with who ran it.",
             fontSize = 11.sp, color = FL_GRAY
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             listOf("id", "pm list packages | wc -l", "getprop ro.build.id", "dumpsys battery").forEach { chip ->
                 Button(
                     onClick = { run(chip) },
@@ -155,7 +217,7 @@ private fun FoxlinkTerminal() {
         OutlinedTextField(
             value = input,
             onValueChange = { input = it },
-            label = { Text("Shell command") },
+            label = { Text("Command") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -184,6 +246,12 @@ private fun FoxlinkTerminal() {
                         .padding(10.dp)
                 ) {
                     Text("$ " + entry.command, fontSize = 12.sp, color = FL_GREEN, fontFamily = FontFamily.Monospace)
+                    Text(
+                        if (entry.asRoot) "ran as root" else "refused — nothing ran",
+                        fontSize = 9.sp,
+                        color = if (entry.asRoot) FL_GREEN else FL_AMBER,
+                        fontFamily = FontFamily.Monospace
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(entry.output, fontSize = 11.sp, color = Color.White, fontFamily = FontFamily.Monospace)
                 }
@@ -489,6 +557,7 @@ private fun queryDisplayName(context: Context, uri: Uri): String? {
 
 // ----------------------------------------------------------------- Monitor
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FoxlinkMonitor() {
     val context = LocalContext.current
@@ -524,7 +593,10 @@ private fun FoxlinkMonitor() {
         Spacer(modifier = Modifier.height(4.dp))
         Text(serverStatus, fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Button(
                 onClick = { refresh() },
                 enabled = !busy,
