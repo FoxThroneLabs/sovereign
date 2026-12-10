@@ -1267,6 +1267,11 @@ class MainActivity : ComponentActivity() {
             "vault" -> WidgetLaunch.vaultRequested = true
             "sage" -> WidgetLaunch.sageRequested = true
         }
+        // Bootloop recovery notification tap -> jump to the Throne tab, where
+        // the RescueRecoveryCard offers the Re-enable button.
+        if (intent?.getStringExtra("sovereign_open") == "recovery") {
+            RecoveryLaunch.requested = true
+        }
     }
 
     // Native-camera door: an otpauth:// link (the user scanned a 2FA QR
@@ -1623,6 +1628,15 @@ fun SovereignApp() {
     LaunchedEffect(WidgetLaunch.sageRequested) {
         if (WidgetLaunch.sageRequested) {
             selectedTab = 1
+        }
+    }
+
+    // Recovery door: tapping the bootloop notification routes to the Throne
+    // tab (index 3), where RescueRecoveryCard shows the Re-enable button.
+    LaunchedEffect(RecoveryLaunch.requested) {
+        if (RecoveryLaunch.requested) {
+            selectedTab = 3
+            RecoveryLaunch.requested = false
         }
     }
 
@@ -10048,6 +10062,7 @@ fun SovereignSuperuser() {
             )
         }
         ThroneRoadmapCard()
+        RescueRecoveryCard()
         InfoCard("Unroot") {
             StatusRow("Check Backup", backupStatus, backupGood)
             StatusRow("Patched Backup", patchedBackupStatus, patchedBackupGood)
