@@ -16420,6 +16420,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
+        RootingTutorialCard()
         SettingsBackupCard()
         InfoCard("Interface Style") {
             var stylesExpanded by remember { mutableStateOf(false) }
