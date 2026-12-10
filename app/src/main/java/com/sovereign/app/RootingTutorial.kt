@@ -59,6 +59,13 @@ fun RootingTutorialCard() {
             color = currentTheme().mutedText,
             fontSize = 13.sp
         )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Five short sections. If you only read one, read section 2 — the " +
+                "warnings are the part that keeps phones alive.",
+            color = currentTheme().mutedText,
+            fontSize = 13.sp
+        )
         Spacer(Modifier.height(10.dp))
 
         Row(
@@ -91,7 +98,8 @@ fun RootingTutorialCard() {
         // 1 ───────────────────────────────────────────────────────────────────
         TutorialSection(
             number = "1",
-            title = "What rooting is (in plain words)"
+            title = "What rooting is (in plain words)",
+            startExpanded = true
         ) {
             TutText(
                 "Your phone ships locked down: there is a top-level account called " +
@@ -100,7 +108,13 @@ fun RootingTutorialCard() {
                     "phone, on purpose."
             )
             TutText(
-                "With it you can block ads system-wide, remove apps the maker forced " +
+                "Two words worth keeping separate: unlocking the BOOTLOADER is " +
+                    "opening the door — it lets the phone accept new boot software. " +
+                    "ROOT is the key you carry through it. They're two different " +
+                    "steps, and the first one is the one that erases the phone."
+            )
+            TutText(
+                "With root you can block ads system-wide, remove apps the maker forced " +
                     "on you, back up everything, automate things Android won't let you, " +
                     "and run modules that change how the phone behaves."
             )
@@ -128,9 +142,10 @@ fun RootingTutorialCard() {
             )
             TutSpacer()
             TutLabel("The honest trade-offs", TUT_AMBER)
-            TutBullet("Some banking, payment and streaming apps refuse to run on a rooted phone, or hide it. Check the apps you can't live without before you commit.")
+            TutBullet("Some banking, payment and streaming apps refuse to run on a rooted phone, or hide it — they check for root with a system called Play Integrity. Check the apps you can't live without before you commit.")
             TutBullet("Root is powerful: a bad app or command with root can do real damage. Only grant root to things you trust.")
             TutBullet("Rooting may void your warranty, and future system updates need a little extra care.")
+            TutBullet("A phone that is carrier-locked or still being paid off may not allow unlocking at all — the OEM unlocking switch stays greyed out until the carrier releases it. If yours won't turn on, that's the wall you're hitting, and no guide can go around it.")
             TutBullet("Flashing the WRONG file, or a file for a different phone or build, is the #1 way people brick a device. Match it exactly.")
             TutSpacer()
             TutText(
@@ -147,8 +162,11 @@ fun RootingTutorialCard() {
         ) {
             TutBullet("A supported phone (Sovereign targets the Google Pixel line) that you own and can afford to wipe.")
             TutBullet("A computer with a USB cable, and the platform tools (adb and fastboot) installed. These are Google's official tools.")
+            TutBullet("A good cable, plugged straight into the computer — not through a hub. A flaky cable is behind more failed flashes than bad software is.")
+            TutBullet("A charged phone — at least half full. A phone that dies mid-flash is a bad day.")
             TutBullet("Your exact build number — Settings > About phone > Build number. Everything you flash must match it.")
             TutBullet("The patched init_boot image for THAT exact build. Sovereign builds this for you; never grab a random one off the internet.")
+            TutBullet("The STOCK init_boot image for your build, downloaded and kept safe BEFORE you start. It's your way back if anything goes wrong (section 5) — get it while everything is calm, not while you're panicking.")
             TutBullet("A full backup, and an hour of quiet time. Don't rush this on your way out the door.")
         }
 
@@ -167,9 +185,10 @@ fun RootingTutorialCard() {
             TutStep("1", "Turn on Developer Options (tap Build number 7 times), then switch on USB debugging and OEM unlocking.")
             TutStep("2", "Reboot to the bootloader and unlock it. This is the step that wipes the phone. Confirm on the phone screen.")
             TutStep("3", "Set the phone back up, or at least get far enough to copy files to it.")
-            TutStep("4", "Get the patched init_boot image for your exact build from Sovereign. Double-check the build matches.")
+            TutStep("4", "Get the patched init_boot image for your exact build from Sovereign. Double-check the build matches — and if a file check (a hash) is shown, let it pass before you flash. That check exists to catch a corrupted download.")
             TutStep("5", "Reboot to the bootloader again and flash ONLY init_boot with that image. Nothing else.")
             TutStep("6", "Reboot. Open Sovereign — it should show you as rooted, and you're done.")
+            TutStep("7", "From here on, you're the gatekeeper: every app that wants root has to ask you first. If you don't know why an app wants it, say no.")
             TutSpacer()
             TutWarn("Only ever flash init_boot. Never flash vbmeta with verification disabled — on a modern Pixel that can lock you out of your own encrypted data.")
         }
@@ -184,6 +203,11 @@ fun RootingTutorialCard() {
                 "Because systemless root changes nothing permanent, the way back is " +
                     "almost always simple: flash the stock init_boot image for your " +
                     "build, and the phone is exactly as it was before root."
+            )
+            TutText(
+                "Phone won't boot at all? Hold the power and volume-down buttons " +
+                    "together until the bootloader screen appears — that screen is " +
+                    "where every rescue starts, and it works even when Android won't."
             )
             TutSpacer()
             TutLabel("Sovereign's safety net", currentTheme().accent)
@@ -215,9 +239,10 @@ fun RootingTutorialCard() {
 private fun TutorialSection(
     number: String,
     title: String,
+    startExpanded: Boolean = false,
     body: @Composable () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(startExpanded) }
     Spacer(Modifier.height(8.dp))
     Row(
         modifier = Modifier
@@ -262,7 +287,7 @@ private fun TutorialSection(
 
 @Composable
 private fun TutText(text: String, color: Color = currentTheme().bodyText) {
-    Text(text, color = color, fontSize = 13.sp)
+    Text(text, color = color, fontSize = 14.sp)
     Spacer(Modifier.height(6.dp))
 }
 
@@ -275,18 +300,18 @@ private fun TutLabel(text: String, color: Color) {
 @Composable
 private fun TutBullet(text: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Text("•", color = currentTheme().accent, fontSize = 13.sp)
+        Text("•", color = currentTheme().accent, fontSize = 14.sp)
         Spacer(Modifier.width(8.dp))
-        Text(text, color = currentTheme().bodyText, fontSize = 13.sp)
+        Text(text, color = currentTheme().bodyText, fontSize = 14.sp)
     }
 }
 
 @Composable
 private fun TutStep(number: String, text: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Top) {
-        Text("$number.", color = currentTheme().accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("$number.", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(8.dp))
-        Text(text, color = currentTheme().bodyText, fontSize = 13.sp)
+        Text(text, color = currentTheme().bodyText, fontSize = 14.sp)
     }
 }
 
