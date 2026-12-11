@@ -5362,13 +5362,6 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 fontSize = 16.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
-            InfoCard("An Honest Delay") {
-                Text(
-                    text = "Beta Round One was set for Dec 11 \u2014 we\u2019re not going to make it. Our own root isn\u2019t finished yet, and we won\u2019t ship a beta that pretends it works. New date when it\u2019s real. Thanks for waiting. \u2014 FoxThrone Labs",
-                    color = Color.Gray,
-                    fontSize = 14.sp
-                )
-            }
             WhatsNewCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
                 StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
