@@ -233,7 +233,13 @@ object BootImagePatcher {
         output: File,
         sovereignInit: ByteArray,
         outFormat: RamdiskFormat,
-        maxOutputSize: Int = 8 * 1024 * 1024
+        maxOutputSize: Int = 8 * 1024 * 1024,
+        /** When true (default), the output is padded to [avbPartitionSize] and an
+         *  unsigned AVB hash footer is appended so the image is DIRECTLY FLASHABLE.
+         *  Pass false to emit the bare boot image (e.g. Cuttlefish, which ignores AVB). */
+        avbFooter: Boolean = true,
+        avbPartitionSize: Int = 8 * 1024 * 1024,
+        avbPartitionName: String = "init_boot"
     ): PatchResult {
         val lines = mutableListOf<String>()
         fun log(m: String) { lines += m }
@@ -271,10 +277,30 @@ object BootImagePatcher {
         val rebuilt = header.rebuild(image, newCompressed, header.cmdline)
         if (maxOutputSize > 0 && rebuilt.size > maxOutputSize)
             throw PatcherException("Output ${rebuilt.size} B exceeds partition budget $maxOutputSize B — refusing to write.")
-        log("Size guard: output ${rebuilt.size} B of $maxOutputSize budget (${maxOutputSize - rebuilt.size} B headroom)")
+        log("Size guard: raw image ${rebuilt.size} B of $maxOutputSize budget (${maxOutputSize - rebuilt.size} B headroom)")
+
+        // Make the image directly flashable: pad to the partition size and append an
+        // unsigned AVB hash footer. A SHORT image (no footer) is why a patcher-made
+        // init_boot bootloops on a real Pixel — fastboot writes only the image bytes,
+        // leaving the PREVIOUS image's stale AVB footer in the partition tail, which the
+        // bootloader then chokes on. The footer is unsigned (algorithm NONE); on an
+        // unlocked (orange) device AVB verification is disabled, so it boots. CF ignores
+        // AVB entirely, so bare output is fine there (avbFooter = false).
+        val finalImage: ByteArray = if (avbFooter) {
+            val need = ((rebuilt.size + 4095) / 4096) * 4096 + 4096 // raw(block-aligned) + vbmeta + footer margin
+            if (need > avbPartitionSize)
+                throw PatcherException("Image + AVB footer needs ~$need B but partition is only $avbPartitionSize B.")
+            val img = addHashFooter(rebuilt, avbPartitionName, avbPartitionSize, AVB_SALT)
+            log("AVB: padded to $avbPartitionSize B + AVBf hash footer (unsigned, pinned salt, " +
+                "partition=$avbPartitionName) — directly flashable.")
+            img
+        } else {
+            log("AVB: bare image (no footer) — caller must pad + footer before flashing a real device.")
+            rebuilt
+        }
 
         output.parentFile?.mkdirs()
-        output.writeBytes(rebuilt)
+        output.writeBytes(finalImage)
 
         val vHeader = BootHeader.parse(rebuilt)
         val vComp = vHeader.section(rebuilt, Section.RAMDISK)
@@ -288,6 +314,123 @@ object BootImagePatcher {
         return PatchResult(true, output, header.headerVersion,
             header.headerVersion >= 3 && header.kernelSize == 0,
             outFormat.name, entriesBefore, vCpio.entries.size, lines.joinToString("\n"))
+    }
+
+    // ==================================================================
+    // AVB hash footer (avbtool add_hash_footer, UNSIGNED) — pure Kotlin.
+    //
+    // Produces a byte-identical image to:
+    //   avbtool add_hash_footer --partition_name <n> --partition_size <N>
+    //                           --salt <AVB_SALT>     (no --key => algorithm NONE)
+    //
+    // Partition layout (N bytes), all AVB integers BIG-endian:
+    //   [ raw boot image ]
+    //   [ zero pad to 4096 boundary ]           -> vbmeta_offset
+    //   [ vbmeta: AvbVBMetaImageHeader(256) + aux block(hash descriptor, 64-padded) ]
+    //   [ zero pad ]
+    //   [ AvbFooter(64) at the very end ]
+    //
+    // digest = SHA256(salt || raw-image).  Verified byte-for-byte against the
+    // user's avbtool 1.4.0 output (see headless AvbFooterCheck). Unsigned footers
+    // boot on an unlocked (orange) device because AVB verification is disabled there.
+    // ==================================================================
+    private const val AVB_FOOTER_SIZE = 64
+    /** Pinned salt — matches the desktop build_init_boot.py (deterministic footer). */
+    internal val AVB_SALT: ByteArray = avbHex(
+        "50564f5645524549474e2d696e69742d626f6f742d76312d73616c74000000ff")
+
+    private fun avbHex(h: String): ByteArray =
+        ByteArray(h.length / 2) { ((h[it * 2].digitToInt(16) shl 4) or h[it * 2 + 1].digitToInt(16)).toByte() }
+
+    private fun avbRoundUp(n: Int, m: Int): Int = ((n + m - 1) / m) * m
+
+    private fun avbU32be(v: Int): ByteArray =
+        byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+
+    private fun avbU64be(v: Long): ByteArray =
+        ByteArray(8) { ((v ushr (56 - it * 8)) and 0xFF).toByte() }
+
+    private fun avbPutBE32(b: ByteArray, off: Int, v: Int) { avbU32be(v).copyInto(b, off) }
+    private fun avbPutBE64(b: ByteArray, off: Int, v: Long) { avbU64be(v).copyInto(b, off) }
+    private fun avbFixed(src: ByteArray, size: Int): ByteArray =
+        ByteArray(size).also { src.copyInto(it, 0, 0, minOf(src.size, size)) }
+
+    internal fun addHashFooter(
+        rawImage: ByteArray,
+        partitionName: String,
+        partitionSize: Int,
+        salt: ByteArray,
+        releaseString: String = "avbtool 1.4.0"
+    ): ByteArray {
+        val blockSize = 4096
+        val origSize = rawImage.size
+
+        // digest = SHA256(salt || image)
+        val md = MessageDigest.getInstance("SHA-256")
+        md.update(salt); md.update(rawImage)
+        val digest = md.digest()
+
+        val pn = partitionName.toByteArray(Charsets.US_ASCII)
+        // ---- AvbHashDescriptor body (everything after the 16-byte parent) ----
+        val body = ByteArrayOutputStream()
+        body.write(avbU64be(origSize.toLong()))                              // image_size
+        body.write(avbFixed("sha256".toByteArray(Charsets.US_ASCII), 32))    // hash_algorithm[32]
+        body.write(avbU32be(pn.size))                                        // partition_name_len
+        body.write(avbU32be(salt.size))                                      // salt_len
+        body.write(avbU32be(digest.size))                                    // digest_len
+        body.write(avbU32be(0))                                              // flags
+        body.write(ByteArray(60))                                            // reserved[60]
+        body.write(pn); body.write(salt); body.write(digest)
+        var bodyB = body.toByteArray()
+        val bpad = (8 - bodyB.size % 8) % 8
+        if (bpad != 0) bodyB += ByteArray(bpad)                              // 8-byte align
+        // ---- descriptor = parent(tag=2 HASH, num_bytes_following) + body ----
+        val desc = ByteArrayOutputStream()
+        desc.write(avbU64be(2L))                 // AVB_DESCRIPTOR_TAG_HASH = 2
+        desc.write(avbU64be(bodyB.size.toLong()))// num_bytes_following
+        desc.write(bodyB)
+        val descriptor = desc.toByteArray()
+        val descriptorsSize = descriptor.size
+        // ---- aux block = descriptors, padded to a multiple of 64 ----
+        var aux = descriptor
+        val apad = avbRoundUp(aux.size, 64) - aux.size
+        if (apad != 0) aux += ByteArray(apad)
+        // ---- AvbVBMetaImageHeader (256 B) ----
+        val h = ByteArray(256)
+        "AVB0".toByteArray(Charsets.US_ASCII).copyInto(h, 0)
+        avbPutBE32(h, 4, 1)                              // required_libavb_version_major
+        avbPutBE32(h, 8, 0)                              // required_libavb_version_minor
+        avbPutBE64(h, 12, 0)                             // authentication_data_block_size (unsigned)
+        avbPutBE64(h, 20, aux.size.toLong())             // auxiliary_data_block_size
+        avbPutBE32(h, 28, 0)                             // algorithm_type = NONE
+        avbPutBE64(h, 32, 0); avbPutBE64(h, 40, 0)       // hash offset/size
+        avbPutBE64(h, 48, 0); avbPutBE64(h, 56, 0)       // signature offset/size
+        avbPutBE64(h, 64, descriptorsSize.toLong()); avbPutBE64(h, 72, 0)  // public_key offset/size
+        avbPutBE64(h, 80, descriptorsSize.toLong()); avbPutBE64(h, 88, 0)  // public_key_metadata offset/size
+        avbPutBE64(h, 96, 0); avbPutBE64(h, 104, descriptorsSize.toLong()) // descriptors offset/size
+        avbPutBE64(h, 112, 0)                            // rollback_index
+        avbPutBE32(h, 120, 0); avbPutBE32(h, 124, 0)     // flags, rollback_index_location
+        releaseString.toByteArray(Charsets.US_ASCII).copyInto(h, 128)      // release_string[48]
+        // reserved[80] @176 stays zero
+        val vbmeta = h + aux                             // auth block is empty (size 0)
+
+        // ---- assemble partition ----
+        val vbmetaOffset = avbRoundUp(origSize, blockSize)
+        if (vbmetaOffset + vbmeta.size + AVB_FOOTER_SIZE > partitionSize)
+            throw PatcherException("AVB: image too large for partition ($partitionSize B)")
+        val out = ByteArray(partitionSize)
+        rawImage.copyInto(out, 0)
+        vbmeta.copyInto(out, vbmetaOffset)
+        // ---- AvbFooter in the last 64 bytes ----
+        val footer = ByteArray(AVB_FOOTER_SIZE)
+        "AVBf".toByteArray(Charsets.US_ASCII).copyInto(footer, 0)
+        avbPutBE32(footer, 4, 1)                         // version_major
+        avbPutBE32(footer, 8, 0)                         // version_minor
+        avbPutBE64(footer, 12, origSize.toLong())        // original_image_size
+        avbPutBE64(footer, 20, vbmetaOffset.toLong())    // vbmeta_offset
+        avbPutBE64(footer, 28, vbmeta.size.toLong())     // vbmeta_size
+        footer.copyInto(out, partitionSize - AVB_FOOTER_SIZE)
+        return out
     }
 
     enum class Section { KERNEL, RAMDISK, SECOND, RECOVERY_DTBO, DTB }
