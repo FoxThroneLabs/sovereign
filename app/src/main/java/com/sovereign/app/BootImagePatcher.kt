@@ -258,19 +258,15 @@ object BootImagePatcher {
         val entriesBefore = cpio.entries.size
         log("Stock ramdisk: $inFormat, ${entriesBefore} entries, ${raw.size} B decompressed")
 
-        val stockInitEntry = cpio.get("init")
-            ?: throw PatcherException("stock ramdisk has no /init to rename")
-        // Capture the stock bytes/mode BEFORE any addOrReplace: replacing the
-        // /init entry mutates that same Entry object's .data field, so holding
-        // the Entry reference would not preserve the original bytes.
-        val stockInitBytes = stockInitEntry.data
-        val stockInitMode = stockInitEntry.mode
         if (cpio.get("init.real") != null)
             throw PatcherException("ramdisk already has /init.real — refusing to double-patch")
-        cpio.addOrReplace("init.real", stockInitBytes, stockInitMode)
-        cpio.addOrReplace("init", sovereignInit, 0x81ED) // 0100755
-        log("Swapped /init -> /init.real (mode 0${stockInitMode.toString(8)}, ${stockInitBytes.size} B); " +
-            "injected /init = sovereign_init (${sovereignInit.size} B, 0755)")
+        val renamed = cpio.renameInPlace("init", "init.real")
+            ?: throw PatcherException("stock ramdisk has no /init to rename")
+        val stockInitBytes = renamed.data
+        val stockInitMode = renamed.mode
+        cpio.addOrReplace("init", sovereignInit, 0x81ED) // 0100755, appended at end with ino = maxIno + 1
+        log("Renamed /init -> /init.real in place (mode 0${stockInitMode.toString(8)}, ${stockInitBytes.size} B); " +
+            "appended /init = sovereign_init (${sovereignInit.size} B, 0755)")
 
         val newCompressed = RamdiskCodec.compress(cpio.toBytes(), outFormat)
         log("Repacked ramdisk as $outFormat: ${newCompressed.size} B (stock compressed was ${compressed.size} B)")
@@ -701,7 +697,7 @@ object BootImagePatcher {
             return out.toByteArray()
         }
 
-        // ---- Real LZ4 block compressor (legacy framing) ----------------
+        // ---- Real LZ4-HC (level 9) block compressor (legacy framing) ----
         // Legacy frame: magic, then repeated [u32 LE compressed-size][block],
         // each block decompressing to <= 8 MiB. Standard LZ4 block format:
         // token (hi nibble literal len, lo nibble match len - 4), literal-len
@@ -710,6 +706,9 @@ object BootImagePatcher {
         private const val LZ4_LASTLITERALS = 5
         private const val LZ4_MFLIMIT = 12          // no match may start in the last 12 bytes
         private const val LZ4_LEGACY_BLOCK = 8 * 1024 * 1024
+        private const val LZ4_HC_HASH_LOG = 15
+        private const val LZ4_HC_MAX_DISTANCE = 65535
+        private const val LZ4_HC_MAX_ATTEMPTS = 256
 
         private fun lz4LegacyCompress(data: ByteArray): ByteArray {
             val out = ByteArrayOutputStream()
@@ -725,53 +724,119 @@ object BootImagePatcher {
             return out.toByteArray()
         }
 
-        /** Compress src[start, start+len) as a single standard LZ4 block. */
+        /** Compress src[start, start+len) as a single standard LZ4 block using LZ4-HC (level 9). */
         private fun lz4CompressBlock(src: ByteArray, start: Int, len: Int): ByteArray {
             val out = ByteArrayOutputStream()
             if (len == 0) return out.toByteArray()
-            val hashLog = 16
-            val hashTable = IntArray(1 shl hashLog) { -1 }
+
+            val hashTable = IntArray(1 shl LZ4_HC_HASH_LOG) { -1 }
+            val chainTable = CharArray(65536) // unsigned 16-bit delta 1..65535, 0 = end of chain
+            var nextToUpdate = start
+
             fun read4(p: Int): Int =
                 (src[p].toInt() and 0xFF) or
                 ((src[p + 1].toInt() and 0xFF) shl 8) or
                 ((src[p + 2].toInt() and 0xFF) shl 16) or
                 ((src[p + 3].toInt() and 0xFF) shl 24)
-            fun hash(v: Int): Int = (v * -1640531527) ushr (32 - hashLog)
+
+            fun hash4(v: Int): Int = (v * -1640531527) ushr (32 - LZ4_HC_HASH_LOG)
+
             fun writeExt(o: ByteArrayOutputStream, extra: Int) {
                 var r = extra
                 while (r >= 255) { o.write(255); r -= 255 }
                 o.write(r)
             }
+
+            fun insert(target: Int) {
+                while (nextToUpdate < target) {
+                    val h = hash4(read4(nextToUpdate))
+                    val prev = hashTable[h]
+                    val delta = if (prev < start || nextToUpdate - prev > LZ4_HC_MAX_DISTANCE) 0 else nextToUpdate - prev
+                    chainTable[nextToUpdate and 0xFFFF] = delta.toChar()
+                    hashTable[h] = nextToUpdate
+                    nextToUpdate++
+                }
+            }
+
             val end = start + len
             val mflimit = end - LZ4_MFLIMIT
             val matchlimit = end - LZ4_LASTLITERALS
+
+            fun findBestMatch(pos: Int, minLenToBeat: Int): Long {
+                insert(pos)
+                if (minLenToBeat > 0 && pos + minLenToBeat >= matchlimit) return 0L
+                val lowLimit = maxOf(start, pos - LZ4_HC_MAX_DISTANCE)
+                val target4 = read4(pos)
+                var ref = hashTable[hash4(target4)]
+                var bestLen = minLenToBeat
+                var bestRef = -1
+                var attempts = LZ4_HC_MAX_ATTEMPTS
+                while (ref >= lowLimit && attempts-- > 0) {
+                    if (bestLen == 0 || (pos + bestLen < matchlimit && src[ref + bestLen] == src[pos + bestLen])) {
+                        if (read4(ref) == target4) {
+                            var ml = LZ4_MINMATCH
+                            while (pos + ml < matchlimit && src[ref + ml] == src[pos + ml]) ml++
+                            if (ml > bestLen) {
+                                bestLen = ml
+                                bestRef = ref
+                                if (pos + bestLen >= matchlimit) break
+                            }
+                        }
+                    }
+                    val delta = chainTable[ref and 0xFFFF].code
+                    if (delta == 0) break
+                    ref -= delta
+                }
+                return if (bestRef < 0) 0L else (bestLen.toLong() shl 32) or (bestRef.toLong() and 0xFFFFFFFFL)
+            }
+
             var anchor = start
             var ip = start
             if (len >= LZ4_MFLIMIT + 1) {
-                ip++ // the very first byte can never be a match target
                 while (ip < mflimit) {
-                    val seq = read4(ip)
-                    val h = hash(seq)
-                    val ref = hashTable[h]
-                    hashTable[h] = ip
-                    if (ref >= 0 && ip - ref <= 65535 && read4(ref) == seq) {
-                        var ml = LZ4_MINMATCH
-                        while (ip + ml < matchlimit && src[ref + ml] == src[ip + ml]) ml++
-                        val litLen = ip - anchor
-                        val matchCode = ml - LZ4_MINMATCH
-                        val token = ((if (litLen >= 15) 15 else litLen) shl 4) or
-                                (if (matchCode >= 15) 15 else matchCode)
-                        out.write(token)
-                        if (litLen >= 15) writeExt(out, litLen - 15)
-                        out.write(src, anchor, litLen)
-                        val offset = ip - ref
-                        out.write(offset and 0xFF); out.write((offset ushr 8) and 0xFF)
-                        if (matchCode >= 15) writeExt(out, matchCode - 15)
-                        ip += ml
-                        anchor = ip
-                    } else {
+                    val found = findBestMatch(ip, 0)
+                    var ml = (found ushr 32).toInt()
+                    if (ml < LZ4_MINMATCH) {
                         ip++
+                        continue
                     }
+                    var ref = found.toInt()
+                    // 2-step lazy lookahead
+                    while (true) {
+                        if (ip + 1 < mflimit) {
+                            val next1 = findBestMatch(ip + 1, ml)
+                            val ml1 = (next1 ushr 32).toInt()
+                            if (ml1 > ml) {
+                                ip += 1
+                                ml = ml1
+                                ref = next1.toInt()
+                                continue
+                            }
+                        }
+                        if (ip + 2 < mflimit) {
+                            val next2 = findBestMatch(ip + 2, ml + 1)
+                            val ml2 = (next2 ushr 32).toInt()
+                            if (ml2 > ml + 1) {
+                                ip += 2
+                                ml = ml2
+                                ref = next2.toInt()
+                                continue
+                            }
+                        }
+                        break
+                    }
+                    val litLen = ip - anchor
+                    val matchCode = ml - LZ4_MINMATCH
+                    val token = ((if (litLen >= 15) 15 else litLen) shl 4) or
+                            (if (matchCode >= 15) 15 else matchCode)
+                    out.write(token)
+                    if (litLen >= 15) writeExt(out, litLen - 15)
+                    out.write(src, anchor, litLen)
+                    val offset = ip - ref
+                    out.write(offset and 0xFF); out.write((offset ushr 8) and 0xFF)
+                    if (matchCode >= 15) writeExt(out, matchCode - 15)
+                    ip += ml
+                    anchor = ip
                 }
             }
             // trailing literals (always a literals-only sequence, no match)
@@ -848,20 +913,36 @@ object BootImagePatcher {
     // ==================================================================
 
     internal class CpioArchive private constructor(
-        val entries: MutableList<Entry>
+        val entries: MutableList<Entry>,
+        private val trailer: Entry? = null
     ) {
         data class Entry(
-            val name: String,
+            var name: String,
             var mode: Int,
             var uid: Int,
             var gid: Int,
             var mtime: Long,
-            var data: ByteArray
+            var data: ByteArray,
+            var ino: Int = 0,
+            var nlink: Int = 1,
+            var devMajor: Int = 0,
+            var devMinor: Int = 0,
+            var rdevMajor: Int = 0,
+            var rdevMinor: Int = 0,
+            var check: Int = 0
         )
 
         fun get(name: String): Entry? = entries.firstOrNull { it.name == name }
 
         fun remove(name: String): Boolean = entries.removeAll { it.name == name }
+
+        fun maxIno(): Int = entries.maxOfOrNull { it.ino } ?: 0
+
+        fun renameInPlace(oldName: String, newName: String): Entry? {
+            val entry = get(oldName) ?: return null
+            entry.name = newName
+            return entry
+        }
 
         fun addOrReplace(name: String, data: ByteArray, mode: Int) {
             val existing = get(name)
@@ -869,18 +950,33 @@ object BootImagePatcher {
                 existing.data = data
                 existing.mode = mode
             } else {
-                entries.add(Entry(name, mode, 0, 0, 0, data))
+                entries.add(
+                    Entry(
+                        name = name,
+                        mode = mode,
+                        uid = 0,
+                        gid = 0,
+                        mtime = 0,
+                        data = data,
+                        ino = maxIno() + 1,
+                        nlink = 1,
+                        devMajor = 0,
+                        devMinor = 0,
+                        rdevMajor = 0,
+                        rdevMinor = 0,
+                        check = 0
+                    )
+                )
             }
         }
 
         fun toBytes(): ByteArray {
             val out = ByteArrayOutputStream()
-            var ino = 1
             fun writeEntry(e: Entry) {
                 val nameBytes = e.name.toByteArray(Charsets.US_ASCII)
                 val fields = intArrayOf(
-                    ino++, e.mode, e.uid, e.gid, 1, e.mtime.toInt(), e.data.size,
-                    0, 0, 0, 0, nameBytes.size + 1, 0
+                    e.ino, e.mode, e.uid, e.gid, e.nlink, e.mtime.toInt(), e.data.size,
+                    e.devMajor, e.devMinor, e.rdevMajor, e.rdevMinor, nameBytes.size + 1, e.check
                 )
                 val header = StringBuilder("070701")
                 for (f in fields) header.append("%08X".format(f))
@@ -891,15 +987,13 @@ object BootImagePatcher {
                 pad4(out)
             }
             for (e in entries) writeEntry(e)
-            // Trailer
-            val trailer = Entry("TRAILER!!!", 0, 0, 0, 0, ByteArray(0))
-            val nameBytes = trailer.name.toByteArray(Charsets.US_ASCII)
-            val header = StringBuilder("070701")
-            val fields = intArrayOf(0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, nameBytes.size + 1, 0)
-            for (f in fields) header.append("%08X".format(f))
-            out.write(header.toString().toByteArray(Charsets.US_ASCII))
-            out.write(nameBytes); out.write(0)
-            pad4(out)
+            writeEntry(
+                trailer ?: Entry(
+                    name = "TRAILER!!!",
+                    mode = 0, uid = 0, gid = 0, mtime = 0,
+                    data = ByteArray(0), ino = 0, nlink = 1
+                )
+            )
             while (out.size() % 512 != 0) out.write(0)
             return out.toByteArray()
         }
@@ -911,32 +1005,74 @@ object BootImagePatcher {
         companion object {
             fun parse(data: ByteArray): CpioArchive {
                 val entries = mutableListOf<Entry>()
+                var parsedTrailer: Entry? = null
                 var pos = 0
                 fun hex(at: Int): Int {
                     val s = String(data, at, 8, Charsets.US_ASCII)
-                    return s.toIntOrNull(16) ?: throw PatcherException("Bad CPIO hex field at $at: $s")
+                    return s.toLongOrNull(16)?.toInt()
+                        ?: throw PatcherException("Bad CPIO hex field at $at: $s")
                 }
                 while (pos + 110 <= data.size) {
                     val magic = String(data, pos, 6, Charsets.US_ASCII)
                     if (magic != "070701" && magic != "070702")
                         throw PatcherException("Bad CPIO magic at $pos: $magic")
+                    val ino = hex(pos + 6)
                     val mode = hex(pos + 14)
                     val uid = hex(pos + 22)
                     val gid = hex(pos + 30)
-                    val mtime = hex(pos + 46).toLong()
+                    val nlink = hex(pos + 38)
+                    val mtime = hex(pos + 46).toLong() and 0xFFFFFFFFL
                     val fileSize = hex(pos + 54)
+                    val devMajor = hex(pos + 62)
+                    val devMinor = hex(pos + 70)
+                    val rdevMajor = hex(pos + 78)
+                    val rdevMinor = hex(pos + 86)
                     val nameSize = hex(pos + 94)
+                    val check = hex(pos + 102)
                     val nameStart = pos + 110
                     if (nameStart + nameSize > data.size) throw PatcherException("CPIO name overruns archive")
                     val name = String(data, nameStart, nameSize, Charsets.US_ASCII).trimEnd('\u0000')
                     val dataStart = align(nameStart + nameSize, 4)
                     if (dataStart + fileSize > data.size) throw PatcherException("CPIO data overruns archive for $name")
-                    if (name == "TRAILER!!!") break
+                    if (name == "TRAILER!!!") {
+                        parsedTrailer = Entry(
+                            name = name,
+                            mode = mode,
+                            uid = uid,
+                            gid = gid,
+                            mtime = mtime,
+                            data = ByteArray(0),
+                            ino = ino,
+                            nlink = nlink,
+                            devMajor = devMajor,
+                            devMinor = devMinor,
+                            rdevMajor = rdevMajor,
+                            rdevMinor = rdevMinor,
+                            check = check
+                        )
+                        break
+                    }
                     val bytes = data.copyOfRange(dataStart, dataStart + fileSize)
-                    entries.add(Entry(name, mode, uid, gid, mtime, bytes))
+                    entries.add(
+                        Entry(
+                            name = name,
+                            mode = mode,
+                            uid = uid,
+                            gid = gid,
+                            mtime = mtime,
+                            data = bytes,
+                            ino = ino,
+                            nlink = nlink,
+                            devMajor = devMajor,
+                            devMinor = devMinor,
+                            rdevMajor = rdevMajor,
+                            rdevMinor = rdevMinor,
+                            check = check
+                        )
+                    )
                     pos = align(dataStart + fileSize, 4)
                 }
-                return CpioArchive(entries)
+                return CpioArchive(entries, parsedTrailer)
             }
         }
     }
