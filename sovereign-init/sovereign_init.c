@@ -40,14 +40,14 @@
  *   BIND-MOUNTS our copy over the original before init parses it. init then
  *   reads original+ours; every stock service is preserved, ours is added.
  *
- *   RESCUE GATE (reuses the rescue guard's state, daemon rescue.rs): the
- *   DANGEROUS part is the daemon, not the additive policy. So the policy bind
- *   is ALWAYS armed, but the rc injection (daemon launch) is gated: if
- *   /metadata/sovereign says `degraded` or boot_count >= 3, we skip the
- *   injection and the phone boots with no daemon — effectively unrooted —
- *   until a clean boot or an app-side rescue-clear. Absence of the state
- *   (a fresh install) means proceed; we skip only on a POSITIVE failure
- *   signal, so first boot is never mistaken for a failed one.
+ *   RESCUE GATE (tiered design, 2026-12-09): the daemon (rescue.rs) owns ALL
+ *   bootloop tiering — it counts boots, trips Stage 1 (modules off, root kept)
+ *   then Stage 2 (root off, rescue-only daemon still reachable for the app to
+ *   re-enable), and resets on a healthy boot. So init ALWAYS arms both the
+ *   policy bind AND the daemon (the rescue-only daemon must run so tiering
+ *   advances and the app can re-arm); init no longer reads boot_count or the
+ *   degraded flag. The one remaining init-level skip is the NUCLEAR volume-key
+ *   escape (hold a volume key at boot → no daemon at all), a separate increment.
  *
  * THE ONE INVARIANT: always hand off. Any failure still execs the real init,
  * so a broken Sovereign degrades to "boots without Sovereign", never a brick.
@@ -126,6 +126,8 @@ static char g_rc_tgt[256];
  * increment. Keep a leading newline so we never glue onto the last line. */
 #ifndef RC_INJECT
 #define RC_INJECT    "\n# --- sovereign (injected) ---\n" \
+                     "on init\n" \
+                     "    export PATH /dev/sovbin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/apex/com.android.virt/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin\n" \
                      "service sovereignd /dev/sov/sovereignd --socket @sovereignd --token-file /dev/sovereign/token --state-dir /dev/sovstate\n" \
                      "    class late_start\n" \
                      "    user root\n" \
@@ -191,6 +193,11 @@ static char g_rc_tgt[256];
 #define SHARE_MNT_DATA "mode=0755,context=u:object_r:system_file:s0"
 #define SU_DST         "/proc/1/root/dev/sovereign/su"
 #define SU_TMP         "/proc/1/root/dev/sovereign/.su.tmp"
+/* Dedicated su-only tmpfs (no token) added to $PATH via `export PATH`
+ * so third-party root apps find `su` without touching /system/bin. */
+#define BIN_MNT        "/proc/1/root/dev/sovbin"
+#define BIN_MNT_DATA   "mode=0755,context=u:object_r:system_file:s0"
+#define BIN_SU_DST     "/proc/1/root/dev/sovbin/su"
 #ifndef DAEMON_LABEL
 #define DAEMON_LABEL "u:object_r:sovereignd_exec:s0"
 #endif
@@ -256,10 +263,11 @@ static int write_policy_once(void)
     return rename(POLICY_TMP, POLICY_SRC);
 }
 
+static int write_token_once(void);
+
 /* Stage the embedded sovereignd into PID 1's live /dev, labeled sovereignd_exec
- * so init's exec of it transitions into the sovereignd domain. Atomic (tmp +
- * rename). Returns 0 once /proc/1/root/dev is writable (real init's /dev up),
- * -1 before that. Best-effort; never blocks the handoff. */
+ * so init's exec of it transitions into the sovereignd domain. Returns 0 once
+ * /proc/1/root/dev is writable and mounts succeed, -1 before that. */
 static int write_daemon_once(void)
 {
     static int mounted = 0;
@@ -287,9 +295,36 @@ static int write_daemon_once(void)
         if (mount("sovereignshare", SHARE_MNT, "tmpfs", MS_NOATIME,
                   SHARE_MNT_DATA) != 0 && errno != EBUSY)
             return -1;
+        /* dedicated su-only dir (system_file) exposed via $PATH */
+        if (mkdir(BIN_MNT, 0755) != 0 && errno != EEXIST)
+            return -1;
+        errno = 0;
+        if (mount("sovereignbin", BIN_MNT, "tmpfs", MS_NOATIME,
+                  BIN_MNT_DATA) != 0 && errno != EBUSY)
+            return -1;
         mounted = 1;
     }
-    int fd = open(DAEMON_TMP, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
+
+    /* Drop tiny 64-byte token immediately while still in the permissive window. */
+    (void)write_token_once();
+
+    /* Stage /dev/sovbin/su first (directly, no .tmp) and symlink /dev/sovereign/su
+     * -> /dev/sovbin/su (1 us instead of writing ~460 KB twice). */
+    if (access(BIN_SU_DST, F_OK) != 0) {
+        int bfd = open(BIN_SU_DST, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
+        if (bfd >= 0) {
+            size_t bo = 0;
+            while (bo < sov_su_len) {
+                ssize_t w = write(bfd, sov_su + bo, sov_su_len - bo);
+                if (w <= 0) break;
+                bo += (size_t)w;
+            }
+            close(bfd);
+        }
+    }
+    (void)symlink("/dev/sovbin/su", SU_DST);
+
+    int fd = open(DAEMON_DST, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
     if (fd < 0)
         return -1;
     size_t off = 0;
@@ -299,31 +334,6 @@ static int write_daemon_once(void)
         off += (size_t)w;
     }
     close(fd);
-    /* The context= mount already labels every inode sovereignd_exec; this
-     * setxattr is a harmless belt-and-braces no-op on such a mount. */
-    (void)setxattr(DAEMON_TMP, "security.selinux", DAEMON_LABEL,
-                   strlen(DAEMON_LABEL) + 1, 0);
-    if (rename(DAEMON_TMP, DAEMON_DST) != 0)
-        return -1;
-
-    /* Stage the su shim on the public share mount (system_file, 0755). Clients
-     * invoke it by full path; it reads the token (same mount) and connects to
-     * @sovereignd. Best-effort: a su staging failure must not abort the daemon. */
-    int sfd = open(SU_TMP, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
-    if (sfd >= 0) {
-        size_t so = 0;
-        int ok = 1;
-        while (so < sov_su_len) {
-            ssize_t w = write(sfd, sov_su + so, sov_su_len - so);
-            if (w <= 0) { ok = 0; break; }
-            so += (size_t)w;
-        }
-        close(sfd);
-        if (ok)
-            (void)rename(SU_TMP, SU_DST);
-        else
-            (void)unlink(SU_TMP);
-    }
     return 0;
 }
 
@@ -367,30 +377,33 @@ static int write_token_once(void)
 }
 
 /* Rescue gate: should we arm the daemon this boot? Returns 1 = arm (proceed
- * with rc injection), 0 = skip (boot effectively unrooted). We skip ONLY on a
- * positive failure signal the rescue guard wrote: the `degraded` flag exists,
- * or boot_count >= RESCUE_TRIP. Absence/unreadable = fresh or not-yet-mounted
- * = proceed (first boot must never be mistaken for a failed one). Call this
- * only once /metadata is mounted (checked by the caller via the counter file
- * or the degraded flag being reachable). Best-effort; never blocks. */
+ * with rc injection), 0 = skip (boot with NO daemon at all this boot).
+ *
+ * TIERED-DESIGN REVERSAL (2026-12-09): the daemon now owns ALL bootloop
+ * tiering. It increments boot_count at startup, trips Stage 1 (`degraded`,
+ * modules off, root kept) at 3 failed boots, escalates to Stage 2
+ * (`hard_degraded`, root off, rescue-only daemon still reachable) after 3 more,
+ * and resets the counter on any healthy boot. For that machine to advance -- and
+ * for the app to read `status` and re-enable root -- THE DAEMON MUST RUN EVERY
+ * BOOT, including when degraded/hard_degraded. So init must ALWAYS arm it.
+ *
+ * This is the deliberate revert of increment-1's counter/degraded skip: init
+ * reading boot_count>=3 or the degraded flag and NOT arming the daemon would
+ * stop the counter from ever incrementing (daemon owns the increment) and leave
+ * the rescue-only daemon unreachable, breaking both tiering and the app's
+ * re-arm. Init no longer touches boot_count or the degraded/hard_degraded flags
+ * at all -- those belong to the daemon (see daemon/src/rescue.rs).
+ *
+ * The ONLY remaining init-level skip is the NUCLEAR volume-key escape: a
+ * physical "boot with no Sovereign daemon at all" hatch for the pathological
+ * case where even the rescue-only daemon will not boot. That input-reading
+ * hatch is a separate increment (not yet wired here); when added it is the sole
+ * path that returns 0. Until then, always arm. Best-effort; never blocks. */
 static int rescue_allows_daemon(void)
 {
-    if (access(RESCUE_DEGRADED, F_OK) == 0)
-        return 0; /* guard put us in safe mode: no daemon */
-
-    int fd = open(RESCUE_COUNTER, O_RDONLY | O_CLOEXEC);
-    if (fd >= 0) {
-        char buf[16];
-        ssize_t n = read(fd, buf, sizeof(buf) - 1);
-        close(fd);
-        if (n > 0) {
-            buf[n] = 0;
-            long c = strtol(buf, NULL, 10);
-            if (c >= RESCUE_TRIP)
-                return 0; /* too many failed boots: no daemon */
-        }
-    }
-    return 1; /* no failure signal -> arm */
+    /* NUCLEAR vol-key escape slots in here (separate increment): if a volume
+     * key is held at boot, return 0 to skip the daemon entirely. */
+    return 1; /* daemon owns tiering -> always arm (rescue-only daemon runs too) */
 }
 
 /* Build our augmented *.rc in /dev: original bytes + RC_INJECT, carrying the
@@ -476,8 +489,10 @@ static void spawn_monitor(void)
      * roughly 0.8s..1.4s, but give generous margin against a slow boot. The
      * rc parse (second stage) is later still, so this window covers it too. */
     for (int i = 0; i < 6000; i++) {
-        /* keep the source present (switch-root mounts a fresh /dev tmpfs) */
-        (void)write_policy_once();
+        /* keep the source present (switch-root mounts a fresh /dev tmpfs),
+         * but avoid rewriting ~1.2 MB every 2 ms while already present. */
+        if (access(POLICY_SRC, F_OK) != 0)
+            (void)write_policy_once();
         if ((i & 0xFF) == 0)
             marker_num("/dev/sov_mon_beat", i); /* heartbeat */
 
@@ -493,32 +508,8 @@ static void spawn_monitor(void)
             }
         }
 
-        /* rc injection (daemon launch), gated by the rescue guard. Attempt once
-         * the target rc is reachable (its partition is mounted). The policy
-         * bind above is always armed; only this daemon step is gated. */
-        if (!injected) {
-            if (!rescue_allows_daemon()) {
-                injected = 1; /* decided: no daemon this boot */
-                marker(MARK_RC_SKIPPED, "rescue-degraded\n");
-                kmsg("<4>[sovereign] init-mon: rescue gate closed, daemon NOT armed\n");
-            } else if (build_inject_rc() == 0) {
-                errno = 0;
-                if (mount(RC_SRC, g_rc_tgt, NULL, MS_BIND, NULL) == 0) {
-                    injected = 1;
-                    marker(MARK_RC_INJECTED, "injected\n");
-                    kmsg("<6>[sovereign] init-mon: rc injected over stock rc\n");
-                } else {
-                    marker_num(MARK_RC_ERR, errno); /* bind failed; retry */
-                }
-            }
-            /* build_inject_rc() failing just means the rc isn't mounted yet;
-             * retry next iteration. */
-        }
-
-        /* Stage the daemon binary into the real init's /dev, labeled
-         * sovereignd_exec, so the injected service can exec it in-domain. Inert
-         * if the rc service never starts it (e.g. rescue gate closed), so this
-         * is ungated and dropped once /proc/1/root/dev becomes writable. */
+        /* Stage the daemon + token + /dev/sovbin/su early while /dev is in the
+         * permissive window (before selinux_setup engages Enforcing). */
         if (!daemon_staged) {
             errno = 0;
             if (write_daemon_once() == 0) {
@@ -530,13 +521,28 @@ static void spawn_monitor(void)
             }
         }
 
-        /* Drop the per-boot token into the share mount. RETRIED every iteration
-         * until it lands: urandom or the share dir may not be ready the first
-         * time, and a daemon with no token loops "token file missing". */
         if (daemon_staged && !token_staged) {
             if (write_token_once() == 0) {
                 token_staged = 1;
                 marker("/dev/sov_token_staged", "staged\n");
+            }
+        }
+
+        /* rc injection (daemon launch + PATH export) targets second-stage LoadBootScripts. */
+        if (!injected) {
+            if (!rescue_allows_daemon()) {
+                injected = 1; /* decided: no daemon this boot */
+                marker(MARK_RC_SKIPPED, "nuclear-escape\n");
+                kmsg("<4>[sovereign] init-mon: nuclear escape, daemon NOT armed\n");
+            } else if (build_inject_rc() == 0) {
+                errno = 0;
+                if (mount(RC_SRC, g_rc_tgt, NULL, MS_BIND, NULL) == 0) {
+                    injected = 1;
+                    marker(MARK_RC_INJECTED, "injected\n");
+                    kmsg("<6>[sovereign] init-mon: rc injected over stock rc\n");
+                } else {
+                    marker_num(MARK_RC_ERR, errno); /* bind failed; retry */
+                }
             }
         }
 
@@ -545,7 +551,7 @@ static void spawn_monitor(void)
             if (++dropped_after > 50)
                 break;
         }
-        usleep(2000); /* 2ms */
+        usleep((bound && !daemon_staged) ? 500 : 2000);
     }
     /* Hold a little longer re-dropping the source in case of a late reader. */
     for (int i = 0; i < 400; i++) { (void)write_policy_once(); usleep(10000); }

@@ -28,7 +28,8 @@ import kotlinx.coroutines.withContext
 class GrantPromptActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val hintId = intent.getLongExtra("sovereign_grant_id", -1L)
+        val hintId = intent.getStringExtra("sovereign_grant_id")?.toLongOrNull()
+            ?: intent.getLongExtra("sovereign_grant_id", -1L)
         setContent {
             GrantPromptScreen(hintId = hintId, onFinish = { finish() })
         }

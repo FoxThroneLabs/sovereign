@@ -245,8 +245,8 @@ const SOVEREIGN_BETA_APP_PACKAGE: &str = "com.sovereign.app.beta";
 /// Android's package registry, the resolver's source (Stage 3.3).
 /// Read fresh on every app-peer connection; never cached.
 const PACKAGES_XML: &str = "/data/system/packages.xml";
-/// Where the su shim binary ships in the vendor image (Stage 3.1).
-const SHIM_SRC: &str = "/vendor/bin/su";
+/// Where the su shim binary ships: systemless share mount first, legacy vendor fallback.
+const SHIM_SRCS: [&str; 2] = ["/dev/sovereign/su", "/vendor/bin/su"];
 /// Where the adb shell can actually execute it (Stage 3.1): stock
 /// SELinux policy gives the shell domain no stat/execute on anything
 /// under /vendor/bin, but /data/local/tmp is executable for it.
@@ -2888,11 +2888,16 @@ fn install_shim(src: &Path, dst: &Path) -> io::Result<u64> {
 /// verb can report it.
 fn install_shim_with_retries(log: &Logger, dst: &str) -> ShimInstall {
     for attempt in 1..=3 {
-        match install_shim(Path::new(SHIM_SRC), Path::new(dst)) {
+        let src = SHIM_SRCS
+            .iter()
+            .copied()
+            .find(|p| Path::new(p).exists())
+            .unwrap_or(SHIM_SRCS[0]);
+        match install_shim(Path::new(src), Path::new(dst)) {
             Ok(n) => {
                 log.log(&format!(
                     "shim install: {} -> {} ({} bytes, attempt {})",
-                    SHIM_SRC, dst, n, attempt
+                    src, dst, n, attempt
                 ));
                 return ShimInstall::Installed(n);
             }

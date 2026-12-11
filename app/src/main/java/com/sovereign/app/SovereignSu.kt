@@ -70,7 +70,10 @@ import javax.crypto.spec.SecretKeySpec
 object SovereignSu {
 
     private const val SOCKET_NAME = "sovereignd"
-    private const val TOKEN_PATH = "/vendor/etc/sovereign/token"
+    private val TOKEN_PATHS = listOf(
+        "/dev/sovereign/token",
+        "/vendor/etc/sovereign/token"
+    )
     private const val HANDSHAKE_TIMEOUT_MS = 10_000
     private const val EXEC_READ_TIMEOUT_MS = 130_000
     private const val MAX_STDIN_BYTES = 1024 * 1024
@@ -351,11 +354,14 @@ object SovereignSu {
             val nonce = hexDecode(first.substring(6).trim())
                 ?: throw IOException("protocol-error")
 
-            val tokenHex = try {
-                File(TOKEN_PATH).readText().trim()
-            } catch (e: Exception) {
-                throw IOException("token-unreadable")
-            }
+            val tokenHex = TOKEN_PATHS.firstNotNullOfOrNull { path ->
+                try {
+                    val f = File(path)
+                    if (f.canRead()) f.readText().trim().takeIf { it.isNotEmpty() } else null
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: throw IOException("token-unreadable")
             val tokenKey = hexDecode(tokenHex) ?: throw IOException("token-invalid")
 
             val mac = Mac.getInstance("HmacSHA256")

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- debug buildType = separate side-by-side testing app; launcher label "Debug" -->
+    <string name="app_name">Debug</string>
+</resources>

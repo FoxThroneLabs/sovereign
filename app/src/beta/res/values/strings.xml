@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- beta flavor = the on-device debug app; launcher label stays "Debug" -->
-    <string name="app_name">Debug</string>
+    <!-- beta flavor = Sovereign Beta (com.sovereign.app.beta) -->
+    <string name="app_name">Sovereign Beta</string>
 </resources>
