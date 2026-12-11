@@ -146,6 +146,14 @@
         </receiver>
 
         <receiver
+            android:name=".BootloopGuardReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".SecondSpaceAdminReceiver"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true">
@@ -247,7 +255,7 @@
         <!-- Stage 3: receives the binder push from Sovereign's own Shizuku server. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="com.sovereign.app.shizuku"
+            android:authorities="${applicationId}.shizuku"
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />

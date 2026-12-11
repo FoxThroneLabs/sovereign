@@ -1,0 +1,76 @@
+# Sovereign Core — SELinux live-policy rules (Magisk sepolicy.rule format)
+#
+# Type declarations: INFERRED using standard Magisk syntax, NOT pulled from
+# source. policypatch's patch.rs references a "§6" section that creates these
+# types before any allow rule below applies, but that section isn't in any
+# file seen so far. VERIFY against the real §6 source before flashing.
+type sovereignd domain
+type sovereignd_exec exec_type
+type sovereignd_shim_exec exec_type
+
+# Cumulative allow rules through Stage A.36 (extracted + merged from
+# policypatch's AllowSpec history by (source,target,class)) plus Stage A.37
+# (the untrusted_app_NN connectto fix from attempt 59 — reconstructed, since
+# it was never folded back into policypatch itself).
+
+allow appdomain sovereignd_shim_exec file { execute execute_no_trans getattr map open read };
+allow init sovereignd process { noatsecure rlimitinh siginh transition };
+allow init sovereignd_exec file { execute getattr map open read };
+allow servicemanager sovereignd binder { call transfer };
+allow shell sovereignd unix_stream_socket { connectto };
+allow sovereignd activity_service service_manager { find };
+allow sovereignd binder_device chr_file { ioctl map open read write };
+# deviceidle_service find (Battery Guardian Doze read through root): without
+# this, `dumpsys deviceidle` run in the sovereignd domain returns "Can't find
+# service: deviceidle" (CF-proven 2026-12-09: avc denied { find } on
+# deviceidle_service, scontext=sovereignd). Shell has it, so the app's Foxlink
+# fallback keeps the read working; this grant makes native root work too. Same
+# shape as the activity_service / package_service find grants below. Must be
+# folded into the binary precompiled_sepolicy build and load-tested before flash.
+allow sovereignd deviceidle_service service_manager { find };
+allow sovereignd block_device blk_file { getattr ioctl open read write };
+allow sovereignd kernel security { compute_av };
+allow sovereignd media_rw_data_file dir { add_name create getattr remove_name rmdir search write };
+allow sovereignd media_rw_data_file file { create getattr open read unlink write };
+allow sovereignd media_userdir_file dir { search };
+allow sovereignd package_service service_manager { find };
+allow sovereignd selinuxfs dir { open read };
+allow sovereignd selinuxfs file { getattr map open read write };
+allow sovereignd servicemanager binder { call transfer };
+allow sovereignd servicemanager fd { use };
+allow sovereignd servicemanager_prop file { getattr map open read };
+allow sovereignd shell_data_file dir { add_name getattr remove_name search write };
+allow sovereignd shell_data_file file { create getattr open read rename setattr unlink write };
+allow sovereignd shell_exec file { execute execute_no_trans getattr map open read };
+allow sovereignd sovereignd capability { dac_override dac_read_search };
+allow sovereignd sovereignd dir { search };
+allow sovereignd sovereignd fifo_file { getattr ioctl read write };
+allow sovereignd sovereignd file { getattr open read };
+allow sovereignd sovereignd lnk_file { read };
+allow sovereignd sovereignd process { fork getattr getcap getpgid getsched getsession setcap setexec setfscreate setpgid setrlimit setsched sigchld sigkill signal signull sigstop };
+allow sovereignd sovereignd unix_dgram_socket { connect create write };
+allow sovereignd sovereignd unix_stream_socket { accept append bind connect create getattr getopt ioctl listen lock read recvfrom sendto setattr setopt shutdown write };
+allow sovereignd sovereignd_exec file { entrypoint execute getattr map open read };
+allow sovereignd sovereignd_shim_exec file { getattr open read };
+allow sovereignd system_data_file dir { add_name remove_name search write };
+allow sovereignd system_data_file file { create getattr open read rename setattr unlink write };
+allow sovereignd system_file file { execute execute_no_trans getattr map open read };
+allow sovereignd system_server binder { call transfer };
+allow sovereignd system_server fd { use };
+allow sovereignd toolbox_exec file { execute execute_no_trans getattr map open read };
+allow sovereignd vendor_configs_file file { getattr map open read };
+allow sovereignd vendor_file file { getattr open read };
+allow sovereignd vendor_toolbox_exec file { execute execute_no_trans getattr map open read };
+allow sovereignd vold_data_file dir { add_name create getattr open read remove_name rename reparent search setattr write };
+allow sovereignd vold_data_file file { append create getattr ioctl lock map open read rename setattr unlink watch watch_reads write };
+allow sovereignd zygote_exec file { execute execute_no_trans getattr map open read };
+allow system_server sovereignd binder { call transfer };
+allow system_server sovereignd fd { use };
+allow system_server sovereignd fifo_file { read write };
+allow untrusted_app sovereignd unix_stream_socket { connectto };
+allow untrusted_app_25 sovereignd unix_stream_socket { connectto };
+allow untrusted_app_27 sovereignd unix_stream_socket { connectto };
+allow untrusted_app_29 sovereignd unix_stream_socket { connectto };
+allow untrusted_app_30 sovereignd unix_stream_socket { connectto };
+allow untrusted_app_32 sovereignd unix_stream_socket { connectto };
+allow untrusted_app_34 sovereignd unix_stream_socket { connectto };

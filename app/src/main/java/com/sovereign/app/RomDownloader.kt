@@ -55,6 +55,17 @@ object RomDownloader {
         url: String,
         fileName: String,
         onProgress: (percent: Int, bytesDone: Long, bytesTotal: Long) -> Unit = { _, _, _ -> }
+    ): DownloadResult = downloadImpl(url, fileName, onProgress, restarted = false)
+
+    // Round 33: the real body, with a `restarted` flag that bounds the 416
+    // retry to a single attempt. Kept private and separate so the public
+    // download() signature is unchanged — callers pass onProgress as a trailing
+    // lambda, so the flag must not be a trailing parameter on the public API.
+    private suspend fun downloadImpl(
+        url: String,
+        fileName: String,
+        onProgress: (percent: Int, bytesDone: Long, bytesTotal: Long) -> Unit,
+        restarted: Boolean
     ): DownloadResult = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
@@ -62,9 +73,22 @@ object RomDownloader {
             val dir = File("/sdcard/Download/$DOWNLOAD_SUBDIR")
             if (!dir.exists()) dir.mkdirs()
             val target = File(dir, fileName)
-            val partial = File(dir, "$fileName.part")
+            // Round 35 (2026-12-10): scope the partial to THIS install's
+            // uid. Every failure in this family — the 416 stack-overflow
+            // crash, the "-new.zip" EACCES, the ".part.new" ENOENT — came
+            // from reusing a FIXED temp name in a shared folder where a
+            // file left by an OLDER install (different uid, undeletable
+            // under scoped storage) squats the name and can be truncated,
+            // half-deleted, or collided with. A uid-tagged partial is one
+            // this install alone creates and owns, so none of that can
+            // happen; the 416 retry can now actually delete its own
+            // partial, and resume still works across this install's own
+            // attempts. (The old `restarted`/.part.new dance is kept as a
+            // belt-and-braces recursion bound, but no longer load-bearing.)
+            val uidTag = android.os.Process.myUid()
+            val partial = File(dir, "$fileName.part.$uidTag")
 
-            val resumeFrom = if (partial.exists()) partial.length() else 0L
+            val resumeFrom = if (partial.exists() && !restarted) partial.length() else 0L
 
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -78,13 +102,18 @@ object RomDownloader {
             }
 
             val code = connection.responseCode
-            if (code == 416 && resumeFrom > 0) {
+            if (code == 416 && resumeFrom > 0 && !restarted) {
                 // Round 23: the stored partial is longer than the
                 // file the server has now - it can never resume.
-                // Drop it and start over, once.
+                // Drop it and start over, ONCE. Round 33: the `restarted`
+                // flag bounds this to a single retry, and that retry sends
+                // no Range (resumeFrom == 0) to a fresh partial name, so it
+                // cannot draw another 416 even when this stale .part cannot
+                // be deleted (cross-uid scoped-storage ownership) - which is
+                // what used to recurse without end and overflow the stack.
                 connection.disconnect()
                 partial.delete()
-                return@withContext download(url, fileName, onProgress)
+                return@withContext downloadImpl(url, fileName, onProgress, restarted = true)
             }
             // 206 = resumed partial content, 200 = fresh download
             if (code != 200 && code != 206) {
@@ -152,15 +181,28 @@ object RomDownloader {
             // target cannot be cleared, finalize under a fresh name
             // this install owns instead of failing; every caller
             // consumes the returned file, never the requested name.
-            var finalTarget = target
-            if (target.exists() && !target.delete() && target.exists()) {
+            //
+            // Round 34 (2026-12-10): the "-new" name can ITSELF be a
+            // stale cross-uid file this install can neither delete nor
+            // open (proven on-device: sovereign-battery-guardian-new.zip
+            // died with "open failed: EACCES" at the fallback copy
+            // below). One fixed fallback name just moves the squat one
+            // step over. Walk to a name that is free or that we own, and
+            // as a last resort use a timestamp this install is
+            // guaranteed to be the first to create.
+            fun candidate(suffix: String): File {
                 val baseName = fileName.substringBeforeLast('.')
                 val ext = fileName.substringAfterLast('.', "")
-                finalTarget = File(
-                    dir,
-                    if (ext.isEmpty()) "$baseName-new" else "$baseName-new.$ext"
-                )
-                if (finalTarget.exists()) finalTarget.delete()
+                return File(dir, if (ext.isEmpty()) "$baseName$suffix" else "$baseName$suffix.$ext")
+            }
+            // Usable == does not exist, or exists and we could clear it.
+            // A cross-uid file we cannot delete fails both and is skipped.
+            fun usable(f: File): Boolean = !f.exists() || (f.delete() && !f.exists())
+
+            val finalTarget = when {
+                usable(target) -> target
+                usable(candidate("-new")) -> candidate("-new")
+                else -> candidate("-new-${System.currentTimeMillis()}")
             }
             if (!partial.renameTo(finalTarget)) {
                 partial.inputStream().use { input ->

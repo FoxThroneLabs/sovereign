@@ -1,16 +1,15 @@
 package com.sovereign.app
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sovereign Root App Store — UI ONLY draft.
+// Sovereign Root App Store — UI layer.
 //
-// STATUS: built and saved 2026-10-21 at Nathanael's direction.
-// NOT integrated into MainActivity and NOT wired to a live catalog yet.
+// STATUS: built 2026-10-21 at Nathanael's direction; integrated and live.
 //
-// Integration is scheduled for the Friday 2026-10-23 hackathon. At that
-// point the preview entries below are replaced by the verified
-// sovereign-apps catalog, downloads are connected to the official source
-// URLs, hashes and signing certificates are checked before install, and
-// successful installs are confirmed through the package manager.
+// This file is the presentation layer only. The real store machinery lives in
+// the caller (the Root App Store card in Sovereign.kt): the live catalog is
+// fetched through RootAppRepositoryClient, and verified installs run through
+// RootAppInstaller, which downloads the official APK, checks its hash and
+// signing certificate, and confirms the install through the package manager.
 //
 // This file deliberately contains:
 // - no network calls
@@ -18,8 +17,8 @@ package com.sovereign.app
 // - no root commands
 // - no install action
 //
-// Every button is a callback so the UI can be reviewed safely in Studio
-// previews before the real store machinery is attached.
+// Every button is a callback, so the UI stays reviewable in Studio previews and
+// the caller owns catalog, download, verification, and install.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import androidx.compose.foundation.background

@@ -431,7 +431,29 @@ object RootShell {
      * reconnect from the paired endpoint succeeds); otherwise the
      * original daemon error stands. Public API and error-string
      * contract unchanged: failures still come back as "Error: <word>".
+     *
+     * Service-manager denial fallback: some binder services (deviceidle,
+     * thermalservice, …) are looked up by name, and sovereignd's confined
+     * SELinux domain lacks the service_manager { find } grant for them, so
+     * `dumpsys <svc>` run as root comes back as "Can't find service: <svc>".
+     * The Foxlink shell user HAS that find permission, so when the daemon
+     * ran the command but produced that exact denial, retry on the shell
+     * lane and take its answer when the lane itself succeeds. (The native
+     * fix is to grant sovereignd the find; this keeps the read working on
+     * any image, and on an unrooted phone the daemonError path already uses
+     * the lane.)
      */
+
+    // The servicemanager-denial signature dumpsys/cmd print when a named
+    // binder lookup is refused. Scoped exactly so ordinary output never trips it.
+    private const val SVC_DENIAL = "Can't find service:"
+
+    private suspend fun laneRetry(command: String, rootOut: String): String {
+        if (!rootOut.contains(SVC_DENIAL)) return rootOut
+        val lane = FoxlinkLane.execute(command) ?: return rootOut
+        return if (lane.exitCode == 0 && !lane.output.contains(SVC_DENIAL)) lane.output.trim()
+        else rootOut
+    }
 
     suspend fun execute(command: String): String = withContext(Dispatchers.IO) {
         val r = SovereignSu.execShell(command)
@@ -453,7 +475,7 @@ object RootShell {
             if (errText.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $errText"
             else "Error: exit ${r.exitCode ?: "signal"}"
         } else {
-            r.stdoutText.trim()
+            laneRetry(command, r.stdoutText.trim())
         }
     }
 
@@ -476,7 +498,7 @@ object RootShell {
                 if (merged.isNotEmpty()) "Error: exit ${r.exitCode ?: "signal"}: $merged"
                 else "Error: exit ${r.exitCode ?: "signal"}"
             } else {
-                merged
+                laneRetry(command, merged)
             }
         }
     }
@@ -1242,6 +1264,11 @@ class MainActivity : ComponentActivity() {
             "vault" -> WidgetLaunch.vaultRequested = true
             "sage" -> WidgetLaunch.sageRequested = true
         }
+        // Bootloop recovery notification tap -> jump to the Throne tab, where
+        // the RescueRecoveryCard offers the Re-enable button.
+        if (intent?.getStringExtra("sovereign_open") == "recovery") {
+            RecoveryLaunch.requested = true
+        }
     }
 
     // Native-camera door: an otpauth:// link (the user scanned a 2FA QR
@@ -1598,6 +1625,15 @@ fun SovereignApp() {
     LaunchedEffect(WidgetLaunch.sageRequested) {
         if (WidgetLaunch.sageRequested) {
             selectedTab = 1
+        }
+    }
+
+    // Recovery door: tapping the bootloop notification routes to the Throne
+    // tab (index 3), where RescueRecoveryCard shows the Re-enable button.
+    LaunchedEffect(RecoveryLaunch.requested) {
+        if (RecoveryLaunch.requested) {
+            selectedTab = 3
+            RecoveryLaunch.requested = false
         }
     }
 
@@ -2363,22 +2399,6 @@ fun TabJumper(
 }
 
 @Composable
-fun TabPlaceholder(name: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF121218)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "$name\nComing soon!",
-            color = Color.Gray,
-            fontSize = 20.sp
-        )
-    }
-}
-
-@Composable
 fun TabHeader(icon: String, title: String, subtitle: String) {
     Text(
         text = "$icon $title",
@@ -2449,6 +2469,7 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
             }
         }
         "patch" -> {
+            BootPatchScreen(onBack = { detailScreen = null })
         }
         "tools" -> {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -2465,7 +2486,7 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
         }
         else -> {
             StandardHomeContent(
-                onNavigateToPatch = {},
+                onNavigateToPatch = { detailScreen = "patch" },
                 onNavigateToBoost = { detailScreen = "boost" },
                 onNavigateToTools = { detailScreen = "tools" },
                 onOpenVault = onOpenVault
@@ -2719,6 +2740,20 @@ fun StandardHomeContent(
                     Text(text = "🔧 Debloat & Rescue Tools", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(text = "All Tools →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateToPatch() }
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = "🛠️ Patch Boot Image", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(text = "Patch →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
         }
 
@@ -8169,21 +8204,7 @@ fun SovereignBoost() {
     ) {
         TabHeader("⚡", "BOOST", "Tune your phone to the max.")
         WakelockCard()
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Battery Guardian", color = sovereignAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Doze Controls", "Not wired yet", false)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Doze aggressiveness and background-limit controls aren't connected to anything yet, so the sliders that were here are gone. They land with root.",
-                    color = Color(0xFF9CA3AF), fontSize = 12.sp
-                )
-            }
-        }
+        BatteryGuardianCard()
         Spacer(modifier = Modifier.height(16.dp))
         ChargeAlarmCard()
         Spacer(modifier = Modifier.height(16.dp))
@@ -9699,6 +9720,7 @@ fun SovereignSuperuser() {
             }
         }
         GrantLedgerCard()
+        GrantReceiptsCard()
         DenialExplainerCard()
         InfoCard("Root Settings") {
             StatusRow("Auto-response", "Ask", true)
@@ -9809,6 +9831,8 @@ fun SovereignSuperuser() {
             }
         }
         SecondSpaceCard()
+        Spacer(modifier = Modifier.height(16.dp))
+        RootSecondSpaceCard()
         Spacer(modifier = Modifier.height(16.dp))
         InfoCard("OTA Survival") {
             StatusRow("Assistant", if (throneRooted) "Ready" else "Waiting for root", throneRooted)
@@ -9924,6 +9948,7 @@ fun SovereignSuperuser() {
             )
         }
         ThroneRoadmapCard()
+        RescueRecoveryCard()
         InfoCard("Unroot") {
             StatusRow("Check Backup", backupStatus, backupGood)
             StatusRow("Patched Backup", patchedBackupStatus, patchedBackupGood)
@@ -10269,6 +10294,65 @@ private fun LedgerStat(label: String, value: String, color: Color) {
     }
 }
 
+// --- Throne: Grant Receipts (root-lane build #3) --------------------------
+// The Ledger records decisions; receipts record executions — a timeline of
+// what command each app actually ran, when, and how it was decided. Sourced
+// from the daemon's grants-history (ts/uid/package/argv/verdict). Duration is
+// not recorded by the daemon, so it is honestly omitted rather than faked.
+@Composable
+private fun GrantReceiptsCard() {
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(true) }
+    var reachable by remember { mutableStateOf(true) }
+    var events by remember { mutableStateOf<List<SovereignSu.GrantEvent>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val ping = SovereignSu.ping()
+            if (ping == null || ping.startsWith("err ")) {
+                reachable = false
+            } else {
+                reachable = true
+                events = SovereignSu.grantHistory()
+            }
+        }
+        loading = false
+    }
+
+    InfoCard("Grant Receipts") {
+        Text(
+            "A receipt for every time an app used root — when, which app, and the exact command. On-device only; nothing leaves the phone.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        when {
+            loading -> Text("Loading…", color = Color.Gray, fontSize = 14.sp)
+            !reachable -> Text("Daemon unreachable — receipts start recording once root is live.", color = Color.Gray, fontSize = 13.sp)
+            events.isEmpty() -> Text("No root executions recorded yet.", color = Color.Gray, fontSize = 14.sp)
+            else -> {
+                val pm = context.packageManager
+                val fmt = remember { java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault()) }
+                events.sortedByDescending { it.ts }.take(15).forEach { ev ->
+                    val label = try {
+                        pm.getApplicationLabel(pm.getApplicationInfo(ev.packageName, 0)).toString()
+                    } catch (e: Exception) { ev.packageName }
+                    val allowed = ev.verdict == "once" || ev.verdict == "always"
+                    val vColor = if (allowed) Color(0xFF4ADE80) else Color(0xFFEF4444)
+                    val cmd = if (ev.argv.isEmpty()) "(shell)" else ev.argv.joinToString(" ")
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(ev.verdict, color = vColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(cmd, color = Color(0xFFCBD5E1), fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(fmt.format(java.util.Date(ev.ts * 1000)), color = Color.Gray, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
 // --- Throne: Denial explainer (root-lane build #2) ------------------------
 // Reads SELinux "avc: denied" lines from logcat through the graduated
 // executor (daemon when rooted, Foxlink lane as the adb shell otherwise),
@@ -10420,6 +10504,14 @@ private fun ThroneRoadmapCard() {
         ThroneRoadmapRow("Pre-flight check", "Warns \"this could bootloop\" before a flash, not after.", "Partial")
         ThroneRoadmapRow("Module integrity watch", "Verifies modules are unchanged after an update or reboot.", "Planned")
         ThroneRoadmapRow("Denial explainer", "Turns a raw SELinux denial into plain words.", "Live")
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("More from the lane", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(4.dp))
+        ThroneRoadmapRow("Grant Receipts", "A receipt per root use — app, command, time.", "Live")
+        ThroneRoadmapRow("Last-change undo", "Journals root-level changes; one tap rolls back the last.", "Planned")
+        ThroneRoadmapRow("Module dry-run", "Preview the files and settings a module will touch before it applies.", "Planned")
+        ThroneRoadmapRow("Command rules", "Per-app allow/block lists for commands, not all-or-nothing root.", "Planned")
+        ThroneRoadmapRow("Root curfew", "Root sleeps on a schedule or off trusted places; fingerprint to wake.", "Planned")
     }
 }
 
@@ -16084,6 +16176,11 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
 
 @Composable
 fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
+    var showPatchScreen by remember { mutableStateOf(false) }
+    if (showPatchScreen) {
+        BootPatchScreen(onBack = { showPatchScreen = false })
+        return
+    }
     var patrons by remember { mutableStateOf<List<String>?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<String?>(null) }
@@ -16236,6 +16333,27 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
+        RootingTutorialCard()
+        InfoCard("Patch Boot Image") {
+            Text(
+                "Build a rooted init_boot on this phone from your stock image — the " +
+                    "Sovereign way (systemless, init_boot only). Produces a file to flash; " +
+                    "nothing is flashed from here.",
+                color = currentTheme().mutedText, fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showPatchScreen = true }
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "🛠️ Open Patch Boot Image", color = currentTheme().bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Open →", color = currentTheme().accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         SettingsBackupCard()
         InfoCard("Interface Style") {
             var stylesExpanded by remember { mutableStateOf(false) }

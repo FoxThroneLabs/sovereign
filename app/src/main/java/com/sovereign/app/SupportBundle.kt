@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
  *   device.txt        model, build, slot, lock state (as reported)
  *   daemon-status.txt ping reply verbatim + daemon facts
  *   daemon-log.txt    tail of daemon.log (redacted)
- *   app-log.txt       this process's logcat slice (redacted)
+ *   app-log.txt       the app's own logcat, all process instances incl. crashes (redacted)
  *   root-verdict.txt  RootProviders verdict + exec proof verbatim
  *   vault-status.txt  counts only, when the caller can supply them
  *   UNAVAILABLE.txt   everything that could not be read, and why
@@ -36,7 +36,13 @@ import kotlinx.coroutines.withContext
 object SupportBundle {
 
     private const val BUNDLE_FORMAT = 1
-    private const val DAEMON_LOG_PATH = "/data/misc/vold/sovereign/daemon.log"
+    // The daemon's state dir is chosen at runtime; tail these in order
+    // and take the first that yields lines (see daemon-log.txt below).
+    private val DAEMON_LOG_PATHS = listOf(
+        "/dev/sovstate/daemon.log",
+        "/data/adb/sovereign/daemon.log",
+        "/data/misc/vold/sovereign/daemon.log"
+    )
     private const val POLICY_PATH = "/vendor/etc/selinux/precompiled_sepolicy"
 
     private val EMAIL_RE = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
@@ -191,16 +197,37 @@ object SupportBundle {
         sections["daemon-status.txt"] = ds.toString()
 
         // ---- daemon-log.txt ------------------------------------------
-        val log = SovereignSu.execShell("tail -n 200 $DAEMON_LOG_PATH")
-        if (log.ok && log.stdoutText.isNotBlank()) {
-            sections["daemon-log.txt"] = redact(log.stdoutText)
+        // The old single /data/misc/vold path never existed on-device, so
+        // this section was always blank. Tail the live candidates and take
+        // the first that yields lines, tagging which path won.
+        var daemonLogText: String? = null
+        for (p in DAEMON_LOG_PATHS) {
+            val r = SovereignSu.execShell("tail -n 200 $p")
+            if (r.ok && r.stdoutText.isNotBlank()) {
+                daemonLogText = "# source: $p\n" + r.stdoutText
+                break
+            }
+        }
+        if (daemonLogText != null) {
+            sections["daemon-log.txt"] = redact(daemonLogText)
         } else {
-            unavailable.add("daemon log tail — $DAEMON_LOG_PATH unreadable via sovereignd")
+            unavailable.add("daemon log tail — none of ${DAEMON_LOG_PATHS.joinToString(", ")} readable via sovereignd")
             sections["daemon-log.txt"] = "(unavailable — see UNAVAILABLE.txt)\n"
         }
 
         // ---- app-log.txt ---------------------------------------------
+        // The app holds no READ_LOGS, so logd already restricts logcat to
+        // this app's OWN uid — every process instance it has ever run,
+        // including one that crashed. The old --pid=<current> filter hid
+        // exactly that: a crash is logged under the OLD pid, and the bundle
+        // is built after relaunch under a NEW pid, so the crash and all of
+        // the app's earlier logs were dropped. Dump ALL of the app's own
+        // logs across the main + crash buffers (no pid filter, no line
+        // cap); fall back to the narrow per-pid slice only if that fails.
         val appLog = runLocal(
+            listOf("logcat", "-d", "-b", "main,crash"),
+            timeoutSec = 12
+        ) ?: runLocal(
             listOf("logcat", "-d", "--pid=${android.os.Process.myPid()}", "-t", "300"),
             timeoutSec = 8
         )

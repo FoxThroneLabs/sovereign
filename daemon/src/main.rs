@@ -18,9 +18,13 @@
 //!   single verb that runs anything is `exec` (Stage 3, below); it is not
 //!   a shell escape hatch — argv comes in as data, never as a string the
 //!   daemon interprets.
-//! - Rescue Guard contract: if the Core module's `degraded` flag file is
-//!   present at start, the daemon runs in reduced mode (status/ping/
-//!   boot-state/shutdown only) until the flag clears on a healthy boot.
+//! - Rescue contract (v0.9.0, see rescue.rs): if a `degraded` flag is
+//!   present at start (rescue's, in /metadata/sovereign or
+//!   <state-dir>/rescue, or the legacy Core-module flag in
+//!   <state-dir>), the daemon runs in reduced mode until the owner
+//!   clears it with `rescue-clear`. Reduced mode still allows the
+//!   repair verbs (module-set-enabled/remove/unremove, rescue-*) and
+//!   exec for root and adb-shell peers.
 //! - Stage 2 (v0.2.0): Spirit Link policy verbs over the same
 //!   authenticated channel — `spirit-policy-read`, `spirit-policy-write`,
 //!   `spirit-authorize`, `spirit-set-enabled` — backed by the policy store
@@ -158,6 +162,16 @@
 //!   bundle is brought back in step: the app had been
 //!   carrying a v0.6.0 daemon asset and now ships this
 //!   build.
+//! - v0.9.0 (systemless track, bootloop rescue): `--post-fs-data`
+//!   one-shot mode for init's post-fs-data hook (rescue check, then
+//!   module phase 1 under time limits, breadcrumbed); the daemon
+//!   itself starts service.sh (phase 2) and watches for a stable
+//!   boot to reset the boot counter. When no post-fs-data hook ran
+//!   this boot (vendor-seat hosting), the daemon runs the rescue
+//!   check and phase 1 itself at start. New verbs: rescue-status,
+//!   rescue-clear <none|all|except-suspect>, rescue-arm. The
+//!   module repair verbs and root/shell exec now work in degraded
+//!   mode.
 //!
 //! The launcher is the Sovereign Core module's service.sh:
 //!   sovereignd --socket sovereignd --token-file /data/adb/sovereign/token
@@ -169,6 +183,7 @@ mod json;
 mod modules;
 mod ota;
 mod policy;
+mod rescue;
 mod sha256;
 mod zip;
 
@@ -178,7 +193,10 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(target_os = "linux")]
 use std::os::linux::net::SocketAddrExt as _;
+#[cfg(target_os = "android")]
+use std::os::android::net::SocketAddrExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::collections::HashMap;
@@ -193,6 +211,14 @@ const MAX_CMD_FRAME: usize = 65536;
 const MAX_STDIN_FRAME: usize = 1024 * 1024;
 const EXEC_TIMEOUT: Duration = Duration::from_secs(120);
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
+/// DEBUG/TEST ONLY — never set in a shipping build. When compiled with the
+/// env var SOV_DEBUG_FORCE_FAIL set, the boot-OK watcher suppresses the
+/// counter reset, so EVERY boot counts as a failed boot. This drives the real
+/// bootloop counter up through the real init gate (3 strikes -> daemon not
+/// armed), to prove the rescue trip end to end without any real instability.
+/// A production build (no such env at compile time) leaves this `false` and
+/// the watcher behaves normally.
+const DEBUG_FORCE_FAIL_BOOT: bool = option_env!("SOV_DEBUG_FORCE_FAIL").is_some();
 /// How long a stranger's exec parks awaiting the owner's grant
 /// verdict (Stage 3.5). At the deadline the request denies,
 /// byte-identical to a refusal: silence = deny is the timeout
@@ -208,6 +234,14 @@ const SHELL_UID: u32 = 2000;
 /// The Sovereign app's package name (Stage 3.3): its uid — and only
 /// its uid — is the third peer admitted through the door.
 const SOVEREIGN_APP_PACKAGE: &str = "com.sovereign.app";
+/// The side-by-side beta/debug build (Stage 3.6, 2026-12-10): a
+/// DISTINCT package and uid from the public app. Trusted as an App
+/// peer alongside the public app so the beta build can manage modules
+/// (module-list/-install) during development — without it, the beta
+/// app is admitted only as a granted-root stranger, which is forbidden
+/// the module verbs. NOTE: this is a dev convenience; a hardened
+/// production daemon may want to drop beta trust (see classify_peer).
+const SOVEREIGN_BETA_APP_PACKAGE: &str = "com.sovereign.app.beta";
 /// Android's package registry, the resolver's source (Stage 3.3).
 /// Read fresh on every app-peer connection; never cached.
 const PACKAGES_XML: &str = "/data/system/packages.xml";
@@ -430,14 +464,24 @@ pub fn parse_package_uid(xml: &str, package: &str) -> Option<u32> {
 /// logged "app-uid unresolved"). ABX files go to the binary parser;
 /// anything else falls back to the text parser (pre-ABX registries,
 /// hand-written fixtures).
-fn sovereign_app_uid() -> Option<u32> {
+fn pkg_uid(package: &str) -> Option<u32> {
     let bytes = fs::read(PACKAGES_XML).ok()?;
     if bytes.starts_with(ABX_MAGIC) {
-        parse_package_uid_abx(&bytes, SOVEREIGN_APP_PACKAGE)
+        parse_package_uid_abx(&bytes, package)
     } else {
         let xml = String::from_utf8_lossy(&bytes);
-        parse_package_uid(&xml, SOVEREIGN_APP_PACKAGE)
+        parse_package_uid(&xml, package)
     }
+}
+
+fn sovereign_app_uid() -> Option<u32> {
+    pkg_uid(SOVEREIGN_APP_PACKAGE)
+}
+
+/// The beta/debug build's uid, resolved FRESH from PACKAGES_XML like
+/// sovereign_app_uid. None when the beta app is not installed.
+fn sovereign_beta_app_uid() -> Option<u32> {
+    pkg_uid(SOVEREIGN_BETA_APP_PACKAGE)
 }
 
 /// The reverse lookup (Stage 3.5): every package name Android has
@@ -1068,7 +1112,18 @@ fn is_module_verb(verb: &str) -> bool {
             | "module-set-enabled"
             | "module-remove"
             | "module-unremove"
+            | "rescue-status"
+            | "rescue-clear"
+            | "rescue-arm"
     )
+}
+
+/// Whether `class` may still exec while the daemon is degraded
+/// (v0.9.0): root and the adb shell keep su as a repair tool;
+/// granted apps and the Sovereign app do not (the app repairs
+/// through the module-* / rescue-* verbs).
+fn exec_allowed_in_degraded(class: PeerClass) -> bool {
+    matches!(class, PeerClass::Root | PeerClass::Shell)
 }
 
 /// Whether a non-root peer of `class` may run `verb` through
@@ -1079,7 +1134,13 @@ fn is_module_verb(verb: &str) -> bool {
 /// stranger or the shell reaching them would be holding root by
 /// another name.
 fn command_verb_allowed(verb: &str, class: PeerClass) -> bool {
-    if verb == "ping" {
+    // ping and status are read-only proof-of-life: every admitted class
+    // may call them. The app peer NEEDS `status` to read `mode=` so its
+    // bootloop-recovery UI (notification + Re-enable card) can tell which
+    // stage the daemon is in — without this the recovery UI is dead in
+    // degraded/rescue-only (where it matters most). status_line carries
+    // only non-sensitive operational info (version, mode, uptime, counts).
+    if verb == "ping" || verb == "status" {
         return true;
     }
     if is_module_verb(verb) {
@@ -1143,7 +1204,17 @@ struct Daemon {
     pid_path: PathBuf,
     log: Logger,
     token_key: Vec<u8>,
-    degraded: bool,
+    /// Reduced mode (rescue). Set at start from the flag files;
+    /// rescue-clear turns it off without a reboot.
+    degraded: AtomicBool,
+    /// Stage 2 of the tiered bootloop guard: root OFF (rescue-only). Set at
+    /// start from the `hard_degraded` flag; rescue-clear turns it off.
+    hard_degraded: AtomicBool,
+    /// Where rescue keeps its state (v0.9.0): /metadata/sovereign,
+    /// falling back to <state-dir>/rescue; `rescue_dir` is the one
+    /// selected for this boot.
+    rescue_dirs: rescue::RescueDirs,
+    rescue_dir: PathBuf,
     started: Instant,
     shim_install: std::sync::Mutex<ShimInstall>,
     /// The /data/local/su plant (v0.8.1), reported as
@@ -1161,8 +1232,34 @@ struct Daemon {
 }
 
 impl Daemon {
+    fn is_degraded(&self) -> bool {
+        self.degraded.load(Ordering::SeqCst)
+    }
+
+    /// Stage 2 (root off, rescue-only). When true the daemon stays reachable
+    /// for status + rescue-clear but grants no root to anyone.
+    fn is_hard_degraded(&self) -> bool {
+        self.hard_degraded.load(Ordering::SeqCst)
+    }
+
+    fn rescue_ctx<'a>(&'a self, log: &'a dyn Fn(&str)) -> rescue::Ctx<'a> {
+        rescue::Ctx {
+            dirs: &self.rescue_dirs,
+            dir: &self.rescue_dir,
+            engine_root: &self.state_dir,
+            pstore: None,
+            log,
+        }
+    }
+
+    /// Rescue's boot counter (v0.9.0; it replaced the Core
+    /// module's boot_attempts file). "unknown" when unreadable.
     fn boot_attempts(&self) -> Option<String> {
-        read_file_trimmed(&self.state_dir.join("boot_attempts"))
+        match rescue::read_counter(&self.rescue_dir) {
+            rescue::CounterRead::Value(n) => Some(n.to_string()),
+            rescue::CounterRead::Missing => Some("0".to_string()),
+            rescue::CounterRead::Corrupt => None,
+        }
     }
 
     fn status_line(&self) -> String {
@@ -1170,7 +1267,13 @@ impl Daemon {
             "ok version={} protocol={} mode={} pid={} uptime_s={} boot_attempts={} shim_install={} shim_install_local={}",
             env!("CARGO_PKG_VERSION"),
             PROTOCOL_VERSION,
-            if self.degraded { "degraded" } else { "full" },
+            if self.is_hard_degraded() {
+                "rescue-only"
+            } else if self.is_degraded() {
+                "degraded"
+            } else {
+                "full"
+            },
             std::process::id(),
             self.started.elapsed().as_secs(),
             self.boot_attempts().unwrap_or_else(|| "unknown".to_string()),
@@ -1191,15 +1294,14 @@ impl Daemon {
                 format!(
                     "ok attempts={} degraded={}",
                     self.boot_attempts().unwrap_or_else(|| "unknown".to_string()),
-                    self.degraded
+                    self.is_degraded()
                 ),
                 true,
             ),
             "shutdown" => ("ok bye".to_string(), false),
             "get-log-tail" => {
-                if self.degraded {
-                    return ("err degraded-mode".to_string(), true);
-                }
+                // Works in degraded mode (v0.9.0): rescue is when the
+                // log matters most.
                 let n: usize = arg.parse().unwrap_or(50).clamp(1, 200);
                 let text = fs::read_to_string(self.state_dir.join("daemon.log"))
                     .unwrap_or_default();
@@ -1218,6 +1320,9 @@ impl Daemon {
             "module-set-enabled" => (self.cmd_module_set_enabled(arg), true),
             "module-remove" => (self.cmd_module_remove(arg), true),
             "module-unremove" => (self.cmd_module_unremove(arg), true),
+            "rescue-status" => (self.cmd_rescue_status(), true),
+            "rescue-clear" => (self.cmd_rescue_clear(arg), true),
+            "rescue-arm" => (self.cmd_rescue_arm(), true),
             "spirit-policy-read" => (self.cmd_spirit_policy_read(), true),
             "spirit-policy-write" => (self.cmd_spirit_policy_write(arg), true),
             "spirit-authorize" => (self.cmd_spirit_authorize(arg), true),
@@ -1239,7 +1344,7 @@ impl Daemon {
     }
 
     fn cmd_spirit_policy_write(&self, payload: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         let bytes = payload.len();
@@ -1270,7 +1375,7 @@ impl Daemon {
 
     fn cmd_spirit_authorize(&self, arg: &str) -> String {
         let toks: Vec<&str> = arg.split_whitespace().collect();
-        if self.degraded {
+        if self.is_degraded() {
             let pkg = toks.first().copied().unwrap_or("-");
             let scope = toks.get(2).copied().unwrap_or("-");
             self.log.log(&format!(
@@ -1293,7 +1398,7 @@ impl Daemon {
     }
 
     fn cmd_spirit_set_enabled(&self, arg: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         match arg {
@@ -1318,7 +1423,7 @@ impl Daemon {
     // -------------------------------------------------------------------
 
     fn cmd_stage_file_begin(&self, arg: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         let toks: Vec<&str> = arg.split_whitespace().collect();
@@ -1346,7 +1451,7 @@ impl Daemon {
     }
 
     fn cmd_stage_file_finish(&self, arg: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         let name = arg.trim();
@@ -1403,7 +1508,7 @@ impl Daemon {
     }
 
     fn cmd_write_vendor_image(&self, arg: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         let toks: Vec<&str> = arg.split_whitespace().collect();
@@ -1469,7 +1574,7 @@ impl Daemon {
                 return;
             }
         }
-        if self.degraded {
+        if self.is_degraded() {
             let _ = write_frame(stream, b"err degraded-mode");
             return;
         }
@@ -1506,9 +1611,11 @@ impl Daemon {
     }
 
     // -------------------------------------------------------------------
-    // Module Engine verbs (v0.7.0) — see modules.rs. Mutating verbs
-    // refuse in degraded mode, same as the Spirit Link writers: a
-    // degraded boot changes nothing until the owner sorts it out.
+    // Module Engine verbs (v0.7.0) — see modules.rs. The install
+    // verbs refuse in degraded mode, same as the Spirit Link writers;
+    // since v0.9.0 the repair verbs (set-enabled, remove, unremove)
+    // work in degraded mode, so a bad module can be dealt with
+    // without leaving it first.
     // -------------------------------------------------------------------
 
     fn cmd_module_list(&self) -> String {
@@ -1520,7 +1627,7 @@ impl Daemon {
     }
 
     fn cmd_module_install(&self, arg: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         let staging = arg.trim();
@@ -1547,7 +1654,7 @@ impl Daemon {
     }
 
     fn cmd_module_install_zip(&self, arg: &str) -> String {
-        if self.degraded {
+        if self.is_degraded() {
             return "err degraded-mode".to_string();
         }
         let path = arg.trim();
@@ -1574,9 +1681,7 @@ impl Daemon {
     }
 
     fn cmd_module_set_enabled(&self, arg: &str) -> String {
-        if self.degraded {
-            return "err degraded-mode".to_string();
-        }
+        // Allowed in degraded mode: a repair verb (v0.9.0).
         let mut parts = arg.split_whitespace();
         let (id, flag) = match (parts.next(), parts.next()) {
             (Some(i), Some(f)) => (i, f),
@@ -1601,9 +1706,7 @@ impl Daemon {
     }
 
     fn cmd_module_remove(&self, arg: &str) -> String {
-        if self.degraded {
-            return "err degraded-mode".to_string();
-        }
+        // Allowed in degraded mode: a repair verb (v0.9.0).
         let id = arg.trim();
         match modules::mark_remove(&self.state_dir, id) {
             Ok(()) => {
@@ -1616,12 +1719,68 @@ impl Daemon {
     }
 
     fn cmd_module_unremove(&self, arg: &str) -> String {
-        if self.degraded {
-            return "err degraded-mode".to_string();
-        }
+        // Allowed in degraded mode: a repair verb (v0.9.0).
         let id = arg.trim();
         match modules::unmark_remove(&self.state_dir, id) {
             Ok(()) => format!("ok {} remove=cleared", id),
+            Err(e) => format!("err {}", e),
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Rescue verbs (v0.9.0) — see rescue.rs. All work in degraded mode:
+    // they are how the owner gets out of it.
+    // -------------------------------------------------------------------
+
+    fn cmd_rescue_status(&self) -> String {
+        let mut status = rescue::status_json(&self.rescue_dirs, &self.rescue_dir);
+        if let json::Json::Object(fields) = &mut status {
+            fields.push((
+                "legacy_degraded".to_string(),
+                json::Json::Bool(self.state_dir.join("degraded").exists()),
+            ));
+            fields.push(("daemon_degraded".to_string(), json::Json::Bool(self.is_degraded())));
+        }
+        format!("ok {}", status.to_compact_string())
+    }
+
+    /// `rescue-clear <none|all|except-suspect>`: which of the modules
+    /// rescue turned off come back on. The flag (rescue's and the
+    /// legacy Core-module one) goes, the counter resets, and the
+    /// daemon leaves degraded mode at once; modules themselves start
+    /// again at the next boot.
+    fn cmd_rescue_clear(&self, arg: &str) -> String {
+        let mode = match arg.trim() {
+            "none" => rescue::ReEnable::None,
+            "all" => rescue::ReEnable::All,
+            "except-suspect" => rescue::ReEnable::AllExceptSuspect,
+            _ => return "err invalid-args".to_string(),
+        };
+        let log = |m: &str| self.log.log(m);
+        let ctx = self.rescue_ctx(&log);
+        let reenabled = match rescue::clear_rescue(&ctx, mode) {
+            Ok(r) => r,
+            Err(e) => return format!("err {}", e),
+        };
+        let legacy = self.state_dir.join("degraded");
+        match fs::remove_file(&legacy) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return format!("err could not remove legacy degraded flag: {}", e),
+        }
+        self.degraded.store(false, Ordering::SeqCst);
+        self.hard_degraded.store(false, Ordering::SeqCst);
+        format!("ok cleared reenabled={}", reenabled.join(","))
+    }
+
+    /// `rescue-arm`: skip modules on the next boot (the "next boot
+    /// safe" switch, e.g. before trying a risky module).
+    fn cmd_rescue_arm(&self) -> String {
+        match rescue::arm_skip_next_boot(&self.rescue_dir) {
+            Ok(()) => {
+                self.log.log("rescue: armed — modules will be skipped next boot");
+                "ok armed".to_string()
+            }
             Err(e) => format!("err {}", e),
         }
     }
@@ -1669,33 +1828,65 @@ impl Daemon {
         ));
     }
 
-    /// The engine's boot run, on its own thread: overlay mounts,
-    /// property merges and lifecycle scripts for every enabled
-    /// module. Failures are logged per module and never fatal.
-    fn run_module_boot(&self) {
-        let mut ledger = self.modules.lock().unwrap().clone();
-        let report = modules::run_boot(
-            &self.state_dir,
-            self.degraded,
-            &mut ledger,
-            &|m| self.log.log(m),
-            &modules::SystemBootExec,
-        );
-        *self.modules.lock().unwrap() = ledger;
+    /// The engine's boot run, on its own thread. `pfd_here` is Some
+    /// when no post-fs-data hook ran this boot (vendor-seat hosting):
+    /// the daemon then runs module phase 1 itself, with the rescue
+    /// decision already taken at start (Some(run_modules)). Phase 2
+    /// (service.sh) always runs here. Failures are logged per module
+    /// and never fatal.
+    fn run_module_boot(&self, pfd_here: Option<bool>) {
+        let log = |m: &str| self.log.log(m);
+        let ctx = self.rescue_ctx(&log);
+        if let Some(run_modules) = pfd_here {
+            let mut ledger = self.modules.lock().unwrap().clone();
+            let report = rescue::run_post_fs_data_modules(
+                &ctx,
+                &mut ledger,
+                run_modules,
+                now_secs(),
+                &modules::SystemBootExec,
+                rescue::StageBudget::post_fs_data(Instant::now()),
+                &Instant::now,
+            );
+            *self.modules.lock().unwrap() = ledger;
+            log_phase1_report(&self.log, &report);
+        }
+        let svc = rescue::service_step(&ctx, self.is_degraded(), &modules::SystemBootExec);
         self.log.log(&format!(
-            "modules: boot run done: activated={} removed={} disabled_skip={} degraded_skip={} mounts_ok={} mounts_failed={} mounts_new_skip={} props_set={} props_failed={} scripts={} scripts_failed={}",
-            report.activated,
-            report.removed,
-            report.skipped_disabled,
-            report.skipped_degraded,
-            report.mounts_ok,
-            report.mounts_failed,
-            report.mounts_skipped_new,
-            report.props_set,
-            report.props_failed,
-            report.scripts_run,
-            report.scripts_failed
+            "modules: service phase done: started={} failed={}",
+            svc.scripts_run, svc.scripts_failed
         ));
+    }
+
+    /// Wait for a stable boot, then reset rescue's boot counter.
+    fn watch_boot_ok(&self) {
+        let log = |m: &str| self.log.log(m);
+        if DEBUG_FORCE_FAIL_BOOT {
+            log("DEBUG(SOV_DEBUG_FORCE_FAIL): boot-ok reset suppressed; this boot counts as FAILED (bootloop-guard trip test)");
+            return;
+        }
+        let completed = || -> Option<bool> {
+            let out = Command::new("/system/bin/getprop")
+                .arg("sys.boot_completed")
+                .stdin(Stdio::null())
+                .output()
+                .ok()?;
+            if !out.status.success() {
+                return None;
+            }
+            Some(String::from_utf8_lossy(&out.stdout).trim() == "1")
+        };
+        let ss = || rescue::find_pid_by_cmdline(Path::new(rescue::PROC_DIR), "system_server");
+        let sleep = |d: Duration| std::thread::sleep(d);
+        let w = rescue::BootWatch {
+            completed: &completed,
+            system_server: &ss,
+            sleep: &sleep,
+            poll: rescue::BOOT_WAIT_POLL,
+            window: rescue::STABILITY_WINDOW,
+            max_wait: rescue::BOOT_WAIT_MAX,
+        };
+        rescue::watch_boot_ok(&self.rescue_dir, &w, &log);
     }
 
     // -------------------------------------------------------------------
@@ -1726,7 +1917,18 @@ impl Daemon {
         };
         let _ = stream.set_read_timeout(None);
 
-        if self.degraded {
+        if self.is_hard_degraded() {
+            // Stage 2 (root off): rescue-only. No peer execs — not even root
+            // or the adb shell. Root returns only when the user re-enables it
+            // (rescue-clear), the one path out of a bootloop the guard caught.
+            let _ = write_frame(stream, b"err rescue-only");
+            self.log.log(&format!(
+                "exec uid={} pid={} result=rescue-only (root disabled; bootloop Stage 2)",
+                cred.uid, cred.pid
+            ));
+            return;
+        }
+        if self.is_degraded() && !exec_allowed_in_degraded(class) {
             let _ = write_frame(stream, b"err degraded-mode");
             self.log.log(&format!(
                 "exec uid={} pid={} result=degraded",
@@ -2062,6 +2264,15 @@ impl Daemon {
         if resolved == Some(cred.uid) {
             return PeerClass::App;
         }
+        // Stage 3.6: the side-by-side beta/debug build is a distinct
+        // package/uid; trust it as the App peer too so it can manage
+        // modules during development. Resolved fresh, same as the
+        // public app. (Drop this call to harden a production daemon.)
+        if sovereign_beta_app_uid() == Some(cred.uid) {
+            self.log
+                .log(&format!("app-uid (beta) matched uid={}", cred.uid));
+            return PeerClass::App;
+        }
         let granted = {
             let mut store = self.grants.lock().unwrap();
             if store.touch(cred.uid, now_secs()) {
@@ -2379,11 +2590,11 @@ impl Daemon {
             }
             return;
         }
-        // Non-root peers live in a small verb world: ping (proof of
-        // life) and exec (the su server, dispatched above) for every
-        // admitted class, plus the module verbs for the app peer —
-        // the module store is the app's own surface. Root keeps the
-        // full verb set.
+        // Non-root peers live in a small verb world: ping + status
+        // (read-only proof of life) and exec (the su server, dispatched
+        // above) for every admitted class, plus the module/rescue verbs
+        // for the app peer — the module store and bootloop recovery are
+        // the app's own surface. Root keeps the full verb set.
         if cred.uid != 0 && !command_verb_allowed(&verb, class) {
             self.log.log(&format!(
                 "forbidden verb={} uid={} pid={}",
@@ -2474,6 +2685,20 @@ struct Args {
     socket_name: String,
     token_file: PathBuf,
     state_dir: PathBuf,
+    /// Rescue's primary state dir (v0.9.0); the fallback is always
+    /// <state-dir>/rescue.
+    rescue_dir: PathBuf,
+    /// One-shot mode for init's post-fs-data hook (v0.9.0).
+    post_fs_data: bool,
+}
+
+impl Args {
+    fn rescue_dirs(&self) -> rescue::RescueDirs {
+        rescue::RescueDirs {
+            primary: self.rescue_dir.clone(),
+            fallback: self.state_dir.join("rescue"),
+        }
+    }
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -2481,6 +2706,8 @@ fn parse_args() -> Result<Args, String> {
         socket_name: "sovereignd".to_string(),
         token_file: PathBuf::from(DEFAULT_STATE_DIR).join("token"),
         state_dir: PathBuf::from(DEFAULT_STATE_DIR),
+        rescue_dir: PathBuf::from(rescue::PRIMARY_DIR),
+        post_fs_data: false,
     };
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -2498,12 +2725,18 @@ fn parse_args() -> Result<Args, String> {
                 i += 1;
                 args.state_dir = PathBuf::from(argv.get(i).ok_or("--state-dir needs a path")?);
             }
+            "--rescue-dir" => {
+                i += 1;
+                args.rescue_dir = PathBuf::from(argv.get(i).ok_or("--rescue-dir needs a path")?);
+            }
+            "--post-fs-data" => args.post_fs_data = true,
             "--version" => {
                 println!("sovereignd {} protocol {}", env!("CARGO_PKG_VERSION"), PROTOCOL_VERSION);
                 std::process::exit(0);
             }
             "--help" => {
-                println!("usage: sovereignd [--socket NAME] [--token-file PATH] [--state-dir PATH]");
+                println!("usage: sovereignd [--socket NAME] [--token-file PATH] [--state-dir PATH] [--rescue-dir PATH]");
+                println!("       sovereignd --post-fs-data [--state-dir PATH] [--rescue-dir PATH]");
                 std::process::exit(0);
             }
             other => return Err(format!("unknown argument: {}", other)),
@@ -2511,6 +2744,81 @@ fn parse_args() -> Result<Args, String> {
         i += 1;
     }
     Ok(args)
+}
+
+fn log_phase1_report(log: &Logger, report: &modules::BootReport) {
+    log.log(&format!(
+        "modules: post-fs-data phase done: activated={} removed={} disabled_skip={} degraded_skip={} mounts_ok={} mounts_failed={} mounts_new_skip={} props_set={} props_failed={} scripts={} scripts_failed={} timed_out={} budget_skip={}",
+        report.activated,
+        report.removed,
+        report.skipped_disabled,
+        report.skipped_degraded,
+        report.mounts_ok,
+        report.mounts_failed,
+        report.mounts_skipped_new,
+        report.props_set,
+        report.props_failed,
+        report.scripts_run,
+        report.scripts_failed,
+        report.scripts_timed_out,
+        report.scripts_skipped_budget
+    ));
+}
+
+/// The rescue check, sampled the same way in both hostings.
+fn rescue_begin(ctx: &rescue::Ctx) -> rescue::PreModules {
+    let vol = rescue::volume_down_held(
+        Path::new(rescue::INPUT_DIR),
+        rescue::VOLKEY_WINDOW,
+        rescue::VOLKEY_POLL,
+    );
+    rescue::begin_post_fs_data(ctx, vol, now_secs(), Path::new(rescue::BOOT_ID_PATH))
+}
+
+/// `sovereignd --post-fs-data` (v0.9.0): init execs this at
+/// post-fs-data and WAITS for it, so it must always end, and always
+/// with exit 0 — a failure here must never be what stops boot. No
+/// socket, no token, no pidfile: rescue check, then module phase 1
+/// under the stage budget, then exit.
+fn post_fs_data_main(args: &Args) -> ! {
+    let _ = fs::create_dir_all(&args.state_dir);
+    let _ = fs::set_permissions(&args.state_dir, fs::Permissions::from_mode(0o700));
+    let log = Logger { path: args.state_dir.join("daemon.log") };
+    let started = Instant::now();
+    log.log(&format!("post-fs-data step starting (sovereignd {})", env!("CARGO_PKG_VERSION")));
+    let dirs = args.rescue_dirs();
+    let logf = |m: &str| log.log(m);
+    let dir = dirs.select(&logf);
+    let ctx = rescue::Ctx {
+        dirs: &dirs,
+        dir: &dir,
+        engine_root: &args.state_dir,
+        pstore: Some(Path::new(rescue::PSTORE_CONSOLE)),
+        log: &logf,
+    };
+    let pre = rescue_begin(&ctx);
+    let mut ledger = match modules::load_ledger(&args.state_dir, now_secs()) {
+        modules::LedgerLoad::Missing(l) | modules::LedgerLoad::Loaded(l) => l,
+        modules::LedgerLoad::CorruptRenamed(name) => {
+            log.log(&format!("modules ledger corrupt; renamed to {}; the daemon re-adopts trees", name));
+            modules::Ledger::default()
+        }
+    };
+    let report = rescue::run_post_fs_data_modules(
+        &ctx,
+        &mut ledger,
+        pre.run_modules,
+        now_secs(),
+        &modules::SystemBootExec,
+        rescue::StageBudget::post_fs_data(started),
+        &Instant::now,
+    );
+    log_phase1_report(&log, &report);
+    log.log(&format!(
+        "post-fs-data step done in {} ms",
+        started.elapsed().as_millis()
+    ));
+    std::process::exit(0);
 }
 
 /// Claim the single-instance pidfile. Returns false if a live sovereignd
@@ -2625,6 +2933,9 @@ fn main() {
             std::process::exit(64);
         }
     };
+    if args.post_fs_data {
+        post_fs_data_main(&args);
+    }
 
     if let Err(e) = fs::create_dir_all(&args.state_dir) {
         eprintln!("sovereignd: cannot create state dir: {}", e);
@@ -2666,7 +2977,39 @@ fn main() {
         }
     };
 
-    let degraded = args.state_dir.join("degraded").exists();
+    // Rescue (v0.9.0). In systemless hosting init already ran
+    // `--post-fs-data` this boot and the marker says so; otherwise
+    // (vendor-seat hosting) the rescue check runs here, before the
+    // degraded state is read, and module phase 1 runs on the boot
+    // thread below.
+    let rescue_dirs = args.rescue_dirs();
+    let (rescue_dir, pfd_here) = {
+        let logf = |m: &str| log.log(m);
+        let dir = rescue_dirs.select(&logf);
+        let pfd_here = if rescue::pfd_ran_this_boot(&rescue_dirs, Path::new(rescue::BOOT_ID_PATH)) {
+            None
+        } else {
+            logf("rescue: no post-fs-data hook ran this boot; running the rescue check at daemon start");
+            let ctx = rescue::Ctx {
+                dirs: &rescue_dirs,
+                dir: &dir,
+                engine_root: &args.state_dir,
+                pstore: Some(Path::new(rescue::PSTORE_CONSOLE)),
+                log: &logf,
+            };
+            Some(rescue_begin(&ctx).run_modules)
+        };
+        (dir, pfd_here)
+    };
+    let legacy_degraded = args.state_dir.join("degraded").exists();
+    if legacy_degraded {
+        log.log("legacy Core-module degraded flag present; rescue-clear removes it");
+    }
+    let degraded = rescue::is_degraded(&rescue_dirs) || legacy_degraded;
+    let hard_degraded = rescue::is_hard_degraded(&rescue_dirs);
+    if hard_degraded {
+        log.log("rescue: hard_degraded (Stage 2) — root is OFF this boot; serving status + rescue-clear only");
+    }
     // Stock-Android hosting (v0.3.0): init may hand us a ready-made socket
     // via the rc `socket` option (ANDROID_SOCKET_<name> holds the fd). No
     // stock SELinux domain may create its own sock_file, so when the fd is
@@ -2740,7 +3083,10 @@ fn main() {
         pid_path: pid_path.clone(),
         log,
         token_key,
-        degraded,
+        degraded: AtomicBool::new(degraded),
+        hard_degraded: AtomicBool::new(hard_degraded),
+        rescue_dirs,
+        rescue_dir,
         started: Instant::now(),
         shim_install: std::sync::Mutex::new(ShimInstall::Pending),
         shim_install_local: std::sync::Mutex::new(ShimInstall::Pending),
@@ -2764,7 +3110,12 @@ fn main() {
     daemon.init_modules();
     {
         let d = daemon.clone();
-        std::thread::spawn(move || d.run_module_boot());
+        std::thread::spawn(move || d.run_module_boot(pfd_here));
+    }
+    // Rescue (v0.9.0): reset the boot counter once the boot holds.
+    {
+        let d = daemon.clone();
+        std::thread::spawn(move || d.watch_boot_ok());
     }
 
     // Stage 3.1: install the su shim where the adb shell can execute
@@ -2843,7 +3194,13 @@ mod tests {
                 path: dir.join("daemon.log"),
             },
             token_key: Vec::new(),
-            degraded,
+            degraded: AtomicBool::new(degraded),
+            hard_degraded: AtomicBool::new(false),
+            rescue_dirs: rescue::RescueDirs {
+                primary: dir.join("metadata-sovereign"),
+                fallback: dir.join("rescue"),
+            },
+            rescue_dir: dir.join("metadata-sovereign"),
             started: Instant::now(),
             shim_install: std::sync::Mutex::new(ShimInstall::Pending),
             shim_install_local: std::sync::Mutex::new(ShimInstall::Pending),
@@ -3331,13 +3688,113 @@ mod tests {
     }
 
     #[test]
-    fn exec_refused_in_degraded_mode() {
+    fn exec_in_degraded_mode_is_root_and_shell_only() {
+        assert!(exec_allowed_in_degraded(PeerClass::Root));
+        assert!(exec_allowed_in_degraded(PeerClass::Shell));
+        assert!(!exec_allowed_in_degraded(PeerClass::App));
+        assert!(!exec_allowed_in_degraded(PeerClass::Granted));
+        assert!(!exec_allowed_in_degraded(PeerClass::Stranger));
+    }
+
+    #[test]
+    fn exec_works_for_root_in_degraded_mode() {
+        // A pair session's peer is this process: root when the
+        // suite runs as uid 0 (skipped otherwise).
         with_pair_session("exec-degraded", true, |client, key| {
             pair_auth(client, key);
             let (_out, _err, terminal) =
                 pair_exec(client, "{\"argv\":[\"/bin/true\"]}", b"");
-            assert_eq!(terminal, "err degraded-mode");
+            assert_eq!(terminal, "exit 0");
         });
+    }
+
+    #[test]
+    fn get_log_tail_works_in_degraded_mode() {
+        let dir = temp_state_dir("logtail-degraded");
+        let d = make_daemon(&dir, true);
+        d.log.log("line one");
+        d.log.log("line two");
+        let (resp, _) = d.handle_command("get-log-tail 1");
+        assert!(resp.starts_with("ok "), "{}", resp);
+        assert!(resp.contains("line two") && !resp.contains("line one"), "{}", resp);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn degraded_mode_allows_repair_verbs_but_not_installs() {
+        let dir = temp_state_dir("degraded-repair");
+        let staging = dir.join(modules::INCOMING_DIR).join("stage1");
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(
+            staging.join("module.prop"),
+            "id=bad.mod\nname=Bad\nversion=1\nversionCode=1\n",
+        )
+        .unwrap();
+        let d = make_daemon(&dir, false);
+        d.init_modules();
+        assert_eq!(d.handle_command("module-install stage1").0, "ok installed bad.mod");
+        let d2 = make_daemon(&dir, true);
+        d2.init_modules();
+        assert_eq!(d2.handle_command("module-set-enabled bad.mod 0").0, "ok bad.mod enabled=0");
+        assert_eq!(d2.handle_command("module-remove bad.mod").0, "ok bad.mod remove=pending");
+        assert_eq!(d2.handle_command("module-unremove bad.mod").0, "ok bad.mod remove=cleared");
+        fs::create_dir_all(dir.join(modules::INCOMING_DIR).join("stage2")).unwrap();
+        assert_eq!(d2.handle_command("module-install stage2").0, "err degraded-mode");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rescue_verbs_end_to_end() {
+        let dir = temp_state_dir("rescue-verbs");
+        for id in ["aaa", "bbb"] {
+            let m = dir.join(modules::MODULES_DIR).join(id);
+            fs::create_dir_all(&m).unwrap();
+            fs::write(
+                m.join("module.prop"),
+                format!("id={}\nname={}\nversion=1\nversionCode=1\n", id, id),
+            )
+            .unwrap();
+        }
+        let d = make_daemon(&dir, false);
+        d.init_modules();
+        let (resp, _) = d.handle_command("rescue-status");
+        assert!(resp.starts_with("ok {"), "{}", resp);
+        assert!(resp.contains("\"degraded\":false"), "{}", resp);
+
+        // Arm, then "reboot": the next boot's rescue check trips on
+        // the flag and disables both modules.
+        assert_eq!(d.handle_command("rescue-arm").0, "ok armed");
+        assert!(d.handle_command("rescue-status").0.contains("\"skip_next_boot\":true"));
+        let log = |_: &str| {};
+        let ctx = d.rescue_ctx(&log);
+        rescue::mark_step(&d.rescue_dir, "bbb", rescue::Stage::PostFsData).unwrap();
+        let pre = rescue::pre_modules(&ctx, false, 5);
+        assert!(!pre.run_modules);
+
+        // Next daemon start: degraded; the legacy flag is set too.
+        fs::write(dir.join("degraded"), b"").unwrap();
+        let d2 = make_daemon(&dir, true);
+        d2.init_modules();
+        let (resp, _) = d2.handle_command("rescue-status");
+        assert!(resp.contains("\"reason\":\"flag-file\""), "{}", resp);
+        assert!(resp.contains("\"legacy_degraded\":true"), "{}", resp);
+        assert_eq!(d2.handle_command("rescue-clear").0, "err invalid-args");
+        assert_eq!(d2.handle_command("rescue-clear maybe").0, "err invalid-args");
+        // bbb's breadcrumb made it the suspect: it stays off.
+        assert!(resp.contains("\"suspect_id\":\"bbb\""), "{}", resp);
+        assert_eq!(
+            d2.handle_command("rescue-clear except-suspect").0,
+            "ok cleared reenabled=aaa"
+        );
+        assert!(!modules::read_module_state(&dir, "bbb").unwrap().enabled);
+        assert!(!d2.is_degraded());
+        assert!(!dir.join("degraded").exists());
+        assert!(!rescue::is_degraded(&d2.rescue_dirs));
+        let (resp, _) = d2.handle_command("rescue-status");
+        assert!(resp.contains("\"daemon_degraded\":false"), "{}", resp);
+        // Out of degraded mode, installs are allowed again.
+        assert_ne!(d2.handle_command("module-install nothing").0, "err degraded-mode");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     // --- Stage 3.1: shim self-install -------------------------------------
@@ -3502,6 +3959,28 @@ mod tests {
         // And when only the near-name exists, the app is absent.
         let xml2 = r#"<packages><package name="com.sovereign.app2" userId="10999" /></packages>"#;
         assert_eq!(parse_package_uid(xml2, "com.sovereign.app"), None);
+    }
+
+    #[test]
+    fn parse_package_uid_distinguishes_beta_from_public() {
+        // Stage 3.6: the beta build (com.sovereign.app.beta) is a
+        // distinct package/uid and both must resolve independently,
+        // with no prefix cross-matching between them.
+        let xml = r#"<packages>
+<package name="com.sovereign.app" userId="10344" />
+<package name="com.sovereign.app.beta" userId="10458" />
+</packages>"#;
+        assert_eq!(parse_package_uid(xml, SOVEREIGN_APP_PACKAGE), Some(10344));
+        assert_eq!(parse_package_uid(xml, SOVEREIGN_BETA_APP_PACKAGE), Some(10458));
+        // A phone with ONLY the beta installed must not resolve the
+        // public-app name off the beta's prefix (exact match only).
+        let only_beta =
+            r#"<packages><package name="com.sovereign.app.beta" userId="10458" /></packages>"#;
+        assert_eq!(parse_package_uid(only_beta, SOVEREIGN_APP_PACKAGE), None);
+        assert_eq!(
+            parse_package_uid(only_beta, SOVEREIGN_BETA_APP_PACKAGE),
+            Some(10458)
+        );
     }
 
     // ---- Stage 3.4: the ABX (binary) packages.xml uid resolver ----
@@ -3756,6 +4235,9 @@ mod tests {
             "module-set-enabled",
             "module-remove",
             "module-unremove",
+            "rescue-status",
+            "rescue-clear",
+            "rescue-arm",
         ] {
             assert!(is_module_verb(verb), "{} must be a module verb", verb);
             assert!(command_verb_allowed(verb, PeerClass::App));
@@ -3768,11 +4250,12 @@ mod tests {
         for verb in ["module", "modules-list", "module-installx", "module-install-zipx"] {
             assert!(!is_module_verb(verb));
         }
-        // ping stays every admitted class's proof of life, and the
+        // ping and status stay every admitted class's read-only proof of
+        // life (status so the app can read mode= for the recovery UI); the
         // rest of the full verb set stays root-only.
         for class in [PeerClass::App, PeerClass::Granted, PeerClass::Shell] {
             assert!(command_verb_allowed("ping", class));
-            assert!(!command_verb_allowed("status", class));
+            assert!(command_verb_allowed("status", class));
             assert!(!command_verb_allowed("shutdown", class));
         }
     }
@@ -3826,10 +4309,11 @@ mod tests {
     fn module_install_zip_end_to_end() {
         use crate::zip::testutil::{build_zip, stored};
         let dir = temp_state_dir("module-zip-verbs");
-        // The verb only accepts shared-storage paths, so the
-        // fixture zip really lives under /data/media/0.
+        // The verb only accepts shared-storage paths; test builds
+        // add a fake sdcard under the host temp dir.
         let shared = PathBuf::from(format!(
-            "/data/media/0/sovereignd-e2e-{}-{}",
+            "{}e2e-{}-{}",
+            modules::test_shared_prefix(),
             std::process::id(),
             "zip"
         ));

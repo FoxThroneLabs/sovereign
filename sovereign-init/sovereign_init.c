@@ -98,6 +98,28 @@
 #ifndef RC_TGT
 #define RC_TGT       "/proc/1/root/vendor/etc/init/init.panther.rc"
 #endif
+/* ATTEMPT 61: there is NO init.panther.rc on CP4A.261205.008.B2 (gs201 uses
+ * per-HAL rc files; the main rc is /system/etc/init/hw/init.rc), so the single
+ * hardcoded RC_TGT above never opened and the service never registered. Resolve
+ * the target at RUNTIME from this candidate list (first that open()s wins), so
+ * ONE binary works on both Cuttlefish and panther. We only APPEND our stanza to
+ * the chosen file (its original bytes + SELinux label are preserved), so
+ * augmenting a HAL rc is safe. All candidates live in /vendor/etc/init, which
+ * init imports in second stage AFTER /vendor mounts -- the same winnable window
+ * the CF proof used -- not /system/etc/init/hw/init.rc (parsed too early to
+ * beat). -DRC_TGT still works: it is tried first. */
+static const char *const RC_TGT_CANDIDATES[] = {
+    RC_TGT,                                                                   /* build-time override / legacy */
+    "/proc/1/root/vendor/etc/init/init.cutf_cvm.rc",                          /* Cuttlefish device rc */
+    "/proc/1/root/vendor/etc/init/citadeld.rc",                               /* Pixel Titan M2 (gs101/201/zuma) */
+    "/proc/1/root/vendor/etc/init/android.hardware.health-service.gs201.rc",  /* gs201 (panther/cheetah) */
+    "/proc/1/root/vendor/etc/init/cbd.rc",                                    /* Pixel modem */
+    NULL,
+};
+/* The resolved rc target, set by build_inject_rc() on first success and reused
+ * for the bind. Empty until resolved. */
+static char g_rc_tgt[256];
+#define MARK_RC_TARGET "/dev/sov_rc_target"
 /* The stanza we append. INCREMENT 1 (mechanism proof): just set a world-
  * readable property from init so a root-free getprop confirms init parsed our
  * injected bytes. The real sovereignd service stanza replaces this in the next
@@ -307,20 +329,25 @@ static int write_daemon_once(void)
 
 /* Drop a per-boot auth token (hex, matches core-module/service.sh format) next
  * to the daemon so the injected service can hand it --token-file. Once only. */
-static void write_token_once(void)
+/* Returns 0 when the token exists (already, or newly written), -1 when it
+ * could not be produced THIS attempt (urandom or the dest not ready yet) so
+ * the caller retries next monitor iteration. Single-shot staging raced /dev
+ * setup: urandom could be absent at the one instant we tried, leaving the
+ * daemon with no token forever (it then loops "token file missing"). */
+static int write_token_once(void)
 {
     if (access(TOKEN_DST, F_OK) == 0)
-        return;
+        return 0;
     unsigned char t[32];
     /* The monitor's own /dev (initramfs) has no urandom after switch_root;
      * read the REAL init's urandom via /proc/1/root. urandom never blocks. */
     int r = open("/proc/1/root/dev/urandom", O_RDONLY | O_CLOEXEC);
     if (r < 0)
-        return;
+        return -1;
     ssize_t n = read(r, t, sizeof(t));
     close(r);
     if (n <= 0)
-        return;
+        return -1;
     static const char H[] = "0123456789abcdef";
     char hex[65];
     for (int i = 0; i < 32; i++) {
@@ -331,7 +358,12 @@ static void write_token_once(void)
     /* 0444: world-readable by design -- clients need it, and SO_PEERCRED (not
      * token secrecy) is the daemon's real access gate. */
     int o = open(TOKEN_DST, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0444);
-    if (o >= 0) { (void)write(o, hex, 64); close(o); }
+    if (o < 0)
+        return -1;
+    int ok = (write(o, hex, 64) == 64);
+    close(o);
+    if (!ok) { (void)unlink(TOKEN_DST); return -1; }
+    return 0;
 }
 
 /* Rescue gate: should we arm the daemon this boot? Returns 1 = arm (proceed
@@ -366,9 +398,25 @@ static int rescue_allows_daemon(void)
  * file. Returns 0 on success. Fully best-effort. */
 static int build_inject_rc(void)
 {
-    int in = open(RC_TGT, O_RDONLY | O_CLOEXEC);
+    /* Resolve the target once: try each candidate, first that opens wins and is
+     * remembered in g_rc_tgt for the monitor's bind. If one already resolved,
+     * reopen it. */
+    int in = -1;
+    if (g_rc_tgt[0]) {
+        in = open(g_rc_tgt, O_RDONLY | O_CLOEXEC);
+    } else {
+        for (const char *const *c = RC_TGT_CANDIDATES; *c; c++) {
+            in = open(*c, O_RDONLY | O_CLOEXEC);
+            if (in >= 0) {
+                strncpy(g_rc_tgt, *c, sizeof(g_rc_tgt) - 1);
+                g_rc_tgt[sizeof(g_rc_tgt) - 1] = '\0';
+                marker(MARK_RC_TARGET, g_rc_tgt); /* which rc we chose (diag) */
+                break;
+            }
+        }
+    }
     if (in < 0)
-        return -1; /* target partition not mounted yet, or no such rc */
+        return -1; /* no candidate mounted yet, or none exists */
 
     int out = open(RC_SRC_TMP, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (out < 0) { close(in); return -1; }
@@ -398,7 +446,7 @@ static int build_inject_rc(void)
     /* Copy the original's SELinux label onto our copy so init's read sees the
      * same context (matters once enforcing; harmless on permissive). */
     char lbl[256];
-    ssize_t ln = getxattr(RC_TGT, "security.selinux", lbl, sizeof(lbl));
+    ssize_t ln = getxattr(g_rc_tgt, "security.selinux", lbl, sizeof(lbl));
     if (ln > 0)
         (void)setxattr(RC_SRC_TMP, "security.selinux", lbl, (size_t)ln, 0);
 
@@ -421,6 +469,7 @@ static void spawn_monitor(void)
     int bound = 0;
     int injected = 0;   /* rc bind done (or decided-skip) */
     int daemon_staged = 0; /* sovereignd dropped+labeled in live /dev */
+    int token_staged = 0;  /* per-boot auth token dropped in the share mount */
     int dropped_after = 0;
     marker("/dev/sov_mon_start", "entered\n"); /* proof the child reached the loop */
     /* ~12s of fast coverage: the window from /odm mount to policy load is
@@ -454,7 +503,7 @@ static void spawn_monitor(void)
                 kmsg("<4>[sovereign] init-mon: rescue gate closed, daemon NOT armed\n");
             } else if (build_inject_rc() == 0) {
                 errno = 0;
-                if (mount(RC_SRC, RC_TGT, NULL, MS_BIND, NULL) == 0) {
+                if (mount(RC_SRC, g_rc_tgt, NULL, MS_BIND, NULL) == 0) {
                     injected = 1;
                     marker(MARK_RC_INJECTED, "injected\n");
                     kmsg("<6>[sovereign] init-mon: rc injected over stock rc\n");
@@ -474,7 +523,6 @@ static void spawn_monitor(void)
             errno = 0;
             if (write_daemon_once() == 0) {
                 daemon_staged = 1;
-                write_token_once();
                 marker(MARK_DAEMON, "staged\n");
                 kmsg("<6>[sovereign] init-mon: sovereignd staged in /dev (sovereignd_exec)\n");
             } else {
@@ -482,7 +530,17 @@ static void spawn_monitor(void)
             }
         }
 
-        if (bound && injected && daemon_staged) {
+        /* Drop the per-boot token into the share mount. RETRIED every iteration
+         * until it lands: urandom or the share dir may not be ready the first
+         * time, and a daemon with no token loops "token file missing". */
+        if (daemon_staged && !token_staged) {
+            if (write_token_once() == 0) {
+                token_staged = 1;
+                marker("/dev/sov_token_staged", "staged\n");
+            }
+        }
+
+        if (bound && injected && daemon_staged && token_staged) {
             /* re-assert the policy source a few times post-bind, then slow */
             if (++dropped_after > 50)
                 break;

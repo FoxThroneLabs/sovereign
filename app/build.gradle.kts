@@ -23,8 +23,8 @@ android {
         applicationId = "com.sovereign.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.0.10"
+        versionCode = 39
+        versionName = "1.1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -53,6 +53,7 @@ android {
     productFlavors {
         create("beta") {
             dimension = "channel"
+            applicationIdSuffix = ".beta"
             versionNameSuffix = "-beta"
             buildConfigField("String", "CHANNEL", "\"beta\"")
             buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "true")
