@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- beta flavor = Sovereign Beta (com.sovereign.app.beta) -->
-    <string name="app_name">Beta</string>
+    <string name="app_name">Sovereign Beta</string>
 </resources>
