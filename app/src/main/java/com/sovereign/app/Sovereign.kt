@@ -5362,6 +5362,15 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 fontSize = 16.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
+            if (isBetaHuntChannel()) {
+                InfoCard("Easter Eggs Hidden") {
+                    Text(
+                        text = "There are Easter eggs hidden around Sovereign Beta — 15 doors are scattered across the app, and only one hides the real egg. Check the Events tab to track your progress and set your leaderboard name. No map, no root needed.",
+                        color = Color.Gray,
+                        fontSize = 14.sp
+                    )
+                }
+            }
             WhatsNewCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
                 StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
