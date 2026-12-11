@@ -1772,6 +1772,11 @@ fun SovereignApp() {
                         .statusBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 )
+                BetaEggBanner(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = idleContentAlpha }) {
                 SecureCodeRoot(
                     styleIsSecureCode = currentInterfaceStyle == "citadel_secure_code",
@@ -2404,7 +2409,9 @@ fun TabHeader(icon: String, title: String, subtitle: String) {
         text = "$icon $title",
         color = currentTheme().headingText,
         fontSize = 28.sp,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        // Beta hunt: some headers hide a door (BetaEggHunt.kt); inert in public.
+        modifier = Modifier.betaEggHeader(title)
     )
     Text(
         text = subtitle,
@@ -15707,11 +15714,19 @@ fun EventsScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
         )
 
+        // Beta hunt: both countdowns, username picker, and the real leaderboard, up top
+        // while the hunt runs. Both cards render nothing in public.
+        BetaEggHuntProgressCard()
+        BetaEggUsernameCard()
+        BetaEggLeaderboardCard()
+
         eventItems.forEach { item ->
             EventItemCard(item = item)
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        // Public keeps its planned-events placeholder; beta has the real board above.
+        if (!isBetaHuntChannel()) {
         M3Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
@@ -15742,6 +15757,7 @@ fun EventsScreen(onBack: () -> Unit) {
             }
         }
 
+        }
         Spacer(modifier = Modifier.height(16.dp))
     }
 }

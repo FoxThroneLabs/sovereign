@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- beta flavor = the on-device debug app; launcher label stays "Debug" -->
+    <string name="app_name">Debug</string>
+</resources>
