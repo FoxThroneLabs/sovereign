@@ -17081,7 +17081,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        uriHandler.openUri("https://github.com/biohazard12/sovereign-releases")
+                        uriHandler.openUri("https://github.com/biohazard12/${BuildConfig.UPDATE_REPO}")
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
