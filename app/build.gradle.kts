@@ -56,12 +56,14 @@ android {
             applicationIdSuffix = ".beta"
             versionNameSuffix = "-beta"
             buildConfigField("String", "CHANNEL", "\"beta\"")
+            buildConfigField("String", "UPDATE_REPO", "\"sovereign-beta\"")
             buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "true")
             buildConfigField("boolean", "SECURE_VAULT_SCREEN", "false")
         }
         create("public") {
             dimension = "channel"
             buildConfigField("String", "CHANNEL", "\"public\"")
+            buildConfigField("String", "UPDATE_REPO", "\"sovereign-releases\"")
             buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "false")
             buildConfigField("boolean", "SECURE_VAULT_SCREEN", "true")
         }

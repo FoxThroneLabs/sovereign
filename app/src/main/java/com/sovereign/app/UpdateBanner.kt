@@ -40,10 +40,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * Structured result of the app update check: the channel metadata from
- * update-<channel>.json in the sovereign-releases repo. This is the one
- * fetch behind both the Settings "Check for Updates" button (via
- * checkAppUpdates in Sovereign.kt) and the update banner below — there
- * is no second network check.
+ * update-<channel>.json in that channel's update repo (BuildConfig.UPDATE_REPO
+ * — the beta channel has its own repo, sovereign-beta, which also hosts the
+ * APK; the public channel uses sovereign-releases). This is the one fetch
+ * behind both the Settings "Check for Updates" button (via checkAppUpdates in
+ * Sovereign.kt) and the update banner below — there is no second network check.
  */
 data class AppUpdateInfo(
     val versionCode: Int,
@@ -56,11 +57,11 @@ data class AppUpdateInfo(
 /** Fetches the channel metadata; null when the check cannot complete. */
 suspend fun fetchAppUpdateInfo(): AppUpdateInfo? = withContext(Dispatchers.IO) {
     try {
-        // Public update channel: metadata only (version + notes) in the
-        // sovereign-releases repo. The APK itself is never hosted there;
-        // beta downloads stay behind the Worker roster gate.
+        // Each channel reads its own repo: beta -> sovereign-beta (manifest +
+        // APK together), public -> sovereign-releases (metadata only).
         val channel = BuildConfig.CHANNEL
-        val url = java.net.URL("https://raw.githubusercontent.com/biohazard12/sovereign-releases/main/update-$channel.json")
+        val repo = BuildConfig.UPDATE_REPO
+        val url = java.net.URL("https://raw.githubusercontent.com/biohazard12/$repo/main/update-$channel.json")
         val connection = url.openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "GET"
         connection.setRequestProperty("User-Agent", "SovereignApp")
@@ -155,7 +156,7 @@ fun UpdateBannerHost(modifier: Modifier = Modifier) {
                     versionCode = installedCode + 1,
                     versionName = UpdateBannerRules.nextVersionName(BuildConfig.VERSION_NAME),
                     url = "",
-                    page = "https://github.com/biohazard12/sovereign-releases",
+                    page = "https://github.com/biohazard12/sovereign-beta",
                     notes = ""
                 )
             }
