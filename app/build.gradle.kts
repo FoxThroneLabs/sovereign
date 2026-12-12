@@ -124,6 +124,11 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation(libs.junit)
+    // Real org.json on the unit-test classpath so JSONObject/optString work in
+    // local JVM tests (Android ships org.json only as a throwing stub). Shadows
+    // the android.jar stub for tests; does not affect the shipped app, which
+    // uses the platform's own org.json on-device.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
