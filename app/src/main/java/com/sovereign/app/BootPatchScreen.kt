@@ -68,13 +68,14 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var resultLog by remember { mutableStateOf("") }
     var patchedFile by remember { mutableStateOf<File?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
+    var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
 
     // Pick the stock init_boot.img.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             selectedUri = uri
             selectedName = uri.lastPathSegment
-            resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
+            resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null; providerScan = null
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     val head = ByteArray(4096)
@@ -83,6 +84,20 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 }
             } catch (e: Exception) {
                 bootInfo = null
+            }
+            // Identify which root provider (if any) already patched this image.
+            // Informational only — this never blocks patching.
+            scope.launch {
+                providerScan = withContext(Dispatchers.IO) {
+                    try {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        // Pass the bytes as both surfaces so the ramdisk (Sovereign/Magisk)
+                        // and the kernel (KernelSU/APatch) are both scanned, whatever was picked.
+                        if (bytes != null) RootProviderScanner.scan(bytes, bytes) else null
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
             }
         }
     }
@@ -152,6 +167,34 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 StatusRow("Ramdisk size", "${info.ramdiskSize} bytes", info.ramdiskSize > 0)
                 if (info.osVersion.isNotBlank()) StatusRow("Android version", info.osVersion, true)
                 if (!info.isValid) StatusRow("Warning", "Not a recognized boot image", false)
+            }
+        }
+
+        providerScan?.let { scan ->
+            InfoCard("Root provider check") {
+                when {
+                    scan.conflict -> {
+                        val names = scan.foreignRoots.joinToString(", ") { it.provider.name }
+                        StatusRow("Detected", names, false)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Heads-up: this image is already rooted by another provider " +
+                                "($names). Stacking Sovereign on top of another root can " +
+                                "conflict or bootloop — patch a clean STOCK init_boot instead.",
+                            color = PATCH_ORANGE, fontSize = 12.sp
+                        )
+                    }
+                    scan.sovereignPresent -> {
+                        StatusRow("Detected", "Sovereign (already patched)", true)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "This image is already Sovereign-patched. You normally want a " +
+                                "clean STOCK init_boot here, not an already-patched one.",
+                            color = Color(0xFFB8B6B3), fontSize = 12.sp
+                        )
+                    }
+                    else -> StatusRow("Detected", "Stock / no known root", true)
+                }
             }
         }
 
