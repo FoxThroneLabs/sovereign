@@ -2511,6 +2511,7 @@ fun StandardHomeContent(
 ) {
     var rootStatus by remember { mutableStateOf("Checking...") }
     var rootDetail by remember { mutableStateOf("") }
+    var rootProvider by remember { mutableStateOf("") }
     var rootGood by remember { mutableStateOf(false) }
     var selinuxMode by remember { mutableStateOf("Checking...") }
     var selinuxGood by remember { mutableStateOf(true) }
@@ -2525,11 +2526,15 @@ fun StandardHomeContent(
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
     val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
     val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    // Root-provider check shown in small letters beside the status, so a
+    // device rooted by a DIFFERENT provider is obvious right on Home.
+    val displayProvider = if (foxlinkLane) "foxlink" else rootProvider
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
         rootStatus = detection.label
         rootDetail = detection.detail
+        rootProvider = RootProviders.shortName(detection.provider)
         rootGood = rooted
 
         val selinux = getSelinuxMode()
@@ -2575,12 +2580,14 @@ fun StandardHomeContent(
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    if (displayDetail.isNotEmpty()) {
+                    if (displayProvider.isNotEmpty()) {
                         Text(
-                            text = displayDetail,
+                            text = displayProvider,
                             color = Color(0xFF9A97A3),
-                            fontSize = 16.sp,
-                            modifier = Modifier.padding(start = 8.dp)
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .align(Alignment.Bottom)
+                                .padding(start = 6.dp, bottom = 3.dp)
                         )
                     }
                 }
@@ -5207,6 +5214,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     val coroutineScope = rememberCoroutineScope()
     var rootStatus by remember { mutableStateOf("Checking...") }
     var rootDetail by remember { mutableStateOf("") }
+    var rootProvider by remember { mutableStateOf("") }
     var rootGood by remember { mutableStateOf(false) }
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink auto-start: wake the lane when Home composes if this device
@@ -5217,6 +5225,9 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
     val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
     val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    // Root-provider check: small label beside the status so a device rooted
+    // by a DIFFERENT provider than Sovereign is obvious right on Home.
+    val displayProvider = if (foxlinkLane) "foxlink" else rootProvider
     LaunchedEffect(Unit) {
         if (foxlinkPrefs.getBoolean("shizuku_wireless_paired", false) &&
             foxlinkPrefs.getBoolean("auto_start", true) &&
@@ -5247,6 +5258,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
         val detection = RootProviders.detect(context)
         rootStatus = detection.label
         rootDetail = detection.detail
+        rootProvider = RootProviders.shortName(detection.provider)
         rootGood = rooted
 
         // Round 10 (honesty pass): the Zygisk / DenyList / Throne-count
@@ -5373,7 +5385,34 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             }
             WhatsNewCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
-                StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Root Access", color = Color.Gray, fontSize = 14.sp, softWrap = false, maxLines = 1)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = displayStatus,
+                            color = if (rootGood || rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane) Color(0xFF4ADE80) else Color(0xFFF87171),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (displayProvider.isNotEmpty()) {
+                            Text(
+                                text = displayProvider,
+                                color = Color(0xFF9A97A3),
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(start = 6.dp, bottom = 1.dp)
+                            )
+                        }
+                    }
+                }
                 StatusRow("Foxlink", when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
                     WirelessStatus.Paired -> "Paired"
@@ -9024,6 +9063,10 @@ fun SovereignModules() {
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
         ModuleXRayCard()
+        // The Riddlebook — egg-hunter's companion (Modules-tab section).
+        // Self-gates: shows the current pack in beta, an honest empty state
+        // otherwise, and nothing that breaks public.
+        RiddlebookSection()
         InfoCard("Virtual Spaces") {
             Row(
                 modifier = Modifier

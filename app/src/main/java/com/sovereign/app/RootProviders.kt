@@ -93,6 +93,20 @@ object RootProviders {
         return null
     }
 
+    /**
+     * Short, lowercase provider name for the small label shown beside the
+     * Home status (the root-provider check). Lets the owner see at a glance
+     * when the device is ruled by a DIFFERENT provider than Sovereign.
+     */
+    fun shortName(provider: RootProvider): String = when (provider) {
+        RootProvider.SOVEREIGN -> "sovereign"
+        RootProvider.MAGISK -> "magisk"
+        RootProvider.KERNELSU -> "kernelsu"
+        RootProvider.APATCH -> "apatch"
+        RootProvider.UNKNOWN_SU -> "unknown root"
+        RootProvider.NONE -> "no root"
+    }
+
     private fun displayName(provider: RootProvider): String = when (provider) {
         RootProvider.MAGISK -> "Magisk"
         RootProvider.KERNELSU -> "KernelSU"
