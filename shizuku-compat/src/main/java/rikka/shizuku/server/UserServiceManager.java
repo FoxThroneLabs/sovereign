@@ -220,7 +220,7 @@ public abstract class UserServiceManager {
         String cmd = getUserServiceStartCmd(record, key, token, packageName, classname, processNameSuffix, callingUid, use32Bits && AbiUtil.has32Bit(), debug);
         int exitCode;
         try {
-            java.lang.Process process = Runtime.getRuntime().exec("sh");
+            Process process = Runtime.getRuntime().exec("sh");
             OutputStream os = process.getOutputStream();
             os.write(cmd.getBytes());
             os.flush();

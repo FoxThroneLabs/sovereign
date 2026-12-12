@@ -16,3 +16,15 @@ local.properties
 
 sovereign-release.jks
 keystore.properties
+
+# Build output (regenerable) — keep out of git
+build/
+**/target/
+/app/release/
+
+# Editor backups
+*.bak
+*.bak-*
+
+# Large one-off artifact: 785 MB vendor image, exceeds GitHub's 100 MB limit
+/attempt59-package/

@@ -1,0 +1,22 @@
+# Panther baseline  2026-12-10T23:16:47-05:00  serial=YOUR_DEVICE_SERIAL
+## AVB / verified boot (MUST stay consistent across flash)
+  ro.boot.veritymode = enforcing
+  ro.boot.verifiedbootstate = orange
+  ro.boot.flash.locked = 0
+  ro.boot.vbmeta.device_state = unlocked
+  sys.oem_unlock_allowed = 
+  ro.boot.slot_suffix = _b
+## Build
+  fingerprint = google/panther/panther:17/CP4A.261205.008.B2/16937301:user/release-keys
+  security_patch = 2026-12-05
+## SELinux
+  getenforce = Enforcing
+## Root / daemon status
+  which su = none
+  id via su = /system/bin/sh: su: inaccessible or not found
+no-su
+  sovereignd running = 1254
+  init.svc.sovereignd = running
+## Sovereign packages + uids
+  com.sovereign.app: package:com.sovereign.app.beta  ver=    versionName=1.1.9
+  com.sovereign.app.beta: package:com.sovereign.app.beta  ver=    versionName=1.1.9-beta

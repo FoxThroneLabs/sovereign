@@ -176,8 +176,8 @@ public class Shizuku {
          * Callback for the result from requesting permission.
          *
          * @param requestCode The code passed in {@link #requestPermission(int)}.
-         * @param grantResult The grant result for which is either {@link android.content.pm.PackageManager#PERMISSION_GRANTED}
-         *                    or {@link android.content.pm.PackageManager#PERMISSION_DENIED}.
+         * @param grantResult The grant result for which is either {@link PackageManager#PERMISSION_GRANTED}
+         *                    or {@link PackageManager#PERMISSION_DENIED}.
          */
         void onRequestPermissionResult(int requestCode, int grantResult);
     }
@@ -858,8 +858,8 @@ public class Shizuku {
     /**
      * Check if self has permission.
      *
-     * @return Either {@link android.content.pm.PackageManager#PERMISSION_GRANTED}
-     * or {@link android.content.pm.PackageManager#PERMISSION_DENIED}.
+     * @return Either {@link PackageManager#PERMISSION_GRANTED}
+     * or {@link PackageManager#PERMISSION_DENIED}.
      * @since Added from version 11
      */
     public static int checkSelfPermission() {
