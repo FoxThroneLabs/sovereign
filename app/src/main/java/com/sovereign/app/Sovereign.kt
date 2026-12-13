@@ -9113,6 +9113,10 @@ fun SovereignModules() {
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
         ModuleXRayCard()
+        // The Riddlebook — riddle packs resolved from the public feed
+        // (Modules-tab section). Self-gating: shows a "pages still being
+        // written" card when the current set has no pack yet.
+        RiddlebookSection()
         InfoCard("Virtual Spaces") {
             Row(
                 modifier = Modifier
