@@ -37,7 +37,7 @@ class BetaEggRulesTest {
         val headers = BetaEggHunt.candidates.mapNotNull { it.headerTitle }
         assertEquals(headers.size, headers.toSet().size)
         BetaEggHunt.candidates.filter { it.headerTitle != null }.forEach {
-            assertTrue(it.headerTaps in 5..9)
+            assertTrue(it.taps in 5..9)
             assertEquals(it.id, BetaEggHunt.forHeader(it.headerTitle!!)?.id)
         }
         assertEquals(null, BetaEggHunt.forHeader("SETTINGS"))

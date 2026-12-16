@@ -20,25 +20,18 @@ import java.util.Calendar
 import kotlinx.coroutines.delay
 
 /**
- * The beta hunt — founder call 2026-12-10: "15 total, only one correct."
+ * The beta hunt — ENGINE. Fifteen candidate doors are scattered around the
+ * BETA build; exactly one is the real egg and the other fourteen are hollow.
  *
- * Fifteen candidate doors are scattered around the BETA build; exactly
- * one is the real egg and the other fourteen are hollow. This registry
- * is the single source of truth for that count (unit-tested), and every
- * trigger in the app routes through [BetaEggOutcome] so the payoff can
- * never disagree with the registry.
+ * This file holds no answers. The registry (which door is correct, the tap
+ * counts, the header map, the typed secrets) is the answer key, loaded from
+ * [BetaHuntKey]: bundled privately in the official app, fetched from the
+ * worker in open-source builds. Every trigger routes through [BetaEggOutcome]
+ * so the payoff can never disagree with the key.
  *
- * Legacy eggs in beta: the Winking Fox, Court Summons, and Lineage
- * Erasure are routed in as three of the fifteen doors (their public
- * behavior is untouched). Sage's Secret and the Sleeping Fox are
- * suppressed in beta only, so testers never find a sixteenth egg
- * outside the hunt; both still work in public.
- *
- * Decoys play their scare-family scene the first time a player finds
- * them and plain wrong feedback after that. Founder chose the styles
- * 2026-12-10 and cut fake crash the same hour; scenes are visual only.
- *
- * Private project code. Egg triggers are never published.
+ * Decoys play their scare-family scene (BetaHuntKey.scareStyles) the first
+ * time a player finds them and plain wrong feedback after that; scenes are
+ * visual only. The correct egg has no scare style.
  */
 
 data class BetaEggCandidate(
@@ -49,130 +42,30 @@ data class BetaEggCandidate(
     val wrongLine: String = "Hollow. The fox was here, the egg was not.",
     /** TabHeader title that hides this door, if it lives in a header. */
     val headerTitle: String? = null,
-    val headerTaps: Int = 0
+    /** Taps needed to open this door (0 = not a tap door). */
+    val taps: Int = 0,
+    /** Non-tap gesture that opens it, e.g. "longpress". */
+    val gesture: String? = null,
+    /** SHA-256 of the normalized typed secret, if this door is typed. */
+    val secretHash: String? = null
 )
 
 object BetaEggHunt {
-    val candidates: List<BetaEggCandidate> = listOf(
-        // The one real egg.
-        BetaEggCandidate(
-            id = "terminal-fox",
-            title = "The Terminal Fox",
-            correct = true
-        ),
-        // New beta doors.
-        BetaEggCandidate(
-            id = "margin-fox",
-            title = "The Margin Fox",
-            accent = 0xFFB8543F,
-            wrongLine = "Paw prints and a portrait. No egg in this margin."
-        ),
-        BetaEggCandidate(
-            id = "package-not-found",
-            title = "Package Not Found",
-            accent = 0xFFEF4444,
-            wrongLine = "Not in any catalog, and not the egg either."
-        ),
-        BetaEggCandidate(
-            id = "vault-knock",
-            title = "The Vault Knock",
-            accent = 0xFFFBBF24,
-            wrongLine = "Nine knocks on the Vault. It knocks back once, politely. Hollow."
-        ),
-        // Legacy eggs routed in for beta.
-        BetaEggCandidate(
-            id = "winking-fox",
-            title = "The Winking Fox",
-            wrongLine = "He winks. That is all he is giving you. Hollow door."
-        ),
-        BetaEggCandidate(
-            id = "court-summons",
-            title = "Court Summons",
-            accent = 0xFFA78BFA,
-            wrongLine = "The Court convenes, checks the room, and adjourns. No egg on the docket."
-        ),
-        BetaEggCandidate(
-            id = "lineage-erasure",
-            title = "Lineage Erasure",
-            accent = 0xFFFF2A6D,
-            wrongLine = "Target held no legacies worth erasing. No eggs, either."
-        ),
-        // Header doors — the big tab titles are load-bearing now.
-        BetaEggCandidate(
-            id = "boost-header", title = "The Boost Door", accent = 0xFFFBBF24,
-            wrongLine = "All that speed and nowhere to hide an egg. Hollow.",
-            headerTitle = "BOOST", headerTaps = 6
-        ),
-        BetaEggCandidate(
-            id = "throne-header", title = "The Throne Door", accent = 0xFFA78BFA,
-            wrongLine = "You knocked on the Throne itself. Bold. Hollow.",
-            headerTitle = "THRONE", headerTaps = 7
-        ),
-        BetaEggCandidate(
-            id = "spirit-header", title = "The Spirit Door", accent = 0xFF38BDF8,
-            wrongLine = "The bridge hums, the fox shrugs. Hollow.",
-            headerTitle = "SPIRIT LINK", headerTaps = 5
-        ),
-        BetaEggCandidate(
-            id = "tools-header", title = "The Tools Door", accent = 0xFF4ADE80,
-            wrongLine = "Every tool in the box, and none of them is an egg.",
-            headerTitle = "TOOLS", headerTaps = 6
-        ),
-        BetaEggCandidate(
-            id = "modules-header", title = "The Modules Door", accent = 0xFFF97316,
-            wrongLine = "You can extend the phone. You cannot extend this door. Hollow.",
-            headerTitle = "MODULES", headerTaps = 8
-        ),
-        BetaEggCandidate(
-            id = "root-check-header", title = "The Root Check Door", accent = 0xFF4ADE80,
-            wrongLine = "Verified, read back, and proven: hollow.",
-            headerTitle = "ROOT CHECK", headerTaps = 5
-        ),
-        BetaEggCandidate(
-            id = "events-header", title = "The Events Door", accent = 0xFFF472B6,
-            wrongLine = "The Court's calendar has no egg scheduled here.",
-            headerTitle = "Events", headerTaps = 6
-        ),
-        BetaEggCandidate(
-            id = "roadmap-header", title = "The Roadmap Door", accent = 0xFF38BDF8,
-            wrongLine = "Coming in a future version: not this egg.",
-            headerTitle = "v2 Roadmap", headerTaps = 7
-        )
-    )
+    /** The live registry — the answer key loaded by [BetaHuntKey]. */
+    val candidates: List<BetaEggCandidate> get() = BetaHuntKey.candidates()
 
-    /**
-     * Scare family per decoy — founder, 2026-12-10: "Use all those
-     * styles across the decoys." Five families (fake crash cut by the founder
-     * 2026-12-10 so testers never think the app broke), original Sovereign
-     * scenes, visual only. The correct egg has no scare style.
-     */
-    val scareStyles: Map<String, String> = mapOf(
-        "winking-fox" to "over-tapped",
-        "court-summons" to "over-tapped",
-        "boost-header" to "over-tapped",
-        "throne-header" to "over-tapped",
-        "modules-header" to "over-tapped",
-        "root-check-header" to "peek-through",
-        "spirit-header" to "late-night",
-        "tools-header" to "over-tapped",
-        "lineage-erasure" to "peek-through",
-        "vault-knock" to "peek-through",
-        "margin-fox" to "peek-through",
-        "events-header" to "late-night",
-        "roadmap-header" to "idle-stare",
-        "package-not-found" to "search-command"
-    )
+    /** Scare family per decoy; the correct egg has none. */
+    val scareStyles: Map<String, String> get() = BetaHuntKey.scareStyles()
 
-    fun styleOf(id: String): String? = scareStyles[id]
+    fun styleOf(id: String): String? = BetaHuntKey.styleOf(id)
 
     /** After midnight (00:00-03:59) or all of Oct 31. Month is 1-12. */
     fun isLateNightWindow(hour: Int, month: Int, day: Int): Boolean =
         hour in 0..3 || (month == 10 && day == 31)
 
-    fun byId(id: String): BetaEggCandidate = candidates.first { it.id == id }
+    fun byId(id: String): BetaEggCandidate = BetaHuntKey.byId(id)
 
-    fun forHeader(title: String): BetaEggCandidate? =
-        candidates.firstOrNull { it.headerTitle == title }
+    fun forHeader(title: String): BetaEggCandidate? = BetaHuntKey.forHeader(title)
 
     fun seenPref(id: String): String = "beta_egg_seen_$id"
 
@@ -186,7 +79,7 @@ fun isBetaHuntChannel(): Boolean = BuildConfig.CHANNEL == "beta"
  * The one door every trigger walks through. Correct egg gets the full
  * scene every time; a decoy animates once per player, then goes plain.
  *
- * Scare families route here in one place (BetaEggHunt.scareStyles).
+ * Scare families route here in one place (BetaHuntKey.scareStyles).
  */
 @Composable
 fun BetaEggOutcome(id: String, onDismiss: () -> Unit) {
@@ -257,13 +150,15 @@ fun BetaEggOutcome(id: String, onDismiss: () -> Unit) {
 }
 
 /**
- * Tap-count trigger for static text/art. Taps decay after three idle
- * seconds, so it takes deliberate knocking. Inert outside beta and
- * never attached to a control that already does something.
+ * Tap-count trigger for static text/art. The count comes from the loaded
+ * key ([BetaHuntKey.tapsFor]); taps decay after three idle seconds, so it
+ * takes deliberate knocking. Inert outside beta, when the key is unloaded,
+ * and never attached to a control that already does something.
  */
 @Composable
-fun Modifier.betaEggTaps(id: String, tapsNeeded: Int): Modifier {
-    if (!isBetaHuntChannel() || tapsNeeded <= 0) return this
+fun Modifier.betaEggTaps(id: String): Modifier {
+    val need = BetaHuntKey.tapsFor(id)
+    if (!isBetaHuntChannel() || need <= 0) return this
     var taps by remember(id) { mutableIntStateOf(0) }
     var lastTapMs by remember(id) { mutableStateOf(0L) }
     var found by remember(id) { mutableStateOf(false) }
@@ -275,7 +170,7 @@ fun Modifier.betaEggTaps(id: String, tapsNeeded: Int): Modifier {
         val now = System.currentTimeMillis()
         taps = if (now - lastTapMs > 3000L) 1 else taps + 1
         lastTapMs = now
-        if (taps >= tapsNeeded) {
+        if (taps >= need) {
             taps = 0
             found = true
         }
@@ -288,7 +183,7 @@ fun Modifier.betaEggHeader(title: String): Modifier {
     val candidate = BetaEggHunt.forHeader(title) ?: return this
     if (candidate.id == "roadmap-header" && isBetaHuntChannel()) {
         // Idle/AFK stare: stay on the Roadmap screen 25 seconds and he
-        // notices. The tap count below also works, for impatient hunters.
+        // notices. The tap count also works, for impatient hunters.
         var idleFound by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             delay(25_000)
@@ -296,5 +191,5 @@ fun Modifier.betaEggHeader(title: String): Modifier {
         }
         if (idleFound) BetaEggOutcome(candidate.id, onDismiss = { idleFound = false })
     }
-    return betaEggTaps(candidate.id, candidate.headerTaps)
+    return betaEggTaps(candidate.id)
 }

@@ -317,11 +317,14 @@ object BetaEggRules {
     fun shouldShowBanner(channel: String, dismissed: Boolean): Boolean =
         channel == "beta" && !dismissed
 
+    // Answers live in the loaded key ([BetaHuntKey]) and are compared by
+    // hash, so no typed solution appears in source. An unloaded key (e.g.
+    // an open build before it fetches the live key) matches nothing.
     fun isTerminalEgg(input: String): Boolean =
-        input.trim().lowercase() == "fox"
+        BetaHuntKey.matchesSecret("terminal-fox", input, BetaHuntKey::normalizeWord)
 
     fun isCatalogEgg(query: String): Boolean =
-        query.trim().lowercase().replace('-', ' ').replace(Regex("\\s+"), " ") == "nine tails"
+        BetaHuntKey.matchesSecret("package-not-found", query, BetaHuntKey::normalizePhrase)
 }
 
 // Payoffs live in BetaEggAnimations.kt: v1 plain dialogs were rejected
@@ -400,7 +403,8 @@ fun RiddlebookMarginEggDescription() {
             val now = System.currentTimeMillis()
             taps = if (now - lastTapMs > 3000L) 1 else taps + 1
             lastTapMs = now
-            if (taps >= 5) {
+            val need = BetaHuntKey.tapsFor("margin-fox")
+            if (need > 0 && taps >= need) {
                 taps = 0
                 if (isBetaHuntChannel()) found = true
             }

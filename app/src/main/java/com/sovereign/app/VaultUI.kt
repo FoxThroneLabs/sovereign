@@ -97,7 +97,7 @@ fun VaultLockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(text = "🔐", fontSize = 48.sp, modifier = Modifier.betaEggTaps("vault-knock", 9))
+        Text(text = "🔐", fontSize = 48.sp, modifier = Modifier.betaEggTaps("vault-knock"))
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = if (isNewVault) "Create Sovereign Vault" else "Unlock Sovereign Vault",
