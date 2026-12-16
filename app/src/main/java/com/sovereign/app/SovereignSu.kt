@@ -80,6 +80,22 @@ object SovereignSu {
     private const val MAX_CMD_BYTES = 60_000
     private const val TAG = "SovereignSu"
 
+    /**
+     * Which root backend handles exec / module / availability.
+     *
+     * MAGISK ships ACTIVE: the user installs Magisk separately and Sovereign
+     * runs root through Magisk's own `su`. This is a temporary bridge while
+     * our own root (SOVEREIGN_DAEMON) is brought to stable, Magisk-level
+     * reliability. We bundle NO Magisk binary and copy NO Magisk source —
+     * only the integration code that calls the `su` the user already has.
+     * SOVEREIGN_DAEMON is our original root, kept wired up behind the scenes
+     * and selectable for testing, but not the shipped default yet.
+     */
+    enum class RootMethod { MAGISK, SOVEREIGN_DAEMON }
+
+    @Volatile
+    var rootMethod: RootMethod = RootMethod.MAGISK
+
     private val DAEMON_ERRORS = setOf(
         "err root-or-shell-only",
         "err auth-failed",
@@ -108,9 +124,18 @@ object SovereignSu {
         return Result(null, null, false, ByteArray(0), ByteArray(0), daemonError)
     }
 
-    /** Proof of life: returns the daemon's raw reply to `ping`. */
+    /**
+     * Proof of life for the ACTIVE root backend. Non-null means root works:
+     * for Magisk, that `su` returns uid 0; for our daemon, its `ping` reply.
+     */
     fun ping(): String? {
-        return daemonCommand("ping")
+        return when (rootMethod) {
+            RootMethod.MAGISK ->
+                magiskExec(listOf("id", "-u"), ByteArray(0), null, null)
+                    .takeIf { it.exitCode == 0 && it.stdoutText.trim() == "0" }
+                    ?.let { "ok magisk-root" }
+            RootMethod.SOVEREIGN_DAEMON -> daemonCommand("ping")
+        }
     }
 
     /** Sends a non-exec command to the daemon and returns the single response frame. */
@@ -254,7 +279,10 @@ object SovereignSu {
     fun execShell(command: String, stdin: ByteArray = ByteArray(0)): Result =
         exec(listOf("/system/bin/sh", "-c", command), stdin)
 
-    /** Run an argv directly as root through the daemon's exec verb. */
+    /**
+     * Run an argv as root through the ACTIVE root backend (see [rootMethod]).
+     * Validation is shared; execution routes to Magisk or our own daemon.
+     */
     fun exec(
         argv: List<String>,
         stdin: ByteArray = ByteArray(0),
@@ -263,7 +291,19 @@ object SovereignSu {
     ): Result {
         if (argv.isEmpty() || argv[0].isEmpty()) return failure("bad-argv")
         if (stdin.size > MAX_STDIN_BYTES) return failure("stdin-too-large")
+        return when (rootMethod) {
+            RootMethod.MAGISK -> magiskExec(argv, stdin, cwd, env)
+            RootMethod.SOVEREIGN_DAEMON -> daemonExec(argv, stdin, cwd, env)
+        }
+    }
 
+    /** Our own root: run the argv as root through sovereignd's exec verb. */
+    private fun daemonExec(
+        argv: List<String>,
+        stdin: ByteArray = ByteArray(0),
+        cwd: String? = null,
+        env: Map<String, String>? = null
+    ): Result {
         val json = JSONObject()
         json.put("argv", JSONArray(argv))
         if (cwd != null) json.put("cwd", cwd)
@@ -325,6 +365,64 @@ object SovereignSu {
             }
         } catch (e: Exception) {
             failure("io: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    // --- Magisk backend (shipped default, active) ---------------------------
+    // Sovereign runs root through Magisk's `su` — the one the user installed
+    // separately — until our own daemon root is stable. INTEGRATION ONLY: no
+    // Magisk binary is bundled and no Magisk source is copied; we invoke the
+    // `su` already on the device. See the root-method disclosure in README.
+    private const val MAGISK_TIMEOUT_MS = 130_000L
+
+    private fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+    private fun magiskExec(
+        argv: List<String>,
+        stdin: ByteArray,
+        cwd: String?,
+        env: Map<String, String>?
+    ): Result {
+        val sb = StringBuilder()
+        if (cwd != null) sb.append("cd ").append(shellQuote(cwd)).append(" && ")
+        if (env != null && env.isNotEmpty()) {
+            sb.append("env ")
+            for ((k, v) in env) sb.append(k).append('=').append(shellQuote(v)).append(' ')
+        }
+        sb.append(argv.joinToString(" ") { shellQuote(it) })
+
+        val proc = try {
+            ProcessBuilder("su", "-c", sb.toString()).start()
+        } catch (e: IOException) {
+            // No `su` on PATH -> no Magisk/root present. Same contract as a
+            // dead daemon so RootShell's Foxlink (shell-tier) fallback runs.
+            return failure("no-root")
+        }
+        return try {
+            val outBuf = java.io.ByteArrayOutputStream()
+            val errBuf = java.io.ByteArrayOutputStream()
+            val tOut = Thread { try { proc.inputStream.copyTo(outBuf) } catch (_: Exception) {} }
+            val tErr = Thread { try { proc.errorStream.copyTo(errBuf) } catch (_: Exception) {} }
+            tOut.start(); tErr.start()
+            if (stdin.isNotEmpty()) {
+                try { proc.outputStream.write(stdin) } catch (_: Exception) {}
+            }
+            try { proc.outputStream.close() } catch (_: Exception) {}
+
+            val finished = proc.waitFor(
+                MAGISK_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS
+            )
+            if (!finished) {
+                proc.destroyForcibly()
+                tOut.join(1000); tErr.join(1000)
+                return Result(null, null, true, outBuf.toByteArray(), errBuf.toByteArray(), null)
+            }
+            tOut.join(2000); tErr.join(2000)
+            // Magisk's su exits 1/127 when the user DENIES or su is missing;
+            // surfaced as a normal nonzero exit so callers see the failure.
+            Result(proc.exitValue(), null, false, outBuf.toByteArray(), errBuf.toByteArray(), null)
+        } catch (e: Exception) {
+            failure("magisk-io: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 

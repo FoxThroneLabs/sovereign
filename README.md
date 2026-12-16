@@ -8,7 +8,7 @@ Sovereign is the ultimate root toolkit for Android power users. Root management,
 
 ## Features
 
-- **Root Manager** — Magisk-style root with isolated virtual spaces
+- **Root Manager** — works with [Magisk](https://github.com/topjohnwu/Magisk) (installed separately) today; our own root is in development — see [Root — how it works right now](#root--how-it-works-right-now)
 - **Shizuku API** — System-level access without conflicts
 - **Battery Guardian** — Per-app battery controls, aggressive doze, wakelock detection
 - **Kernel Controls** — CPU/GPU tuning, governors, I/O schedulers
@@ -17,6 +17,14 @@ Sovereign is the ultimate root toolkit for Android power users. Root management,
 - **WebUI Support** — Modules can ship custom HTML interfaces
 - **Debloater** — Remove bloatware safely
 - **Terminal & Tools** — Built-in terminal, file manager, log viewer
+
+## Root — how it works right now
+
+Sovereign's own systemless root is still **experimental and not yet stable enough to ship.** For now, **Sovereign runs on top of [Magisk](https://github.com/topjohnwu/Magisk), which you install separately.** When root works in Sovereign today, **Magisk is doing the work** — Sovereign only talks to the `su` that Magisk provides.
+
+- Sovereign bundles **no Magisk binary** and copies **no Magisk code.** This repository holds only our integration code — the calls to the `su` you already have.
+- Credit for that root belongs to the **Magisk project** (topjohnwu and contributors).
+- Our own original root (the Sovereign daemon) continues in development behind the scenes. The goal is Magisk-level reliability — where root apps simply work — with our own code, but **we will not claim that until it is proven on real phones.**
 
 ## Battery Guardian Module
 

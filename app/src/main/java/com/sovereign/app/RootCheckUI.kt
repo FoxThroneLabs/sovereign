@@ -232,6 +232,21 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 Text(text = line, color = Color.Gray, fontSize = 12.sp)
             }
         }
+        InfoCard("Root method") {
+            Text(
+                text = "Sovereign currently runs on Magisk, which you install " +
+                    "separately. When root works here, Magisk is doing the work — " +
+                    "we don't bundle Magisk or pass its root off as ours.",
+                color = Color.Gray, fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Our own Sovereign root is still experimental and not shipped " +
+                    "yet — it continues in development behind the scenes, and we " +
+                    "won't call it Magisk-level until it's proven on real phones.",
+                color = Color.Gray, fontSize = 12.sp
+            )
+        }
         InfoCard("Evidence") {
             if (facts.isEmpty()) {
                 Text(text = "Running the probes…", color = Color.Gray, fontSize = 13.sp)

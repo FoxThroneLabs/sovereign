@@ -237,6 +237,12 @@ object ModuleEngine {
      * or an "Error: ..." string the UI can show verbatim.
      */
     suspend fun installZip(context: Context, zipFile: File): String {
+        // Shipped default: when root is provided by Magisk, hand the zip to
+        // Magisk's own installer (into /data/adb/modules). Our daemon engine
+        // is used only when it is the active backend (SOVEREIGN_DAEMON).
+        if (SovereignSu.rootMethod == SovereignSu.RootMethod.MAGISK) {
+            return installZipMagisk(zipFile)
+        }
         if (!isAvailable()) return "Error: module engine unavailable (not SOVEREINED)"
         val tree = unpackModuleZip(context, zipFile) ?: return "Error: not a valid module zip"
         try {
@@ -352,8 +358,33 @@ object ModuleEngine {
         }
     }
 
+    /**
+     * Magisk-backed install: hand the zip to the user's Magisk, which unpacks,
+     * validates and stages it into /data/adb/modules/<id> (active next boot).
+     * Magisk owns its own module tree; we don't parse or stage it ourselves.
+     * Integration only — we invoke the `magisk` CLI the user already has.
+     */
+    private fun installZipMagisk(zipFile: File): String {
+        if (SovereignSu.ping() == null) {
+            return "Error: no root — install Magisk and grant Sovereign root"
+        }
+        val path = zipFile.absolutePath.replace("'", "'\\''")
+        val r = SovereignSu.execShell("magisk --install-module '$path'")
+        if (r.daemonError != null) return "Error: ${r.daemonError}"
+        if (r.exitCode == 0) return "ok"
+        val msg = (r.stderrText + "\n" + r.stdoutText).trim()
+        return if (msg.contains("not found") || msg.contains("No such file"))
+            "Error: Magisk CLI not found — is Magisk installed?"
+        else "Error: ${msg.ifEmpty { "magisk exit ${r.exitCode}" }}"
+    }
+
     fun setEnabled(id: String, enabled: Boolean): Boolean {
         if (!validModuleId(id)) return false
+        if (SovereignSu.rootMethod == SovereignSu.RootMethod.MAGISK) {
+            val f = "/data/adb/modules/$id/disable"
+            val cmd = if (enabled) "rm -f $f && echo ok" else "touch $f && echo ok"
+            return SovereignSu.execShell(cmd).stdoutText.contains("ok")
+        }
         val resp = SovereignSu.daemonCommand("module-set-enabled $id ${if (enabled) 1 else 0}")
         return resp?.startsWith("ok") == true
     }
@@ -362,12 +393,22 @@ object ModuleEngine {
      *  the next boot — never an instant delete. */
     fun markRemove(id: String): Boolean {
         if (!validModuleId(id)) return false
+        if (SovereignSu.rootMethod == SovereignSu.RootMethod.MAGISK) {
+            return SovereignSu.execShell(
+                "touch /data/adb/modules/$id/remove && echo ok"
+            ).stdoutText.contains("ok")
+        }
         val resp = SovereignSu.daemonCommand("module-remove $id")
         return resp?.startsWith("ok") == true
     }
 
     fun unmarkRemove(id: String): Boolean {
         if (!validModuleId(id)) return false
+        if (SovereignSu.rootMethod == SovereignSu.RootMethod.MAGISK) {
+            return SovereignSu.execShell(
+                "rm -f /data/adb/modules/$id/remove && echo ok"
+            ).stdoutText.contains("ok")
+        }
         val resp = SovereignSu.daemonCommand("module-unremove $id")
         return resp?.startsWith("ok") == true
     }
