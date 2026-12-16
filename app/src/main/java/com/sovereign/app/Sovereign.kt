@@ -863,16 +863,19 @@ suspend fun detectCustomRom(): String? = withContext(Dispatchers.IO) {
     }
 }
 
-suspend fun checkAppUpdates(): String {
+suspend fun checkAppUpdates(): Pair<String, AppUpdateInfo?> {
     // Thin wrapper over the shared fetch (fetchAppUpdateInfo in
     // UpdateBanner.kt) so the Settings card and the update banner read
-    // the same channel metadata from the same single check.
-    val info = fetchAppUpdateInfo() ?: return "Check failed"
-    return if (info.versionCode > BuildConfig.VERSION_CODE) {
+    // the same channel metadata from the same single check. The info
+    // rides along so Download Update can open the manifest url/page
+    // instead of dumping the tester at the repo root.
+    val info = fetchAppUpdateInfo() ?: return "Check failed" to null
+    val text = if (info.versionCode > BuildConfig.VERSION_CODE) {
         "Update available: ${info.versionName}"
     } else {
         "Up to date"
     }
+    return text to info
 }
 
 fun appSignerFingerprint(context: Context): String {
@@ -940,11 +943,16 @@ suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext
         val repos = listOf(
             "biohazard12/sovereign-apps",
             "biohazard12/sovereign-modules",
-            "biohazard12/sovereign-roms"
+            "biohazard12/sovereign-roms",
+            "biohazard12/sovereign-beta",
+            "biohazard12/sovereign-releases"
         )
 
         var totalStars = 0
         var totalDownloads = 0
+        var reposAnswered = 0
+        var releaseListsAnswered = 0
+        var contributorListsAnswered = 0
         val uniqueContributors = mutableSetOf<String>()
 
         for (repo in repos) {
@@ -957,6 +965,7 @@ suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext
                 conn.readTimeout = 8000
 
                 if (conn.responseCode == 200) {
+                    reposAnswered++
                     val body = conn.inputStream.bufferedReader().readText()
                     val json = org.json.JSONObject(body)
                     totalStars += json.optInt("stargazers_count", 0)
@@ -973,6 +982,7 @@ suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext
                 conn.readTimeout = 8000
 
                 if (conn.responseCode == 200) {
+                    releaseListsAnswered++
                     val body = conn.inputStream.bufferedReader().readText()
                     val releases = org.json.JSONArray(body)
                     for (i in 0 until releases.length()) {
@@ -996,6 +1006,7 @@ suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext
                 conn.readTimeout = 8000
 
                 if (conn.responseCode == 200) {
+                    contributorListsAnswered++
                     val body = conn.inputStream.bufferedReader().readText()
                     val contributors = org.json.JSONArray(body)
                     for (i in 0 until contributors.length()) {
@@ -1009,6 +1020,10 @@ suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext
                 conn.disconnect()
             } catch (e: Exception) {}
         }
+
+        // Offline / rate-limited: unavailable, not false zeros. Never
+        // cache a total nobody actually answered for.
+        if (reposAnswered == 0 || releaseListsAnswered == 0 || contributorListsAnswered == 0) return@withContext null
 
         val stats = CommunityStats(
             stars = totalStars,
@@ -1157,7 +1172,9 @@ object CrashReporter {
         }
     }
 
-    suspend fun sendAllQueuedReports(context: Context) = withContext(Dispatchers.IO) {
+    /** True only when every queued report was accepted; failures stay queued. */
+    suspend fun sendAllQueuedReports(context: Context): Boolean = withContext(Dispatchers.IO) {
+        var allSent = true
         val reports = getQueuedReports(context)
         reports.forEach { file ->
             try {
@@ -1165,11 +1182,27 @@ object CrashReporter {
                 val success = sendReport(jsonStr)
                 if (success) {
                     file.delete()
+                } else {
+                    allSent = false
                 }
             } catch (e: Exception) {
                 // Keep file queued for next launch on failure
+                allSent = false
             }
         }
+        allSent
+    }
+}
+
+/**
+ * Installs the crash handler for every process entry point, not just
+ * MainActivity, so a fresh process started through another exported
+ * activity still queues a scrubbed crash report.
+ */
+class SovereignApplication : android.app.Application() {
+    override fun onCreate() {
+        super.onCreate()
+        CrashReporter.installHandler(this)
     }
 }
 
@@ -1307,7 +1340,8 @@ fun computeBetaLockState(prefs: android.content.SharedPreferences): BetaLockStat
         prefs.edit().putLong("beta_first_launch_ms", first).apply()
     }
     val end = minOf(first + BETA_PERIOD_MS, BETA_ROUND_HARD_CAP_MS)
-    val daysLeft = if (end > now) ((end - now) / 86400000L).toInt() else 0
+    // Ceil, so the final partial day still reads as a day left, not 0.
+    val daysLeft = if (end > now) ((end - now + 86399999L) / 86400000L).toInt() else 0
     return BetaLockState(true, end, now >= end, daysLeft)
 }
 
@@ -1395,7 +1429,7 @@ fun BetaLockedShell(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             if (selectedTab == 6) {
-                SovereignSettings(onWallpaperChanged = onWallpaperChanged)
+                SovereignSettings(onWallpaperChanged = onWallpaperChanged, betaLocked = true)
             } else {
                 BetaEndedScreen(
                     endMs = endMs,
@@ -1420,10 +1454,13 @@ fun SovereignApp() {
         if (queuedReports.isNotEmpty()) {
             val crashMode = prefs.getString("crash_mode", "ask") ?: "ask"
             if (crashMode == "always") {
-                withContext(Dispatchers.IO) {
+                val sent = withContext(Dispatchers.IO) {
                     CrashReporter.sendAllQueuedReports(context)
                 }
                 queuedReports = CrashReporter.getQueuedReports(context)
+                if (!sent) {
+                    Toast.makeText(context, "Couldn't send crash report — it stays queued", Toast.LENGTH_LONG).show()
+                }
             } else {
                 showCrashDialog = true
             }
@@ -1528,8 +1565,13 @@ fun SovereignApp() {
                             onClick = {
                                 showCrashDialog = false
                                 coroutineScope.launch {
-                                    CrashReporter.sendAllQueuedReports(context)
+                                    val sent = CrashReporter.sendAllQueuedReports(context)
                                     queuedReports = CrashReporter.getQueuedReports(context)
+                                    Toast.makeText(
+                                        context,
+                                        if (sent) "Crash report sent" else "Couldn't send crash report — it stays queued",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 }
                             }
                         ) {
@@ -1545,8 +1587,13 @@ fun SovereignApp() {
                                 showCrashDialog = false
                                 prefs.edit().putString("crash_mode", "always").apply()
                                 coroutineScope.launch {
-                                    CrashReporter.sendAllQueuedReports(context)
+                                    val sent = CrashReporter.sendAllQueuedReports(context)
                                     queuedReports = CrashReporter.getQueuedReports(context)
+                                    Toast.makeText(
+                                        context,
+                                        if (sent) "Crash report sent" else "Couldn't send crash report — it stays queued",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 }
                             }
                         ) {
@@ -2860,7 +2907,7 @@ fun StandardModules() {
     LaunchedEffect(Unit) {
         reloadModules()
         try {
-            remoteModules = ModuleRepositoryClient.fetchAvailableModules()
+            remoteModules = ModuleRepositoryClient.fetchAvailableModules() ?: emptyList()
         } catch (e: Exception) { }
     }
 
@@ -5559,7 +5606,6 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
 
                 StatusRow("Downloads", downloadsStr, stats != null)
                 StatusRow("GitHub Stars", starsStr, stats != null)
-                StatusRow("Patrons", "Launches with beta", true)
                 StatusRow("Contributors", contribStr, stats != null)
                 StatusRow("Version", versionStr, true)
             }
@@ -16236,15 +16282,16 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
 }
 
 @Composable
-fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
+fun SovereignSettings(onWallpaperChanged: () -> Unit = {}, betaLocked: Boolean = false) {
     var showPatchScreen by remember { mutableStateOf(false) }
-    if (showPatchScreen) {
+    if (showPatchScreen && !betaLocked) {
         BootPatchScreen(onBack = { showPatchScreen = false })
         return
     }
     var patrons by remember { mutableStateOf<List<String>?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<String?>(null) }
+    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var isCheckingUpdates by remember { mutableStateOf(false) }
     var magiskVersionText by remember { mutableStateOf("—") }
     var daemonVersionText by remember { mutableStateOf("—") }
@@ -16394,6 +16441,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
+        // Expired beta: Settings is for data/settings only — no toolkit cards.
+        if (!betaLocked) {
         RootingTutorialCard()
         InfoCard("Patch Boot Image") {
             Text(
@@ -16414,6 +16463,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Text(text = "🛠️ Open Patch Boot Image", color = currentTheme().bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(text = "Open →", color = currentTheme().accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
+        }
         }
         SettingsBackupCard()
         InfoCard("Interface Style") {
@@ -16515,7 +16565,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         InfoCard("Sage AI Keys") {
             var claudeKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)) }
             var groqKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GROQ_KEY)) }
-            var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "") }
+            var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "") ?: "") }
             var localModel by remember { mutableStateOf(prefs.getString("local_llm_model", "") ?: "") }
 
             val providerOptions = listOf(
@@ -16940,8 +16990,11 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                             )
                             val jsonStr = testFile.readText(Charsets.UTF_8)
                             val success = CrashReporter.sendReport(jsonStr)
+                            // A test file never stays in the crash queue:
+                            // a failed one used to trigger "Sovereign
+                            // crashed" on the next launch.
+                            testFile.delete()
                             if (success) {
-                                testFile.delete()
                                 Toast.makeText(context, "Test report sent", Toast.LENGTH_SHORT).show()
                             } else {
                                 Toast.makeText(context, "Couldn't send — check connection", Toast.LENGTH_SHORT).show()
@@ -17005,14 +17058,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 fontSize = 11.sp
             )
         }
-        InfoCard("ROM Tweaks") {
-            StatusRow("Applied", "None - needs root", false)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                "Planned tweaks: status bar clock position, battery icon style, quick-settings layout, nav bar style, double-tap to sleep. None of them are applied right now - they land with root.",
-                color = Color(0xFF9CA3AF), fontSize = 12.sp
-            )
-        }
         InfoCard("About") {
             WinkingFoxEgg()
             StatusRow("License", "Proprietary", true)
@@ -17059,8 +17104,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     isCheckingUpdates = true
                     updateResult = null
                     coroutineScope.launch {
-                        val res = checkAppUpdates()
+                        val (res, info) = checkAppUpdates()
                         updateResult = res
+                        updateInfo = info
                         isCheckingUpdates = false
                     }
                 },
@@ -17081,7 +17127,15 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        uriHandler.openUri("https://github.com/biohazard12/${BuildConfig.UPDATE_REPO}")
+                        val info = updateInfo
+                        val target = info?.url?.takeIf { it.isNotBlank() }
+                            ?: info?.page?.takeIf { it.isNotBlank() }
+                            ?: "https://github.com/biohazard12/${BuildConfig.UPDATE_REPO}"
+                        try {
+                            uriHandler.openUri(target)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "No browser found to open the update", Toast.LENGTH_LONG).show()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
@@ -17175,10 +17229,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                                 val saved = withContext(Dispatchers.IO) {
                                     SupportBundle.saveToDownloads(context, zip)
                                 }
-                                bundleNote = if (saved != null) {
-                                    "Saved to $saved"
-                                } else {
-                                    "Save needs Android 10+ — use Share instead"
+                                bundleNote = when {
+                                    saved != null -> "Saved to $saved"
+                                    android.os.Build.VERSION.SDK_INT < 29 -> "Save needs Android 10+ — use Share instead"
+                                    else -> "Couldn't save to Downloads — use Share instead"
                                 }
                             }
                         },
@@ -17253,8 +17307,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             StatusRow("Daemon's First Boot", "Oct 24, 2026 · 8:41 PM", true)
         }
         InfoCard("Support Sovereign") {
-            StatusRow("GitHub Sponsors", "→", true)
-            StatusRow("Ko-fi", "→", true)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -17262,8 +17314,12 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         try {
                             uriHandler.openUri("https://www.patreon.com/c/Sovereign541")
                         } catch (e: Exception) {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.patreon.com/c/Sovereign541"))
-                            context.startActivity(intent)
+                            try {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.patreon.com/c/Sovereign541"))
+                                context.startActivity(intent)
+                            } catch (e2: Exception) {
+                                Toast.makeText(context, "No browser found", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                     .padding(vertical = 4.dp),
@@ -17285,8 +17341,12 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         try {
                             uriHandler.openUri("https://discord.gg/DfdvATRmjc")
                         } catch (e: Exception) {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://discord.gg/DfdvATRmjc"))
-                            context.startActivity(intent)
+                            try {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://discord.gg/DfdvATRmjc"))
+                                context.startActivity(intent)
+                            } catch (e2: Exception) {
+                                Toast.makeText(context, "No browser found", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                     .padding(vertical = 4.dp),
@@ -17335,6 +17395,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     StatusRow("Wall", "Loading...", true)
                 } else if (fetchFailed) {
                     StatusRow("Wall", "Check connection", false)
+                } else if (currentPatrons.isEmpty()) {
+                    StatusRow("Wall", "No founders yet", true)
                 } else {
                     currentPatrons.take(20).forEach { name ->
                         StatusRow(name, "Founder", true)

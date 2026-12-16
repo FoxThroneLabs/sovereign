@@ -57,7 +57,7 @@ android {
             versionNameSuffix = "-beta"
             buildConfigField("String", "CHANNEL", "\"beta\"")
             buildConfigField("String", "UPDATE_REPO", "\"sovereign-beta\"")
-            buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "true")
+            buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "false") // tester builds: real updates only, never a sample banner
             buildConfigField("boolean", "SECURE_VAULT_SCREEN", "false")
         }
         create("public") {

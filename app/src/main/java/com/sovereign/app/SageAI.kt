@@ -194,7 +194,7 @@ object SageAI {
         val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
         val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
-        val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
+        val localUrl = prefs.getString("local_llm_url", "") ?: ""
         val localModel = prefs.getString("local_llm_model", "") ?: ""
         val history = loadHistory(context)
         val system = diagnosticsSystemPrompt(context)
@@ -274,7 +274,7 @@ object SageAI {
             }
             "local" -> {
                 val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-                val chatUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: ""
+                val chatUrl = prefs.getString("local_llm_url", "") ?: ""
                 val model = prefs.getString("local_llm_model", "") ?: ""
                 // A /models 200 only proves the server process is up -
                 // it used to pass servers with no usable model loaded.
@@ -417,7 +417,12 @@ object SageAI {
 
     private fun callLocalLLM(urlStr: String, modelName: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT): String? {
         return try {
-            val targetUrl = if (urlStr.isBlank()) "http://10.0.2.2:1234/v1/chat/completions" else urlStr
+            // No emulator-address default: blank means Local is not set up.
+            if (urlStr.isBlank()) {
+                lastError = "Local LLM URL not set in Settings"
+                return null
+            }
+            val targetUrl = urlStr
             val url = URL(targetUrl)
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"

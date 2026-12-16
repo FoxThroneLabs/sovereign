@@ -257,8 +257,8 @@ object SupportBundle {
         if (vaultCounts != null) {
             sections["vault-status.txt"] = vaultCounts + "\n"
         } else {
-            unavailable.add("Vault counts — Vault was locked at bundle time (counts only ever, never contents)")
-            sections["vault-status.txt"] = "(locked — counts unavailable; contents are never included)\n"
+            unavailable.add("Vault counts — counts were not supplied to the bundle (counts only ever, never contents)")
+            sections["vault-status.txt"] = "(counts not supplied; contents are never included)\n"
         }
 
         // ---- UNAVAILABLE.txt ------------------------------------------

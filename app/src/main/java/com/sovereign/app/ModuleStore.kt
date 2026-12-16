@@ -42,7 +42,8 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun ModuleStoreContent() {
-    var modules by remember { mutableStateOf<List<RemoteModule>>(emptyList()) }
+    var modules by remember { mutableStateOf<List<RemoteModule>?>(null) }
+    var catalogRetry by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
@@ -91,7 +92,8 @@ fun ModuleStoreContent() {
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(catalogRetry) {
+        loading = true
         modules = ModuleRepositoryClient.fetchAvailableModules()
         loading = false
     }
@@ -101,15 +103,29 @@ fun ModuleStoreContent() {
             loading -> {
                 Text("Loading modules...", color = Color.Gray, fontSize = 14.sp)
             }
-            modules.isEmpty() -> {
+            modules == null -> {
                 Text(
-                    "No modules found — is the sovereign-modules repo live?",
+                    "Couldn't load the module catalog — check your connection.",
+                    color = Color.Gray,
+                    fontSize = 14.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { catalogRetry++ },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
+                ) {
+                    Text("Retry", color = Color(0xFFF97316), fontSize = 13.sp)
+                )
+            }
+            modules!!.isEmpty() -> {
+                Text(
+                    "No modules in the catalog yet.",
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
             }
             else -> {
-                modules.forEach { module ->
+                modules!!.forEach { module ->
                     ModuleStoreRow(
                         module = module,
                         isInstalling = installingId == module.id,

@@ -26,7 +26,8 @@ object ModuleRepositoryClient {
     private const val MODULES_API_URL =
         "https://raw.githubusercontent.com/biohazard12/sovereign-modules/main/repo.json"
 
-    suspend fun fetchAvailableModules(): List<RemoteModule> = withContext(Dispatchers.IO) {
+    /** Null when the catalog could not be loaded; empty means it loaded and is empty. */
+    suspend fun fetchAvailableModules(): List<RemoteModule>? = withContext(Dispatchers.IO) {
         try {
             val url = URL(MODULES_API_URL)
             val connection = url.openConnection() as HttpURLConnection
@@ -35,7 +36,7 @@ object ModuleRepositoryClient {
             connection.connectTimeout = 10000
             connection.readTimeout = 10000
 
-            if (connection.responseCode != 200) return@withContext emptyList()
+            if (connection.responseCode != 200) return@withContext null
 
             val response = connection.inputStream.bufferedReader().readText()
             connection.disconnect()
@@ -64,7 +65,7 @@ object ModuleRepositoryClient {
             }
             modules
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 }
