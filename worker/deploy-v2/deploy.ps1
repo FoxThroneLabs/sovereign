@@ -57,8 +57,8 @@ Write-Host "Step 4 OK: deployed"
 
 # Step 5: live check
 Start-Sleep -Seconds 5
-$health = (curl.exe -s https://sovereign-worker.USERNAME.workers.dev/health)
-$upd = (curl.exe -s "https://sovereign-worker.USERNAME.workers.dev/beta/update?installId=00000000-0000-0000-0000-000000000000")
+$health = (curl.exe -s https://sovereign-worker.foxthronelabs.workers.dev/health)
+$upd = (curl.exe -s "https://sovereign-worker.foxthronelabs.workers.dev/beta/update?installId=00000000-0000-0000-0000-000000000000")
 Write-Host ""
 Write-Host "health:      $health"
 Write-Host "beta/update: $upd"

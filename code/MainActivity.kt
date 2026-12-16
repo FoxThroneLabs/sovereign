@@ -373,7 +373,7 @@ suspend fun getInstalledModules(): List<Pair<String, Boolean>> {
     }
 }
 
-val SOVEREIGN_WORKER_URL = "https://sovereign-worker.USERNAME.workers.dev"
+val SOVEREIGN_WORKER_URL = "https://sovereign-worker.foxthronelabs.workers.dev"
 
 val SAFE_BLOATWARE_LIST = setOf(
     "com.google.android.apps.docs",

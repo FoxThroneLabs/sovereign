@@ -231,7 +231,7 @@ object CustomUiStore {
 }
 
 object GalleryStore {
-    const val WORKER_BASE = "https://sovereign-worker.USERNAME.workers.dev"
+    const val WORKER_BASE = "https://sovereign-worker.foxthronelabs.workers.dev"
     private const val SHARING_KEY = "community_sharing"
 
     fun sharingOn(context: Context): Boolean =

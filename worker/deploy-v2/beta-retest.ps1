@@ -1,7 +1,7 @@
 ﻿$ErrorActionPreference = "Continue"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
-$base = "https://sovereign-worker.USERNAME.workers.dev"
+$base = "https://sovereign-worker.foxthronelabs.workers.dev"
 $fails = 0
 function Check($name, $cond) { if ($cond) { Write-Host "PASS: $name" } else { Write-Host "FAIL: $name"; $script:fails++ } }
 function PostJson($url, $jsonText, $token) {
