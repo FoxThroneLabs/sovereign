@@ -115,7 +115,7 @@ fun ModuleStoreContent() {
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
                 ) {
                     Text("Retry", color = Color(0xFFF97316), fontSize = 13.sp)
-                )
+                }
             }
             modules!!.isEmpty() -> {
                 Text(
