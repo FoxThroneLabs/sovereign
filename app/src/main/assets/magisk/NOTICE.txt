@@ -1,0 +1,34 @@
+Magisk — bundled root engine
+=============================
+
+Sovereign's "Patch Boot Image" feature uses Magisk's boot-image patch engine
+to produce the patched init_boot. The following components are bundled in this
+app unmodified and are the work of John Wu (topjohnwu) and the Magisk project,
+NOT of Sovereign:
+
+    magiskboot, magiskinit, magisk, magiskpolicy, init-ld, busybox, bootctl
+    boot_patch.sh, util_functions.sh
+
+Version bundled:  Magisk v31.1
+Upstream source:  https://github.com/topjohnwu/Magisk
+
+License
+-------
+Magisk is free software licensed under the GNU General Public License,
+version 3 (GPL-3.0). Sovereign redistributes these Magisk components under
+that same license. The full text of the GPL-3.0 is available at:
+
+    https://www.gnu.org/licenses/gpl-3.0.txt
+
+Written offer of source
+-----------------------
+The complete corresponding source code for the bundled Magisk components is
+publicly available at https://github.com/topjohnwu/Magisk (tag v31.1). On
+request, the Sovereign maintainers will also provide, for a period of three
+years, a copy of that corresponding source for the exact version bundled here.
+
+Relationship to Sovereign
+-------------------------
+Sovereign invokes these Magisk programs as separate processes; it does not
+link Magisk into its own code. Sovereign's own code is a separate work.
+Magisk and its components remain under GPL-3.0 as stated above.

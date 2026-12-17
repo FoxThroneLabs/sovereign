@@ -87,7 +87,25 @@ android {
             // native lib dir - Sovereign's Shizuku server loads it by
             // absolute path (System.load), which fails when the .so
             // stays compressed inside the APK.
+            //
+            // Same requirement for the bundled Magisk engine: the Patch
+            // Boot Image screen execs magiskboot (and copies magiskinit /
+            // magisk / init-ld as payload) out of the native lib dir, so
+            // these must be extracted real files, not left compressed.
             useLegacyPackaging = true
+            // The Magisk binaries are prebuilt, already-stripped ELF
+            // executables shipped under the lib*.so name. They must reach
+            // the device byte-for-byte: never run AGP's strip over them, or
+            // magiskboot / the embedded magisk payload would be corrupted.
+            keepDebugSymbols += setOf(
+                "**/libmagiskboot.so",
+                "**/libmagiskinit.so",
+                "**/libmagisk.so",
+                "**/libmagiskpolicy.so",
+                "**/libinit-ld.so",
+                "**/libbusybox.so",
+                "**/libbootctl.so"
+            )
         }
     }
 

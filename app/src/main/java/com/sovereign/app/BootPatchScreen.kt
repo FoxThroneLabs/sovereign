@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -69,6 +70,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var patchedFile by remember { mutableStateOf<File?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
+    var useMagiskEngine by remember { mutableStateOf(true) }
 
     // Pick the stock init_boot.img.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -198,11 +200,46 @@ fun BootPatchScreen(onBack: () -> Unit) {
             }
         }
 
-        InfoCard("2 · Patch") {
+        InfoCard("2 · Choose root engine") {
+            Text(
+                "Magisk is the proven, recommended engine: Sovereign patches your " +
+                    "init_boot with Magisk's own tool on-device, so the result is " +
+                    "identical to Magisk — no separate Magisk app needed. The Sovereign " +
+                    "engine is our own in-house patcher (experimental).",
+                color = Color(0xFFB8B6B3), fontSize = 13.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            EngineOption(
+                "Magisk  ·  recommended",
+                "Magisk v${MagiskPatcher.MAGISK_VERSION}, bundled · battle-tested",
+                useMagiskEngine, !patching
+            ) { useMagiskEngine = true }
+            Spacer(Modifier.height(8.dp))
+            EngineOption(
+                "Sovereign  ·  experimental",
+                "Our own in-house patcher",
+                !useMagiskEngine, !patching
+            ) { useMagiskEngine = false }
+            if (useMagiskEngine) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Magisk is GPL-3.0 software by topjohnwu, bundled unmodified. " +
+                        "Source: github.com/topjohnwu/Magisk",
+                    color = Color(0xFF6E6E6E), fontSize = 11.sp
+                )
+            }
+        }
+
+        InfoCard("3 · Patch") {
             val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching
             Text(
-                "Injects Sovereign's payload into the ramdisk (stock /init is kept as " +
-                    "/init.real). Produces a new file only — nothing is flashed.",
+                if (useMagiskEngine)
+                    "Runs Magisk's own engine on-device to patch the ramdisk. Produces a " +
+                        "new file only — nothing is flashed. The output is identical to a " +
+                        "Magisk patch of the same image."
+                else
+                    "Injects Sovereign's payload into the ramdisk (stock /init is kept as " +
+                        "/init.real). Produces a new file only — nothing is flashed.",
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
             Spacer(Modifier.height(10.dp))
@@ -210,9 +247,10 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 onClick = {
                     val uri = selectedUri ?: return@Button
                     patching = true; resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
+                    val magisk = useMagiskEngine
                     scope.launch {
                         val (ok, log, out) = withContext(Dispatchers.IO) {
-                            runPatch(context, uri)
+                            if (magisk) runMagiskPatch(context, uri) else runPatch(context, uri)
                         }
                         resultOk = ok; resultLog = log; patchedFile = out; patching = false
                     }
@@ -239,9 +277,14 @@ fun BootPatchScreen(onBack: () -> Unit) {
         }
 
         if (resultOk == true && patchedFile != null) {
-            InfoCard("3 · Export & flash") {
+            InfoCard("4 · Export & flash") {
                 Button(
-                    onClick = { exporter.launch("sovereign_patched_init_boot.img") },
+                    onClick = {
+                        exporter.launch(
+                            if (useMagiskEngine) "magisk_patched_init_boot.img"
+                            else "sovereign_patched_init_boot.img"
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                     shape = RoundedCornerShape(8.dp)
@@ -285,5 +328,54 @@ private fun runPatch(context: android.content.Context, uri: Uri): Triple<Boolean
         Triple(result.success, result.log, if (result.success) result.outputFile else null)
     } catch (e: Throwable) {
         Triple(false, "Patch error: ${e.message}", null)
+    }
+}
+
+/** Runs the bundled Magisk engine off the main thread. Returns (success, log, outputFile?). */
+private fun runMagiskPatch(context: android.content.Context, uri: Uri): Triple<Boolean, String, File?> {
+    return try {
+        val stock = File(context.cacheDir, "stock_init_boot.img")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            stock.outputStream().use { input.copyTo(it) }
+        } ?: return Triple(false, "Could not read the selected file.", null)
+
+        val r = MagiskPatcher.patch(context, stock)
+        stock.delete()
+        Triple(r.success, r.log, r.outputFile)
+    } catch (e: Throwable) {
+        Triple(false, "Magisk patch error: ${e.message}", null)
+    }
+}
+
+/** One selectable root-engine row for the Patch screen. */
+@Composable
+private fun EngineOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (selected) Color(0xFF3A2A1A) else Color(0xFF2A2A35),
+                RoundedCornerShape(8.dp)
+            )
+            .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (selected) "●" else "○",
+            color = if (selected) PATCH_ORANGE else Color.Gray,
+            fontSize = 16.sp
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = Color(0xFF9A9A9A), fontSize = 11.sp)
+        }
     }
 }
