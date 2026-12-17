@@ -7,17 +7,20 @@ import java.io.File
  * MagiskPatcher — patches a stock boot / init_boot image with Magisk's OWN engine,
  * bundled inside Sovereign (no separate Magisk app required).
  *
- * This does NOT reimplement Magisk. It invokes the real, unmodified `magiskboot`
- * binary (shipped in jniLibs as libmagiskboot.so, extracted to the native-lib dir
+ * This does NOT reimplement Magisk. It invokes the `magiskboot` patcher binary
+ * (shipped in jniLibs as libmagiskboot.so, extracted to the native-lib dir
  * so it is executable) with exactly the same argument sequence Magisk's own
  * assets/boot_patch.sh uses. The magisk / magiskinit / init-ld binaries are the
- * real Magisk payload, embedded into the ramdisk byte-for-byte. The output is the
- * same image the Magisk app would produce for the same input — "no different than
- * Magisk itself".
+ * payload embedded into the ramdisk.
+ *
+ * These binaries are built from Sovereign's MODIFIED Magisk source: magisk and
+ * magiskinit carry Sovereign's own manager package name so Sovereign itself grants
+ * root (no separate Magisk app). See assets/magisk/NOTICE.txt + sovereign-fork.patch
+ * for the GPL-3.0 attribution and the exact changes.
  *
  * magiskboot is the only binary EXECUTED here (patching needs no root). magisk,
  * magiskinit and init-ld are copied in only as DATA for magiskboot to compress /
- * embed. See assets/magisk/NOTICE.txt for the GPL-3.0 attribution.
+ * embed.
  */
 object MagiskPatcher {
 

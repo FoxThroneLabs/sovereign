@@ -223,8 +223,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
             if (useMagiskEngine) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Magisk is GPL-3.0 software by topjohnwu, bundled unmodified. " +
-                        "Source: github.com/topjohnwu/Magisk",
+                    "Based on Magisk (GPL-3.0) by topjohnwu, modified by Sovereign. " +
+                        "See NOTICE.txt + sovereign-fork.patch bundled in the app.",
                     color = Color(0xFF6E6E6E), fontSize = 11.sp
                 )
             }
