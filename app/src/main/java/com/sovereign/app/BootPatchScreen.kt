@@ -1,0 +1,381 @@
+package com.sovereign.app
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Patch Boot Image — the on-phone, Magisk-style init_boot patcher.
+//
+// Flow (no root required to patch; root arrives AFTER you flash):
+//   1. Pick the STOCK init_boot.img for your exact build.
+//   2. Sovereign injects its payload with BootImagePatcher.patchForRoot(), using
+//      the bundled sovereign_init asset — all offline, on the phone.
+//   3. Export the patched image, then flash ONLY init_boot from a PC (fastboot).
+//
+// Safety: this NEVER flashes anything itself. It only produces a file. The user
+// flashes init_boot manually — never vbmeta, never with verification disabled.
+// The patched image drops the AVB trailer (payload-only, orange-state) exactly
+// like the images Sovereign builds server-side; flashing init_boot only on an
+// unlocked bootloader is the proven-safe path (CF-proven 7/7, 2026-12-10).
+// ─────────────────────────────────────────────────────────────────────────────
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val SOVEREIGN_INIT_ASSET = "sovereign_init.arm64"
+private val PATCH_ORANGE = Color(0xFFF97316)
+
+@Composable
+fun BootPatchScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedName by remember { mutableStateOf<String?>(null) }
+    var bootInfo by remember { mutableStateOf<BootImageParser.BootImageInfo?>(null) }
+    var patching by remember { mutableStateOf(false) }
+    var resultOk by remember { mutableStateOf<Boolean?>(null) }
+    var resultLog by remember { mutableStateOf("") }
+    var patchedFile by remember { mutableStateOf<File?>(null) }
+    var exportMsg by remember { mutableStateOf<String?>(null) }
+    var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
+    var useMagiskEngine by remember { mutableStateOf(true) }
+
+    // Pick the stock init_boot.img.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            selectedUri = uri
+            selectedName = uri.lastPathSegment
+            resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null; providerScan = null
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val head = ByteArray(4096)
+                    val n = input.read(head)
+                    bootInfo = if (n > 0) BootImageParser.parse(head) else null
+                }
+            } catch (e: Exception) {
+                bootInfo = null
+            }
+            // Identify which root provider (if any) already patched this image.
+            // Informational only — this never blocks patching.
+            scope.launch {
+                providerScan = withContext(Dispatchers.IO) {
+                    try {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        // Pass the bytes as both surfaces so the ramdisk (Sovereign/Magisk)
+                        // and the kernel (KernelSU/APatch) are both scanned, whatever was picked.
+                        if (bytes != null) RootProviderScanner.scan(bytes, bytes) else null
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+            }
+        }
+    }
+
+    // Export the patched image wherever the user wants (Downloads, etc.).
+    val exporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { dest ->
+        val src = patchedFile
+        if (dest != null && src != null) {
+            scope.launch {
+                exportMsg = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openOutputStream(dest)?.use { out ->
+                            src.inputStream().use { it.copyTo(out) }
+                        }
+                        "Saved. Flash ONLY init_boot with this file from a PC."
+                    } catch (e: Exception) {
+                        "Export failed: ${e.message}"
+                    }
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { onBack() }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("← Back", color = PATCH_ORANGE, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+
+        TabHeader("🛠️", "Patch Boot Image", "Build a rooted init_boot on-device")
+
+        InfoCard("1 · Select stock init_boot") {
+            Text(
+                "Pick the STOCK init_boot.img for YOUR exact build. Get it from the " +
+                    "factory image for your current build — never a random file.",
+                color = Color(0xFFB8B6B3), fontSize = 13.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { picker.launch("application/octet-stream") },
+                enabled = !patching,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("Choose init_boot.img", color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
+            if (selectedName != null) {
+                Spacer(Modifier.height(8.dp))
+                StatusRow("Selected", selectedName!!, true)
+            }
+        }
+
+        if (bootInfo != null) {
+            InfoCard("Image info") {
+                val info = bootInfo!!
+                StatusRow("Magic", info.magic, info.isValid)
+                StatusRow("Kernel size", "${info.kernelSize} bytes", true)
+                StatusRow("Ramdisk size", "${info.ramdiskSize} bytes", info.ramdiskSize > 0)
+                if (info.osVersion.isNotBlank()) StatusRow("Android version", info.osVersion, true)
+                if (!info.isValid) StatusRow("Warning", "Not a recognized boot image", false)
+            }
+        }
+
+        providerScan?.let { scan ->
+            InfoCard("Root provider check") {
+                when {
+                    scan.conflict -> {
+                        val names = scan.foreignRoots.joinToString(", ") { it.provider.name }
+                        StatusRow("Detected", names, false)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Heads-up: this image is already rooted by another provider " +
+                                "($names). Stacking Sovereign on top of another root can " +
+                                "conflict or bootloop — patch a clean STOCK init_boot instead.",
+                            color = PATCH_ORANGE, fontSize = 12.sp
+                        )
+                    }
+                    scan.sovereignPresent -> {
+                        StatusRow("Detected", "Sovereign (already patched)", true)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "This image is already Sovereign-patched. You normally want a " +
+                                "clean STOCK init_boot here, not an already-patched one.",
+                            color = Color(0xFFB8B6B3), fontSize = 12.sp
+                        )
+                    }
+                    else -> StatusRow("Detected", "Stock / no known root", true)
+                }
+            }
+        }
+
+        InfoCard("2 · Choose root engine") {
+            Text(
+                "Magisk is the proven, recommended engine: Sovereign patches your " +
+                    "init_boot with Magisk's own tool on-device, so the result is " +
+                    "identical to Magisk — no separate Magisk app needed. The Sovereign " +
+                    "engine is our own in-house patcher (experimental).",
+                color = Color(0xFFB8B6B3), fontSize = 13.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            EngineOption(
+                "Magisk  ·  recommended",
+                "Magisk v${MagiskPatcher.MAGISK_VERSION}, bundled · battle-tested",
+                useMagiskEngine, !patching
+            ) { useMagiskEngine = true }
+            Spacer(Modifier.height(8.dp))
+            EngineOption(
+                "Sovereign  ·  experimental",
+                "Our own in-house patcher",
+                !useMagiskEngine, !patching
+            ) { useMagiskEngine = false }
+            if (useMagiskEngine) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Based on Magisk (GPL-3.0) by topjohnwu, modified by Sovereign. " +
+                        "See NOTICE.txt + sovereign-fork.patch bundled in the app.",
+                    color = Color(0xFF6E6E6E), fontSize = 11.sp
+                )
+            }
+        }
+
+        InfoCard("3 · Patch") {
+            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching
+            Text(
+                if (useMagiskEngine)
+                    "Runs Magisk's own engine on-device to patch the ramdisk. Produces a " +
+                        "new file only — nothing is flashed. The output is identical to a " +
+                        "Magisk patch of the same image."
+                else
+                    "Injects Sovereign's payload into the ramdisk (stock /init is kept as " +
+                        "/init.real). Produces a new file only — nothing is flashed.",
+                color = Color(0xFFB8B6B3), fontSize = 13.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    val uri = selectedUri ?: return@Button
+                    patching = true; resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
+                    val magisk = useMagiskEngine
+                    scope.launch {
+                        val (ok, log, out) = withContext(Dispatchers.IO) {
+                            if (magisk) runMagiskPatch(context, uri) else runPatch(context, uri)
+                        }
+                        resultOk = ok; resultLog = log; patchedFile = out; patching = false
+                    }
+                },
+                enabled = canPatch,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PATCH_ORANGE,
+                    disabledContainerColor = Color(0xFF2A2A35),
+                    contentColor = Color.White,
+                    disabledContentColor = Color.Gray
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text(if (patching) "Patching…" else "Patch image", fontWeight = FontWeight.Bold) }
+
+            if (resultOk != null) {
+                Spacer(Modifier.height(8.dp))
+                StatusRow("Result", if (resultOk == true) "Patched & verified" else "Failed", resultOk == true)
+            }
+            if (resultLog.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(resultLog, color = Color(0xFF9A9A9A), fontSize = 11.sp)
+            }
+        }
+
+        if (resultOk == true && patchedFile != null) {
+            InfoCard("4 · Export & flash") {
+                Button(
+                    onClick = {
+                        exporter.launch(
+                            if (useMagiskEngine) "magisk_patched_init_boot.img"
+                            else "sovereign_patched_init_boot.img"
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
+                    shape = RoundedCornerShape(8.dp)
+                ) { Text("Save patched image", color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
+                if (exportMsg != null) {
+                    Spacer(Modifier.height(8.dp))
+                    StatusRow("Export", exportMsg!!, exportMsg!!.startsWith("Saved"))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Flash from a PC with the bootloader unlocked:\n" +
+                        "  fastboot flash init_boot sovereign_patched_init_boot.img\n\n" +
+                        "Flash init_boot ONLY. Never flash vbmeta, and never disable " +
+                        "verification — on a Pixel that can lock you out of your data. " +
+                        "Keep your stock init_boot: it's your one-command way back.",
+                    color = Color(0xFFB8B6B3), fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+/** Runs the real patch off the main thread. Returns (success, log, outputFile?). */
+private fun runPatch(context: android.content.Context, uri: Uri): Triple<Boolean, String, File?> {
+    return try {
+        val stock = File(context.cacheDir, "stock_init_boot.img")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            stock.outputStream().use { input.copyTo(it) }
+        } ?: return Triple(false, "Could not read the selected file.", null)
+
+        val initBytes = context.assets.open(SOVEREIGN_INIT_ASSET).use { it.readBytes() }
+        val out = File(context.cacheDir, "sovereign_patched_init_boot.img")
+
+        val result = BootImagePatcher.patchForRoot(
+            input = stock,
+            output = out,
+            sovereignInit = initBytes,
+            outFormat = BootImagePatcher.RamdiskFormat.LZ4_LEGACY
+        )
+        stock.delete()
+        Triple(result.success, result.log, if (result.success) result.outputFile else null)
+    } catch (e: Throwable) {
+        Triple(false, "Patch error: ${e.message}", null)
+    }
+}
+
+/** Runs the bundled Magisk engine off the main thread. Returns (success, log, outputFile?). */
+private fun runMagiskPatch(context: android.content.Context, uri: Uri): Triple<Boolean, String, File?> {
+    return try {
+        val stock = File(context.cacheDir, "stock_init_boot.img")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            stock.outputStream().use { input.copyTo(it) }
+        } ?: return Triple(false, "Could not read the selected file.", null)
+
+        val r = MagiskPatcher.patch(context, stock)
+        stock.delete()
+        Triple(r.success, r.log, r.outputFile)
+    } catch (e: Throwable) {
+        Triple(false, "Magisk patch error: ${e.message}", null)
+    }
+}
+
+/** One selectable root-engine row for the Patch screen. */
+@Composable
+private fun EngineOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (selected) Color(0xFF3A2A1A) else Color(0xFF2A2A35),
+                RoundedCornerShape(8.dp)
+            )
+            .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (selected) "●" else "○",
+            color = if (selected) PATCH_ORANGE else Color.Gray,
+            fontSize = 16.sp
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = Color(0xFF9A9A9A), fontSize = 11.sp)
+        }
+    }
+}
