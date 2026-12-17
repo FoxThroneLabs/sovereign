@@ -51,15 +51,6 @@ android {
     flavorDimensions += "channel"
 
     productFlavors {
-        create("beta") {
-            dimension = "channel"
-            applicationIdSuffix = ".beta"
-            versionNameSuffix = "-beta"
-            buildConfigField("String", "CHANNEL", "\"beta\"")
-            buildConfigField("String", "UPDATE_REPO", "\"sovereign-beta\"")
-            buildConfigField("boolean", "UPDATE_BANNER_SAMPLE", "false") // tester builds: real updates only, never a sample banner
-            buildConfigField("boolean", "SECURE_VAULT_SCREEN", "false")
-        }
         create("public") {
             dimension = "channel"
             buildConfigField("String", "CHANNEL", "\"public\"")

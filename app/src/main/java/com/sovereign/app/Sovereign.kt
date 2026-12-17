@@ -3337,7 +3337,7 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
         Spacer(modifier = Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(text = today, color = muted, fontSize = 11.sp)
-            Text(text = "Beta Edition", color = muted, fontSize = 11.sp)
+            Text(text = "Public Edition", color = muted, fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ink))
@@ -15640,16 +15640,6 @@ val eventItems = listOf(
         expandedText = "How it will work: when you trigger an egg, the app issues a claim code bound to that egg and your install. You claim with your Discord username and the Court's ledger verifies it — server time decides who was first, so screenshots win nothing. Winners are added automatically; nobody types them in by hand."
     ),
     EventItem(
-        id = "beta_round_one",
-        title = "Beta Round One",
-        dateLabel = "December 2026",
-        bulletPoints = listOf(
-            "The first outside testers get Sovereign, by invite through the Discord.",
-            "Per-tester codes and a one-month testing window."
-        ),
-        expandedText = "Beta Round One is capped and gated on purpose: a proven build first, a public date second. The exact day is announced in the Discord when the build has earned it — not before."
-    ),
-    EventItem(
         id = "public_launch",
         title = "Public Launch",
         dateLabel = "Early 2027",
@@ -15657,7 +15647,7 @@ val eventItems = listOf(
             "Sovereign opens to everyone.",
             "The first public Court Night and Egg #1 follow the launch."
         ),
-        expandedText = "Launch follows Beta Round One if the gates hold. When it lands, this page becomes the community's calendar in earnest — hunts, coronations, and Court Nights, every month."
+        expandedText = "Launch is gated on a proven build, not a calendar date — it lands when the gates hold. When it does, this page becomes the community's calendar in earnest — hunts, coronations, and Court Nights, every month."
     ),
     EventItem(
         id = "spot_the_fake",
