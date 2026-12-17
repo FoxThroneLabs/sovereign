@@ -7,13 +7,13 @@
 #   1. Bumps versionCode (+1) and versionName in app/build.gradle.kts; commits + pushes just that file.
 #   2. Builds the signed public release.
 #   3. Verifies the signer certificate (must match the 1.0.1+ release key) — STOP if not.
-#   4. Publishes the GitHub Release on biohazard12/sovereign-releases.
+#   4. Publishes the GitHub Release on FoxThroneLabs/sovereign-releases.
 #   5. Downloads the published APK back and compares SHA-256 — STOP before the flip if it differs.
 #   6. Points update-public.json at the new release; commits + pushes sovereign-releases.
 set -euo pipefail
 
 EXPECTED_CERT="acc0c407c9565dc09bbef23dd90211a78ac8953e03474d8642ce88977acd32f6"
-RELEASES_REPO="biohazard12/sovereign-releases"
+RELEASES_REPO="FoxThroneLabs/sovereign-releases"
 RELEASES_DIR="$HOME/sovereign-releases-repo"
 JAVA_HOME_PATH="/home/USERNAME/.local/share/flatpak/app/com.google.AndroidStudio/current/active/files/extra/jbr"
 
