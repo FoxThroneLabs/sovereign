@@ -6,7 +6,7 @@ Write-Host "=== Sovereign Worker v2 deploy ==="
 Write-Host ""
 
 # Gate 1: worker.js present and byte-exact
-$expected = "4b0d04d75ae00818d0787a15ae7ec54a59978e46dacad215644ed1e2092b4b7d"
+$expected = "afcc6c7b881183f332ab7af83c914c358fb1357cf70e27282cac6138c90b03d4"
 if (-not (Test-Path .\worker.js)) { Write-Host "STOP: worker.js not found next to this script. Extract the WHOLE zip first, then run deploy.ps1 from the extracted folder."; exit 1 }
 $actual = (Get-FileHash .\worker.js -Algorithm SHA256).Hash.ToLower()
 if ($actual -ne $expected) { Write-Host "STOP: worker.js hash mismatch - the file is damaged or edited. Do not deploy. Tell Anon."; Write-Host "  expected: $expected"; Write-Host "  actual:   $actual"; exit 1 }

@@ -62,6 +62,17 @@ export default {
     if (url.pathname.startsWith("/beta/admin/")) {
       return handleAdmin(request, env, url);
     }
+    // Egg hunt: answer-free door list, and server-side attempt judging.
+    if (url.pathname === "/hunt/manifest" && request.method === "GET") {
+      return handleHuntManifest();
+    }
+    if (url.pathname === "/hunt/manifest" && request.method === "OPTIONS") {
+      return huntCorsPreflight();
+    }
+    if (url.pathname === "/hunt/attempt" &&
+        (request.method === "POST" || request.method === "OPTIONS")) {
+      return handleHuntAttempt(request, env);
+    }
     return json({ ok: false, error: "not found" }, 404);
   }
 };
@@ -454,4 +465,171 @@ async function handleAdmin(request, env, url) {
   }
 
   return json({ ok: false, error: "not found" }, 404);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Egg hunt — server-side answers (added 2026-12-17)
+//
+// The app NO LONGER holds the answers. It loads the answer-free door list from
+// GET /hunt/manifest (presentation + triggers only), and for every find it asks
+// POST /hunt/attempt { installId, doorId, secret? } whether the attempt is the
+// egg. Only this file knows which door is real and the typed secrets, and
+// guesses are rate-limited per install here. None of HUNT_ANSWERS is ever
+// served or copied into the public sovereign-open repo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const HUNT_VERSION = 2;
+
+// Public, answer-free door list (safe to serve; no `correct`, no `secretHash`).
+// `typed: true` just tells the app to show a text box for that door.
+const HUNT_DOORS = [
+  { id: "terminal-fox", title: "The Terminal Fox", typed: true },
+  { id: "margin-fox", title: "The Margin Fox", accent: "0xFFB8543F", wrongLine: "Paw prints and a portrait. No egg in this margin.", taps: 5 },
+  { id: "package-not-found", title: "Package Not Found", accent: "0xFFEF4444", wrongLine: "Not in any catalog, and not the egg either.", typed: true },
+  { id: "vault-knock", title: "The Vault Knock", accent: "0xFFFBBF24", wrongLine: "Nine knocks on the Vault. It knocks back once, politely. Hollow.", taps: 9 },
+  { id: "winking-fox", title: "The Winking Fox", wrongLine: "He winks. That is all he is giving you. Hollow door.", taps: 7 },
+  { id: "court-summons", title: "Court Summons", accent: "0xFFA78BFA", wrongLine: "The Court convenes, checks the room, and adjourns. No egg on the docket.", taps: 9 },
+  { id: "lineage-erasure", title: "Lineage Erasure", accent: "0xFFFF2A6D", wrongLine: "Target held no legacies worth erasing. No eggs, either.", gesture: "longpress" },
+  { id: "boost-header", title: "The Boost Door", accent: "0xFFFBBF24", wrongLine: "All that speed and nowhere to hide an egg. Hollow.", headerTitle: "BOOST", taps: 6 },
+  { id: "throne-header", title: "The Throne Door", accent: "0xFFA78BFA", wrongLine: "You knocked on the Throne itself. Bold. Hollow.", headerTitle: "THRONE", taps: 7 },
+  { id: "spirit-header", title: "The Spirit Door", accent: "0xFF38BDF8", wrongLine: "The bridge hums, the fox shrugs. Hollow.", headerTitle: "SPIRIT LINK", taps: 5 },
+  { id: "tools-header", title: "The Tools Door", accent: "0xFF4ADE80", wrongLine: "Every tool in the box, and none of them is an egg.", headerTitle: "TOOLS", taps: 6 },
+  { id: "modules-header", title: "The Modules Door", accent: "0xFFF97316", wrongLine: "You can extend the phone. You cannot extend this door. Hollow.", headerTitle: "MODULES", taps: 8 },
+  { id: "root-check-header", title: "The Root Check Door", accent: "0xFF4ADE80", wrongLine: "Verified, read back, and proven: hollow.", headerTitle: "ROOT CHECK", taps: 5 },
+  { id: "events-header", title: "The Events Door", accent: "0xFFF472B6", wrongLine: "The Court's calendar has no egg scheduled here.", headerTitle: "Events", taps: 6 },
+  { id: "roadmap-header", title: "The Roadmap Door", accent: "0xFF38BDF8", wrongLine: "Coming in a future version: not this egg.", headerTitle: "v2 Roadmap", taps: 7 }
+];
+
+const HUNT_STYLES = {
+  "winking-fox": "over-tapped", "court-summons": "over-tapped", "boost-header": "over-tapped",
+  "throne-header": "over-tapped", "modules-header": "over-tapped", "root-check-header": "peek-through",
+  "spirit-header": "late-night", "tools-header": "over-tapped", "lineage-erasure": "peek-through",
+  "vault-knock": "peek-through", "margin-fox": "peek-through", "events-header": "late-night",
+  "roadmap-header": "idle-stare", "package-not-found": "search-command"
+};
+
+const HUNT_DOOR_IDS = new Set(HUNT_DOORS.map((d) => d.id));
+
+// ── PRIVATE ANSWER KEY — never served, never published ───────────────────────
+// Hashes are SHA-256 of the normalized typed secret (no plaintext word here).
+const HUNT_ANSWERS = {
+  correctId: "terminal-fox",
+  typed: {
+    "terminal-fox":      { hash: "776cb326ab0cd5f0a974c1b9606044d8485201f2db19cf8e3749bdee5f36e200", norm: "word" },
+    "package-not-found": { hash: "0f66b8ae6107e5799be99c76e5aa6b0a74b68d83ec8bc8c899c4c5b000a49590", norm: "phrase" }
+  }
+};
+
+// Guess limiting (per install, best-effort via KV's eventual consistency).
+const HUNT_RL_WINDOW_SEC = 600; // 10 minutes
+const HUNT_RL_MAX = 20;         // attempts per window
+
+function huntCorsHeaders() {
+  return {
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "content-type"
+  };
+}
+
+function huntCorsPreflight() {
+  return new Response(null, { status: 204, headers: huntCorsHeaders() });
+}
+
+function huntJson(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...huntCorsHeaders() }
+  });
+}
+
+function handleHuntManifest() {
+  return new Response(
+    JSON.stringify({ version: HUNT_VERSION, doors: HUNT_DOORS, scareStyles: HUNT_STYLES }),
+    { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", ...huntCorsHeaders() } }
+  );
+}
+
+function huntNormWord(s) {
+  return String(s).trim().toLowerCase();
+}
+
+function huntNormPhrase(s) {
+  return String(s).trim().toLowerCase().replace(/-/g, " ").replace(/\s+/g, " ");
+}
+
+async function huntSha256Hex(s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function huntJudge(doorId, secret) {
+  const typed = HUNT_ANSWERS.typed[doorId];
+  if (typed) {
+    if (secret == null) return "wrong";
+    const normalized = typed.norm === "phrase" ? huntNormPhrase(secret) : huntNormWord(secret);
+    const hash = await huntSha256Hex(normalized);
+    if (hash !== typed.hash) return "wrong";
+    return doorId === HUNT_ANSWERS.correctId ? "egg" : "decoy";
+  }
+  if (!HUNT_DOOR_IDS.has(doorId)) return "wrong";
+  return doorId === HUNT_ANSWERS.correctId ? "egg" : "decoy";
+}
+
+async function huntRateLimit(env, installId) {
+  if (!env.BETA_KV) return { ok: true }; // no KV bound (prod has it) → don't block
+  const key = `huntrl:${installId}`;
+  const now = Date.now();
+  let rec = null;
+  try {
+    const raw = await env.BETA_KV.get(key);
+    if (raw) rec = JSON.parse(raw);
+  } catch (_e) {
+    rec = null;
+  }
+  if (!rec || typeof rec.windowStart !== "number" || (now - rec.windowStart) > HUNT_RL_WINDOW_SEC * 1000) {
+    rec = { n: 0, windowStart: now };
+  }
+  if (rec.n >= HUNT_RL_MAX) {
+    const retryAfter = Math.ceil((HUNT_RL_WINDOW_SEC * 1000 - (now - rec.windowStart)) / 1000);
+    return { ok: false, retryAfter: Math.max(1, retryAfter) };
+  }
+  rec.n += 1;
+  try {
+    await env.BETA_KV.put(key, JSON.stringify(rec), { expirationTtl: HUNT_RL_WINDOW_SEC });
+  } catch (_e) {
+    // best-effort
+  }
+  return { ok: true };
+}
+
+async function handleHuntAttempt(request, env) {
+  if (request.method === "OPTIONS") return huntCorsPreflight();
+  let body;
+  try {
+    body = await request.json();
+  } catch (_e) {
+    return huntJson({ result: "error", error: "bad request" }, 400);
+  }
+  const installId = String((body && body.installId) || "").slice(0, 128);
+  const doorId = String((body && body.doorId) || "").slice(0, 64);
+  const secret = body && body.secret != null ? String(body.secret).slice(0, 256) : null;
+  if (!installId || !doorId) {
+    return huntJson({ result: "error", error: "missing fields" }, 400);
+  }
+  const rl = await huntRateLimit(env, installId);
+  if (!rl.ok) {
+    return huntJson({ result: "rate_limited", retryAfter: rl.retryAfter });
+  }
+  const result = await huntJudge(doorId, secret);
+  // Record the win server-side so a future leaderboard claim can be verified
+  // here, by installId, without the app ever knowing which door is the egg.
+  if (result === "egg" && env.BETA_KV) {
+    try {
+      await env.BETA_KV.put(`huntwin:${installId}`, JSON.stringify({ at: Date.now() }));
+    } catch (_e) {
+      // best-effort
+    }
+  }
+  return huntJson({ result });
 }
