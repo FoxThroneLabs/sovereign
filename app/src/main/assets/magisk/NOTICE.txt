@@ -57,7 +57,7 @@ On request, for a period of at least three (3) years from the date this app
 was distributed, the Sovereign maintainers (FoxThroneLabs) will provide a
 complete machine-readable copy of this corresponding source. Contact:
 
-    [FoxThroneLabs — add a working source-request contact address here]
+    FoxThroneLabs — teamsovereignlabs@gmail.com
 
 Relationship to Sovereign
 -------------------------
