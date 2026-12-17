@@ -492,7 +492,7 @@ fun BetaEggHuntProgressCard() {
     val claimed = prefs.getBoolean(betaEggClaimedPref(), false)
     val claimMessage = prefs.getString(betaEggClaimMessagePref(), "") ?: ""
 
-    InfoCard("🥚 ${BetaEggBoardRules.HUNT_MONTH_LABEL} Beta Egg Hunt") {
+    InfoCard("🥚 ${BetaEggBoardRules.HUNT_MONTH_LABEL} Egg Hunt") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BetaEggAnimatedNumber(progress.left, 56, theme.accent)
             Column(modifier = Modifier.padding(start = 12.dp)) {

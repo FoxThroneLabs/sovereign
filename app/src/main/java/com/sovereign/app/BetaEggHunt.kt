@@ -73,7 +73,10 @@ object BetaEggHunt {
     fun showFullDecoyAnimation(seenBefore: Boolean): Boolean = !seenBefore
 }
 
-fun isBetaHuntChannel(): Boolean = BuildConfig.CHANNEL == "beta"
+// The egg hunt is now a feature of the single public app (beta channel was
+// collapsed into public). Kept the name to avoid churn across ~15 call sites;
+// it now means "is the hunt active", which is always true in this one build.
+fun isBetaHuntChannel(): Boolean = true
 
 /**
  * The one door every trigger walks through. Correct egg gets the full
