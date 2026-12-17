@@ -1,34 +1,67 @@
-Magisk — bundled root engine
-=============================
+Magisk — bundled root engine (MODIFIED by Sovereign)
+====================================================
 
-Sovereign's "Patch Boot Image" feature uses Magisk's boot-image patch engine
-to produce the patched init_boot. The following components are bundled in this
-app unmodified and are the work of John Wu (topjohnwu) and the Magisk project,
-NOT of Sovereign:
+Sovereign's "Patch Boot Image" feature bundles Magisk's boot-image patch
+engine and superuser daemon. SOME OF THESE COMPONENTS HAVE BEEN MODIFIED by
+Sovereign and are redistributed under the same license as Magisk, the GNU
+General Public License, version 3 (GPL-3.0).
 
-    magiskboot, magiskinit, magisk, magiskpolicy, init-ld, busybox, bootctl
-    boot_patch.sh, util_functions.sh
+Components bundled from the Magisk project (John Wu / topjohnwu):
 
-Version bundled:  Magisk v31.1
-Upstream source:  https://github.com/topjohnwu/Magisk
+    magisk, magiskinit, magiskboot, magiskpolicy, init-ld   (built from source)
+    busybox, bootctl                                        (prebuilt, unmodified)
+    boot_patch.sh, util_functions.sh                        (scripts)
+
+Base version:   Magisk upstream commit
+                abfc69364d5b8b9ea39c4cd2f0b3e13c534bc3d6
+                (https://github.com/topjohnwu/Magisk — v31.1 + later fixes)
+
+Sovereign's modifications
+-------------------------
+The `magisk` and `magiskinit` binaries are built from the upstream source
+above with the following changes, so that Sovereign itself acts as the Magisk
+superuser manager (no separate Magisk Manager app is required):
+
+  1. native/src/include/consts.rs
+       APP_PACKAGE_NAME  "com.topjohnwu.magisk" -> "com.sovereign.app"
+  2. native/src/include/consts.hpp
+       JAVA_PACKAGE_NAME "com.topjohnwu.magisk" -> "com.sovereign.app"
+  3. native/src/core/Cargo.toml
+       default features: removed "check-signature"
+
+The exact unified diff of these changes is included with this app as:
+
+    sovereign-fork.patch   (in the same assets/magisk/ folder)
 
 License
 -------
-Magisk is free software licensed under the GNU General Public License,
-version 3 (GPL-3.0). Sovereign redistributes these Magisk components under
-that same license. The full text of the GPL-3.0 is available at:
+Magisk, and Sovereign's modifications to it, are free software licensed under
+the GNU General Public License, version 3 (GPL-3.0). The full text of the
+GPL-3.0 is available at:
 
     https://www.gnu.org/licenses/gpl-3.0.txt
 
-Written offer of source
------------------------
-The complete corresponding source code for the bundled Magisk components is
-publicly available at https://github.com/topjohnwu/Magisk (tag v31.1). On
-request, the Sovereign maintainers will also provide, for a period of three
-years, a copy of that corresponding source for the exact version bundled here.
+Written offer of complete corresponding source
+----------------------------------------------
+The complete corresponding source code for the modified Magisk components
+bundled in this app is:
+
+  * the upstream Magisk source at the base commit shown above (publicly
+    available at https://github.com/topjohnwu/Magisk), WITH
+  * sovereign-fork.patch (included with this app) applied,
+
+built with the upstream build system (build.py) using ONDK r31.0, target
+arm64-v8a (`python3 build.py -r native`).
+
+On request, for a period of at least three (3) years from the date this app
+was distributed, the Sovereign maintainers (FoxThroneLabs) will provide a
+complete machine-readable copy of this corresponding source. Contact:
+
+    [FoxThroneLabs — add a working source-request contact address here]
 
 Relationship to Sovereign
 -------------------------
 Sovereign invokes these Magisk programs as separate processes; it does not
-link Magisk into its own code. Sovereign's own code is a separate work.
-Magisk and its components remain under GPL-3.0 as stated above.
+link Magisk into its own code. Sovereign's own application code is a separate
+work. The Magisk components, including Sovereign's modifications to them,
+remain under GPL-3.0 as stated above.

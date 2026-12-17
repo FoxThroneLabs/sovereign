@@ -1,0 +1,38 @@
+diff --git a/native/src/core/Cargo.toml b/native/src/core/Cargo.toml
+index b5acb6d6..55b11e2c 100644
+--- a/native/src/core/Cargo.toml
++++ b/native/src/core/Cargo.toml
+@@ -8,7 +8,7 @@ crate-type = ["staticlib"]
+ path = "lib.rs"
+ 
+ [features]
+-default = ["check-signature", "check-client", "su-check-db"]
++default = ["check-client", "su-check-db"]
+ 
+ # Disable these features for easier debugging during development
+ check-signature = []
+diff --git a/native/src/include/consts.hpp b/native/src/include/consts.hpp
+index 9259e91d..d0e9aa91 100644
+--- a/native/src/include/consts.hpp
++++ b/native/src/include/consts.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-#define JAVA_PACKAGE_NAME "com.topjohnwu.magisk"
++#define JAVA_PACKAGE_NAME "com.sovereign.app"
+ #define APP_DATA_DIR    "/data/user_de"
+ #define SECURE_DIR      "/data/adb"
+ #define MODULEROOT      SECURE_DIR "/modules"
+diff --git a/native/src/include/consts.rs b/native/src/include/consts.rs
+index f6b77e63..ee5eda59 100644
+--- a/native/src/include/consts.rs
++++ b/native/src/include/consts.rs
+@@ -4,7 +4,7 @@ use base::const_format::concatcp;
+ pub const POST_FS_DATA_WAIT_TIME: i32 = 40;
+ pub const APPLET_NAMES: &[&str] = &["su", "resetprop"];
+ 
+-pub const APP_PACKAGE_NAME: &str = "com.topjohnwu.magisk";
++pub const APP_PACKAGE_NAME: &str = "com.sovereign.app";
+ 
+ pub const LOGFILE: &str = "/cache/magisk.log";
+ 
