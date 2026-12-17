@@ -77,34 +77,50 @@ object BetaHuntRemote {
      */
     suspend fun judge(context: Context, doorId: String, secret: String?): Verdict =
         withContext(Dispatchers.IO) {
-            try {
-                val payload = JSONObject()
-                    .put("installId", GalleryStore.installId(context))
-                    .put("doorId", doorId)
-                if (secret != null) payload.put("secret", secret)
+            var lastError: String? = null
+            // Retry transient network failures: a single blip (network switch,
+            // cold TLS) used to fail the whole find with no sign why.
+            repeat(3) { attempt ->
+                try {
+                    val payload = JSONObject()
+                        .put("installId", GalleryStore.installId(context))
+                        .put("doorId", doorId)
+                    if (secret != null) payload.put("secret", secret)
 
-                val url = URL(GalleryStore.WORKER_BASE + "/hunt/attempt")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    doOutput = true
-                    setRequestProperty("content-type", "application/json")
+                    val url = URL(GalleryStore.WORKER_BASE + "/hunt/attempt")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 12000
+                        readTimeout = 12000
+                        doOutput = true
+                        setRequestProperty("content-type", "application/json")
+                    }
+                    conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                    conn.disconnect()
+                    val result = JSONObject(body).optString("result", "")
+                    android.util.Log.i(
+                        "HuntJudge",
+                        "door=$doorId attempt=${attempt + 1} http=$code result=$result"
+                    )
+                    return@withContext when (result) {
+                        "egg" -> Verdict.EGG
+                        "decoy" -> Verdict.DECOY
+                        "wrong" -> Verdict.WRONG
+                        "rate_limited" -> Verdict.RATE_LIMITED
+                        else -> Verdict.UNAVAILABLE
+                    }
+                } catch (e: Exception) {
+                    lastError = "${e.javaClass.simpleName}: ${e.message}"
+                    android.util.Log.w(
+                        "HuntJudge",
+                        "door=$doorId attempt=${attempt + 1} FAILED: $lastError"
+                    )
                 }
-                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                conn.disconnect()
-                when (JSONObject(body).optString("result", "")) {
-                    "egg" -> Verdict.EGG
-                    "decoy" -> Verdict.DECOY
-                    "wrong" -> Verdict.WRONG
-                    "rate_limited" -> Verdict.RATE_LIMITED
-                    else -> Verdict.UNAVAILABLE
-                }
-            } catch (_: Exception) {
-                Verdict.UNAVAILABLE
             }
+            android.util.Log.w("HuntJudge", "door=$doorId all attempts failed: $lastError")
+            Verdict.UNAVAILABLE
         }
 }
