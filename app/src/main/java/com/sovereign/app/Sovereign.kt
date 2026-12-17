@@ -16282,6 +16282,11 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
 
 @Composable
 fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
+    var showPatchScreen by remember { mutableStateOf(false) }
+    if (showPatchScreen) {
+        BootPatchScreen(onBack = { showPatchScreen = false })
+        return
+    }
     var patrons by remember { mutableStateOf<List<String>?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<String?>(null) }
@@ -16436,6 +16441,26 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
         RootingTutorialCard()
+        InfoCard("Patch Boot Image") {
+            Text(
+                "Build a rooted init_boot on this phone from your stock image — the " +
+                    "Sovereign way (systemless, init_boot only). Produces a file to flash; " +
+                    "nothing is flashed from here.",
+                color = currentTheme().mutedText, fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showPatchScreen = true }
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "🛠️ Open Patch Boot Image", color = currentTheme().bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Open →", color = currentTheme().accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         SettingsBackupCard()
         InfoCard("Interface Style") {
             var stylesExpanded by remember { mutableStateOf(false) }
