@@ -128,6 +128,7 @@ jobs:
           data["versionName"] = version
           data["notes"] = os.environ["NOTES_FULL"]
           data["url"] = "https://github.com/FoxThroneLabs/sovereign-releases/releases/download/v" + version + "/Sovereign-" + version + "-public.apk"
+          data["page"] = "https://github.com/FoxThroneLabs/sovereign-releases"
           with open(path, "w") as f:
               json.dump(data, f, indent=2)
               f.write("\n")
