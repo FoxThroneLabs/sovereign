@@ -1,43 +1,33 @@
 package com.sovereign.app
 
 /**
- * THE ANSWER KEY — private project code, never published.
+ * The egg-hunt doors — PRESENTATION ONLY, safe to publish.
  *
- * This file is the single source of truth for every egg-hunt answer:
- * which door is the real egg, the exact trigger thresholds (tap counts,
- * gestures), and SHA-256 hashes of the typed secrets. It lives ONLY in
- * the private repo and is bundled into the official app.
+ * This file no longer holds any answers. It lists the fifteen doors with
+ * their titles, trigger thresholds (tap counts, gestures) and hollow-door
+ * lines, so the hunt's screens render on the phone. It does NOT say which
+ * door is the real egg and carries no typed secrets — those live only in
+ * the worker, which judges every attempt (see [BetaHuntRemote]).
  *
- * The open-source copy ships a stub of this file with empty data, so the
- * engine ([BetaHuntKey]) compiles and runs there but holds no answers; an
- * open build fetches the live key from the worker instead. That is how the
- * hunt stays playable for everyone while the solutions never sit in public
- * source. Keep secrets as hashes here too, so not even this file spells a
- * typed answer in plaintext.
- *
- * Normalized-input SHA-256:
- *   terminal-fox      sha256("fox")        = 776cb326...e200
- *   package-not-found sha256("nine tails") = 0f66b8ae...9590
+ * The two typed doors (terminal-fox, package-not-found) appear here with no
+ * tap/gesture trigger: they are reached by typing in the terminal and the
+ * catalog search, and that typed text is judged by the worker.
  */
 object BetaHuntKeyData {
 
-    /** True in builds that carry the bundled answer key (the official app). */
-    const val HAS_BUNDLED_KEY: Boolean = true
-
     val bundledDoors: List<BetaEggCandidate> = listOf(
-        // The one real egg — typed secret, no tap door.
+        // Typed door, judged by the worker (reached via the terminal).
         BetaEggCandidate(
-            id = "terminal-fox", title = "The Terminal Fox", correct = true,
-            secretHash = "776cb326ab0cd5f0a974c1b9606044d8485201f2db19cf8e3749bdee5f36e200"
+            id = "terminal-fox", title = "The Terminal Fox"
         ),
         BetaEggCandidate(
             id = "margin-fox", title = "The Margin Fox", accent = 0xFFB8543F,
             wrongLine = "Paw prints and a portrait. No egg in this margin.", taps = 5
         ),
+        // Typed door, judged by the worker (reached via the catalog search).
         BetaEggCandidate(
             id = "package-not-found", title = "Package Not Found", accent = 0xFFEF4444,
-            wrongLine = "Not in any catalog, and not the egg either.",
-            secretHash = "0f66b8ae6107e5799be99c76e5aa6b0a74b68d83ec8bc8c899c4c5b000a49590"
+            wrongLine = "Not in any catalog, and not the egg either."
         ),
         BetaEggCandidate(
             id = "vault-knock", title = "The Vault Knock", accent = 0xFFFBBF24,

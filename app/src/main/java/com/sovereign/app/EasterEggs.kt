@@ -317,14 +317,9 @@ object BetaEggRules {
     fun shouldShowBanner(channel: String, dismissed: Boolean): Boolean =
         channel == "beta" && !dismissed
 
-    // Answers live in the loaded key ([BetaHuntKey]) and are compared by
-    // hash, so no typed solution appears in source. An unloaded key (e.g.
-    // an open build before it fetches the live key) matches nothing.
-    fun isTerminalEgg(input: String): Boolean =
-        BetaHuntKey.matchesSecret("terminal-fox", input, BetaHuntKey::normalizeWord)
-
-    fun isCatalogEgg(query: String): Boolean =
-        BetaHuntKey.matchesSecret("package-not-found", query, BetaHuntKey::normalizePhrase)
+    // Typed answers are no longer on the phone: the worker judges every
+    // attempt (see [BetaHuntRemote]). The terminal and the catalog search
+    // send their typed text there through a tight local gate.
 }
 
 // Payoffs live in BetaEggAnimations.kt: v1 plain dialogs were rejected
@@ -380,7 +375,14 @@ fun BetaEggBanner(modifier: Modifier = Modifier) {
 
 @Composable
 fun TerminalFoxEggDialog(onDismiss: () -> Unit) {
-    BetaEggOutcome("terminal-fox", onDismiss)
+    // The terminal already confirmed this is the egg with the worker, so
+    // show the win scene directly rather than asking again.
+    BetaEggOutcome(
+        id = "terminal-fox",
+        secret = null,
+        preResolved = BetaHuntRemote.Verdict.EGG,
+        onDismiss = onDismiss
+    )
 }
 
 /** The Riddlebook's ordinary description, with a fox asleep in its margin. */
@@ -418,12 +420,33 @@ fun RiddlebookMarginEggDescription() {
 /** A catalog entry that was never published. */
 @Composable
 fun CatalogFoxEgg(query: String) {
-    var dismissed by remember { mutableStateOf(false) }
-    val active = isBetaHuntChannel() && BetaEggRules.isCatalogEgg(query)
-    LaunchedEffect(active) {
-        if (!active) dismissed = false
+    if (!isBetaHuntChannel()) return
+    val context = LocalContext.current
+    var shown by remember { mutableStateOf(false) }
+    var dismissedQuery by remember { mutableStateOf<String?>(null) }
+    // Only short plain phrases are sent to the worker; ordinary or long
+    // searches never leave the phone. The worker decides if it matches.
+    LaunchedEffect(query) {
+        shown = false
+        if (!BetaHuntRemote.isSendablePhrase(query) || query == dismissedQuery) {
+            return@LaunchedEffect
+        }
+        delay(600) // let typing settle before asking
+        if (BetaHuntRemote.judge(context, "package-not-found", query) ==
+            BetaHuntRemote.Verdict.DECOY
+        ) {
+            shown = true
+        }
     }
-    if (active && !dismissed) {
-        BetaEggOutcome("package-not-found", onDismiss = { dismissed = true })
+    if (shown) {
+        BetaEggOutcome(
+            id = "package-not-found",
+            secret = null,
+            preResolved = BetaHuntRemote.Verdict.DECOY,
+            onDismiss = {
+                shown = false
+                dismissedQuery = query
+            }
+        )
     }
 }

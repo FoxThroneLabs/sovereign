@@ -137,13 +137,15 @@ object BetaEggBoardRules {
     fun shouldMarkSeen(correct: Boolean, lateNightOpen: Boolean): Boolean =
         correct || lateNightOpen
 
-    fun progress(seenIds: Set<String>): BetaEggProgress {
+    fun progress(seenIds: Set<String>, foundReal: Boolean): BetaEggProgress {
         val known = BetaEggHunt.candidates.map { it.id }.toSet()
         val checked = seenIds.intersect(known).size.coerceIn(0, known.size)
         return BetaEggProgress(
             checked = checked,
             left = (known.size - checked).coerceAtLeast(0),
-            foundReal = BetaEggHunt.candidates.single { it.correct }.id in seenIds
+            // Which door is the egg is a server secret; the win is recorded
+            // by the worker and remembered locally (BetaHuntRemote.hasWon).
+            foundReal = foundReal
         )
     }
 
@@ -397,7 +399,10 @@ object BetaEggBoardClient {
                         .put("setId", BetaEggBoardRules.SET_ID)
                         .put("installId", installId)
                         .put("discordUsername", username)
-                        .put("eggId", BetaEggHunt.candidates.single { it.correct }.id)
+                        // The app no longer knows which door is the egg; the
+                        // worker recorded the win by installId when it judged
+                        // the find, and verifies the claim from that.
+                        .put("eggId", "")
                         .put("nonce", nonce)
                 )
                 BetaEggBoardRules.parseClaim(status, body)
@@ -482,7 +487,7 @@ fun BetaEggHuntProgressCard() {
     val seen = BetaEggHunt.candidates
         .filter { prefs.getBoolean(BetaEggHunt.seenPref(it.id), false) }
         .map { it.id }.toSet()
-    val progress = BetaEggBoardRules.progress(seen)
+    val progress = BetaEggBoardRules.progress(seen, BetaHuntRemote.hasWon(context))
     val countdown = BetaEggBoardRules.countdown(nowMs)
     val claimed = prefs.getBoolean(betaEggClaimedPref(), false)
     val claimMessage = prefs.getString(betaEggClaimMessagePref(), "") ?: ""

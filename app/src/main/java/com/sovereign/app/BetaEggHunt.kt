@@ -83,11 +83,65 @@ fun isBetaHuntChannel(): Boolean = BuildConfig.CHANNEL == "beta"
  */
 @Composable
 fun BetaEggOutcome(id: String, onDismiss: () -> Unit) {
+    BetaEggOutcome(id = id, secret = null, preResolved = null, onDismiss = onDismiss)
+}
+
+/**
+ * The one door every trigger walks through. The worker decides egg vs decoy
+ * vs wrong — this app holds no answers. [secret] is the typed guess for a
+ * typed door (null otherwise); [preResolved] lets a caller that already has
+ * the worker's verdict (e.g. the terminal, which judged the word before
+ * opening this) skip the call. The correct egg gets the full scene every
+ * time; a decoy animates once per player, then goes plain.
+ */
+@Composable
+fun BetaEggOutcome(
+    id: String,
+    secret: String?,
+    preResolved: BetaHuntRemote.Verdict?,
+    onDismiss: () -> Unit
+) {
     val candidate = BetaEggHunt.byId(id)
     val context = LocalContext.current
     val prefs = remember {
         context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
     }
+
+    // Ask the worker to judge this find, unless the caller already knows.
+    var verdict by remember(id, secret) { mutableStateOf(preResolved) }
+    LaunchedEffect(id, secret, preResolved) {
+        if (verdict == null) verdict = BetaHuntRemote.judge(context, id, secret)
+    }
+    val v = verdict
+    if (v == null) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("…") },
+            text = { Text("The fox weighs your knock…") },
+            confirmButton = {}
+        )
+        return
+    }
+    if (v == BetaHuntRemote.Verdict.RATE_LIMITED) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Too many knocks") },
+            text = { Text("The fox has heard enough for now. Rest a moment, then try again.") },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("Back to the hunt") } }
+        )
+        return
+    }
+    if (v == BetaHuntRemote.Verdict.UNAVAILABLE) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("The fox is out of signal") },
+            text = { Text("Couldn't reach the hunt just now. Check your connection and try again.") },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("Back to the hunt") } }
+        )
+        return
+    }
+
+    val isEgg = v == BetaHuntRemote.Verdict.EGG
     val seenBefore = remember(id) { prefs.getBoolean(BetaEggHunt.seenPref(id), false) }
     // Late-night door keeps its hours in the tester (release) build;
     // the Debug build always shows it so the founder can judge it at
@@ -102,18 +156,18 @@ fun BetaEggOutcome(id: String, onDismiss: () -> Unit) {
             )
         }
     }
-    // Debug always replays the full scene so the founder can judge it
-    // more than once; the tester build keeps once-per-decoy.
-    val fullScene = !candidate.correct && lateNightOpen &&
-        (BuildConfig.DEBUG || BetaEggHunt.showFullDecoyAnimation(seenBefore))
-    LaunchedEffect(id) {
-        // The real egg counts as checked too (only decoy scenes were
-        // marked before the countdown layer); a late-night door outside
-        // its hours still does not.
-        if (BetaEggBoardRules.shouldMarkSeen(candidate.correct, lateNightOpen)) {
+    LaunchedEffect(v) {
+        // The real egg counts as checked too (only decoy scenes were marked
+        // before the countdown layer); a wrong guess and a late-night door
+        // outside its hours still do not.
+        if (v != BetaHuntRemote.Verdict.WRONG &&
+            BetaEggBoardRules.shouldMarkSeen(isEgg, lateNightOpen)
+        ) {
             prefs.edit().putBoolean(BetaEggHunt.seenPref(id), true).apply()
         }
+        if (isEgg) BetaHuntRemote.markWon(context)
     }
+
     // First find of the real egg: scene first, claim dialog after it.
     // Repeats go straight back; the hunt card keeps the claim reachable.
     var claimAfterScene by remember(id) { mutableStateOf(false) }
@@ -122,8 +176,12 @@ fun BetaEggOutcome(id: String, onDismiss: () -> Unit) {
         return
     }
 
+    // Debug always replays the full scene so the founder can judge it
+    // more than once; the tester build keeps once-per-decoy.
+    val fullScene = v == BetaHuntRemote.Verdict.DECOY && lateNightOpen &&
+        (BuildConfig.DEBUG || BetaEggHunt.showFullDecoyAnimation(seenBefore))
     when {
-        candidate.correct -> TerminalFoxEggScene(
+        isEgg -> TerminalFoxEggScene(
             onDismiss = { if (seenBefore) onDismiss() else claimAfterScene = true },
             claimNext = !seenBefore
         )

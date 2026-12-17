@@ -12,25 +12,31 @@ class BetaEggRulesTest {
         assertFalse(BetaEggRules.shouldShowBanner("public", dismissed = false))
     }
 
-    @Test fun terminalEggIsExactHarmlessWord() {
-        assertTrue(BetaEggRules.isTerminalEgg(" fox "))
-        assertTrue(BetaEggRules.isTerminalEgg("FOX"))
-        assertFalse(BetaEggRules.isTerminalEgg("fox; id"))
-        assertFalse(BetaEggRules.isTerminalEgg("id"))
+    // The answers now live only on the worker. The app just gates which
+    // typed text may be sent, so real commands and ordinary searches never
+    // leave the phone; whether a sent value matches is judged server-side.
+    @Test fun terminalGateIsAShortSingleWord() {
+        assertTrue(BetaHuntRemote.isSendableWord(" fox "))
+        assertTrue(BetaHuntRemote.isSendableWord("FOX"))
+        assertFalse(BetaHuntRemote.isSendableWord("fox; id")) // shell metacharacters
+        assertFalse(BetaHuntRemote.isSendableWord("two words")) // a space
+        assertFalse(BetaHuntRemote.isSendableWord("a".repeat(13))) // too long
+        assertFalse(BetaHuntRemote.isSendableWord("  "))
     }
 
-    @Test fun catalogEggNormalizesSpacingOnly() {
-        assertTrue(BetaEggRules.isCatalogEgg("nine tails"))
-        assertTrue(BetaEggRules.isCatalogEgg(" Nine-Tails "))
-        assertFalse(BetaEggRules.isCatalogEgg("nine tails app"))
+    @Test fun catalogGateIsAShortPlainPhrase() {
+        assertTrue(BetaHuntRemote.isSendablePhrase("nine tails"))
+        assertTrue(BetaHuntRemote.isSendablePhrase(" Nine-Tails "))
+        assertFalse(BetaHuntRemote.isSendablePhrase("rm -rf /")) // metacharacters
+        assertFalse(BetaHuntRemote.isSendablePhrase("one two three four")) // too many words
+        assertFalse(BetaHuntRemote.isSendablePhrase("a".repeat(25))) // too long
     }
 
-    @Test fun huntIsFifteenDoorsOneRealEgg() {
+    @Test fun huntIsFifteenUniqueDoors() {
         assertEquals(15, BetaEggHunt.candidates.size)
-        assertEquals(1, BetaEggHunt.candidates.count { it.correct })
-        assertEquals(14, BetaEggHunt.candidates.count { !it.correct })
         assertEquals(15, BetaEggHunt.candidates.map { it.id }.toSet().size)
-        assertEquals("terminal-fox", BetaEggHunt.candidates.single { it.correct }.id)
+        // No answer is bundled on the phone: the app marks no door as the egg.
+        assertEquals(0, BetaEggHunt.candidates.count { it.correct })
     }
 
     @Test fun headerDoorsAreUniqueAndReal() {
@@ -49,9 +55,10 @@ class BetaEggRulesTest {
         assertEquals(15, BetaEggHunt.candidates.map { BetaEggHunt.seenPref(it.id) }.toSet().size)
     }
 
-    @Test fun allFiveScareFamiliesCoverTheDecoys() {
-        val decoys = BetaEggHunt.candidates.filter { !it.correct }.map { it.id }.toSet()
-        assertEquals(decoys, BetaEggHunt.scareStyles.keys)
+    @Test fun scareFamiliesCoverEveryDoorButTheTypedTerminalEgg() {
+        // Every door has a scare family except the terminal fox (typed, no scene style).
+        val styled = BetaEggHunt.candidates.map { it.id }.toSet() - "terminal-fox"
+        assertEquals(styled, BetaEggHunt.scareStyles.keys)
         assertEquals(
             setOf("over-tapped", "peek-through", "late-night", "idle-stare", "search-command"),
             BetaEggHunt.scareStyles.values.toSet()

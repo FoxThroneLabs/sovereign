@@ -19,12 +19,12 @@ class BetaEggLeaderboardTest {
     }
 
     @Test fun doorsLeftCountsCheckedAndNeverGoesNegative() {
-        assertEquals(BetaEggProgress(0, 15, false), BetaEggBoardRules.progress(emptySet()))
+        assertEquals(BetaEggProgress(0, 15, false), BetaEggBoardRules.progress(emptySet(), false))
         // Unknown ids (a future hunt's doors, typos) never inflate the count.
-        assertEquals(15, BetaEggBoardRules.progress(setOf("not-a-door", "also-not")).left)
+        assertEquals(15, BetaEggBoardRules.progress(setOf("not-a-door", "also-not"), false).left)
         val all = BetaEggHunt.candidates.map { it.id }.toSet()
-        assertEquals(BetaEggProgress(15, 0, true), BetaEggBoardRules.progress(all + "extra"))
-        val oneDecoy = BetaEggBoardRules.progress(setOf(BetaEggHunt.candidates.first { !it.correct }.id))
+        assertEquals(BetaEggProgress(15, 0, true), BetaEggBoardRules.progress(all + "extra", true))
+        val oneDecoy = BetaEggBoardRules.progress(setOf(BetaEggHunt.candidates.first().id), false)
         assertEquals(BetaEggProgress(1, 14, false), oneDecoy)
     }
 
@@ -33,8 +33,11 @@ class BetaEggLeaderboardTest {
         assertTrue(BetaEggBoardRules.shouldMarkSeen(correct = true, lateNightOpen = false))
         assertTrue(BetaEggBoardRules.shouldMarkSeen(correct = false, lateNightOpen = true))
         assertFalse(BetaEggBoardRules.shouldMarkSeen(correct = false, lateNightOpen = false))
-        val real = BetaEggHunt.candidates.single { it.correct }.id
-        assertEquals(BetaEggProgress(1, 14, true), BetaEggBoardRules.progress(setOf(real)))
+        // foundReal is driven by the worker-confirmed win, not by a door id.
+        assertEquals(
+            BetaEggProgress(1, 14, true),
+            BetaEggBoardRules.progress(setOf(BetaEggHunt.candidates.first().id), foundReal = true)
+        )
     }
 
     @Test fun countdownRunsToEndOfDecemberLocalTime() {

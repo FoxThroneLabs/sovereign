@@ -127,6 +127,7 @@ private data class TermEntry(val command: String, val output: String, val asRoot
 @Composable
 private fun FoxlinkTerminal() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     // Is sovereignd answering right now: true = commands run as root,
@@ -144,13 +145,21 @@ private fun FoxlinkTerminal() {
     fun run(cmd: String) {
         val c = cmd.trim()
         if (c.isEmpty() || busy) return
-        // Easter egg first: this exact word never reaches sovereignd or a shell.
-        if (isBetaHuntChannel() && BetaEggRules.isTerminalEgg(c)) {
-            terminalFoxFound = true
-            return
-        }
         busy = true
         scope.launch {
+            // Easter egg first: a short single word is judged by the worker
+            // (never a real command). If the worker confirms the egg, the
+            // word never reaches sovereignd or a shell; otherwise it runs
+            // normally below. The answer is not on this phone.
+            if (isBetaHuntChannel() && BetaHuntRemote.isSendableWord(c) &&
+                BetaHuntRemote.judge(context, "terminal-fox", c) ==
+                    BetaHuntRemote.Verdict.EGG
+            ) {
+                BetaHuntRemote.markWon(context)
+                terminalFoxFound = true
+                busy = false
+                return@launch
+            }
             // The Terminal talks to sovereignd DIRECTLY through SovereignSu —
             // the same call the Root Check screen makes — and never through
             // RootShell. RootShell's silent lane fallback turned a refused
