@@ -99,12 +99,12 @@ jobs:
           cp app/build/outputs/apk/public/release/app-public-release.apk "/tmp/$ASSET"
           echo "LOCAL_SHA=$(sha256sum /tmp/$ASSET | cut -d' ' -f1)" >> "$GITHUB_ENV"
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
-          gh release create "v${{ inputs.version_name }}" "/tmp/$ASSET" --repo biohazard12/sovereign-releases --title "Sovereign ${{ inputs.version_name }}" --notes "$NOTES_FULL"
+          gh release create "v${{ inputs.version_name }}" "/tmp/$ASSET" --repo FoxThroneLabs/sovereign-releases --title "Sovereign ${{ inputs.version_name }}" --notes "$NOTES_FULL"
 
       - name: Round-trip hash check
         if: ${{ inputs.dry_run == false }}
         run: |
-          curl -sL -o "/tmp/verify-$ASSET" "https://github.com/biohazard12/sovereign-releases/releases/download/v${{ inputs.version_name }}/$ASSET"
+          curl -sL -o "/tmp/verify-$ASSET" "https://github.com/FoxThroneLabs/sovereign-releases/releases/download/v${{ inputs.version_name }}/$ASSET"
           REMOTE_SHA=$(sha256sum "/tmp/verify-$ASSET" | cut -d' ' -f1)
           if [ "$REMOTE_SHA" != "$LOCAL_SHA" ]; then echo "STOP: hash mismatch - channel NOT flipped"; exit 1; fi
           echo "Round-trip hash OK: $REMOTE_SHA"
@@ -117,7 +117,7 @@ jobs:
           NEW_CODE: ${{ steps.bump.outputs.new_code }}
           VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/biohazard12/sovereign-releases.git" /tmp/releases
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/FoxThroneLabs/sovereign-releases.git" /tmp/releases
           python3 - <<'PYEOF'
           import json, os
           path = "/tmp/releases/update-public.json"
@@ -127,7 +127,7 @@ jobs:
           data["versionCode"] = int(os.environ["NEW_CODE"])
           data["versionName"] = version
           data["notes"] = os.environ["NOTES_FULL"]
-          data["url"] = "https://github.com/biohazard12/sovereign-releases/releases/download/v" + version + "/Sovereign-" + version + "-public.apk"
+          data["url"] = "https://github.com/FoxThroneLabs/sovereign-releases/releases/download/v" + version + "/Sovereign-" + version + "-public.apk"
           with open(path, "w") as f:
               json.dump(data, f, indent=2)
               f.write("\n")
