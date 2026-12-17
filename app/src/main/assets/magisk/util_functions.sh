@@ -2,8 +2,7 @@
 # Magisk General Utility Functions
 ############################################
 
-MAGISK_VER='31.1'
-MAGISK_VER_CODE=31100
+#MAGISK_VERSION_STUB
 
 ###################
 # Global Variables
