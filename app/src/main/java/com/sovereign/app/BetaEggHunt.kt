@@ -69,8 +69,13 @@ object BetaEggHunt {
 
     fun seenPref(id: String): String = "beta_egg_seen_$id"
 
-    /** Full animation on a decoy's first find, plain feedback on repeats. */
-    fun showFullDecoyAnimation(seenBefore: Boolean): Boolean = !seenBefore
+    /**
+     * Full decoy animation on every find, first or repeat. (Was once-per-decoy
+     * via !seenBefore; the founder wants the scene to play each time so a tap
+     * is never a flat text box.) [seenBefore] is still threaded through for the
+     * egg's claim flow and the seen-ledger; only the decoy scene ignores it.
+     */
+    fun showFullDecoyAnimation(seenBefore: Boolean): Boolean = true
 }
 
 // The egg hunt is now a feature of the single public app (beta channel was
