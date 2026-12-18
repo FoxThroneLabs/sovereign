@@ -243,9 +243,18 @@ object GalleryStore {
             .edit().putBoolean(SHARING_KEY, on).apply()
     }
 
-    fun installId(context: Context): String =
-        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-            .getString("install_id", "") ?: ""
+    fun installId(context: Context): String {
+        val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+        val existing = prefs.getString("install_id", "") ?: ""
+        if (existing.isNotEmpty()) return existing
+        // Never had one (fresh install, restore, or a build that never seeded
+        // it): generate a stable id now and persist it, so worker calls that
+        // require installId (egg-hunt /hunt/attempt, gallery) stop failing with
+        // HTTP 400 "missing fields".
+        val fresh = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("install_id", fresh).apply()
+        return fresh
+    }
 }
 
 data class GalleryWallpaper(val id: String, val name: String, val author: String, val url: String)

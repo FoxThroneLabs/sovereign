@@ -1,11 +1,13 @@
 package com.sovereign.app
 
+import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,8 +15,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +45,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -73,6 +84,9 @@ private const val ANON_LORE =
     "You found his secret. 🦊"
 
 fun sovereignEggReply(prompt: String): String? {
+    // Beta hunt: suppressed so testers never find a sixteenth egg
+    // outside the fifteen doors (BetaEggHunt.kt). Public unchanged.
+    if (isBetaHuntChannel()) return null
     val normalized = prompt.lowercase().trim().trimEnd('?', '!', '.')
     return when (normalized) {
         "who is anon", "who's anon", "whos anon", "who is prince anon" -> ANON_LORE
@@ -91,6 +105,8 @@ fun WinkingFoxEgg(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var awakened by remember { mutableStateOf(false) }
+    var betaDoor by remember { mutableStateOf(false) }
+    if (betaDoor) BetaEggOutcome("winking-fox", onDismiss = { betaDoor = false })
 
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(Unit) {
@@ -120,6 +136,11 @@ fun WinkingFoxEgg(modifier: Modifier = Modifier) {
                 .scale(scale)
                 .clickable {
                     taps++
+                    if (isBetaHuntChannel()) {
+                        // Beta: one of the fifteen doors, no toast/TTS.
+                        if (taps >= 7) { taps = 0; betaDoor = true }
+                        return@clickable
+                    }
                     when {
                         taps == 7 -> {
                             awakened = true
@@ -175,6 +196,8 @@ fun MascotEggs(rooted: Boolean, modifier: Modifier = Modifier) {
     var lastTapMs by remember { mutableStateOf(0L) }
     var courtInSession by remember { mutableStateOf(false) }
     var erasing by remember { mutableStateOf(false) }
+    var betaDoor by remember { mutableStateOf<String?>(null) }
+    betaDoor?.let { id -> BetaEggOutcome(id, onDismiss = { betaDoor = null }) }
 
     Box(
         modifier = modifier.combinedClickable(
@@ -184,12 +207,17 @@ fun MascotEggs(rooted: Boolean, modifier: Modifier = Modifier) {
                 lastTapMs = now
                 if (taps >= 9) {
                     taps = 0
-                    courtInSession = true
+                    if (isBetaHuntChannel()) betaDoor = "court-summons"
+                    else courtInSession = true
                 }
             },
             onLongClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                erasing = true
+                if (isBetaHuntChannel()) {
+                    betaDoor = "lineage-erasure"
+                } else {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    erasing = true
+                }
             }
         ),
         contentAlignment = Alignment.Center
@@ -249,6 +277,8 @@ fun MascotEggs(rooted: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 fun SleepingFoxIdleEgg() {
+    // Beta hunt: suppressed in beta only; see BetaEggHunt.kt.
+    if (isBetaHuntChannel()) return
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     if (hour != 3) return
     val context = LocalContext.current
@@ -272,5 +302,151 @@ fun SleepingFoxIdleEgg() {
                 fontSize = 15.sp
             )
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Beta eggs + banner — founder request 2026-12-10, Debug first.
+// Three harmless, zero-root eggs. No shell, network, permissions, or
+// state changes beyond remembering that the banner was dismissed.
+// ---------------------------------------------------------------------------
+
+object BetaEggRules {
+    const val BANNER_DISMISSED_PREF = "beta_egg_banner_dismissed_v2"
+
+    fun shouldShowBanner(channel: String, dismissed: Boolean): Boolean =
+        channel == "beta" && !dismissed
+
+    // Typed answers are no longer on the phone: the worker judges every
+    // attempt (see [BetaHuntRemote]). The terminal and the catalog search
+    // send their typed text there through a tight local gate.
+}
+
+// Payoffs live in BetaEggAnimations.kt: v1 plain dialogs were rejected
+// by the founder the same day ("we should add some animations too").
+
+/**
+ * One-time beta announcement. Beta-channel only, so it appears in Debug
+ * for the founder's judgment and never in public. Dismissal is local and
+ * permanent for this banner version; it reveals no locations or count.
+ */
+@Composable
+fun BetaEggBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    var dismissed by remember {
+        mutableStateOf(prefs.getBoolean(BetaEggRules.BANNER_DISMISSED_PREF, false))
+    }
+    if (!BetaEggRules.shouldShowBanner(BuildConfig.CHANNEL, dismissed)) return
+
+    val theme = currentTheme()
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = theme.opaqueCardFill()),
+        shape = RoundedCornerShape(theme.cardRadius),
+        border = BorderStroke(1.dp, theme.accent)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "🦊", fontSize = 24.sp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "The hunt is on",
+                    color = theme.bodyText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "15 doors are scattered around Sovereign. Only one hides the real egg — the rest are hollow. No map, no root needed.",
+                    color = theme.mutedText,
+                    fontSize = 12.sp
+                )
+            }
+            TextButton(onClick = {
+                prefs.edit().putBoolean(BetaEggRules.BANNER_DISMISSED_PREF, true).apply()
+                dismissed = true
+            }) { Text("Got it") }
+        }
+    }
+}
+
+@Composable
+fun TerminalFoxEggDialog(onDismiss: () -> Unit) {
+    // The terminal already confirmed this is the egg with the worker, so
+    // show the win scene directly rather than asking again.
+    BetaEggOutcome(
+        id = "terminal-fox",
+        secret = null,
+        preResolved = BetaHuntRemote.Verdict.EGG,
+        onDismiss = onDismiss
+    )
+}
+
+/** The Riddlebook's ordinary description, with a fox asleep in its margin. */
+@Composable
+fun RiddlebookMarginEggDescription() {
+    var taps by remember { mutableIntStateOf(0) }
+    var lastTapMs by remember { mutableStateOf(0L) }
+    var found by remember { mutableStateOf(false) }
+    Text(
+        text = if (isBetaHuntChannel()) {
+            "The egg-hunter's companion. Fifteen doors, one real egg, three hints each — " +
+                "and the last hint still won't tell you the answer."
+        } else {
+            "The egg-hunter's companion. One riddle per hidden egg, three hints each — " +
+                "and the last hint still won't tell you the answer."
+        },
+        color = Color.Gray,
+        fontSize = 13.sp,
+        modifier = Modifier.clickable {
+            val now = System.currentTimeMillis()
+            taps = if (now - lastTapMs > 3000L) 1 else taps + 1
+            lastTapMs = now
+            val need = BetaHuntKey.tapsFor("margin-fox")
+            if (need > 0 && taps >= need) {
+                taps = 0
+                if (isBetaHuntChannel()) found = true
+            }
+        }
+    )
+    if (found) {
+        BetaEggOutcome("margin-fox", onDismiss = { found = false })
+    }
+}
+
+/** A catalog entry that was never published. */
+@Composable
+fun CatalogFoxEgg(query: String) {
+    if (!isBetaHuntChannel()) return
+    val context = LocalContext.current
+    var shown by remember { mutableStateOf(false) }
+    var dismissedQuery by remember { mutableStateOf<String?>(null) }
+    // Only short plain phrases are sent to the worker; ordinary or long
+    // searches never leave the phone. The worker decides if it matches.
+    LaunchedEffect(query) {
+        shown = false
+        if (!BetaHuntRemote.isSendablePhrase(query) || query == dismissedQuery) {
+            return@LaunchedEffect
+        }
+        delay(600) // let typing settle before asking
+        if (BetaHuntRemote.judge(context, "package-not-found", query) ==
+            BetaHuntRemote.Verdict.DECOY
+        ) {
+            shown = true
+        }
+    }
+    if (shown) {
+        BetaEggOutcome(
+            id = "package-not-found",
+            secret = null,
+            preResolved = BetaHuntRemote.Verdict.DECOY,
+            onDismiss = {
+                shown = false
+                dismissedQuery = query
+            }
+        )
     }
 }

@@ -127,6 +127,7 @@ private data class TermEntry(val command: String, val output: String, val asRoot
 @Composable
 private fun FoxlinkTerminal() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     // Is sovereignd answering right now: true = commands run as root,
@@ -135,6 +136,7 @@ private fun FoxlinkTerminal() {
     // never assumed.
     var asRoot by remember { mutableStateOf<Boolean?>(null) }
     val history = remember { mutableStateListOf<TermEntry>() }
+    var terminalFoxFound by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         asRoot = try { RootShell.isRooted() } catch (e: Exception) { false }
@@ -145,6 +147,19 @@ private fun FoxlinkTerminal() {
         if (c.isEmpty() || busy) return
         busy = true
         scope.launch {
+            // Easter egg first: a short single word is judged by the worker
+            // (never a real command). If the worker confirms the egg, the
+            // word never reaches sovereignd or a shell; otherwise it runs
+            // normally below. The answer is not on this phone.
+            if (isBetaHuntChannel() && BetaHuntRemote.isSendableWord(c) &&
+                BetaHuntRemote.judge(context, "terminal-fox", c) ==
+                    BetaHuntRemote.Verdict.EGG
+            ) {
+                BetaHuntRemote.markWon(context)
+                terminalFoxFound = true
+                busy = false
+                return@launch
+            }
             // The Terminal talks to sovereignd DIRECTLY through SovereignSu —
             // the same call the Root Check screen makes — and never through
             // RootShell. RootShell's silent lane fallback turned a refused
@@ -177,6 +192,10 @@ private fun FoxlinkTerminal() {
             history.add(0, TermEntry(c, out.ifBlank { "(no output)" }, root))
             busy = false
         }
+    }
+
+    if (terminalFoxFound) {
+        TerminalFoxEggDialog(onDismiss = { terminalFoxFound = false })
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

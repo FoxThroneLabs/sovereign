@@ -1775,6 +1775,11 @@ fun SovereignApp() {
                         .statusBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 )
+                BetaEggBanner(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = idleContentAlpha }) {
                 SecureCodeRoot(
                     styleIsSecureCode = currentInterfaceStyle == "citadel_secure_code",
@@ -2407,7 +2412,10 @@ fun TabHeader(icon: String, title: String, subtitle: String) {
         text = "$icon $title",
         color = currentTheme().headingText,
         fontSize = 28.sp,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        // Egg hunt: some header titles hide a door (BetaEggHunt.kt registry).
+        // forHeader() returns null for the rest, so this is a no-op there.
+        modifier = Modifier.betaEggHeader(title)
     )
     Text(
         text = subtitle,
@@ -5442,6 +5450,15 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 fontSize = 16.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
+            if (isBetaHuntChannel()) {
+                InfoCard("Easter Eggs Hidden") {
+                    Text(
+                        text = "There are Easter eggs hidden around Sovereign — 15 doors are scattered across the app, and only one hides the real egg. Check the Events tab to track your progress and set your leaderboard name. No map, no root needed.",
+                        color = Color.Gray,
+                        fontSize = 14.sp
+                    )
+                }
+            }
             WhatsNewCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
                 StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
@@ -15821,11 +15838,19 @@ fun EventsScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
         )
 
+        // Egg hunt: live countdowns, username picker, and the real leaderboard,
+        // up top while the hunt runs. Each renders nothing when the hunt is off.
+        BetaEggHuntProgressCard()
+        BetaEggUsernameCard()
+        BetaEggLeaderboardCard()
+
         eventItems.forEach { item ->
             EventItemCard(item = item)
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        // Static placeholder only when the live board above is not showing.
+        if (!isBetaHuntChannel())
         M3Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A24))
