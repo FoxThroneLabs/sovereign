@@ -617,6 +617,7 @@ fun RootProfilesCard() {
     val theme = currentTheme()
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
     var daemonUp by remember { mutableStateOf<Boolean?>(null) }
+    var grantBackend by remember { mutableStateOf(GrantSource.Backend.NONE) }
     var grantsNow by remember { mutableStateOf<List<SovereignSu.Grant>>(emptyList()) }
     var status by remember { mutableStateOf<String?>(null) }
     var confirmLockdown by remember { mutableStateOf(false) }
@@ -627,10 +628,13 @@ fun RootProfilesCard() {
     var profiles by remember { mutableStateOf(profileNames()) }
 
     suspend fun refresh() {
-        val ping = withContext(Dispatchers.IO) { SovereignSu.ping() }
-        daemonUp = ping != null
-        if (ping != null) {
-            grantsNow = withContext(Dispatchers.IO) { SovereignSu.listGrants() }
+        // Daemon first, else the forked Magisk engine's policy db (Tier 2, via
+        // the foreign-root lane). daemonUp stays the "a backend is up" flag.
+        val be = GrantSource.backend()
+        grantBackend = be
+        daemonUp = be != GrantSource.Backend.NONE
+        if (be != GrantSource.Backend.NONE) {
+            grantsNow = GrantSource.listGrants(context, be)
         }
     }
 
@@ -643,7 +647,7 @@ fun RootProfilesCard() {
         when (daemonUp) {
             null -> Text("Checking the daemon…", color = theme.mutedText, fontSize = 13.sp)
             false -> Text(
-                "Needs root - the daemon holds the grant list, and it isn't running on this phone.",
+                "Needs root — no root backend is active on this phone.",
                 color = theme.mutedText, fontSize = 13.sp
             )
             true -> {
@@ -686,7 +690,7 @@ fun RootProfilesCard() {
                                 var revoked = 0
                                 for (g in grantsNow) {
                                     if (g.uid !in keep) {
-                                        if (withContext(Dispatchers.IO) { SovereignSu.revokeGrant(g.uid) }) revoked++
+                                        if (GrantSource.revoke(g.uid, grantBackend)) revoked++
                                     }
                                 }
                                 refresh()
@@ -706,7 +710,7 @@ fun RootProfilesCard() {
                             scope.launch {
                                 var n = 0
                                 for (g in grantsNow) {
-                                    if (withContext(Dispatchers.IO) { SovereignSu.revokeGrant(g.uid) }) n++
+                                    if (GrantSource.revoke(g.uid, grantBackend)) n++
                                 }
                                 confirmLockdown = false
                                 refresh()

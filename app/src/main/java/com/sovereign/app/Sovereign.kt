@@ -9687,22 +9687,28 @@ fun SovereignSuperuser() {
     var liveGrants by remember { mutableStateOf<List<SovereignSu.Grant>?>(null) }
     var liveHistory by remember { mutableStateOf<List<SovereignSu.GrantEvent>?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var grantBackend by remember { mutableStateOf(GrantSource.Backend.NONE) }
 
     val refreshData = {
         isLoading = true
         coroutineScope.launch(Dispatchers.IO) {
             try {
-                val ping = SovereignSu.ping()
-                if (ping == null || ping.startsWith("err ")) {
+                // Throne backend, resolved once: Sovereign's own daemon first,
+                // else the forked Magisk engine's policy db (Tier 2, read through
+                // the foreign-root lane).
+                val be = GrantSource.backend()
+                if (be == GrantSource.Backend.NONE) {
                     withContext(Dispatchers.Main) {
+                        grantBackend = be
                         liveGrants = null
                         liveHistory = null
                         isLoading = false
                     }
                 } else {
-                    val g = SovereignSu.listGrants()
-                    val h = SovereignSu.grantHistory()
+                    val g = GrantSource.listGrants(context, be)
+                    val h = GrantSource.grantHistory(be)
                     withContext(Dispatchers.Main) {
+                        grantBackend = be
                         liveGrants = g
                         liveHistory = h
                         isLoading = false
@@ -9710,6 +9716,7 @@ fun SovereignSuperuser() {
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
+                    grantBackend = GrantSource.Backend.NONE
                     liveGrants = null
                     liveHistory = null
                     isLoading = false
@@ -9759,7 +9766,7 @@ fun SovereignSuperuser() {
             if (isLoading && grants == null) {
                 Text("Loading...", color = Color.Gray, fontSize = 14.sp)
             } else if (grants == null) {
-                Text("Daemon unreachable", color = Color.Red, fontSize = 14.sp)
+                Text("Needs root — no root backend is active.", color = Color.Red, fontSize = 14.sp)
             } else if (grants.isEmpty()) {
                 Text("No apps have been granted root.", color = Color.Gray, fontSize = 14.sp)
             } else {
@@ -9772,19 +9779,19 @@ fun SovereignSuperuser() {
                     } catch(e: Exception) { pkg }
 
                     val sdf = java.text.SimpleDateFormat("MMM dd, yyyy HH:mm", java.util.Locale.getDefault())
-                    val dateStr = sdf.format(java.util.Date(grant.grantedAt * 1000))
+                    val dateStr = if (grant.grantedAt > 0) sdf.format(java.util.Date(grant.grantedAt * 1000)) else null
 
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(text = pkg, color = Color.Gray, fontSize = 12.sp)
-                            Text(text = "Granted $dateStr", color = Color.Gray, fontSize = 12.sp)
-                            Text(text = "Used ${grant.uses} times", color = Color.Gray, fontSize = 12.sp)
+                            Text(text = if (dateStr != null) "Granted $dateStr" else "Root access granted", color = Color.Gray, fontSize = 12.sp)
+                            if (grant.uses > 0) Text(text = "Used ${grant.uses} times", color = Color.Gray, fontSize = 12.sp)
                         }
                         Button(
                             onClick = {
                                 coroutineScope.launch(Dispatchers.IO) {
-                                    SovereignSu.revokeGrant(grant.uid)
+                                    GrantSource.revoke(grant.uid, grantBackend)
                                     withContext(Dispatchers.Main) {
                                         refreshData()
                                     }
@@ -9803,7 +9810,7 @@ fun SovereignSuperuser() {
             if (isLoading && history == null) {
                 Text("Loading...", color = Color.Gray, fontSize = 14.sp)
             } else if (history == null) {
-                Text("Daemon unreachable", color = Color.Red, fontSize = 14.sp)
+                Text("Needs root — no root backend is active.", color = Color.Red, fontSize = 14.sp)
             } else if (history.isEmpty()) {
                 Text("No recent requests.", color = Color.Gray, fontSize = 14.sp)
             } else {
@@ -10331,13 +10338,14 @@ private fun GrantLedgerCard() {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            val ping = SovereignSu.ping()
-            if (ping == null || ping.startsWith("err ")) {
+            // Daemon first, else the forked Magisk engine's policy db (Tier 2).
+            val be = GrantSource.backend()
+            if (be == GrantSource.Backend.NONE) {
                 reachable = false
             } else {
                 reachable = true
-                events = SovereignSu.grantHistory()
-                grants = SovereignSu.listGrants()
+                events = GrantSource.grantHistory(be)
+                grants = GrantSource.listGrants(context, be)
             }
         }
         loading = false
@@ -10346,7 +10354,7 @@ private fun GrantLedgerCard() {
     InfoCard("Grant Ledger") {
         when {
             loading -> Text("Loading...", color = Color.Gray, fontSize = 14.sp)
-            !reachable -> Text("Daemon unreachable", color = Color.Red, fontSize = 14.sp)
+            !reachable -> Text("Needs root — no root backend is active.", color = Color.Red, fontSize = 14.sp)
             events.isEmpty() -> Text("No root decisions recorded yet.", color = Color.Gray, fontSize = 14.sp)
             else -> {
                 val allowed = events.count { it.verdict == "once" || it.verdict == "always" }
