@@ -118,6 +118,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.drawBehind
@@ -9705,6 +9707,7 @@ fun SovereignSuperuser() {
     var liveHistory by remember { mutableStateOf<List<SovereignSu.GrantEvent>?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var grantBackend by remember { mutableStateOf(GrantSource.Backend.NONE) }
+    var showAppList by remember { mutableStateOf(false) }
 
     val refreshData = {
         isLoading = true
@@ -9821,6 +9824,38 @@ fun SovereignSuperuser() {
                     }
                 }
             }
+        }
+
+        // App list: proactive grant/deny for any installed app. The Magisk
+        // engine has no live su-request prompt yet (that stays Tier 3, and
+        // GrantPromptActivity is kept for it), so this is how a new app gets
+        // root on the Magisk backend — write an Allow policy and magiskd honors
+        // it on that app's next request. Gated to the Magisk backend, which is
+        // the one that supports writing policies here.
+        if (grantBackend == GrantSource.Backend.MAGISK) {
+            InfoCard("App List") {
+                Text(
+                    "Grant or deny root for any installed app. A change takes effect the next time that app asks for root — no live pop-up needed.",
+                    color = Color.Gray, fontSize = 13.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { showAppList = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
+                ) {
+                    Text("Open app list", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        }
+
+        if (showAppList) {
+            RootAppListDialog(
+                backend = grantBackend,
+                onDismiss = {
+                    showAppList = false
+                    refreshData()
+                }
+            )
         }
 
         InfoCard("Recent requests") {
@@ -10336,6 +10371,151 @@ fun SovereignSuperuser() {
                 }
             }
         )
+    }
+}
+
+// --- Throne: App List (proactive grant/deny over the Magisk policy db) -----
+// One row per user-installed app with a root toggle. ON writes an Allow policy
+// into magisk.db (via GrantSource -> MagiskGrants -> the foreign-root lane);
+// OFF drops the row. magiskd reads policies per su request, so a pre-grant here
+// lets a new app through without the live prompt the Magisk engine still lacks.
+private data class RootGrantAppRow(val uid: Int, val pkg: String, val label: String)
+
+@Composable
+private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<RootGrantAppRow>?>(null) }
+    var policies by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var query by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val list = try {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(0)
+                    .asSequence()
+                    .filter { (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 }
+                    .filter { it.packageName != "com.sovereign.app" }
+                    .map { RootGrantAppRow(it.uid, it.packageName, pm.getApplicationLabel(it).toString()) }
+                    .distinctBy { it.pkg }
+                    .sortedBy { it.label.lowercase() }
+                    .toList()
+            } catch (e: Exception) { emptyList() }
+            val pol = GrantSource.allPolicies(backend)
+            withContext(Dispatchers.Main) {
+                apps = list
+                policies = pol
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .fillMaxHeight(0.85f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF14141A))
+                .padding(16.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "App List",
+                        color = Color(0xFFF97316),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text("Done", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(
+                    "Root on = this app is allowed. Off = no grant; it must ask again.",
+                    color = Color.Gray, fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search apps", color = Color.Gray) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFFF97316),
+                        unfocusedBorderColor = Color.Gray,
+                        cursorColor = Color(0xFFF97316)
+                    )
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                val all = apps
+                if (all == null) {
+                    Text("Loading apps…", color = Color.Gray, fontSize = 14.sp)
+                } else {
+                    val filtered = if (query.isBlank()) all else all.filter {
+                        it.label.contains(query, ignoreCase = true) ||
+                            it.pkg.contains(query, ignoreCase = true)
+                    }
+                    if (filtered.isEmpty()) {
+                        Text("No apps match.", color = Color.Gray, fontSize = 14.sp)
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            items(filtered, key = { it.pkg }) { entry ->
+                                val granted = policies[entry.uid] == MagiskGrants.ALLOW
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            entry.label,
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            entry.pkg,
+                                            color = Color.Gray,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Switch(
+                                        checked = granted,
+                                        onCheckedChange = { checked ->
+                                            scope.launch(Dispatchers.IO) {
+                                                val ok = if (checked)
+                                                    GrantSource.setPolicy(entry.uid, MagiskGrants.ALLOW, backend)
+                                                else
+                                                    GrantSource.revoke(entry.uid, backend)
+                                                if (ok) withContext(Dispatchers.Main) {
+                                                    policies = policies.toMutableMap().apply {
+                                                        if (checked) put(entry.uid, MagiskGrants.ALLOW)
+                                                        else remove(entry.uid)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = Color(0xFFF97316),
+                                            uncheckedThumbColor = Color.Gray,
+                                            uncheckedTrackColor = Color(0xFF2A2A2A)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

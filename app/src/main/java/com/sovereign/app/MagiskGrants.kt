@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
  */
 object MagiskGrants {
     private const val TAG = "MagiskGrants"
-    private const val ALLOW = 2
+    const val ALLOW = 2
+    const val DENY = 1
 
     /**
      * Run one SQL statement against magisk.db via `magisk --sqlite`, as root
@@ -97,6 +98,34 @@ object MagiskGrants {
         val r = ForeignRoot.execute("magisk --sqlite \"DELETE FROM policies WHERE uid=$uid\"")
         r != null && r.exitCode == 0
     }
+
+    /**
+     * Every policy row as uid -> policy int (Allow=2, Deny=1, …), both allow and
+     * deny. Backs the app-list screen, where a per-app toggle reflects whether
+     * that app's uid currently holds an Allow row.
+     */
+    suspend fun allPolicies(): Map<Int, Int> = withContext(Dispatchers.IO) {
+        val out = sqlite("SELECT uid, policy FROM policies") ?: return@withContext emptyMap()
+        parseRows(out).mapNotNull { cells ->
+            val uid = cells["uid"]?.toIntOrNull() ?: return@mapNotNull null
+            val pol = cells["policy"]?.toIntOrNull() ?: return@mapNotNull null
+            uid to pol
+        }.toMap()
+    }
+
+    /**
+     * Set a uid's policy to [policy] (ALLOW grants, DENY blocks). REPLACE keeps
+     * exactly one row per uid — the same shape Magisk's own MagiskDB.setPolicy
+     * writes: until=0 (no expiry), logging + notification on. magiskd reads this
+     * on the uid's next su request, so a pre-grant here means that app is allowed
+     * without a live prompt (which is what the Magisk engine still lacks).
+     */
+    suspend fun setPolicy(uid: Int, policy: Int): Boolean = withContext(Dispatchers.IO) {
+        val sql = "REPLACE INTO policies (uid,policy,until,logging,notification) " +
+            "VALUES ($uid,$policy,0,1,1)"
+        val r = ForeignRoot.execute("magisk --sqlite \"$sql\"")
+        r != null && r.exitCode == 0
+    }
 }
 
 /**
@@ -138,5 +167,23 @@ object GrantSource {
             Backend.DAEMON -> withContext(Dispatchers.IO) { SovereignSu.revokeGrant(uid) }
             Backend.MAGISK -> MagiskGrants.revokeGrant(uid)
             Backend.NONE -> false
+        }
+
+    /**
+     * The app-list screen's read + write. Proactive grant/deny lands in the
+     * Magisk engine's policy db; the daemon backend grants only through its live
+     * prompt, so there it reports no map and refuses the write (the UI gates the
+     * app list to the Magisk backend).
+     */
+    suspend fun allPolicies(backend: Backend): Map<Int, Int> =
+        when (backend) {
+            Backend.MAGISK -> MagiskGrants.allPolicies()
+            else -> emptyMap()
+        }
+
+    suspend fun setPolicy(uid: Int, policy: Int, backend: Backend): Boolean =
+        when (backend) {
+            Backend.MAGISK -> MagiskGrants.setPolicy(uid, policy)
+            else -> false
         }
 }
