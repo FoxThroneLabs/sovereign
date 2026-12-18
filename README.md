@@ -2,58 +2,56 @@
 
 **Your phone, your rules.**
 
-Sovereign is the ultimate root toolkit for Android power users. Root management, system tweaks, kernel controls, and ROM tools — all in one place.
+Sovereign is an Android app — not a PC program, not something you flash in
+recovery, and not an exploit. Your bootloader still has to be unlockable;
+it does not root locked phones.
 
-![Sovereign Logo](assets/logo.webp)
+You install it on the phone like any other app. From there it does two jobs:
 
-## Features
+1. **Rooting:** it patches your boot image using a forked Magisk engine
+   (same method as Magisk, disclosed openly in this repo) and helps you
+   flash that patched image.
+2. **After root:** it's a toolkit — module manager, root permission
+   management, backups, and system tools in one place, instead of
+   juggling five different apps.
 
-- **Root Manager** — Magisk-style root with isolated virtual spaces
-- **Shizuku API** — System-level access without conflicts
-- **Battery Guardian** — Per-app battery controls, aggressive doze, wakelock detection
-- **Kernel Controls** — CPU/GPU tuning, governors, I/O schedulers
-- **Pixel ROM Hub** — Download official Google factory/OTA images directly
-- **Module System** — Virtual spaces keep modules from conflicting
-- **WebUI Support** — Modules can ship custom HTML interfaces
-- **Debloater** — Remove bloatware safely
-- **Terminal & Tools** — Built-in terminal, file manager, log viewer
+## Why this exists
 
-## Battery Guardian Module
+After rooting my own Pixel 7 I was bouncing between a pile of separate
+tools to manage everything, and I wanted it in one app. I'm one guy, not
+a company — I direct the project and AI helps me build it, which I've
+never hidden.
 
-**Set it once in the app. Sovereign is built to re-apply it at every boot.**
+## Status — read this before you flash anything
 
-The Battery Guardian engine ships as a standalone Magisk / KernelSU module. You tune two values in the Sovereign app — the app writes them to a small config file, and the module is designed to apply them automatically on every boot:
+- **Tested on one phone:** my Pixel 7, on its current Android build.
+  Another Pixel 7 on a different build/patch level has a different boot
+  image. Other phones are untested until people test them and report back.
+- **The forked Magisk engine is temporary.** Our own root method is the
+  goal; until it's stable, the fork is disclosed here rather than hidden.
+- **Current public build: 1.1.11.** One channel — there is no separate
+  beta anymore. Monthly updates are the plan.
+- Rooting always carries risk. Back up first. If you don't know what a
+  boot image is yet, learn that before using this.
 
-- **Doze aggressiveness** — how quickly your phone drops into deep idle
-- **Background process limit** — how many apps can linger in the background
+## Community
 
-Only safe values are used, no system partitions are ever touched, and the settings live in `/sdcard/Sovereign/battery_guardian.conf` so your tuning is easy to inspect, edit, or back up. Disable or remove the module like any other — no harm done.
+- Discord: https://discord.gg/aVzGAb6dW9
+- Reddit: https://www.reddit.com/r/FoxThroneLabs/
 
-## Philosophy
+## Contributing
 
-We believe you own your phone. Sovereign is:
-- **Closed source, honest behavior** — the design is ours; the app always tells you exactly what it did and why
-- **Low maintenance** — Built on stable APIs, modular design
-- **Quick and painless** — We take the annoying manual parts away
-
-## Status
-
-🚧 **Early development** — UI mockup phase. See `mockup/` for the interactive prototype.
-
-## Support
-
-Love Sovereign? Support development:
-- [Patreon](https://patreon.com) — Roadmap influence, early betas
-- [GitHub Sponsors](https://github.com/sponsors) — Direct support
-- ⭐ Star this repo!
-
-> *Own your phone. Support the revolution.*
+Contributions are welcome — see CONTRIBUTING.md. Short version: fork,
+start small, open a pull request. Every contribution is audited before
+merge, and anything flagged is skipped, even if it might be a false
+positive. We're not taking chances with people's rooted phones.
 
 ## License
 
-Proprietary — closed source. See [LICENSE](LICENSE) for details.
+Sovereign is free software under the **GNU General Public License v3.0**
+— see LICENSE. The Sovereign name, the nine-tailed fox logo, and
+"Your phone, your rules." are trademarks of FoxThrone Labs and are not
+covered by the GPL. Third-party code (the Magisk fork) keeps its own
+GPL-3.0 terms and source duties — see NOTICE.
 
-Sovereign™, the nine-tailed fox logo, and “Your phone, your rules.” are trademarks of FoxThrone Labs.
-
----
-Built with 🦊 by [FoxThrone Labs](mailto:teamsovereignlabs@gmail.com)
+Built with 🦊 by FoxThrone Labs.
