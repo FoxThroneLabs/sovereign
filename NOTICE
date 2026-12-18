@@ -1,0 +1,23 @@
+Sovereign
+Copyright (C) 2026 Nathanael Myers / FoxThrone Labs
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+Notes:
+- The Sovereign name and the FoxThrone Labs fox logo are trademarks of
+  FoxThrone Labs and are NOT licensed under the GPL. The license above
+  covers the code only.
+- Third-party components keep their own licenses. Where Sovereign
+  ships or works with Magisk or a modified Magisk, that code is
+  GPL-3.0 under its own copyright holders, and its corresponding
+  source must be published with any distribution that includes it.
