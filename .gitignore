@@ -19,3 +19,5 @@ keystore.properties
 
 module-signing.properties
 sovereign-modules.p12
+
+.idea/
