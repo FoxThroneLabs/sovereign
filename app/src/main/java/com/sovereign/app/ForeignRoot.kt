@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,18 +55,70 @@ object ForeignRoot {
         }
     }
 
+    /** The su path that last proved uid=0, cached so execute() reuses it. */
+    @Volatile private var workingSu: String? = null
+
+    /**
+     * Ordered su candidates. The decisive ones come from THIS process's own
+     * mount namespace: an app is forked from zygote, so it inherits whatever
+     * tmpfs Magisk mounted (e.g. /debug_ramdisk) wherever it landed on this
+     * ROM — reading /proc/self/mountinfo finds it without guessing. Bare "su"
+     * stays in the list for ROMs/providers that do put su on PATH; the fixed
+     * paths cover the rest (KernelSU/APatch included via PATH "su").
+     *
+     * This is why detection is ROM-independent: we never assume PATH.
+     */
+    fun suCandidates(): List<String> {
+        val found = LinkedHashSet<String>()
+        runCatching {
+            File("/proc/self/mountinfo").readLines().forEach { line ->
+                // the magisk core tmpfs line: "... - tmpfs magisk rw,..."
+                // (skip its .magisk/worker + .magisk/pts submounts).
+                val mp = line.split(" ").getOrNull(4)
+                if (mp != null && line.contains(" - tmpfs magisk ") &&
+                    !mp.contains("/.magisk")
+                ) {
+                    found.add("$mp/su")
+                }
+            }
+        }
+        found.add("/debug_ramdisk/su")
+        found.add("su")
+        found.add("/sbin/su")
+        found.add("/system/bin/su")
+        found.add("/system/xbin/su")
+        return found.toList()
+    }
+
+    /**
+     * First candidate su that proves uid=0 right now (cached). magiskd
+     * auto-allows the manager (com.sovereign.app), so the real su grants
+     * silently. Null when no candidate yields root.
+     */
+    private fun firstWorkingSu(): String? {
+        workingSu?.let { return it }
+        for (su in suCandidates()) {
+            val r = run(listOf(su, "-c", "id"), 6L)
+            if (r != null && r.exitCode == 0 && r.output.contains("uid=0")) {
+                workingSu = su
+                return su
+            }
+        }
+        return null
+    }
+
     /**
      * Run a shell command as root via a foreign `su -c`. Null when no foreign
      * su is usable; otherwise the merged output and the command's exit code.
      */
     suspend fun execute(command: String): FoxlinkLane.LaneResult? =
         withContext(Dispatchers.IO) {
-            run(listOf("su", "-c", command), TIMEOUT_SECONDS)
+            val su = firstWorkingSu() ?: return@withContext null
+            run(listOf(su, "-c", command), TIMEOUT_SECONDS)
         }
 
-    /** True when a foreign su proves root right now (`su -c id` => uid=0). */
+    /** True when a foreign su proves root right now (`<su> -c id` => uid=0). */
     suspend fun isRooted(): Boolean = withContext(Dispatchers.IO) {
-        val r = run(listOf("su", "-c", "id"), 6L)
-        r != null && r.exitCode == 0 && r.output.contains("uid=0")
+        firstWorkingSu() != null
     }
 }

@@ -114,7 +114,10 @@ object RootProviders {
         // 2) A PATH su answers uid=0: some foreign provider is proven.
         //    Attribute it by its manager app when one is installed.
         val manager = installedManager(context)
-        if (runForId(listOf("su", "-c", "id"))) {
+        // Try every su candidate (resolved from our own mount namespace, not
+        // just PATH) so detection works across ROMs, not only where su is on
+        // PATH. See ForeignRoot.suCandidates().
+        if (ForeignRoot.suCandidates().any { runForId(listOf(it, "-c", "id")) }) {
             val provider = manager ?: RootProvider.UNKNOWN_SU
             return@withContext RootDetection(
                 provider, RootTier.PROVEN, "Ruled by Others",
