@@ -230,6 +230,8 @@ fun VaultListScreen(
     totpCount: Int = 0,
     onCards: () -> Unit = {},
     cardCount: Int = 0,
+    onSecurityKeys: () -> Unit = {},
+    securityKeyCount: Int = 0,
     onEntryClick: (VaultEntryUi) -> Unit = {},
     onCopyUsername: (String) -> Unit = {},
     onCopyPassword: (String) -> Unit = {}
@@ -371,6 +373,26 @@ fun VaultListScreen(
         ) {
             Text(
                 text = if (cardCount > 0) "💳 Cards ($cardCount)" else "💳 Cards",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onSecurityKeys,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = if (securityKeyCount > 0) "🔐 Security Keys ($securityKeyCount)" else "🔐 Security Keys",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -2490,6 +2512,382 @@ fun VaultCardEditorScreen(
             text = {
                 Text(
                     "${existing.label.ifBlank { "This card" }} (${CardRules.masked(existing.number)}) will be removed from your vault. This cannot be undone.",
+                    color = currentTheme().bodyText,
+                    fontSize = 13.sp
+                )
+            },
+            containerColor = currentTheme().opaqueCardFill(),
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete(existing.id)
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Security Keys: a recovery record for a physical key (YubiKey, etc.). It never
+// holds the key's non-exportable secrets — it holds what gets you back in if the
+// key is lost: the accounts it protects and each service's backup codes. The
+// recovery codes are a stored secret, reveal-gated behind re-auth like a password.
+// ---------------------------------------------------------------------------
+
+@Composable
+fun VaultSecurityKeysScreen(
+    keys: List<VaultSecurityKey>,
+    accent: Color = currentTheme().accent,
+    onBack: () -> Unit,
+    onAddKey: () -> Unit,
+    onEditKey: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onRevealRequest: ((() -> Unit) -> Unit)? = null
+) {
+    var items by remember(keys) { mutableStateOf(keys) }
+    var selected by remember { mutableStateOf<VaultSecurityKey?>(null) }
+    var confirmDelete by remember { mutableStateOf<VaultSecurityKey?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            "← Back",
+            color = currentTheme().accent,
+            fontSize = 14.sp,
+            modifier = Modifier.clickable { onBack() }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "🔐 Security Keys",
+            color = currentTheme().headingText,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "A recovery record for your physical keys (YubiKey and the like). The secrets on a hardware key can't be copied off it, so this isn't a backup of the key itself — it's what gets you back in if the key is lost: the accounts it protects and each service's backup codes, kept encrypted in your vault.",
+            color = currentTheme().mutedText,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onAddKey,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().accent,
+                contentColor = currentTheme().buttonText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("+ Add Security Key", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (items.isEmpty()) {
+            Text(
+                "No security keys yet. Add one to record which accounts it protects and your backup codes, so losing the key isn't a lockout.",
+                color = currentTheme().mutedText,
+                fontSize = 13.sp
+            )
+        }
+
+        items.forEach { key ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(currentTheme().cardFill)
+                    .clickable { selected = key }
+                    .padding(14.dp)
+            ) {
+                Text(
+                    key.label.ifBlank { "Security key" },
+                    color = currentTheme().headingText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (key.serial.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Serial ${key.serial}", color = currentTheme().mutedText, fontSize = 11.sp)
+                }
+                val accountLines = key.accounts.lines().filter { it.isNotBlank() }
+                if (accountLines.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        if (accountLines.size == 1) accountLines.first()
+                        else "${accountLines.size} accounts",
+                        color = currentTheme().bodyText,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    selected?.let { key ->
+        var revealed by remember(key.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { selected = null; revealed = false },
+            title = { Text(key.label.ifBlank { "Security key" }, color = currentTheme().headingText) },
+            text = {
+                Column {
+                    if (key.serial.isNotBlank()) {
+                        Text("Serial: ${key.serial}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    if (key.accounts.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("Accounts it protects:", color = currentTheme().mutedText, fontSize = 12.sp)
+                        Text(key.accounts, color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    if (key.note.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("Note: ${key.note}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    if (key.recoveryCodes.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (revealed) {
+                            Text("Recovery / backup codes:", color = currentTheme().mutedText, fontSize = 12.sp)
+                            Text(key.recoveryCodes, color = currentTheme().bodyText, fontSize = 13.sp)
+                        } else {
+                            TextButton(onClick = {
+                                // Backup codes are a stored secret: fresh re-auth
+                                // first, exactly like a saved password.
+                                if (onRevealRequest != null) {
+                                    onRevealRequest { revealed = true }
+                                } else {
+                                    revealed = true
+                                }
+                            }) {
+                                Text("Show recovery codes", color = currentTheme().accent, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            containerColor = currentTheme().opaqueCardFill(),
+            confirmButton = {
+                TextButton(onClick = {
+                    selected = null
+                    revealed = false
+                    onEditKey(key.id)
+                }) { Text("Edit", color = currentTheme().accent) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        confirmDelete = key
+                        selected = null
+                        revealed = false
+                    }) { Text("Delete", color = Color(0xFFEF4444)) }
+                    TextButton(onClick = { selected = null; revealed = false }) {
+                        Text("Close", color = currentTheme().bodyText)
+                    }
+                }
+            }
+        )
+    }
+
+    confirmDelete?.let { key ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete this security key record?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "${key.label.ifBlank { "This record" }} will be removed from your vault, including its saved backup codes. This cannot be undone.",
+                    color = currentTheme().bodyText,
+                    fontSize = 13.sp
+                )
+            },
+            containerColor = currentTheme().opaqueCardFill(),
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(key.id)
+                    items = items.filterNot { it.id == key.id }
+                    confirmDelete = null
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+}
+
+@Composable
+fun VaultSecurityKeyEditorScreen(
+    existing: VaultSecurityKey? = null,
+    accent: Color = currentTheme().accent,
+    onSave: (VaultSecurityKey) -> Unit = {},
+    onDelete: (String) -> Unit = {},
+    onBack: () -> Unit = {}
+) {
+    var label by remember { mutableStateOf(existing?.label ?: "") }
+    var serial by remember { mutableStateOf(existing?.serial ?: "") }
+    var accounts by remember { mutableStateOf(existing?.accounts ?: "") }
+    var recoveryCodes by remember { mutableStateOf(existing?.recoveryCodes ?: "") }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+            }
+            Text(
+                text = if (existing == null || existing.id.isBlank()) "New Security Key" else "Edit Security Key",
+                color = currentTheme().headingText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    localError = if (label.isBlank()) "Give the key a label." else null
+                    if (localError == null) {
+                        val base = existing
+                        val toSave = if (base != null && base.id.isNotBlank()) {
+                            base.copy(
+                                label = label.trim(),
+                                serial = serial.trim(),
+                                accounts = accounts.trim(),
+                                recoveryCodes = recoveryCodes.trim(),
+                                note = note.trim(),
+                                updatedAt = System.currentTimeMillis()
+                            )
+                        } else {
+                            VaultSecurityKey(
+                                label = label.trim(),
+                                serial = serial.trim(),
+                                accounts = accounts.trim(),
+                                recoveryCodes = recoveryCodes.trim(),
+                                note = note.trim()
+                            )
+                        }
+                        onSave(toSave)
+                    }
+                }
+            ) {
+                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = label,
+            onValueChange = { label = it },
+            label = { Text("Label (e.g. YubiKey 5C NFC — blue)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = serial,
+            onValueChange = { serial = it },
+            label = { Text("Serial (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = accounts,
+            onValueChange = { accounts = it },
+            label = { Text("Accounts this key protects (one per line)") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(100.dp),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = recoveryCodes,
+            onValueChange = { recoveryCodes = it },
+            label = { Text("Recovery / backup codes") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+            colors = vaultTextFieldColors()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "Paste the one-time backup codes each service gave you when you registered this key. Stored encrypted; hidden behind re-auth when you view it later.",
+            color = currentTheme().mutedText,
+            fontSize = 11.sp
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Note (optional)") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp),
+            colors = vaultTextFieldColors()
+        )
+
+        if (!localError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = localError!!, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+
+        if (existing != null && existing.id.isNotBlank()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = { confirmDelete = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = currentTheme().cardFill,
+                    contentColor = Color(0xFFF87171)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Delete Security Key", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    if (confirmDelete && existing != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this security key record?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "${existing.label.ifBlank { "This record" }} will be removed from your vault, including its saved backup codes. This cannot be undone.",
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )

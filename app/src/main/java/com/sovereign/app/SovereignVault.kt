@@ -70,6 +70,24 @@ data class VaultCard(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+/**
+ * A physical security key (YubiKey, etc.) — a RECOVERY RECORD, not a copy of
+ * the key. The secrets on a hardware key are non-exportable by design, so this
+ * never holds key material. It holds what actually gets you back in if the key
+ * is lost: which accounts the key protects, and each service's backup/recovery
+ * codes. [recoveryCodes] is a secret, encrypted at rest by the vault payload
+ * and reveal-gated in the UI like a password.
+ */
+data class VaultSecurityKey(
+    val id: String = UUID.randomUUID().toString(),
+    val label: String,                 // "YubiKey 5C NFC (blue)"
+    val serial: String = "",           // optional printed serial
+    val accounts: String = "",         // services this key is registered on (one per line)
+    val recoveryCodes: String = "",    // per-service backup/recovery codes — encrypted at rest; reveal-gated
+    val note: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 data class VaultMetadata(
     var salt: String,
     var passwordWrapper: String? = null,
@@ -118,6 +136,7 @@ class VaultBackupContents(
     val passkeys: List<VaultPasskey>,
     val totps: List<VaultTotp>,
     val cards: List<VaultCard>,
+    val securityKeys: List<VaultSecurityKey>,
     val sageKeys: Map<String, String>
 )
 
@@ -259,6 +278,7 @@ object SovereignVault {
     private val inMemoryPasskeys = mutableListOf<VaultPasskey>()
     private val inMemoryTotps = mutableListOf<VaultTotp>()
     private val inMemoryCards = mutableListOf<VaultCard>()
+    private val inMemorySecurityKeys = mutableListOf<VaultSecurityKey>()
     private var unlocked: Boolean = false
 
     // This store's automatic-backup passphrase, carried inside the
@@ -470,6 +490,7 @@ object SovereignVault {
                     inMemoryPasskeys.addAll(passkeyList)
                     inMemoryTotps.addAll(totpList)
                     inMemoryCards.addAll(cardList)
+                    inMemorySecurityKeys.addAll(parsedPayload.securityKeys)
                     inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                     currentMetadata = metadata
                     unlocked = true
@@ -505,6 +526,7 @@ object SovereignVault {
                     inMemoryPasskeys.addAll(passkeyList)
                     inMemoryTotps.addAll(totpList)
                     inMemoryCards.addAll(cardList)
+                    inMemorySecurityKeys.addAll(parsedPayload.securityKeys)
                     inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                     currentMetadata = metadata
                     unlocked = true
@@ -581,6 +603,7 @@ object SovereignVault {
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
                 inMemoryCards.addAll(cardList)
+                inMemorySecurityKeys.addAll(parsedPayload.securityKeys)
                 inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                 currentMetadata = metadata
                 unlocked = true
@@ -812,6 +835,7 @@ object SovereignVault {
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
                 inMemoryCards.addAll(cardList)
+                inMemorySecurityKeys.addAll(parsedPayload.securityKeys)
                 inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                 currentMetadata = metadata
                 unlocked = true
@@ -975,6 +999,7 @@ object SovereignVault {
                 inMemoryPasskeys.addAll(passkeyList)
                 inMemoryTotps.addAll(totpList)
                 inMemoryCards.addAll(cardList)
+                inMemorySecurityKeys.addAll(parsedPayload.securityKeys)
                 inMemoryBackupPassphrase = parsedPayload.backupPassphrase
                 currentMetadata = metadata
                 unlocked = true
@@ -1116,8 +1141,8 @@ object SovereignVault {
                     }
                 }
             } catch (e: Exception) { /* legacy bare payload */ }
-            val (entriesList, passkeyList, totpList, cardList) = parsePayload(payloadText)
-            VaultBackupContents(entriesList, passkeyList, totpList, cardList, sageKeys)
+            val parsed = parsePayload(payloadText)
+            VaultBackupContents(parsed.entries, parsed.passkeys, parsed.totps, parsed.cards, parsed.securityKeys, sageKeys)
         } catch (e: Exception) {
             null
         } finally {
@@ -1146,6 +1171,8 @@ object SovereignVault {
             inMemoryTotps.addAll(contents.totps)
             inMemoryCards.clear()
             inMemoryCards.addAll(contents.cards)
+            inMemorySecurityKeys.clear()
+            inMemorySecurityKeys.addAll(contents.securityKeys)
             saveVaultAfterChange(context)
             for ((n, v) in contents.sageKeys) SageKeyStore.put(context, n, v)
             return true
@@ -1162,6 +1189,7 @@ object SovereignVault {
             inMemoryPasskeys.clear()
             inMemoryTotps.clear()
             inMemoryCards.clear()
+            inMemorySecurityKeys.clear()
             unlocked = false
             activeIsDecoy = false
         }
@@ -1261,6 +1289,41 @@ object SovereignVault {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return
             inMemoryTotps.removeAll { it.id == id }
+            saveVaultAfterChange(context)
+        }
+    }
+
+    fun securityKeys(): List<VaultSecurityKey> {
+        synchronized(this) {
+            return inMemorySecurityKeys.toList()
+        }
+    }
+
+    fun addSecurityKey(context: Context, key: VaultSecurityKey) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            inMemorySecurityKeys.add(key)
+            saveVaultAfterChange(context)
+        }
+    }
+
+    fun updateSecurityKey(context: Context, key: VaultSecurityKey) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            val index = inMemorySecurityKeys.indexOfFirst { it.id == key.id }
+            if (index != -1) {
+                inMemorySecurityKeys[index] = key
+            } else {
+                inMemorySecurityKeys.add(key)
+            }
+            saveVaultAfterChange(context)
+        }
+    }
+
+    fun deleteSecurityKey(context: Context, id: String) {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return
+            inMemorySecurityKeys.removeAll { it.id == id }
             saveVaultAfterChange(context)
         }
     }
@@ -1380,6 +1443,20 @@ object SovereignVault {
             cardArr.put(obj)
         }
         root.put("cards", cardArr)
+        val skArr = JSONArray()
+        for (sk in inMemorySecurityKeys) {
+            val obj = JSONObject().apply {
+                put("id", sk.id)
+                put("label", sk.label)
+                put("serial", sk.serial)
+                put("accounts", sk.accounts)
+                put("recoveryCodes", sk.recoveryCodes)
+                put("note", sk.note)
+                put("updatedAt", sk.updatedAt)
+            }
+            skArr.put(obj)
+        }
+        root.put("securitykeys", skArr)
         inMemoryBackupPassphrase?.let { root.put("backupPassphrase", it) }
         return root.toString()
     }
@@ -1389,6 +1466,7 @@ object SovereignVault {
         val passkeys: List<VaultPasskey>,
         val totps: List<VaultTotp>,
         val cards: List<VaultCard>,
+        val securityKeys: List<VaultSecurityKey> = emptyList(),
         val backupPassphrase: String? = null
     )
 
@@ -1465,7 +1543,28 @@ object SovereignVault {
                 )
             }
         }
-        return ParsedPayload(entriesList, passkeyList, totpList, cardList, root.optString("backupPassphrase").ifBlank { null })
+        // Security keys arrived after Cards: a payload without the array opens
+        // with an empty list and gains it on the next save (same back-compat as
+        // the Cards section above).
+        val securityKeyList = mutableListOf<VaultSecurityKey>()
+        val skArr = root.optJSONArray("securitykeys")
+        if (skArr != null) {
+            for (i in 0 until skArr.length()) {
+                val obj = skArr.getJSONObject(i)
+                securityKeyList.add(
+                    VaultSecurityKey(
+                        id = obj.optString("id", UUID.randomUUID().toString()),
+                        label = obj.optString("label", ""),
+                        serial = obj.optString("serial", ""),
+                        accounts = obj.optString("accounts", ""),
+                        recoveryCodes = obj.optString("recoveryCodes", ""),
+                        note = obj.optString("note", ""),
+                        updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+        return ParsedPayload(entriesList, passkeyList, totpList, cardList, securityKeyList, root.optString("backupPassphrase").ifBlank { null })
     }
 
     private fun entriesToJson(entries: List<VaultEntry>): String {

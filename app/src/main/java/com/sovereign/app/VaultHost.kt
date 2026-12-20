@@ -69,6 +69,8 @@ sealed class VaultScreenState {
     object Codes : VaultScreenState()
     object Cards : VaultScreenState()
     data class CardEditor(val cardId: String?) : VaultScreenState()
+    object SecurityKeys : VaultScreenState()
+    data class SecurityKeyEditor(val keyId: String?) : VaultScreenState()
     object TotpScan : VaultScreenState()
     data class Editor(val entryUi: VaultEntryUi) : VaultScreenState()
     data class TotpEditor(val totpId: String?, val draft: VaultTotp? = null) : VaultScreenState()
@@ -666,6 +668,10 @@ fun VaultHost(
                     currentScreen = VaultScreenState.Cards
                 },
                 cardCount = SovereignVault.cards().size,
+                onSecurityKeys = {
+                    currentScreen = VaultScreenState.SecurityKeys
+                },
+                securityKeyCount = SovereignVault.securityKeys().size,
                 onEntryClick = { entryUi ->
                     currentScreen = VaultScreenState.Editor(entryUi)
                 },
@@ -766,6 +772,47 @@ fun VaultHost(
                 },
                 onBack = {
                     currentScreen = VaultScreenState.Cards
+                }
+            )
+        }
+        is VaultScreenState.SecurityKeys -> {
+            VaultSecurityKeysScreen(
+                keys = SovereignVault.securityKeys(),
+                accent = sovereignAccent,
+                onBack = {
+                    currentScreen = VaultScreenState.List
+                },
+                onAddKey = {
+                    currentScreen = VaultScreenState.SecurityKeyEditor(null)
+                },
+                onEditKey = { id ->
+                    currentScreen = VaultScreenState.SecurityKeyEditor(id)
+                },
+                onDelete = { id ->
+                    SovereignVault.deleteSecurityKey(context, id)
+                },
+                onRevealRequest = { grant -> requestReauth(grant) }
+            )
+        }
+        is VaultScreenState.SecurityKeyEditor -> {
+            val existingKey = screen.keyId?.let { id -> SovereignVault.securityKeys().firstOrNull { it.id == id } }
+            VaultSecurityKeyEditorScreen(
+                existing = existingKey,
+                accent = sovereignAccent,
+                onSave = { key ->
+                    if (existingKey == null) {
+                        SovereignVault.addSecurityKey(context, key)
+                    } else {
+                        SovereignVault.updateSecurityKey(context, key)
+                    }
+                    currentScreen = VaultScreenState.SecurityKeys
+                },
+                onDelete = { id ->
+                    SovereignVault.deleteSecurityKey(context, id)
+                    currentScreen = VaultScreenState.SecurityKeys
+                },
+                onBack = {
+                    currentScreen = VaultScreenState.SecurityKeys
                 }
             )
         }
