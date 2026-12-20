@@ -13,7 +13,7 @@ import java.io.File
  *
  * Flow mirrors APatch's own bootimg patch (apd / BootPatch):
  *   1. magiskboot unpack boot.img            -> extracts `kernel`
- *   2. kptools -p -i kernel -S <skey>         -> prepends kpimg + sets the SuperKey
+ *   2. kptools -p -i kernel -s <skey>         -> prepends kpimg + sets the SuperKey
  *              -k kpimg -o kernel.patched
  *   3. replace kernel with kernel.patched
  *   4. magiskboot repack boot.img             -> new-boot.img
@@ -138,11 +138,11 @@ object ApatchPatcher {
                 context, kptools, work,
                 "-p",
                 "-i", "kernel",
-                "-S", superKey,
+                "-s", superKey,
                 "-k", "kpimg",
                 "-o", "kernel.patched"
             )
-            // Do NOT append kout verbatim — it can echo the -S SuperKey. Scrub it.
+            // Do NOT append kout verbatim — it can echo the -s SuperKey. Scrub it.
             log.append(scrubSuperKey(kout, superKey))
             if (kc != 0 || !patched.exists() || patched.length() == 0L) {
                 return fail(log, "kptools failed to patch the kernel (exit $kc)")
