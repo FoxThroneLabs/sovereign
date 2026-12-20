@@ -65,11 +65,12 @@ data class AppUpdateInfo(
 /** Fetches the channel metadata; null when the check cannot complete. */
 suspend fun fetchAppUpdateInfo(): AppUpdateInfo? = withContext(Dispatchers.IO) {
     try {
-        // Public update channel: metadata only (version + notes) in the
-        // sovereign-releases repo. The APK itself is never hosted there;
-        // beta downloads stay behind the Worker roster gate.
-        val channel = BuildConfig.CHANNEL
-        val url = java.net.URL("https://raw.githubusercontent.com/biohazard12/sovereign-releases/main/update-$channel.json")
+        // Single public app: the in-app updater ALWAYS tracks the public channel
+        // in FoxThroneLabs/sovereign-releases, where every release lands — never
+        // the build flavor, so a leftover beta build can't stick on the beta line.
+        // (BuildConfig.CHANNEL still gates flavor-only features like the egg hunt.)
+        val channel = "public"
+        val url = java.net.URL("https://raw.githubusercontent.com/FoxThroneLabs/sovereign-releases/main/update-$channel.json")
         val connection = url.openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "GET"
         connection.setRequestProperty("User-Agent", "SovereignApp")
@@ -111,7 +112,7 @@ object UpdateBannerRules {
     const val PREF_LAST_SHOWN_DATE = "update_banner_last_shown_date"
 
     /** The releases repo page; the last-resort browser destination. */
-    const val RELEASES_PAGE = "https://github.com/biohazard12/sovereign-releases"
+    const val RELEASES_PAGE = "https://github.com/FoxThroneLabs/sovereign-releases"
 
     /** Cache subdirectory (under cacheDir) holding downloaded update APKs. */
     const val UPDATE_CACHE_DIR = "updates"
