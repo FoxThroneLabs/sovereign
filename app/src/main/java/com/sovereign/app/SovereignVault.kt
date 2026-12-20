@@ -671,8 +671,11 @@ object SovereignVault {
     fun getBiometricCipherForEncryption(): Cipher {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-        fun createBiometricKey() {
-            val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        // Builds the biometric-key spec. When [strongBox] is set and the device
+        // has a dedicated secure element (Pixel Titan M2 / Samsung eSE), the key
+        // lives in that tamper-resistant chip rather than the TEE.
+        // unlockedDeviceRequired makes the key unusable while the phone is locked.
+        fun biometricKeySpec(strongBox: Boolean): KeyGenParameterSpec {
             val builder = KeyGenParameterSpec.Builder(
                 "sovereign_biometric_key",
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
@@ -684,8 +687,37 @@ object SovereignVault {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
             }
-            kg.init(builder.build())
-            kg.generateKey()
+            // Key usable only while the device itself is unlocked (API 28+).
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                builder.setUnlockedDeviceRequired(true)
+            }
+            if (strongBox && android.os.Build.VERSION.SDK_INT >= 28) {
+                builder.setIsStrongBoxBacked(true)
+            }
+            return builder.build()
+        }
+
+        fun createBiometricKey() {
+            // Prefer the hardware secure element (StrongBox); fall back to the TEE
+            // on devices without one. The biometric key is an optional convenience
+            // — password unlock always works — so this fallback can never lock
+            // anyone out, and existing enrolled keys are left untouched (only a
+            // fresh enroll or a re-enroll after invalidation runs this).
+            try {
+                val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                kg.init(biometricKeySpec(strongBox = true))
+                kg.generateKey()
+            } catch (e: Exception) {
+                // StrongBoxUnavailableException (no secure element) or any other
+                // provider failure -> regenerate in the TEE.
+                try {
+                    KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                        .deleteEntry("sovereign_biometric_key")
+                } catch (_: Exception) {}
+                val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                kg.init(biometricKeySpec(strongBox = false))
+                kg.generateKey()
+            }
         }
 
         if (!ks.containsAlias("sovereign_biometric_key")) {

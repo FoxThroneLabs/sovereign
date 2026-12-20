@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -202,19 +203,27 @@ fun VaultHost(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val rootView = LocalView.current
 
     // FLAG_SECURE on every Vault screen in the PUBLIC build: no
     // screenshots, no screen recording, blank in the app switcher.
     // The BETA build leaves the flag off (BuildConfig.SECURE_VAULT_SCREEN
     // is false there) so Vault screens can be captured when reporting a
     // problem. The vault still locks on dispose in every build.
+    //
+    // Tapjacking guard: while a Vault screen is up we drop any touch that
+    // arrives through an overlay window drawn on top of us, so an invisible
+    // overlay can't trick a tap onto a reveal/copy/delete control. Paired
+    // with FLAG_SECURE so it only applies to the hardened public build.
     DisposableEffect(Unit) {
         if (BuildConfig.SECURE_VAULT_SCREEN) {
             activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            rootView.filterTouchesWhenObscured = true
         }
         onDispose {
             if (BuildConfig.SECURE_VAULT_SCREEN) {
                 activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                rootView.filterTouchesWhenObscured = false
             }
             SovereignVault.lock()
         }
