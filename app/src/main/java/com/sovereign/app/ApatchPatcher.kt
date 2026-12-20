@@ -61,6 +61,23 @@ object ApatchPatcher {
     }
 
     private const val KPIMG_ASSET = "apatch/kpimg"
+    private const val PREFS = "sovereign_prefs"
+    private const val SUPERKEY_PREF = "apatch_superkey"
+
+    /**
+     * Return this install's KernelPatch SuperKey, creating a strong random one on first
+     * use and persisting it. Never shown to the user. This is the credential Sovereign
+     * will also use for SuperCalls, so it must stay stable for the life of the install.
+     */
+    fun getOrCreateSuperKey(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.getString(SUPERKEY_PREF, null)?.let { if (it.isNotEmpty()) return it }
+        val bytes = ByteArray(24)
+        java.security.SecureRandom().nextBytes(bytes)
+        val key = "sk_" + bytes.joinToString("") { "%02x".format(it) }
+        prefs.edit().putString(SUPERKEY_PREF, key).apply()
+        return key
+    }
 
     /** Run a bundled native tool (cwd = [workDir]); stderr merged. Returns (exit, output). */
     private fun run(context: Context, bin: File, workDir: File, vararg args: String): Pair<Int, String> {
@@ -84,22 +101,23 @@ object ApatchPatcher {
     }
 
     /**
-     * Patch [stockImage] (a stock boot.img) with KernelPatch using [superKey], and
-     * return the patched image as a file in cacheDir. Pure file work: nothing is flashed.
+     * Patch [stockImage] (a stock boot.img) with KernelPatch and return the patched
+     * image as a file in cacheDir. Pure file work: nothing is flashed.
      *
-     * [superKey] is the user's root password for this method. It is written only to
-     * kptools' argument list for this one process and is never logged or persisted.
+     * The SuperKey (KernelPatch's root credential) is NOT asked of the user. Sovereign
+     * generates a strong, random, per-install key once (getOrCreateSuperKey), stores it,
+     * reuses it on every patch, and later uses it for SuperCalls — so root "just works"
+     * with no password step, like Magisk. The key is written only to kptools' argument
+     * list for this one process and is scrubbed from all logs.
      */
-    fun patch(context: Context, stockImage: File, superKey: String): Result {
+    fun patch(context: Context, stockImage: File): Result {
         val log = StringBuilder()
         fun ui(s: String) { log.append(s).append('\n') }
 
         if (!isEngineAvailable(context)) {
             return fail(log, "KernelPatch engine is not bundled in this build yet.")
         }
-        if (superKey.length < 8) {
-            return fail(log, "SuperKey must be at least 8 characters.")
-        }
+        val superKey = getOrCreateSuperKey(context)
 
         val kptools = kptoolsBin(context)
         val magiskboot = magiskbootBin(context)

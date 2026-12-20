@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +85,6 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
     var useMagiskEngine by remember { mutableStateOf(true) }
-    var superKey by remember { mutableStateOf("") }
 
     fun resetSelection() {
         selectedUri = null; selectedName = null; bootInfo = null
@@ -316,27 +313,13 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 }
             }
         } else {
-            InfoCard("3 · Set a SuperKey") {
+            InfoCard("3 · Root key") {
                 Text(
-                    "KernelPatch needs a SuperKey — this is your root password for the " +
-                        "kernel-patch method. Pick something you'll remember (8+ chars). " +
-                        "It's used only to patch this image and is never saved or logged.",
+                    "No password step. Sovereign generates a strong, unique root key for " +
+                        "this device, stores it, and uses it automatically — so kernel-patch " +
+                        "root just works, like Magisk. You never have to set or remember one.",
                     color = Color(0xFFB8B6B3), fontSize = 13.sp
                 )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = superKey,
-                    onValueChange = { superKey = it },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    enabled = !patching,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("SuperKey", color = Color(0xFF9A9A9A)) }
-                )
-                if (superKey.isNotEmpty() && superKey.length < 8) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("At least 8 characters.", color = PATCH_ORANGE, fontSize = 12.sp)
-                }
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "KernelPatch & APatch are GPL-3.0 by bmax121. Sovereign bundles the " +
@@ -348,8 +331,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
         // ── Step 4 · Patch ──────────────────────────────────────────────────
         InfoCard("4 · Patch") {
-            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching &&
-                (!isKernel || superKey.length >= 8)
+            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching
             Text(
                 when {
                     isKernel ->
@@ -370,11 +352,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 onClick = {
                     val uri = selectedUri ?: return@Button
                     patching = true; resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
-                    val m = method; val magisk = useMagiskEngine; val skey = superKey
+                    val m = method; val magisk = useMagiskEngine
                     scope.launch {
                         val (ok, log, out) = withContext(Dispatchers.IO) {
                             when {
-                                m == PatchMethod.KERNEL -> runApatchPatch(context, uri, skey)
+                                m == PatchMethod.KERNEL -> runApatchPatch(context, uri)
                                 magisk -> runMagiskPatch(context, uri)
                                 else -> runPatch(context, uri)
                             }
@@ -487,14 +469,14 @@ private fun runMagiskPatch(context: android.content.Context, uri: Uri): Triple<B
 }
 
 /** Runs the bundled KernelPatch (APatch) engine off the main thread. */
-private fun runApatchPatch(context: android.content.Context, uri: Uri, superKey: String): Triple<Boolean, String, File?> {
+private fun runApatchPatch(context: android.content.Context, uri: Uri): Triple<Boolean, String, File?> {
     return try {
         val stock = File(context.cacheDir, "stock_boot.img")
         context.contentResolver.openInputStream(uri)?.use { input ->
             stock.outputStream().use { input.copyTo(it) }
         } ?: return Triple(false, "Could not read the selected file.", null)
 
-        val r = ApatchPatcher.patch(context, stock, superKey)
+        val r = ApatchPatcher.patch(context, stock)
         stock.delete()
         Triple(r.success, r.log, r.outputFile)
     } catch (e: Throwable) {
