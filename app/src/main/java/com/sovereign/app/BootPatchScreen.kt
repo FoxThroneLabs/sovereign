@@ -243,18 +243,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
             Spacer(Modifier.height(10.dp))
+            var pendingPatch by remember { mutableStateOf(false) }
             Button(
-                onClick = {
-                    val uri = selectedUri ?: return@Button
-                    patching = true; resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
-                    val magisk = useMagiskEngine
-                    scope.launch {
-                        val (ok, log, out) = withContext(Dispatchers.IO) {
-                            if (magisk) runMagiskPatch(context, uri) else runPatch(context, uri)
-                        }
-                        resultOk = ok; resultLog = log; patchedFile = out; patching = false
-                    }
-                },
+                onClick = { pendingPatch = true },
                 enabled = canPatch,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
@@ -265,6 +256,28 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) { Text(if (patching) "Patching…" else "Patch image", fontWeight = FontWeight.Bold) }
+
+            if (pendingPatch) {
+                ConfirmActionDialog(
+                    title = "Patch boot image?",
+                    message = "This builds a rooted boot image on-device — it doesn't flash anything. " +
+                        "You flash it yourself from a PC, and flashing the wrong file (or one for a different phone or build) can brick your device. Continue?",
+                    confirmText = "Patch",
+                    onConfirm = {
+                        pendingPatch = false
+                        val uri = selectedUri ?: return@ConfirmActionDialog
+                        patching = true; resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
+                        val magisk = useMagiskEngine
+                        scope.launch {
+                            val (ok, log, out) = withContext(Dispatchers.IO) {
+                                if (magisk) runMagiskPatch(context, uri) else runPatch(context, uri)
+                            }
+                            resultOk = ok; resultLog = log; patchedFile = out; patching = false
+                        }
+                    },
+                    onDismiss = { pendingPatch = false },
+                )
+            }
 
             if (resultOk != null) {
                 Spacer(Modifier.height(8.dp))

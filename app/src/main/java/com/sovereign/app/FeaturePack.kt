@@ -621,6 +621,7 @@ fun RootProfilesCard() {
     var grantsNow by remember { mutableStateOf<List<SovereignSu.Grant>>(emptyList()) }
     var status by remember { mutableStateOf<String?>(null) }
     var confirmLockdown by remember { mutableStateOf(false) }
+    var pendingApply by remember { mutableStateOf<String?>(null) }
 
     fun profileNames(): List<String> =
         (prefs.getString("root_profiles", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -682,21 +683,9 @@ fun RootProfilesCard() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Profile \"$name\"", color = theme.bodyText, fontSize = 13.sp)
-                        TextButton(onClick = {
-                            scope.launch {
-                                val raw = prefs.getString("root_profile_$name", "[]") ?: "[]"
-                                val arr = JSONArray(raw)
-                                val keep = (0 until arr.length()).map { arr.getInt(it) }.toSet()
-                                var revoked = 0
-                                for (g in grantsNow) {
-                                    if (g.uid !in keep) {
-                                        if (GrantSource.revoke(g.uid, grantBackend)) revoked++
-                                    }
-                                }
-                                refresh()
-                                status = "Applied \"$name\": revoked $revoked grant(s) not in the profile. Apps in the profile that aren't granted right now come back when they ask again."
-                            }
-                        }) { Text("Apply", color = theme.accent, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { pendingApply = name }) {
+                            Text("Apply", color = theme.accent, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -724,6 +713,31 @@ fun RootProfilesCard() {
                 }
                 if (status != null) {
                     Text(status!!, color = theme.bodyText, fontSize = 12.sp)
+                }
+                pendingApply?.let { name ->
+                    ConfirmActionDialog(
+                        title = "Apply \"$name\"?",
+                        message = "This revokes every current grant that isn't saved in this profile. " +
+                            "Apps not in the profile lose root until they ask again.",
+                        confirmText = "Apply",
+                        onConfirm = {
+                            pendingApply = null
+                            scope.launch {
+                                val raw = prefs.getString("root_profile_$name", "[]") ?: "[]"
+                                val arr = JSONArray(raw)
+                                val keep = (0 until arr.length()).map { arr.getInt(it) }.toSet()
+                                var revoked = 0
+                                for (g in grantsNow) {
+                                    if (g.uid !in keep) {
+                                        if (GrantSource.revoke(g.uid, grantBackend)) revoked++
+                                    }
+                                }
+                                refresh()
+                                status = "Applied \"$name\": revoked $revoked grant(s) not in the profile. Apps in the profile that aren't granted right now come back when they ask again."
+                            }
+                        },
+                        onDismiss = { pendingApply = null },
+                    )
                 }
             }
         }
