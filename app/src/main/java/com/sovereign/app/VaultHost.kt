@@ -48,6 +48,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -454,6 +455,82 @@ fun VaultHost(
         }
     }
 
+    // CSV import: pick a password-manager export, parse it off the UI thread,
+    // batch-add the logins to the unlocked vault, then show the outcome.
+    var csvResult by remember { mutableStateOf<VaultCsvImport.Result?>(null) }
+    var csvAdded by remember { mutableStateOf(0) }
+    val csvImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            lockScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    val text = try {
+                        context.contentResolver.openInputStream(uri)?.use {
+                            it.readBytes().toString(Charsets.UTF_8)
+                        }
+                    } catch (e: Exception) { null }
+                    if (text == null) {
+                        VaultCsvImport.Result(emptyList(), error = "Couldn't read that file.")
+                    } else {
+                        VaultCsvImport.parse(text)
+                    }
+                }
+                val added = if (result.error == null) {
+                    SovereignVault.addEntries(context, result.entries)
+                } else {
+                    0
+                }
+                csvAdded = added
+                csvResult = result
+                if (added > 0) vaultUiTick++
+            }
+        }
+    }
+    csvResult?.let { res ->
+        AlertDialog(
+            onDismissRequest = { csvResult = null },
+            containerColor = currentTheme().opaqueCardFill(),
+            title = {
+                Text(
+                    if (res.error != null) "Import failed" else "Import complete",
+                    color = currentTheme().headingText
+                )
+            },
+            text = {
+                Text(
+                    if (res.error != null) {
+                        res.error!!
+                    } else {
+                        buildString {
+                            append("Imported ").append(csvAdded)
+                                .append(if (csvAdded == 1) " login" else " logins")
+                            if (res.detected.isNotBlank() && res.detected != "CSV") {
+                                append(" from ").append(res.detected)
+                            }
+                            append(".")
+                            val dupes = res.entries.size - csvAdded
+                            if (dupes > 0) {
+                                append(" Skipped ").append(dupes).append(" already in your vault.")
+                            }
+                            if (res.skippedBlank > 0) {
+                                append(" Skipped ").append(res.skippedBlank).append(" row(s) with no password.")
+                            }
+                            append("\n\n⚠ That CSV is an unencrypted copy of every password in it. Delete it now that your logins are in the vault.")
+                        }
+                    },
+                    color = currentTheme().mutedText,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { csvResult = null }) {
+                    Text("Done", color = currentTheme().accent)
+                }
+            }
+        )
+    }
+
     // Automatic backup's folder: the store that is unlocked right now
     // owns this pick — its URI goes to that store's settings only.
     val autoBackupTreeLauncher = rememberLauncherForActivityResult(
@@ -652,6 +729,18 @@ fun VaultHost(
                 },
                 onAddEntry = {
                     currentScreen = VaultScreenState.Editor(VaultEntryUi(name = ""))
+                },
+                onImportCsv = {
+                    pickerOpenedAt = System.currentTimeMillis()
+                    csvImportLauncher.launch(
+                        arrayOf(
+                            "text/csv",
+                            "text/comma-separated-values",
+                            "text/plain",
+                            "application/vnd.ms-excel",
+                            "application/octet-stream"
+                        )
+                    )
                 },
                 onSettings = {
                     currentScreen = VaultScreenState.Settings

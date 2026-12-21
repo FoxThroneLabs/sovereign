@@ -1214,6 +1214,32 @@ object SovereignVault {
         }
     }
 
+    /**
+     * Add many entries at once (CSV import). Saves the encrypted vault a single
+     * time instead of once per row, and skips exact duplicates (same name +
+     * username + url, case-insensitive) so re-importing the same file is safe.
+     * Returns how many were actually added.
+     */
+    fun addEntries(context: Context, newEntries: List<VaultEntry>): Int {
+        synchronized(this) {
+            if (!unlocked || inMemoryKey == null) return 0
+            var added = 0
+            for (e in newEntries) {
+                val dup = inMemoryEntries.any {
+                    it.name.equals(e.name, ignoreCase = true) &&
+                        it.username.equals(e.username, ignoreCase = true) &&
+                        it.url.equals(e.url, ignoreCase = true)
+                }
+                if (!dup) {
+                    inMemoryEntries.add(e)
+                    added++
+                }
+            }
+            if (added > 0) saveVaultAfterChange(context)
+            return added
+        }
+    }
+
     fun updateEntry(context: Context, entry: VaultEntry) {
         synchronized(this) {
             if (!unlocked || inMemoryKey == null) return

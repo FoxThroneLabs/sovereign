@@ -223,6 +223,7 @@ fun VaultListScreen(
     accent: Color = currentTheme().accent,
     onLock: () -> Unit = {},
     onAddEntry: () -> Unit = {},
+    onImportCsv: () -> Unit = {},
     onSettings: () -> Unit = {},
     onPasskeys: () -> Unit = {},
     passkeyCount: Int = 0,
@@ -316,6 +317,22 @@ fun VaultListScreen(
             shape = RoundedCornerShape(8.dp)
         ) {
             Text("+ Add Entry", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onImportCsv,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("⬇ Import from CSV", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
