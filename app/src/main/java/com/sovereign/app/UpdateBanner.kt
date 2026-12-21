@@ -25,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -307,6 +311,32 @@ fun rememberUpdateAction(info: AppUpdateInfo): UpdateAction {
     val scope = rememberCoroutineScope()
     var state by remember(info.versionCode, info.url) {
         mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
+    }
+
+    // After the user grants "install unknown apps" in Settings and returns to
+    // Sovereign, finish the install automatically — the APK is already cached —
+    // instead of silently waiting for them to tap Update a second time. This was
+    // the "it did nothing" case: the first tap opened the permission screen and
+    // then stalled, so people sideloaded from the repo instead.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, info.versionCode, info.url) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                state is UpdateDownloadState.NeedsInstallPermission &&
+                context.packageManager.canRequestPackageInstalls()
+            ) {
+                val apk = cachedUpdateApk(context, info)
+                if (apk != null) {
+                    state = if (launchUpdateInstaller(context, apk)) {
+                        UpdateDownloadState.Idle
+                    } else {
+                        UpdateDownloadState.Failed
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     fun openBrowser(): Boolean {
