@@ -47,6 +47,11 @@ constexpr char SYSTEMUI[]  = "com.android.systemui";
 constexpr char SOV_DIR[]   = "/data/adb/sovereign";
 constexpr char FLAG_ON[]   = "/data/adb/sovereign/powermenu_on";
 constexpr char FLAG_OFF[]  = "/data/adb/sovereign/powermenu_disabled";
+// Probe mode: run the whole stack (dlopen deps, lsplant::Init, dex load, class +
+// method resolution) and LOG each step, but stop short of lsplant::Hook so the
+// power menu is never actually touched. The safe first proof on real hardware:
+// if logcat shows "PROBE: ready", everything but the final hook is confirmed.
+constexpr char FLAG_PROBE[] = "/data/adb/sovereign/powermenu_probe";
 constexpr char DEX_PATH[]  = "/data/adb/modules/sovereign_powermenu/powermenu_injector.dex";
 
 constexpr char INJECTOR[]  = "com.sovereign.powermenu.PowerMenuInjector";
@@ -253,6 +258,13 @@ void installHook(JNIEnv *env) {
         env->FindClass("[Ljava/lang/Object;"));
     jobject callback = declaredMethod(env, hookerCls, "callback", objArr1);
     if (!callback) { LOGW("Hooker.callback not found"); return; }
+
+    // Staged proof: in probe mode everything above is confirmed; stop before the
+    // ART hook so the menu is untouched and SystemUI can't bootloop from it.
+    if (fileExists(FLAG_PROBE)) {
+        LOGI("PROBE: ready — lsplant init + dex + dialog class + createActionItems all resolved; skipping lsplant::Hook");
+        return;
+    }
 
     jobject backup = p_lsplant_Hook(env, target, hooker, callback);
     if (!backup) { LOGW("lsplant::Hook returned null"); return; }

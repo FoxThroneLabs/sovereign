@@ -31,6 +31,14 @@ Same contract as the Xposed build: `powermenu_on` (off by default — Sovereign'
 Zygisk card toggles it), `powermenu_disabled` (hard kill, drop from recovery/adb),
 plus the crash-guard's `powermenu_arming` / `powermenu_crashes`.
 
+`powermenu_probe` — **staged-proof mode.** When present (alongside `powermenu_on`)
+the module loads into SystemUI and runs the entire stack — dlopen the hook libs,
+`lsplant::Init`, load the dex, resolve the dialog class and `createActionItems` —
+logging each step, then **stops before `lsplant::Hook`** so the menu is never
+modified. This is the safe first test on real hardware: `adb logcat -s
+SovereignPowerMenu` showing `PROBE: ready` confirms everything but the final ART
+hook, with near-zero bootloop risk. Remove the flag to arm the real hook.
+
 ## Build layout
 
 ```
