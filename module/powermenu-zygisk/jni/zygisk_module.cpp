@@ -19,6 +19,7 @@
 #include <jni.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <dlfcn.h>
 
 #include <string>
 #include <vector>
@@ -68,10 +69,60 @@ std::unordered_map<void *, void *> &hookStubs() {
 
 bool gLsplantReady = false;
 
+// --- Runtime loader for the hook libs ------------------------------------
+// Zygisk loads exactly ONE module .so, from memory (no $ORIGIN), so any
+// DT_NEEDED on liblsplant/libshadowhook would never resolve in the target
+// process. Instead the module .so links neither; it dlopen()s them from its
+// own install dir at runtime and resolves the handful of symbols it uses.
+// Both libs are self-contained (only system deps), so plain dlopen suffices.
+int (*p_shadowhook_init)(shadowhook_mode_t, bool) = nullptr;
+void *(*p_shadowhook_hook_sym_addr)(void *, void *, void **) = nullptr;
+int (*p_shadowhook_unhook)(void *) = nullptr;
+bool (*p_lsplant_Init)(JNIEnv *, const lsplant::InitInfo &) = nullptr;
+jobject (*p_lsplant_Hook)(JNIEnv *, jobject, jobject, jobject) = nullptr;
+
+#if defined(__aarch64__)
+constexpr char HOOK_LIB_DIR[] = "/data/adb/modules/sovereign_powermenu/lib/arm64-v8a";
+#else
+constexpr char HOOK_LIB_DIR[] = "/data/adb/modules/sovereign_powermenu/lib/armeabi-v7a";
+#endif
+
+bool gHookLibsReady = false;
+
+bool loadHookLibs() {
+    if (gHookLibsReady) return true;
+    std::string sh = std::string(HOOK_LIB_DIR) + "/libshadowhook.so";
+    std::string lp = std::string(HOOK_LIB_DIR) + "/liblsplant.so";
+
+    void *hsh = dlopen(sh.c_str(), RTLD_NOW);
+    if (hsh == nullptr) { LOGE("dlopen(%s) failed: %s", sh.c_str(), dlerror()); return false; }
+    void *hlp = dlopen(lp.c_str(), RTLD_NOW);
+    if (hlp == nullptr) { LOGE("dlopen(%s) failed: %s", lp.c_str(), dlerror()); return false; }
+
+    p_shadowhook_init = reinterpret_cast<decltype(p_shadowhook_init)>(dlsym(hsh, "shadowhook_init"));
+    p_shadowhook_hook_sym_addr = reinterpret_cast<decltype(p_shadowhook_hook_sym_addr)>(dlsym(hsh, "shadowhook_hook_sym_addr"));
+    p_shadowhook_unhook = reinterpret_cast<decltype(p_shadowhook_unhook)>(dlsym(hsh, "shadowhook_unhook"));
+    // lsplant exports C++ symbols in inline namespace v2 (mangled).
+    p_lsplant_Init = reinterpret_cast<decltype(p_lsplant_Init)>(dlsym(hlp, "_ZN7lsplant2v24InitEP7_JNIEnvRKNS0_8InitInfoE"));
+    p_lsplant_Hook = reinterpret_cast<decltype(p_lsplant_Hook)>(dlsym(hlp, "_ZN7lsplant2v24HookEP7_JNIEnvP8_jobjectS4_S4_"));
+
+    if (!p_shadowhook_init || !p_shadowhook_hook_sym_addr || !p_shadowhook_unhook ||
+        !p_lsplant_Init || !p_lsplant_Hook) {
+        LOGE("dlsym missing: sh_init=%p hook=%p unhook=%p lp_init=%p lp_hook=%p",
+             (void *)p_shadowhook_init, (void *)p_shadowhook_hook_sym_addr,
+             (void *)p_shadowhook_unhook, (void *)p_lsplant_Init, (void *)p_lsplant_Hook);
+        return false;
+    }
+    gHookLibsReady = true;
+    LOGI("hook libs loaded from %s", HOOK_LIB_DIR);
+    return true;
+}
+
 bool initLsplant(JNIEnv *env) {
     if (gLsplantReady) return true;
+    if (!loadHookLibs()) { LOGE("hook libs not available"); return false; }
 
-    if (shadowhook_init(SHADOWHOOK_MODE_UNIQUE, false) != 0) {
+    if (p_shadowhook_init(SHADOWHOOK_MODE_UNIQUE, false) != 0) {
         LOGE("shadowhook_init failed");
         return false;
     }
@@ -84,7 +135,7 @@ bool initLsplant(JNIEnv *env) {
     lsplant::InitInfo info{
         .inline_hooker = [](void *target, void *hooker) -> void * {
             void *orig = nullptr;
-            void *stub = shadowhook_hook_sym_addr(target, hooker, &orig);
+            void *stub = p_shadowhook_hook_sym_addr(target, hooker, &orig);
             if (stub == nullptr) return nullptr;
             hookStubs()[orig] = stub;   // map backup -> stub for unhook
             return orig;
@@ -93,7 +144,7 @@ bool initLsplant(JNIEnv *env) {
             auto &m = hookStubs();
             auto it = m.find(func);
             if (it == m.end()) return false;
-            bool ok = shadowhook_unhook(it->second) == 0;
+            bool ok = p_shadowhook_unhook(it->second) == 0;
             m.erase(it);
             return ok;
         },
@@ -108,7 +159,7 @@ bool initLsplant(JNIEnv *env) {
             return s ? s : xdl_dsym(art, name.data(), nullptr);
         },
     };
-    gLsplantReady = lsplant::Init(env, info);
+    gLsplantReady = p_lsplant_Init(env, info);
     LOGI("lsplant::Init -> %d", gLsplantReady);
     return gLsplantReady;
 }
@@ -203,7 +254,7 @@ void installHook(JNIEnv *env) {
     jobject callback = declaredMethod(env, hookerCls, "callback", objArr1);
     if (!callback) { LOGW("Hooker.callback not found"); return; }
 
-    jobject backup = lsplant::Hook(env, target, hooker, callback);
+    jobject backup = p_lsplant_Hook(env, target, hooker, callback);
     if (!backup) { LOGW("lsplant::Hook returned null"); return; }
 
     // Store backup into hooker.backup so the callback can call the original.

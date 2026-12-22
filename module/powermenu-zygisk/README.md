@@ -54,18 +54,48 @@ vendored xDL. The module is self-contained on libc++ (static). Specifically:
 - Dex loaded via `InMemoryDexClassLoader` (parent = SystemUI classloader).
 - `createActionItems` hooked via `lsplant::Hook`; the `Hooker.callback(Object[])`
   calls the backup then `PowerMenuInjector.install(dialog)`.
-- Linked `.so` NEEDS only `liblsplant.so` + `libshadowhook.so` (+ system libs).
 
-Canonical build: `build.gradle.kts` (AGP + prefab) in CI. `build.sh` does the
-same manually when `.prefab/` is staged.
+### Packaging solved (2026-12-22) — self-loading, no DT_NEEDED on the hook libs
 
-## Remaining work (runtime / packaging — needs Cuttlefish)
+Zygisk loads exactly one module `.so`, from memory (no `$ORIGIN`), so a
+`DT_NEEDED` on `liblsplant.so`/`libshadowhook.so` would never resolve in the
+target process. The prefab AARs ship **shared-only** (no `.a`), so static
+linking isn't an option. Resolution: the module links **neither** lib; it
+`dlopen()`s them from its own install dir at runtime (`loadHookLibs()` in
+`jni/zygisk_module.cpp`) and `dlsym`s the handful of symbols it uses —
+ShadowHook's C API by name, LSPlant's two C++ symbols by their mangled
+`lsplant::v2` names (`_ZN7lsplant2v24InitE…`, `_ZN7lsplant2v24HookE…`). Both
+libs are self-contained (only system deps), so plain `dlopen` works, and the
+ABI is identical to the former linked build (same headers, same `InitInfo`).
 
-1. **Single self-contained module `.so`** or co-shipped deps: the module NEEDs
-   `liblsplant.so` + `libshadowhook.so`. Zygisk loads only `zygisk/<abi>.so`, so
-   either statically link both into our `.so` (preferred — LSPlant/ShadowHook
-   also publish static libs) or lay the two `.so`s where the linker resolves
-   them in-process. Decide + verify on the build.
+`build.sh` verifies it: the produced `zygisk/<abi>.so` has **no**
+`liblsplant`/`libshadowhook` `DT_NEEDED` (system libs + `dl` only), and it
+stages the two prebuilt `.so` under `lib/<abi>/` for the runtime `dlopen`.
+
+### Build + flashable module
+
+Canonical build: `build.sh` (direct Magisk-NDK clang, self-contained; no prefab
+*linking* needed — headers only, staged under `.prefab/`). `build.gradle.kts` /
+`CMakeLists.txt` do the AGP/prefab equivalent for CI (also header-only now).
+`build.sh` outputs:
+
+```
+zygisk/<abi>.so            self-contained module (dlopen's the hook libs)
+lib/<abi>/liblsplant.so    bundled; module dlopen's at runtime
+lib/<abi>/libshadowhook.so
+powermenu_injector.dex
+dist/sovereign-powermenu.zip   flashable module (module.prop + the above)
+```
+
+Install path on device: `/data/adb/modules/sovereign_powermenu/` — the dex at
+the module root, the hook libs at `lib/<abi>/`, both matching the absolute
+paths baked into `zygisk_module.cpp`.
+
+## Remaining work (runtime — needs Cuttlefish)
+
+1. ~~Single self-contained module `.so`~~ **DONE** — see "Packaging solved"
+   above; the module self-loads `liblsplant`/`libshadowhook` and ships them in
+   `lib/<abi>/`.
 2. **Open runtime risk — prefix symbol resolver.** `art_symbol_prefix_resolver`
    currently does exact-name only; if a target ART build needs a prefix-matched
    symbol, swap in xDL's prefix lookup. Shows up (if at all) as `lsplant::Init`
