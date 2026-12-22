@@ -634,6 +634,15 @@ object RootBackup {
         } catch (e: Exception) { null }
     }
 
+    /**
+     * Install the base + splits for one package via a root pm session -- silent,
+     * no system install prompt. Public so the non-root backup tier can reuse it
+     * on a rooted device and skip the per-app PackageInstaller confirmations.
+     * [appDirId] is the SAF id of an apps/<pkg> folder holding the named APKs.
+     */
+    suspend fun installApksAsRoot(context: Context, tree: Uri, appDirId: String, apkNames: List<String>): Boolean =
+        installApks(context, tree, appDirId, apkNames)
+
     /** Install the base + splits for one package via a root pm session. */
     private suspend fun installApks(context: Context, tree: Uri, appDirId: String, apkNames: List<String>): Boolean {
         if (apkNames.isEmpty()) return false
