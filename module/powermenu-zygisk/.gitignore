@@ -1,0 +1,4 @@
+# Regenerable build outputs (see build.sh)
+build/
+zygisk/*.so
+*.dex
