@@ -114,7 +114,15 @@ object ForeignRoot {
     suspend fun execute(command: String): FoxlinkLane.LaneResult? =
         withContext(Dispatchers.IO) {
             val su = firstWorkingSu() ?: return@withContext null
-            run(listOf(su, "-c", command), TIMEOUT_SECONDS)
+            // Put the engine's own bin dir (where this `su` lives, alongside the
+            // `magisk` applet, busybox, resetprop, …) on PATH. The forked engine
+            // does not always export it into the shell `su -c` spawns, so a bare
+            // `magisk ...` can fail "command not found" even though root works —
+            // which is what left the Throne grant cards and denylist/Zygisk reads
+            // dead on a Magisk-engine phone. Harmless when su is already on PATH.
+            val dir = su.substringBeforeLast('/', "")
+            val cmd = if (dir.isNotEmpty()) "export PATH=$dir:\$PATH; $command" else command
+            run(listOf(su, "-c", cmd), TIMEOUT_SECONDS)
         }
 
     /** True when a foreign su proves root right now (`<su> -c id` => uid=0). */

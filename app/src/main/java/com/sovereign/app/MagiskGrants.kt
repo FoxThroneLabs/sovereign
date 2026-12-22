@@ -38,7 +38,8 @@ object MagiskGrants {
      * Run one SQL statement against magisk.db via `magisk --sqlite`, as root
      * through the foreign lane. Returns the raw output (rows printed as
      * `col=val|col=val`), or null when no foreign su answered or the query
-     * failed.
+     * failed. (ForeignRoot.execute puts the engine's bin dir on PATH, so a bare
+     * `magisk` resolves even when the forked engine doesn't export it itself.)
      */
     private suspend fun sqlite(sql: String): String? {
         val safe = sql.replace("\"", "\\\"")

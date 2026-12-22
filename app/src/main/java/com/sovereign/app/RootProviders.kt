@@ -80,6 +80,65 @@ object RootProviders {
         }
     }
 
+    /** Run a root command via `su -c` and return its trimmed stdout (stderr
+     *  merged), or null on nonzero exit, timeout, or any failure. Used only
+     *  to fingerprint the provider — never to perform an operation. */
+    private fun rootOut(su: String, cmd: String): String? {
+        return try {
+            val p = ProcessBuilder(listOf(su, "-c", cmd))
+                .redirectErrorStream(true)
+                .start()
+            p.outputStream.close()
+            val out = p.inputStream.bufferedReader().readText()
+            if (!p.waitFor(4, TimeUnit.SECONDS)) {
+                p.destroyForcibly()
+                return null
+            }
+            if (p.exitValue() == 0) out.trim() else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Identify a proven foreign provider by probing the environment as root,
+     * for when no manager app package names it — a hidden/renamed manager app,
+     * or (the Sovereign case) a device rooted by Sovereign's own bundled Magisk
+     * engine, which ships no separate manager app with a known package name.
+     *
+     * We already hold a working `su`; its sibling binaries live in the same
+     * provider tmpfs dir, so we try "<dir>/<bin>" first and a bare name on PATH
+     * second. Returns UNKNOWN_SU only when nothing identifies it.
+     */
+    private fun identifyProvider(su: String): RootProvider {
+        val dir = su.substringBeforeLast('/', "")
+        fun sibling(name: String): String = if (dir.isNotEmpty()) "$dir/$name" else name
+
+        // Magisk: `magisk -v` prints e.g. "27.0:MAGISK:R"; `-V` the version code.
+        for (bin in listOf(sibling("magisk"), "magisk")) {
+            rootOut(su, "$bin -v")?.let { if (it.contains("MAGISK", ignoreCase = true)) return RootProvider.MAGISK }
+            rootOut(su, "$bin -V")?.let { out ->
+                if (out.lines().any { l -> l.trim().isNotEmpty() && l.trim().all(Char::isDigit) }) {
+                    return RootProvider.MAGISK
+                }
+            }
+        }
+
+        // KernelSU: the `ksud` CLI responds to -V; data dir /data/adb/ksu.
+        for (bin in listOf(sibling("ksud"), "ksud")) {
+            rootOut(su, "$bin -V")?.let { return RootProvider.KERNELSU }
+        }
+        rootOut(su, "test -d /data/adb/ksu && echo yes")?.let { if (it.contains("yes")) return RootProvider.KERNELSU }
+
+        // APatch: the `apd` CLI; data dir /data/adb/ap.
+        for (bin in listOf(sibling("apd"), "apd")) {
+            rootOut(su, "$bin -V")?.let { return RootProvider.APATCH }
+        }
+        rootOut(su, "test -d /data/adb/ap && echo yes")?.let { if (it.contains("yes")) return RootProvider.APATCH }
+
+        return RootProvider.UNKNOWN_SU
+    }
+
     private fun installedManager(context: Context): RootProvider? {
         val pm = context.packageManager
         for ((pkg, provider) in MANAGERS) {
@@ -116,9 +175,14 @@ object RootProviders {
         val manager = installedManager(context)
         // Try every su candidate (resolved from our own mount namespace, not
         // just PATH) so detection works across ROMs, not only where su is on
-        // PATH. See ForeignRoot.suCandidates().
-        if (ForeignRoot.suCandidates().any { runForId(listOf(it, "-c", "id")) }) {
-            val provider = manager ?: RootProvider.UNKNOWN_SU
+        // PATH. See ForeignRoot.suCandidates(). Keep the su that proved uid=0
+        // so we can fingerprint the provider with it below.
+        val workingSu = ForeignRoot.suCandidates().firstOrNull { runForId(listOf(it, "-c", "id")) }
+        if (workingSu != null) {
+            // Prefer a manager app's identity; otherwise probe as root so a
+            // hidden/renamed manager — or Sovereign's own bundled Magisk engine
+            // with no separate app — is still named instead of "unknown".
+            val provider = manager ?: identifyProvider(workingSu)
             return@withContext RootDetection(
                 provider, RootTier.PROVEN, "Ruled by Others",
                 "it's rooted \u00B7 " + displayName(provider)
