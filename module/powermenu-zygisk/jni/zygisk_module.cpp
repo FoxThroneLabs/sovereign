@@ -16,10 +16,17 @@
 // gate + crash-guard below are the safety net.
 
 #include <android/log.h>
+#include <android/dlext.h>
 #include <jni.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <linux/memfd.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <dlfcn.h>
+#include <cerrno>
+#include <cstring>
 
 #include <string>
 #include <vector>
@@ -94,15 +101,47 @@ constexpr char HOOK_LIB_DIR[] = "/data/adb/modules/sovereign_powermenu/lib/armea
 
 bool gHookLibsReady = false;
 
+// SystemUI's linker namespace refuses to dlopen a .so by path from /data/adb
+// (permitted_paths is /system, /vendor, ...), so a plain dlopen of our install
+// dir fails with "not found" even though the file is readable. Load instead
+// from an in-memory copy via android_dlopen_ext(USE_LIBRARY_FD): the linker
+// trusts the fd and skips the path check. This is exactly how Zygisk itself
+// loaded this module .so from the same dir. Both libs are self-contained (only
+// system DT_NEEDED), so their deps still resolve in the host namespace.
+void *dlopenFromFile(const char *path) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) { LOGE("open(%s): %s", path, strerror(errno)); return nullptr; }
+    int mfd = (int)syscall(__NR_memfd_create, "sovhook", MFD_CLOEXEC);
+    if (mfd < 0) { LOGE("memfd_create: %s", strerror(errno)); close(fd); return nullptr; }
+    char buf[1 << 16];
+    ssize_t n;
+    while ((n = read(fd, buf, sizeof(buf))) > 0) {
+        ssize_t off = 0;
+        while (off < n) {
+            ssize_t w = write(mfd, buf + off, n - off);
+            if (w <= 0) { LOGE("write memfd(%s): %s", path, strerror(errno)); close(fd); close(mfd); return nullptr; }
+            off += w;
+        }
+    }
+    close(fd);
+    android_dlextinfo info{};
+    info.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+    info.library_fd = mfd;
+    void *h = android_dlopen_ext(path, RTLD_NOW, &info);
+    close(mfd);
+    if (h == nullptr) LOGE("android_dlopen_ext(%s): %s", path, dlerror());
+    return h;
+}
+
 bool loadHookLibs() {
     if (gHookLibsReady) return true;
     std::string sh = std::string(HOOK_LIB_DIR) + "/libshadowhook.so";
     std::string lp = std::string(HOOK_LIB_DIR) + "/liblsplant.so";
 
-    void *hsh = dlopen(sh.c_str(), RTLD_NOW);
-    if (hsh == nullptr) { LOGE("dlopen(%s) failed: %s", sh.c_str(), dlerror()); return false; }
-    void *hlp = dlopen(lp.c_str(), RTLD_NOW);
-    if (hlp == nullptr) { LOGE("dlopen(%s) failed: %s", lp.c_str(), dlerror()); return false; }
+    void *hsh = dlopenFromFile(sh.c_str());
+    if (hsh == nullptr) { LOGE("load shadowhook failed"); return false; }
+    void *hlp = dlopenFromFile(lp.c_str());
+    if (hlp == nullptr) { LOGE("load lsplant failed"); return false; }
 
     p_shadowhook_init = reinterpret_cast<decltype(p_shadowhook_init)>(dlsym(hsh, "shadowhook_init"));
     p_shadowhook_hook_sym_addr = reinterpret_cast<decltype(p_shadowhook_hook_sym_addr)>(dlsym(hsh, "shadowhook_hook_sym_addr"));

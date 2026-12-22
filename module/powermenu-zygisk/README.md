@@ -99,22 +99,51 @@ Install path on device: `/data/adb/modules/sovereign_powermenu/` — the dex at
 the module root, the hook libs at `lib/<abi>/`, both matching the absolute
 paths baked into `zygisk_module.cpp`.
 
-## Remaining work (runtime — needs Cuttlefish)
+### On-device bring-up (2026-12-22) — target is the Pixel, not Cuttlefish
 
-1. ~~Single self-contained module `.so`~~ **DONE** — see "Packaging solved"
-   above; the module self-loads `liblsplant`/`libshadowhook` and ships them in
-   `lib/<abi>/`.
-2. **Open runtime risk — prefix symbol resolver.** `art_symbol_prefix_resolver`
+Cuttlefish is a **dead end** for this module: the dev-box host is x86_64 and
+can't KVM an arm64 guest, and ShadowHook ships **no x86_64 prebuilt** — so the
+hook stack can't be built or run on an x86 VM. The only real target is an arm64
+device (the Pixel 7, panther). First on-device run exposed two runtime blockers,
+both now fixed in the module:
+
+1. **Zygisk reaching `/data/adb` (SELinux).** On an Enforcing device zygote must
+   traverse `/data/adb` to load the module; logcat showed
+   `avc: denied { search } scontext=u:r:zygote:s0 tcontext=…:adb_data_file`.
+   Proven fix was a live `magiskpolicy` rule — now shipped **persistently** as
+   `sepolicy.rule` (Magisk applies it every boot, no hand-re-apply).
+2. **dlopen of the hook libs (linker namespace).** SystemUI's linker namespace
+   refuses to `dlopen` a `.so` by path from `/data/adb` (permitted_paths =
+   /system,/vendor…), so the staged `liblsplant`/`libshadowhook` came back
+   "library not found" despite being readable with no AVC denial. Fix:
+   `dlopenFromFile()` copies the lib into a `memfd` and loads it via
+   `android_dlopen_ext(ANDROID_DLEXT_USE_LIBRARY_FD)`, bypassing the path check —
+   the same trick Zygisk uses to load the module itself.
+
+Also required once per install: a **complete Magisk environment**
+(`/data/adb/magisk` populated) — a half-install leaves it empty and the daemon
+aborts at post-fs-data, skipping Zygisk entirely.
+
+> Not yet verified on-device: the `memfd` loader actually resolving both hook
+> libs and logging `PROBE: ready`. That's the next on-phone step. Reloading a new
+> module `.so` needs a **zygote** restart (framework `stop; start`), which blanks
+> the screen like a soft reboot — do it only with the phone free, not mid-use.
+
+## Remaining work (runtime — on the Pixel)
+
+1. ~~Single self-contained module `.so`~~ **DONE** — see "Packaging solved".
+2. ~~Zygisk→`/data/adb` SELinux + hook-lib dlopen~~ **FIXED in the module**
+   (persistent `sepolicy.rule` + `memfd` loader) — pending on-device verify.
+3. **Open runtime risk — prefix symbol resolver.** `art_symbol_prefix_resolver`
    currently does exact-name only; if a target ART build needs a prefix-matched
    symbol, swap in xDL's prefix lookup. Shows up (if at all) as `lsplant::Init`
-   returning false in logcat — fix during VM bring-up.
-3. **Cuttlefish proof** — the 7-step plan in `docs/power-menu-module-spec.md`
-   (items appear, each reboots correctly, a deliberately broken hook
-   self-recovers), on an Android-17 image with Magisk+Zygisk. Only then the Pixel.
-4. **Bundle + wire**: package the module zip (module.prop + `zygisk/<abi>.so` +
-   `powermenu_injector.dex` + deps), drop under the app's `assets/modules/`,
+   returning false in logcat.
+4. **Probe proof on the Pixel**, then arm the real hook: `powermenu_probe`
+   logs `PROBE: ready` (whole stack bar the ART hook); remove the flag and
+   confirm the Reboot rows render and each reboots correctly.
+5. **Bundle + wire**: drop the module zip under the app's `assets/modules/`,
    install via `MagiskModuleEngine` (Zygisk-aware), point the Throne card at
    Sovereign's own install/enable.
 
-Until 1–3 are done, the Throne card stays experimental and nothing auto-enables
-an unproven SystemUI hook on a real phone.
+Until the probe proves out, the Throne card stays experimental and nothing
+auto-enables an unproven SystemUI hook on a real phone.

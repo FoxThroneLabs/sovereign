@@ -1,0 +1,16 @@
+# Sovereign Power Menu — persistent SELinux rules
+#
+# Magisk applies this file with magiskpolicy at every boot (post-fs-data),
+# so the rule survives reboots. It replaces the non-persistent
+# `magiskpolicy --live ...` we had to re-run by hand after each restart.
+#
+# Why it is needed: on an Enforcing device, zygote (which hosts Zygisk and
+# therefore our module) must traverse /data/adb to reach /data/adb/modules
+# and read the module's .so + staged hook libs. Without this, logcat shows:
+#   avc: denied { search } scontext=u:r:zygote:s0
+#        tcontext=u:object_r:adb_data_file:s0 tclass=dir
+# and the module never loads. These three lines reproduce exactly the live
+# rule that was proven to let the module load into SystemUI on panther.
+allow zygote adb_data_file dir *
+allow zygote adb_data_file file *
+allow zygote adb_data_file lnk_file *
