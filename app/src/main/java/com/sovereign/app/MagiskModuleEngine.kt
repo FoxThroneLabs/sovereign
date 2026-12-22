@@ -1,6 +1,7 @@
 package com.sovereign.app
 
 import android.content.Context
+import android.os.Build
 import java.io.File
 
 /**
@@ -93,6 +94,22 @@ object MagiskModuleEngine {
                 "find \"$dest\" -name '*.sh' -exec chmod 0755 {} \\; ; " +
                 "rm -f \"$dest/disable\" \"$dest/remove\""
             )
+
+            // Zygisk-format awareness. A module with a zygisk/ payload is loaded
+            // into other processes by the root's Zygisk at boot — nothing extra
+            // to mark, Magisk picks up $MODPATH/zygisk/<abi>.so automatically. We
+            // only sanity-check that a .so for THIS device's ABI shipped, and
+            // warn (not fail) if not, since a module may legitimately target
+            // other arches. The .so keeps the 0644 set above, which is correct.
+            if (RootShell.execute("test -d \"$dest/zygisk\" && echo yes").contains("yes")) {
+                val abi = Build.SUPPORTED_ABIS?.firstOrNull() ?: "arm64-v8a"
+                val hasSo = RootShell.execute(
+                    "test -f \"$dest/zygisk/$abi.so\" && echo yes"
+                ).contains("yes")
+                if (!hasSo) {
+                    return "Error: Zygisk module has no payload for this device ($abi)"
+                }
+            }
             return id
         } catch (e: Exception) {
             return "Error: ${e.message ?: "install failed"}"
@@ -122,5 +139,11 @@ object MagiskModuleEngine {
     suspend fun unmarkRemove(id: String): Boolean {
         if (!ModuleEngine.validModuleId(id)) return false
         return RootShell.execute("rm -f \"$MODULES_DIR/$id/remove\" && echo ok").contains("ok")
+    }
+
+    /** True if an installed module carries a Zygisk payload (needs Zygisk on). */
+    suspend fun isZygiskModule(id: String): Boolean {
+        if (!ModuleEngine.validModuleId(id)) return false
+        return RootShell.execute("test -d \"$MODULES_DIR/$id/zygisk\" && echo ok").contains("ok")
     }
 }

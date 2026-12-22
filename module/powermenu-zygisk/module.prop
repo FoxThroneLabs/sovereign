@@ -1,0 +1,6 @@
+id=sovereign_powermenu
+name=Sovereign Power Menu
+version=1.0
+versionCode=1
+author=FoxThrone Labs
+description=Adds Reboot to recovery / bootloader to Android's power menu. Runs inside SystemUI via Zygisk (no LSPosed). Experimental — off until enabled from Sovereign.

@@ -1,8 +1,11 @@
 # Sovereign Power-Menu Module — Build Spec
 
-**Status:** module source written (Xposed/LSPosed, `module/powermenu/`),
-UNPROVEN — still needs the Cuttlefish test plan below before any device.
-Rooted-only feature.
+**Status:** TWO builds exist. The chosen path is now a **self-contained Zygisk
+module** (`module/powermenu-zygisk/`) — Sovereign ships and hooks it itself, no
+LSPosed. The earlier **Xposed/LSPosed** build (`module/powermenu/`) is kept as a
+reference for the inject logic. Both UNPROVEN — still need the Cuttlefish test
+plan below before any device. App side: a Zygisk on/off control + a Power-menu
+setup card are live in the Throne (1.1.23+). Rooted-only feature.
 **Goal:** put Sovereign's reboot actions (Reboot / Reboot to Recovery / Reboot to
 Bootloader) into Android's *real* long-press-Power menu, embedded in the Sovereign
 APK and toggled from the app.
