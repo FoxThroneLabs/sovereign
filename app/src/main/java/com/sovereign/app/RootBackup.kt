@@ -141,6 +141,18 @@ object RootBackup {
         return out.sortedBy { it.label.lowercase(Locale.US) }
     }
 
+    /** The current default launcher (package, label), whose data holds the home layout. */
+    private fun defaultLauncher(context: Context): Pair<String, String>? {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val ri = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return null
+        val pkg = ri.activityInfo?.packageName ?: return null
+        val label = try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) { pkg }
+        return pkg to label
+    }
+
     // -----------------------------------------------------------------------
     // SAF helpers (DocumentsContract only -- self-contained, no shared deps)
     // -----------------------------------------------------------------------
@@ -237,6 +249,7 @@ object RootBackup {
         treeUri: Uri,
         includeStorage: Boolean,
         includeSettings: Boolean,
+        includeHome: Boolean,
         onProgress: (Progress) -> Unit
     ): Outcome = withContext(Dispatchers.IO) {
         if (!RootShell.isRooted())
@@ -347,6 +360,37 @@ object RootBackup {
             }
         }
 
+        // Home layout: the default launcher's data (its layout DB). Stored in a
+        // per-launcher folder so each ROM's layout stays separate, and restore
+        // only ever applies the one matching the launcher running on the target.
+        var homeLayout: JSONObject? = null
+        if (includeHome) {
+            onProgress(Progress("Saving home layout", apps.size, apps.size))
+            val launcher = defaultLauncher(context)
+            if (launcher != null) {
+                val lpkg = launcher.first
+                val llabel = launcher.second
+                val homeId = mkdir(context, tree, snapId, "homelayouts")
+                val romId = homeId?.let { mkdir(context, tree, it, lpkg) }
+                if (romId != null) {
+                    val t = File(tmp, "launcher-$lpkg.tar.gz")
+                    if (rootWrite("sh -c \"tar -cf - -C /data/user/0 $lpkg 2>/dev/null\" 2>/dev/null | gzip -1 > '${t.absolutePath}'", t)) {
+                        if (pushToSaf(context, tree, romId, "application/gzip", "launcher-data.tar.gz", t)) {
+                            val rom = RootShell.execute("getprop ro.build.display.id").trim()
+                            val romName = if (rom.isBlank() || rom.startsWith("Error")) (Build.DISPLAY ?: "") else rom
+                            val meta = JSONObject().put("launcher", lpkg).put("launcherLabel", llabel)
+                                .put("romName", romName).put("fingerprint", Build.FINGERPRINT ?: "")
+                                .put("android", Build.VERSION.RELEASE ?: "")
+                                .put("createdAt", SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()))
+                            writeText(context, tree, romId, "meta.json", meta.toString(2))
+                            homeLayout = JSONObject().put("launcher", lpkg).put("launcherLabel", llabel).put("romName", romName)
+                        }
+                        t.delete()
+                    }
+                }
+            }
+        }
+
         // Manifest
         val manifest = JSONObject()
             .put("format", "sovereign-snapshot").put("version", 1).put("root", true)
@@ -356,6 +400,7 @@ object RootBackup {
             .put("apps", manifestApps)
             .put("storageIncluded", storageIncluded)
             .put("settingsIncluded", settingsIncluded)
+            .put("homeLayout", homeLayout ?: JSONObject.NULL)
         val manId = mkfile(context, tree, snapId, "application/json", "manifest.json")
         if (manId != null) {
             try {
@@ -370,7 +415,8 @@ object RootBackup {
 
         val storNote = if (storageIncluded) ", internal storage" else ""
         val setNote = if (settingsIncluded) ", settings" else ""
-        Outcome(true, "Snapshot done: ${manifestApps.length()} app(s) with data$storNote$setNote, in SovereignSnapshot-$stamp.")
+        val homeNote = if (homeLayout != null) ", home layout" else ""
+        Outcome(true, "Snapshot done: ${manifestApps.length()} app(s) with data$storNote$setNote$homeNote, in SovereignSnapshot-$stamp.")
     }
 
     // -----------------------------------------------------------------------
@@ -444,6 +490,7 @@ object RootBackup {
         treeUri: Uri,
         applySettings: Boolean,
         restoreStorage: Boolean,
+        restoreHome: Boolean,
         onProgress: (Progress) -> Unit
     ): Outcome = withContext(Dispatchers.IO) {
         if (!RootShell.isRooted())
@@ -542,9 +589,41 @@ object RootBackup {
             }
         }
 
+        // Home layout: apply only the saved layout whose launcher matches the one
+        // running on THIS ROM -- a layout can't cross launchers.
+        var homeNote = ""
+        if (restoreHome) {
+            val launcher = defaultLauncher(context)
+            val homeId = child(context, tree, dirId, "homelayouts")
+            if (launcher != null && homeId != null) {
+                val lpkg = launcher.first
+                val romId = child(context, tree, homeId, lpkg)
+                if (romId != null) {
+                    val fid = child(context, tree, romId, "launcher-data.tar.gz")
+                    if (fid != null) {
+                        val local = File(tmp, "launcher-$lpkg.tar.gz")
+                        if (pullFromSaf(context, tree, fid, local)) {
+                            RootShell.execute("am force-stop $lpkg")
+                            RootShell.execute("chmod 0644 '${local.absolutePath}'")
+                            RootShell.execute("sh -c \"rm -rf /data/user/0/$lpkg/* /data/user/0/$lpkg/.[!.]* 2>/dev/null; gzip -dc '${local.absolutePath}' | tar -xf - -C /data/user/0\"")
+                            val uid = RootShell.execute("stat -c %u /data/user/0/$lpkg").trim()
+                            if (uid.isNotEmpty() && !uid.startsWith("Error"))
+                                RootShell.execute("chown -R $uid:$uid /data/user/0/$lpkg")
+                            RootShell.execute("restorecon -R /data/user/0/$lpkg")
+                            RootShell.execute("am force-stop $lpkg")
+                            local.delete()
+                            homeNote = " Home layout restored."
+                        }
+                    }
+                } else {
+                    homeNote = " (This snapshot's home layout is for a different launcher than this ROM's -- skipped.)"
+                }
+            }
+        }
+
         tmp.deleteRecursively()
         val tail = if (failed > 0) " ($failed couldn't be restored)" else ""
-        Outcome(restored > 0, "Restored $restored app(s) with their data$tail. Reboot to let everything settle.")
+        Outcome(restored > 0, "Restored $restored app(s) with their data$tail.$homeNote Reboot to let everything settle.")
     }
 }
 
@@ -560,6 +639,7 @@ fun RootSnapshotCard() {
     var rooted by remember { mutableStateOf<Boolean?>(null) }
     var includeStorage by remember { mutableStateOf(true) }
     var includeSettings by remember { mutableStateOf(true) }
+    var includeHome by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
@@ -575,7 +655,7 @@ fun RootSnapshotCard() {
         if (treeUri != null && !busy) {
             busy = true; result = null; phase = "Starting…"
             scope.launch {
-                val o = RootBackup.createSnapshot(context, treeUri, includeStorage, includeSettings) { p ->
+                val o = RootBackup.createSnapshot(context, treeUri, includeStorage, includeSettings, includeHome) { p ->
                     phase = "${p.phase} (${p.done}/${p.total})"
                 }
                 busy = false; phase = ""; result = o.message
@@ -589,7 +669,7 @@ fun RootSnapshotCard() {
         if (treeUri != null && !busy) {
             busy = true; result = null; phase = "Reading snapshot…"
             scope.launch {
-                val o = RootBackup.restoreSnapshot(context, treeUri, includeSettings, includeStorage) { p ->
+                val o = RootBackup.restoreSnapshot(context, treeUri, includeSettings, includeStorage, includeHome) { p ->
                     phase = "${p.phase} (${p.done}/${p.total})"
                 }
                 busy = false; phase = ""; result = o.message
@@ -624,6 +704,11 @@ fun RootSnapshotCard() {
                     Checkbox(checked = includeSettings, onCheckedChange = { includeSettings = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
                     M3Text("Include system settings", color = Color.White, fontSize = 13.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = includeHome, onCheckedChange = { includeHome = it },
+                        colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
+                    M3Text("Include home layout (per launcher)", color = Color.White, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.fillMaxWidth()) {
