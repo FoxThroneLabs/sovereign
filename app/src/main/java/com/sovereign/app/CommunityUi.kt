@@ -232,6 +232,9 @@ object CustomUiStore {
 
 object GalleryStore {
     const val WORKER_BASE = "https://sovereign-worker.foxthronelabs.workers.dev"
+    // The community gallery lives on its own worker so gallery changes never
+    // touch the egg-hunt / beta / crash routes on sovereign-worker.
+    const val GALLERY_BASE = "https://sovereign-gallery.foxthronelabs.workers.dev"
     private const val SHARING_KEY = "community_sharing"
 
     fun sharingOn(context: Context): Boolean =
@@ -261,7 +264,7 @@ data class GalleryWallpaper(val id: String, val name: String, val author: String
 
 object UiPackGallery {
     suspend fun fetchPacks(): List<UiPack> = withContext(Dispatchers.IO) {
-        val conn = URL(GalleryStore.WORKER_BASE + "/gallery/packs").openConnection() as HttpURLConnection
+        val conn = URL(GalleryStore.GALLERY_BASE + "/gallery/packs").openConnection() as HttpURLConnection
         conn.connectTimeout = 10000
         conn.readTimeout = 10000
         try {
@@ -278,7 +281,7 @@ object UiPackGallery {
     }
 
     suspend fun fetchWallpapers(): List<GalleryWallpaper> = withContext(Dispatchers.IO) {
-        val conn = URL(GalleryStore.WORKER_BASE + "/gallery/wallpapers").openConnection() as HttpURLConnection
+        val conn = URL(GalleryStore.GALLERY_BASE + "/gallery/wallpapers").openConnection() as HttpURLConnection
         conn.connectTimeout = 10000
         conn.readTimeout = 10000
         try {
@@ -315,7 +318,7 @@ object UiPackGallery {
 
     suspend fun submitPack(context: Context, pack: UiPack): Boolean = withContext(Dispatchers.IO) {
         try {
-            val conn = URL(GalleryStore.WORKER_BASE + "/gallery/submit-pack").openConnection() as HttpURLConnection
+            val conn = URL(GalleryStore.GALLERY_BASE + "/gallery/submit-pack").openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.connectTimeout = 10000
@@ -339,7 +342,7 @@ object UiPackGallery {
         author: String
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val conn = URL(GalleryStore.WORKER_BASE + "/gallery/submit-wallpaper").openConnection() as HttpURLConnection
+            val conn = URL(GalleryStore.GALLERY_BASE + "/gallery/submit-wallpaper").openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.connectTimeout = 15000
