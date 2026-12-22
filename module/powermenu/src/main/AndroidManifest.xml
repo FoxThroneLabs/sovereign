@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sovereign.powermenu">
+
+    <application
+        android:allowBackup="false"
+        android:hasCode="true"
+        android:label="Sovereign Power Menu">
+
+        <!-- LSPosed / Xposed module metadata -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="Adds Reboot to recovery / bootloader to the power menu (Sovereign)." />
+        <!-- 93 = Xposed API 82+, the LSPosed baseline -->
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+        <!-- Scope: only ever load into SystemUI -->
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposedscope" />
+    </application>
+
+</manifest>
