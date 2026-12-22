@@ -8259,6 +8259,10 @@ fun SovereignBoost() {
     var gpuMaxFreqPct by remember { mutableStateOf(prefs.getFloat("gpu_max_freq", 1.0f)) }
     var gpuMaxFreqPath by remember { mutableStateOf<String?>(null) }
     var maxGpuClkHz by remember { mutableStateOf(0L) }
+    // Mali (Tensor/Exynos) reports and takes kHz on its own node; Qualcomm
+    // uses Hz on max_gpuclk. gpuWriteKhz says which the write path expects.
+    var gpuWriteKhz by remember { mutableStateOf(false) }
+    var gpuGovernor by remember { mutableStateOf<String?>(null) }
 
     var thermalLimit by remember { mutableStateOf(prefs.getInt("thermal_limit", 75)) }
     var thermalSupported by remember { mutableStateOf(true) }
@@ -8283,25 +8287,47 @@ fun SovereignBoost() {
             val res = RootShell.execute("cat /sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_max_freq")
             bigMaxFreqKhz = res.trim().toLongOrNull() ?: 0L
 
-            var path = "/sys/class/kgsl/kgsl-3d0/max_gpuclk"
-            var gpuRes = RootShell.execute("cat $path")
-            if (gpuRes.isBlank() || gpuRes.startsWith("Error") || gpuRes.contains("No such file")) {
-                val qcomRes = RootShell.execute("cat /sys/devices/platform/soc/*.qcom,kgsl-3d0/kgsl/kgsl-3d0/max_gpuclk")
-                if (qcomRes.isNotBlank() && !qcomRes.startsWith("Error") && !qcomRes.contains("No such file")) {
-                    path = "/sys/devices/platform/soc/*.qcom,kgsl-3d0/kgsl/kgsl-3d0/max_gpuclk"
-                    gpuRes = qcomRes
+            fun gpuOk(s: String) = s.isNotBlank() && !s.startsWith("Error") &&
+                !s.contains("No such file") && !s.contains("Permission denied")
+
+            // Qualcomm (Adreno): max_gpuclk, in Hz, read == write.
+            val adreno = RootShell.execute("cat /sys/class/kgsl/kgsl-3d0/max_gpuclk")
+            if (gpuOk(adreno)) {
+                gpuMaxFreqPath = "/sys/class/kgsl/kgsl-3d0/max_gpuclk"
+                gpuWriteKhz = false
+                maxGpuClkHz = adreno.trim().toLongOrNull() ?: 0L
+            } else {
+                val qcom = RootShell.execute("cat /sys/devices/platform/soc/*.qcom,kgsl-3d0/kgsl/kgsl-3d0/max_gpuclk")
+                if (gpuOk(qcom)) {
+                    gpuMaxFreqPath = "/sys/devices/platform/soc/*.qcom,kgsl-3d0/kgsl/kgsl-3d0/max_gpuclk"
+                    gpuWriteKhz = false
+                    maxGpuClkHz = qcom.trim().toLongOrNull() ?: 0L
                 } else {
-                    path = ""
+                    // Mali (Tensor G1/G2, Exynos): the driver node reports kHz and
+                    // takes the scaling ceiling on scaling_max_freq. Resolve the
+                    // concrete <addr>.mali dir so the write redirect never has to
+                    // expand a glob. max_freq/governor are root-only on this ROM.
+                    val maliBase = RootShell.execute("ls -d /sys/devices/platform/*.mali 2>/dev/null")
+                        .lineSequence().map { it.trim() }
+                        .firstOrNull { it.startsWith("/sys") && it.endsWith(".mali") }
+                    if (maliBase != null) {
+                        val maliMax = RootShell.execute("cat $maliBase/max_freq")
+                        val khz = if (gpuOk(maliMax)) maliMax.trim().toLongOrNull() else null
+                        if (khz != null && khz > 0) {
+                            maxGpuClkHz = khz * 1000  // kHz -> Hz, one display scale
+                            gpuMaxFreqPath = "$maliBase/scaling_max_freq"
+                            gpuWriteKhz = true
+                            val gov = RootShell.execute("cat $maliBase/governor")
+                            if (gpuOk(gov)) gpuGovernor = gov.trim()
+                        }
+                    }
                 }
             }
-            if (path.isNotBlank()) {
-                gpuMaxFreqPath = path
-                maxGpuClkHz = gpuRes.trim().toLongOrNull() ?: 0L
-            }
             // Did any executor answer? The CPU freq node is world-readable, so a
-            // nonzero read proves the lane/daemon is up; also check the lane and
-            // root directly in case only those are available.
-            hasExecutor = bigMaxFreqKhz > 0 || FoxlinkLane.isConnected() || SovereignSu.isRoot()
+            // nonzero read proves a lane is up; also count the lane and root
+            // (the Sovereign daemon or a foreign Magisk root) directly.
+            hasExecutor = bigMaxFreqKhz > 0 || FoxlinkLane.isConnected() ||
+                SovereignSu.isRoot() || RootShell.isRooted()
         }
     }
 
@@ -8352,7 +8378,7 @@ fun SovereignBoost() {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Reading works through the Foxlink lane; changing the CPU max needs root (the kernel won't let the shell write this).",
+                "Changing the CPU max needs root (the shell alone can't write it); Sovereign applies it through its root lane.",
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         }
@@ -8367,7 +8393,11 @@ fun SovereignBoost() {
             } else {
                 StatusRow("GPU Max Freq", if (hasExecutor) "No GPU clock node on this device" else "Connect the Foxlink lane to read", false)
             }
-            StatusRow("GPU Governor", if (hasExecutor) "Not exposed" else "Connect the Foxlink lane to read", false)
+            StatusRow(
+                "GPU Governor",
+                gpuGovernor ?: if (hasExecutor) "Not exposed" else "Connect the Foxlink lane to read",
+                gpuGovernor != null
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "GPU Max: ${(gpuMaxFreqPct * 100).roundToInt()}%", color = Color.Gray, fontSize = 14.sp)
             Slider(
@@ -8379,8 +8409,10 @@ fun SovereignBoost() {
                     coroutineScope.launch {
                         val path = gpuMaxFreqPath
                         if (path != null && maxGpuClkHz > 0) {
-                            val target = (maxGpuClkHz * pct).toLong()
-                            RootShell.execute("echo $target > $path")
+                            val targetHz = (maxGpuClkHz * pct).toLong()
+                            // Mali's scaling_max_freq takes kHz; Qualcomm max_gpuclk Hz.
+                            val value = if (gpuWriteKhz) targetHz / 1000 else targetHz
+                            RootShell.execute("echo $value > $path")
                         }
                     }
                 },
@@ -8391,7 +8423,7 @@ fun SovereignBoost() {
             if (gpuMaxFreqPath == null && hasExecutor) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "This device (Tensor, not Qualcomm) exposes no GPU clock node Sovereign can read, so the slider can't apply anything here.",
+                    "No GPU clock node Sovereign can read on this device, so the slider can't apply anything here.",
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -17270,7 +17302,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         }
         InfoCard("About") {
             WinkingFoxEgg()
-            StatusRow("License", "Proprietary", true)
+            StatusRow("License", "GPL-3.0", true)
             StatusRow("Created", "October 19, 2026", true)
 
             Spacer(modifier = Modifier.height(4.dp))
