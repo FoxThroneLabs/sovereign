@@ -2,3 +2,6 @@
 build/
 zygisk/*.so
 *.dex
+
+# Local prefab staging for manual build.sh compile (fetched, not source)
+.prefab/

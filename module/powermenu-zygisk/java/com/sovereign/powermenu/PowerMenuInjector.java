@@ -35,6 +35,31 @@ public final class PowerMenuInjector {
 
     private PowerMenuInjector() {}
 
+    /**
+     * LSPlant hook target. The native side calls lsplant::Hook(createActionItems,
+     * hooker, callback); LSPlant invokes callback(Object[] args) with args[0] =
+     * the dialog instance. We run the original via the stored backup (so the
+     * stock items populate), then append ours.
+     *
+     * The callback signature MUST be `Object callback(Object[])` — LSPlant's
+     * contract. backup is set by the native side after Hook returns.
+     */
+    public static final class Hooker {
+        public java.lang.reflect.Method backup;
+
+        public Object callback(Object[] args) {
+            Object thiz = (args != null && args.length > 0) ? args[0] : null;
+            Object result = null;
+            try {
+                if (backup != null) result = backup.invoke(thiz);   // original createActionItems()
+            } catch (Throwable ignore) {}
+            try {
+                install(thiz);                                       // our rows
+            } catch (Throwable ignore) {}
+            return result;
+        }
+    }
+
     /** Entry point the native hook calls, with the GlobalActionsDialog(Lite) instance. */
     @SuppressWarnings("unchecked")
     public static void install(Object dialog) {

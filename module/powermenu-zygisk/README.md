@@ -44,40 +44,39 @@ zygisk/arm64-v8a.so         # BUILD OUTPUT (+ armeabi-v7a if desired)
 
 ## Build status
 
-- **Proven:** `zygisk.hpp` vendored (official v5); `zygisk_module.cpp` compiles
-  to `zygisk/{arm64-v8a,armeabi-v7a}.so` with the Magisk NDK; `PowerMenuInjector`
-  builds to `powermenu_injector.dex`. See `build.sh` — but that builds the
-  **no-op-hook skeleton** (no LSPlant).
-- **Next (the real hook):** moves from `build.sh` to the **Gradle build**
-  (`build.gradle.kts`), because LSPlant can't be plain-NDK compiled — it's
-  consumed as a **prefab** prebuilt, with **ShadowHook** as the backend. Build
-  in cloud CI (not while Studio is open).
+**The full hook is written and the whole native stack compiles + links** (dev
+box, arm64, Magisk NDK), against the real prebuilt LSPlant + ShadowHook + the
+vendored xDL. The module is self-contained on libc++ (static). Specifically:
+- `lsplant::Init` wired with ShadowHook (`shadowhook_hook_sym_addr`/`_unhook`)
+  as the inline hooker and xDL (`xdl_sym`/`xdl_dsym`) as the libart symbol
+  resolver — xDL's `.symtab` lookup is what covers the resolver the dynamic
+  table can't.
+- Dex loaded via `InMemoryDexClassLoader` (parent = SystemUI classloader).
+- `createActionItems` hooked via `lsplant::Hook`; the `Hooker.callback(Object[])`
+  calls the backup then `PowerMenuInjector.install(dialog)`.
+- Linked `.so` NEEDS only `liblsplant.so` + `libshadowhook.so` (+ system libs).
 
-## Remaining work — the LSPlant hook (needs Gradle build + Cuttlefish)
+Canonical build: `build.gradle.kts` (AGP + prefab) in CI. `build.sh` does the
+same manually when `.prefab/` is staged.
 
-Exact wiring, from LSPlant's API:
+## Remaining work (runtime / packaging — needs Cuttlefish)
 
-1. **`lsplant::Init(env, InitInfo{...})`** in `JNI_OnLoad`/`onLoad`, with:
-   - `inline_hooker` → `shadowhook_hook_sym_addr(target, hooker, &backup)`
-   - `inline_unhooker` → `shadowhook_unhook(stub)`
-   - `art_symbol_resolver` / `art_symbol_prefix_resolver` → resolve from
-     `libart.so` `.symtab`+`.dynsym`. ShadowHook's `shadowhook_dlopen` +
-     `shadowhook_dlsym` covers the exact-name resolver; the **prefix** resolver
-     still needs either a ShadowHook prefix lookup or a small ElfImg — confirm
-     on the build (open caveat).
-2. **Load the dex**: `InMemoryDexClassLoader` over `powermenu_injector.dex`
-   (shipped in the module), parent = the SystemUI classloader; resolve
-   `PowerMenuInjector` and a `Hooker` whose callback is
-   `public Object callback(Object[] args)` (LSPlant's required signature).
-3. **Hook `createActionItems`**: `lsplant::Hook(env, targetMethod, hookerObj,
-   callbackMethod)`. The callback calls the stored backup (original), then
-   `PowerMenuInjector.install(args[0])` to append our rows.
-4. **Cuttlefish proof** — the 7-step plan in
-   `docs/power-menu-module-spec.md` (items appear, each reboots correctly, a
-   deliberately broken hook self-recovers). Only then the Pixel.
-5. **Bundle + wire**: drop the built module zip under the app's
-   `assets/modules/`, install via `MagiskModuleEngine` (now Zygisk-aware), and
-   point the Throne Power-menu card at Sovereign's own install/enable.
+1. **Single self-contained module `.so`** or co-shipped deps: the module NEEDs
+   `liblsplant.so` + `libshadowhook.so`. Zygisk loads only `zygisk/<abi>.so`, so
+   either statically link both into our `.so` (preferred — LSPlant/ShadowHook
+   also publish static libs) or lay the two `.so`s where the linker resolves
+   them in-process. Decide + verify on the build.
+2. **Open runtime risk — prefix symbol resolver.** `art_symbol_prefix_resolver`
+   currently does exact-name only; if a target ART build needs a prefix-matched
+   symbol, swap in xDL's prefix lookup. Shows up (if at all) as `lsplant::Init`
+   returning false in logcat — fix during VM bring-up.
+3. **Cuttlefish proof** — the 7-step plan in `docs/power-menu-module-spec.md`
+   (items appear, each reboots correctly, a deliberately broken hook
+   self-recovers), on an Android-17 image with Magisk+Zygisk. Only then the Pixel.
+4. **Bundle + wire**: package the module zip (module.prop + `zygisk/<abi>.so` +
+   `powermenu_injector.dex` + deps), drop under the app's `assets/modules/`,
+   install via `MagiskModuleEngine` (Zygisk-aware), point the Throne card at
+   Sovereign's own install/enable.
 
-Until 1–4 are done, the Throne card stays experimental and nothing auto-enables
+Until 1–3 are done, the Throne card stays experimental and nothing auto-enables
 an unproven SystemUI hook on a real phone.
