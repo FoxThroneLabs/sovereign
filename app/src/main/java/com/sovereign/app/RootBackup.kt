@@ -347,7 +347,12 @@ object RootBackup {
             val dump = RootShell.execute("dumpsys package $pkg")
             if (dump.startsWith("Error")) continue
             val granted = JSONArray()
-            Regex("([\\w.]+): granted=true").findAll(dump).forEach { granted.put(it.groupValues[1]) }
+            // Only RUNTIME permissions can be re-granted with `pm grant`; install/
+            // signature perms throw "not a changeable permission type". dumpsys
+            // splits them into "install permissions:" and "runtime permissions:"
+            // blocks, so scope the scan to the runtime block (empty if absent).
+            val runtimeBlock = dump.substringAfter("runtime permissions:", "")
+            Regex("([\\w.]+): granted=true").findAll(runtimeBlock).forEach { granted.put(it.groupValues[1]) }
             val ops = JSONArray()
             val opdump = RootShell.execute("cmd appops get $pkg")
             if (!opdump.startsWith("Error"))
