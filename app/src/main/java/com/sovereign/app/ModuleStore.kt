@@ -39,8 +39,9 @@ import java.io.File
  * Real Module Store UI -- lists the curated catalog from ModuleRepositoryClient
  * and installs modules fully in-app: download the zip (RomDownloader),
  * install it through sovereignd's Module Engine (ModuleEngine) on
- * SOVEREINED devices, or flash it (magisk --install-module via
- * RootShell) under a foreign root, then report the result.
+ * SOVEREINED devices, or through the Magisk module engine
+ * (MagiskModuleEngine, straight into /data/adb/modules) under a foreign
+ * root, then report the result.
  *
  * Drop ModuleStoreContent() inside the Modules tab where the store card goes.
  */
@@ -62,7 +63,7 @@ fun ModuleStoreContent() {
 
     // The two install routes for a local zip, shared by the direct
     // path and the post-confirmation path: the Module Engine on
-    // SOVEREINED devices, magisk under a foreign root.
+    // SOVEREINED devices, the Magisk module engine under a foreign root.
     fun installLocalZip(picked: File) {
         scope.launch {
             if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
@@ -74,17 +75,12 @@ fun ModuleStoreContent() {
                     "Module $installRes installed — reboot to activate!"
                 }
             } else {
-                status = "Flashing..."
-                val out = RootShell.execute(
-                    "magisk --install-module " + picked.absolutePath
-                )
-                status = if (
-                    out.contains("Success", ignoreCase = true) ||
-                    out.contains("Done", ignoreCase = true)
-                ) {
-                    "Module installed — reboot to activate!"
+                status = "Installing via the Magisk module engine..."
+                val installRes = MagiskModuleEngine.installZip(context, picked)
+                status = if (installRes.startsWith("Error")) {
+                    installRes
                 } else {
-                    "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
+                    "Module $installRes installed — reboot to activate!"
                 }
             }
         }
@@ -276,17 +272,12 @@ fun ModuleStoreContent() {
                                             installRes
                                         }
                                     } else {
-                                        status = "Flashing ${module.name}..."
-                                        val out = RootShell.execute(
-                                            "magisk --install-module " + result.file.absolutePath
-                                        )
-                                        status = if (
-                                            out.contains("Success", ignoreCase = true) ||
-                                            out.contains("Done", ignoreCase = true)
-                                        ) {
-                                            "${module.name} installed — reboot to activate!"
+                                        status = "Installing ${module.name} via the Magisk module engine..."
+                                        val installRes = MagiskModuleEngine.installZip(context, result.file)
+                                        status = if (installRes.startsWith("Error")) {
+                                            installRes
                                         } else {
-                                            "Flash finished: " + out.lineSequence().firstOrNull().orEmpty()
+                                            "${module.name} installed — reboot to activate!"
                                         }
                                     }
                                 } else {

@@ -3074,12 +3074,8 @@ fun StandardModules() {
                                                             val installRes = ModuleEngine.installZip(context, res.file)
                                                             Toast.makeText(context, if (installRes == mod.id) "${mod.name} updated — reboot to activate" else installRes, Toast.LENGTH_LONG).show()
                                                         } else {
-                                                            val installOut = RootShell.execute("magisk --install-module ${res.file.absolutePath}")
-                                                            if (installOut.contains("Success") || installOut.contains("Done")) {
-                                                                Toast.makeText(context, "${mod.name} updated — reboot to activate", Toast.LENGTH_SHORT).show()
-                                                            } else {
-                                                                Toast.makeText(context, "Update failed for ${mod.name}", Toast.LENGTH_LONG).show()
-                                                            }
+                                                            val installRes = MagiskModuleEngine.installZip(context, res.file)
+                                                            Toast.makeText(context, if (installRes.startsWith("Error")) installRes else "${mod.name} updated — reboot to activate", Toast.LENGTH_LONG).show()
                                                         }
                                                         reloadModules()
                                                     } else {
