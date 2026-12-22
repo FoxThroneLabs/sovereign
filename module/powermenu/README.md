@@ -18,9 +18,16 @@ that part correctly across versions; this module is just the hook *logic*, in
 pure Java. The logic here is reusable if we later fold it into a self-contained
 Zygisk build.
 
-**Dependency:** LSPosed must be installed. Given Magisk + Zygisk are already on
-the phone, LSPosed is a one-tap Magisk-module install. Enable this module for the
-`System UI` app in LSPosed Manager, then reboot.
+**Dependency:** LSPosed must be installed. LSPosed is itself a **Zygisk module**,
+so it rides on the Magisk + Zygisk already on the phone — a one-tap install in
+the Magisk app (Modules → Install from storage → the LSPosed Zygisk zip →
+reboot). Then enable this module for the `System UI` scope in LSPosed Manager.
+
+Sovereign can't auto-flash LSPosed with today's engine: `MagiskModuleEngine`
+installs **core-format** modules and refuses `customize.sh`/Zygisk payloads,
+which LSPosed uses. So the app **detects and guides** rather than silently
+installing it (see `PowerMenuIntegration.kt`). Full auto-install would need the
+engine's Zygisk-support work from the spec's dependency chain.
 
 ## How it works
 
@@ -74,12 +81,15 @@ Sovereign app is untouched. To build it:
 3. Prove on **Cuttlefish** running the target SystemUI (the 7-step plan in the
    spec) before the Pixel 7.
 
-## App-side wiring (follow-up, not done here)
+## App-side wiring
 
-Sovereign's Throne should get a gated toggle (reuse `ConfirmActionDialog`,
-root-only) that:
-- installs LSPosed if absent (or tells the user to),
-- `RootShell.execute("touch /data/adb/sovereign/powermenu_on")` to enable,
-- `rm` it to disable,
-and warns that it modifies SystemUI. Reuse the `rebootOptions()` labels from
-`RebootTile.kt` for consistency.
+`PowerMenuIntegration.kt` (in the app) is the glue:
+- `detect(context)` → a `Status` with the next `Step`
+  (NEED_LSPOSED → NEED_MODULE → NEED_ENABLE_IN_MANAGER → READY).
+- `setFeatureEnabled(true/false)` → touch/rm `/data/adb/sovereign/powermenu_on`.
+- `guidance(step)` → the one-line instruction for each step.
+
+**Still TODO:** a gated Throne card (reuse `ConfirmActionDialog`, root-only) that
+renders the step + guidance, a switch bound to `setFeatureEnabled`, and a warning
+that it modifies SystemUI. Bundling/installing the module APK itself (via
+Sovereign's existing APK-install flow) is also TODO.
