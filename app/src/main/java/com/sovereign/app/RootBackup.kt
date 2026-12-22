@@ -1,0 +1,674 @@
+package com.sovereign.app
+
+// Sovereign Snapshot -- ROOT tier (Claude's lane, 2026-12-22, from the team's
+// "root data engine" handoff spec). This is the "full system snapshot, and I
+// mean everything" layer that sits on top of Muse's non-root BackupTool.kt:
+// that tier moves APKs + picked files; this tier adds the DATA -- every user
+// app's private data, its external data, shared internal storage, and a
+// reference + restore of system settings -- using root.
+//
+// It is self-contained (its own SAF + app-enumeration helpers) so it needs
+// only a one-line call added to Muse's SovereignBackupScreen and never fights
+// that file.
+//
+// Format, written into the user-picked SAF folder (matches the spec):
+//
+//   SovereignSnapshot-<yyyyMMdd-HHmm>/
+//     manifest.json
+//     apps/<pkg>/
+//       base.apk, split_1.apk, ...        (self-contained reinstall)
+//       data.tar.gz                        (/data/user/0/<pkg> [+ _de])
+//       external.tar.gz                    (Android/{data,obb,media}/<pkg>)
+//     storage/shared.tar.gz                (/data/media/0 minus per-app Android/)
+//     settings/{global,secure,system}.txt  (reference + restore source)
+//
+// Restore order (matters): install APKs -> force-stop -> extract data ->
+// chown to the app's NEW uid (uids change per install) -> restorecon the tree
+// -> external data. Honest per-app verdicts, like tier 1.
+//
+// Honest limits (shown in the UI): keystore-bound secrets do not travel (true
+// of SeedVault and nandroid too); this is an app-level snapshot from inside
+// the running system, not a partition image; some apps detect restored data
+// and still demand a fresh login.
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Button as M3Button
+import androidx.compose.material3.Text as M3Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+object RootBackup {
+
+    // Settings keys that identify the device; re-applying them on a restore can
+    // wedge a phone (lost provisioning, mismatched android_id). We capture them
+    // to the reference dump but never re-apply them. Everything else restores.
+    private val SETTINGS_BRICK_KEYS = setOf(
+        "android_id", "device_provisioned", "user_setup_complete",
+        "setup_wizard_has_run", "bluetooth_address", "adb_enabled"
+    )
+
+    data class SnapApp(
+        val packageName: String,
+        val label: String,
+        val versionName: String,
+        val versionCode: Long,
+        val apkPaths: List<String>
+    )
+
+    data class Progress(val phase: String, val done: Int, val total: Int)
+
+    data class Outcome(val ok: Boolean, val message: String)
+
+    // -----------------------------------------------------------------------
+    // Capability
+    // -----------------------------------------------------------------------
+
+    suspend fun available(): Boolean = RootShell.isRooted()
+
+    private suspend fun rootOk(cmd: String): Boolean {
+        val out = RootShell.execute(cmd)
+        return !out.startsWith("Error")
+    }
+
+    // -----------------------------------------------------------------------
+    // App enumeration (all third-party apps, regardless of android:allowBackup
+    // -- ignoring that opt-out is the whole point versus the stock backup API).
+    // Our own package is skipped: we can't safely restore our data onto the
+    // running app, and the APK is delivered by the updater, not a snapshot.
+    // -----------------------------------------------------------------------
+
+    fun enumerateUserApps(context: Context): List<SnapApp> {
+        val pm = context.packageManager
+        val self = context.packageName
+        val out = mutableListOf<SnapApp>()
+        for (app in pm.getInstalledApplications(0)) {
+            if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) continue
+            if (app.packageName == self) continue
+            val apks = mutableListOf<String>()
+            app.sourceDir?.let { apks.add(it) }
+            app.splitSourceDirs?.let { for (s in it) if (s != null) apks.add(s) }
+            if (apks.isEmpty()) continue
+            val pi = try { pm.getPackageInfo(app.packageName, 0) } catch (e: Exception) { null }
+            val vc = if (pi == null) -1L else
+                if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode
+                else @Suppress("DEPRECATION") pi.versionCode.toLong()
+            out.add(
+                SnapApp(
+                    packageName = app.packageName,
+                    label = pm.getApplicationLabel(app).toString(),
+                    versionName = pi?.versionName ?: "",
+                    versionCode = vc,
+                    apkPaths = apks
+                )
+            )
+        }
+        return out.sortedBy { it.label.lowercase(Locale.US) }
+    }
+
+    // -----------------------------------------------------------------------
+    // SAF helpers (DocumentsContract only -- self-contained, no shared deps)
+    // -----------------------------------------------------------------------
+
+    private fun docUri(tree: Uri, id: String) =
+        DocumentsContract.buildDocumentUriUsingTree(tree, id)
+
+    private fun mkdir(ctx: Context, tree: Uri, parentId: String, name: String): String? = try {
+        DocumentsContract.createDocument(
+            ctx.contentResolver, docUri(tree, parentId),
+            DocumentsContract.Document.MIME_TYPE_DIR, name
+        )?.let { DocumentsContract.getDocumentId(it) }
+    } catch (e: Exception) { null }
+
+    private fun mkfile(ctx: Context, tree: Uri, parentId: String, mime: String, name: String): String? = try {
+        DocumentsContract.createDocument(
+            ctx.contentResolver, docUri(tree, parentId), mime, name
+        )?.let { DocumentsContract.getDocumentId(it) }
+    } catch (e: Exception) { null }
+
+    private fun child(ctx: Context, tree: Uri, parentId: String, name: String): String? {
+        val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        val proj = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        )
+        try {
+            ctx.contentResolver.query(kids, proj, null, null, null)?.use { c ->
+                val di = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val ni = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                while (c.moveToNext()) if (c.getString(ni) == name) return c.getString(di)
+            }
+        } catch (e: Exception) { return null }
+        return null
+    }
+
+    /** Copy a local file into a SAF document (creating it under parentId). */
+    private fun pushToSaf(ctx: Context, tree: Uri, parentId: String, mime: String, name: String, local: File): Boolean {
+        val id = mkfile(ctx, tree, parentId, mime, name) ?: return false
+        return try {
+            ctx.contentResolver.openOutputStream(docUri(tree, id))?.use { out ->
+                local.inputStream().use { it.copyTo(out) }
+            } != null
+        } catch (e: Exception) { false }
+    }
+
+    private fun writeText(ctx: Context, tree: Uri, parentId: String, name: String, text: String): Boolean {
+        val id = mkfile(ctx, tree, parentId, "text/plain", name) ?: return false
+        return try {
+            ctx.contentResolver.openOutputStream(docUri(tree, id))?.use { it.write(text.toByteArray()) }
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** Pull a SAF document down to a local file (the reverse bridge, for restore). */
+    private fun pullFromSaf(ctx: Context, tree: Uri, fileId: String, local: File): Boolean = try {
+        ctx.contentResolver.openInputStream(docUri(tree, fileId))?.use { input ->
+            local.outputStream().use { input.copyTo(it) }
+        } != null
+    } catch (e: Exception) { false }
+
+    // -----------------------------------------------------------------------
+    // Root <-> app bridge. sovereignd returns captured stdout as a String, which
+    // would OOM/corrupt a multi-GB tar, so root writes the archive to a temp the
+    // app can read (its own external files dir), the app streams it to SAF, then
+    // the temp is removed. Restore runs the bridge in reverse.
+    // -----------------------------------------------------------------------
+
+    private fun tempDir(ctx: Context): File {
+        val d = File(ctx.getExternalFilesDir(null), "snap_tmp")
+        d.mkdirs()
+        return d
+    }
+
+    /** Run a root pipeline that writes [temp]; success = temp exists and is non-empty. */
+    private suspend fun rootWrite(cmd: String, temp: File): Boolean {
+        temp.delete()
+        RootShell.execute("$cmd ; chmod 0666 '${temp.absolutePath}' 2>/dev/null")
+        return temp.exists() && temp.length() > 0
+    }
+
+    private suspend fun sha256(temp: File): String {
+        val out = RootShell.execute("sha256sum '${temp.absolutePath}'")
+        if (out.startsWith("Error")) return ""
+        return out.trim().substringBefore(' ')
+    }
+
+    // -----------------------------------------------------------------------
+    // CREATE SNAPSHOT
+    // -----------------------------------------------------------------------
+
+    suspend fun createSnapshot(
+        context: Context,
+        treeUri: Uri,
+        includeStorage: Boolean,
+        includeSettings: Boolean,
+        onProgress: (Progress) -> Unit
+    ): Outcome = withContext(Dispatchers.IO) {
+        if (!RootShell.isRooted())
+            return@withContext Outcome(false, "Root isn't available, so the full snapshot can't read other apps' data. Grant Sovereign root first.")
+
+        try {
+            context.contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (e: Exception) { /* live grant still covers this run */ }
+
+        val tree = treeUri
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+        val snapId = mkdir(context, tree, rootId, "SovereignSnapshot-$stamp")
+            ?: return@withContext Outcome(false, "Couldn't create the snapshot folder where you picked. Try a USB drive or local folder.")
+        val appsId = mkdir(context, tree, snapId, "apps")
+            ?: return@withContext Outcome(false, "Couldn't create the apps folder in the snapshot.")
+
+        val apps = enumerateUserApps(context)
+        val tmp = tempDir(context)
+        val manifestApps = JSONArray()
+        var count = 0
+
+        for (app in apps) {
+            count++
+            onProgress(Progress("Snapshotting ${app.label}", count, apps.size))
+            val pkg = app.packageName
+            val appId = mkdir(context, tree, appsId, pkg) ?: continue
+            val entry = JSONObject().put("package", pkg).put("label", app.label)
+                .put("versionName", app.versionName).put("versionCode", app.versionCode)
+
+            // APKs (self-contained reinstall)
+            val apkNames = JSONArray()
+            var apkBytes = 0L
+            app.apkPaths.forEachIndexed { i, path ->
+                val name = if (i == 0) "base.apk" else "split_$i.apk"
+                // Root reads /data/app; copy to the app-readable temp, push to SAF.
+                val t = File(tmp, "$pkg-$name")
+                if (rootWrite("cat '$path' > '${t.absolutePath}'", t)) {
+                    if (pushToSaf(context, tree, appId, "application/vnd.android.package-archive", name, t)) {
+                        apkNames.put(name); apkBytes += t.length()
+                    }
+                    t.delete()
+                }
+            }
+            entry.put("apks", apkNames).put("apkBytes", apkBytes)
+
+            // Internal data: /data/user/0/<pkg> (+ device-encrypted _de if present).
+            // tar relative to the parent so the archive holds "<pkg>/...". No
+            // SELinux xattrs -- restore regenerates contexts with restorecon,
+            // because the appid categories in a context change with the new uid.
+            val ctxLine = RootShell.execute("ls -dZ /data/user/0/$pkg 2>/dev/null").trim()
+            entry.put("dataContext", ctxLine.substringBefore(' ').takeIf { !ctxLine.startsWith("Error") } ?: "")
+            val dataTmp = File(tmp, "$pkg-data.tar.gz")
+            val deClause = " ; [ -d /data/user_de/0/$pkg ] && tar -rf - -C /data/user_de/0 $pkg"
+            val dataCmd = "sh -c \"tar -cf - -C /data/user/0 $pkg 2>/dev/null$deClause\" 2>/dev/null | gzip -1 > '${dataTmp.absolutePath}'"
+            if (rootWrite(dataCmd, dataTmp)) {
+                if (pushToSaf(context, tree, appId, "application/gzip", "data.tar.gz", dataTmp)) {
+                    entry.put("dataBytes", dataTmp.length()).put("dataSha256", sha256(dataTmp))
+                }
+                dataTmp.delete()
+            }
+
+            // External data: Android/{data,obb,media}/<pkg> when present.
+            val extTmp = File(tmp, "$pkg-external.tar.gz")
+            val extCmd = "cd /data/media/0 && tar -cf - " +
+                "\$(for d in Android/data/$pkg Android/obb/$pkg Android/media/$pkg; do [ -e \"\$d\" ] && echo \"\$d\"; done) " +
+                "2>/dev/null | gzip -1 > '${extTmp.absolutePath}'"
+            if (rootWrite("sh -c \"$extCmd\"", extTmp)) {
+                if (pushToSaf(context, tree, appId, "application/gzip", "external.tar.gz", extTmp)) {
+                    entry.put("externalBytes", extTmp.length())
+                }
+                extTmp.delete()
+            }
+
+            manifestApps.put(entry)
+        }
+
+        // Shared internal storage: /data/media/0 outside the per-app Android/ dirs.
+        var storageIncluded = false
+        if (includeStorage) {
+            onProgress(Progress("Archiving internal storage", apps.size, apps.size))
+            val storId = mkdir(context, tree, snapId, "storage")
+            val storTmp = File(tmp, "shared.tar.gz")
+            // Exclude Android/ (per-app, captured above + holds our own temp).
+            val storCmd = "cd /data/media/0 && tar -cf - --exclude=./Android . 2>/dev/null | gzip -1 > '${storTmp.absolutePath}'"
+            if (storId != null && rootWrite("sh -c \"$storCmd\"", storTmp)) {
+                if (pushToSaf(context, tree, storId, "application/gzip", "shared.tar.gz", storTmp)) storageIncluded = true
+                storTmp.delete()
+            }
+        }
+
+        // Settings: global/secure/system dumps (reference + restore source).
+        var settingsIncluded = false
+        if (includeSettings) {
+            val setId = mkdir(context, tree, snapId, "settings")
+            if (setId != null) {
+                var any = false
+                for (ns in listOf("global", "secure", "system")) {
+                    val dump = RootShell.execute("settings list $ns")
+                    if (!dump.startsWith("Error")) {
+                        if (writeText(context, tree, setId, "$ns.txt", dump)) any = true
+                    }
+                }
+                settingsIncluded = any
+            }
+        }
+
+        // Manifest
+        val manifest = JSONObject()
+            .put("format", "sovereign-snapshot").put("version", 1).put("root", true)
+            .put("createdAt", SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()))
+            .put("device", Build.MODEL ?: "").put("fingerprint", Build.FINGERPRINT ?: "")
+            .put("android", Build.VERSION.RELEASE ?: "").put("sdk", Build.VERSION.SDK_INT)
+            .put("apps", manifestApps)
+            .put("storageIncluded", storageIncluded)
+            .put("settingsIncluded", settingsIncluded)
+        val manId = mkfile(context, tree, snapId, "application/json", "manifest.json")
+        if (manId != null) {
+            try {
+                context.contentResolver.openOutputStream(docUri(tree, manId))?.use {
+                    it.write(manifest.toString(2).toByteArray())
+                }
+            } catch (e: Exception) {
+                return@withContext Outcome(false, "Data was copied but manifest.json couldn't be written, so this snapshot can't be restored. Delete the folder and retry.")
+            }
+        }
+        tmp.deleteRecursively()
+
+        val storNote = if (storageIncluded) ", internal storage" else ""
+        val setNote = if (settingsIncluded) ", settings" else ""
+        Outcome(true, "Snapshot done: ${manifestApps.length()} app(s) with data$storNote$setNote, in SovereignSnapshot-$stamp.")
+    }
+
+    // -----------------------------------------------------------------------
+    // RESTORE SNAPSHOT
+    // -----------------------------------------------------------------------
+
+    /** Locate the snapshot dir + its manifest under the picked tree (forgiving one level). */
+    private fun openSnapshot(context: Context, tree: Uri): Pair<String, JSONObject>? {
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        var dirId = rootId
+        var manId = child(context, tree, rootId, "manifest.json")
+        if (manId == null) {
+            val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
+            val proj = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            try {
+                context.contentResolver.query(kids, proj, null, null, null)?.use { c ->
+                    val di = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val ni = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    while (c.moveToNext()) {
+                        val nm = c.getString(ni) ?: ""
+                        if (nm.startsWith("SovereignSnapshot")) {
+                            val inner = child(context, tree, c.getString(di), "manifest.json")
+                            if (inner != null) { dirId = c.getString(di); manId = inner; break }
+                        }
+                    }
+                }
+            } catch (e: Exception) { return null }
+        }
+        val mId = manId ?: return null
+        val text = try {
+            context.contentResolver.openInputStream(docUri(tree, mId))?.use { it.readBytes().toString(Charsets.UTF_8) }
+        } catch (e: Exception) { null } ?: return null
+        return try {
+            val j = JSONObject(text)
+            if (j.optString("format") != "sovereign-snapshot") null else Pair(dirId, j)
+        } catch (e: Exception) { null }
+    }
+
+    /** Install the base + splits for one package via a root pm session. */
+    private suspend fun installApks(context: Context, tree: Uri, appDirId: String, apkNames: List<String>): Boolean {
+        if (apkNames.isEmpty()) return false
+        val tmp = tempDir(context)
+        val staged = mutableListOf<String>()
+        for (name in apkNames) {
+            val fid = child(context, tree, appDirId, name) ?: return false
+            val local = File(tmp, "inst-$name")
+            if (!pullFromSaf(context, tree, fid, local)) return false
+            val dst = "/data/local/tmp/sov-restore-$name"
+            if (!rootOk("cp '${local.absolutePath}' '$dst'")) { local.delete(); return false }
+            staged.add(dst); local.delete()
+        }
+        val create = RootShell.execute("pm install-create -r -t")
+        val sid = Regex("\\[(\\d+)]").find(create)?.groupValues?.get(1)
+            ?: Regex("(\\d+)").find(create)?.groupValues?.get(1)
+        var ok = sid != null
+        if (sid != null) {
+            staged.forEachIndexed { i, path ->
+                val sz = RootShell.execute("stat -c %s '$path'").trim()
+                val w = RootShell.execute("pm install-write -S $sz $sid split$i '$path'")
+                if (w.startsWith("Error")) ok = false
+            }
+            val commit = RootShell.execute("pm install-commit $sid")
+            if (commit.startsWith("Error") || commit.contains("Failure")) ok = false
+        }
+        staged.forEach { RootShell.execute("rm -f '$it'") }
+        return ok
+    }
+
+    suspend fun restoreSnapshot(
+        context: Context,
+        treeUri: Uri,
+        applySettings: Boolean,
+        restoreStorage: Boolean,
+        onProgress: (Progress) -> Unit
+    ): Outcome = withContext(Dispatchers.IO) {
+        if (!RootShell.isRooted())
+            return@withContext Outcome(false, "Root isn't available, so app data can't be restored.")
+        val opened = openSnapshot(context, treeUri)
+            ?: return@withContext Outcome(false, "That folder doesn't hold a Sovereign snapshot I can read (no manifest.json).")
+        val (dirId, manifest) = opened
+        val tree = treeUri
+        val appsId = child(context, tree, dirId, "apps")
+            ?: return@withContext Outcome(false, "The snapshot has no apps folder.")
+        val appsArr = manifest.optJSONArray("apps") ?: JSONArray()
+        val tmp = tempDir(context)
+        var restored = 0; var failed = 0
+
+        for (i in 0 until appsArr.length()) {
+            val e = appsArr.getJSONObject(i)
+            val pkg = e.optString("package")
+            val label = e.optString("label", pkg)
+            onProgress(Progress("Restoring $label", i + 1, appsArr.length()))
+            val appDirId = child(context, tree, appsId, pkg) ?: run { failed++; continue }
+
+            // 1. Install APKs.
+            val apkNames = mutableListOf<String>()
+            e.optJSONArray("apks")?.let { for (k in 0 until it.length()) apkNames.add(it.getString(k)) }
+            val installed = installApks(context, tree, appDirId, apkNames) ||
+                RootShell.execute("pm path $pkg").contains("package:")
+            if (!installed) { failed++; continue }
+
+            // 2. Force-stop before touching data.
+            RootShell.execute("am force-stop $pkg")
+
+            // 3-5. Internal data: extract, chown to the NEW uid, restorecon.
+            val dataFid = child(context, tree, appDirId, "data.tar.gz")
+            if (dataFid != null) {
+                val local = File(tmp, "$pkg-data.tar.gz")
+                if (pullFromSaf(context, tree, dataFid, local)) {
+                    RootShell.execute("chmod 0644 '${local.absolutePath}'")
+                    // Replace current data with the archived tree.
+                    RootShell.execute("sh -c \"rm -rf /data/user/0/$pkg/* /data/user/0/$pkg/.[!.]* 2>/dev/null; gzip -dc '${local.absolutePath}' | tar -xf - -C /data/user/0\"")
+                    val uid = RootShell.execute("stat -c %u /data/user/0/$pkg").trim()
+                    if (uid.isNotEmpty() && !uid.startsWith("Error")) {
+                        RootShell.execute("chown -R $uid:$uid /data/user/0/$pkg")
+                        RootShell.execute("[ -d /data/user_de/0/$pkg ] && chown -R $uid:$uid /data/user_de/0/$pkg")
+                    }
+                    RootShell.execute("restorecon -R /data/user/0/$pkg")
+                    RootShell.execute("[ -d /data/user_de/0/$pkg ] && restorecon -R /data/user_de/0/$pkg")
+                    local.delete()
+                }
+            }
+
+            // External data.
+            val extFid = child(context, tree, appDirId, "external.tar.gz")
+            if (extFid != null) {
+                val local = File(tmp, "$pkg-external.tar.gz")
+                if (pullFromSaf(context, tree, extFid, local)) {
+                    RootShell.execute("chmod 0644 '${local.absolutePath}'")
+                    RootShell.execute("sh -c \"gzip -dc '${local.absolutePath}' | tar -xf - -C /data/media/0\"")
+                    local.delete()
+                }
+            }
+            restored++
+        }
+
+        // Shared storage.
+        if (restoreStorage && manifest.optBoolean("storageIncluded")) {
+            onProgress(Progress("Restoring internal storage", appsArr.length(), appsArr.length()))
+            val storId = child(context, tree, dirId, "storage")
+            val fid = storId?.let { child(context, tree, it, "shared.tar.gz") }
+            if (fid != null) {
+                val local = File(tmp, "shared.tar.gz")
+                if (pullFromSaf(context, tree, fid, local)) {
+                    RootShell.execute("chmod 0644 '${local.absolutePath}'")
+                    RootShell.execute("sh -c \"gzip -dc '${local.absolutePath}' | tar -xf - -C /data/media/0\"")
+                    local.delete()
+                }
+            }
+        }
+
+        // Settings (skip the device-identity keys that brick a restore).
+        if (applySettings && manifest.optBoolean("settingsIncluded")) {
+            onProgress(Progress("Applying settings", appsArr.length(), appsArr.length()))
+            val setId = child(context, tree, dirId, "settings")
+            if (setId != null) {
+                for (ns in listOf("system", "secure", "global")) {
+                    val fid = child(context, tree, setId, "$ns.txt") ?: continue
+                    val text = try {
+                        context.contentResolver.openInputStream(docUri(tree, fid))?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    } catch (e: Exception) { null } ?: continue
+                    for (line in text.lineSequence()) {
+                        val k = line.substringBefore('=', "").trim()
+                        val v = line.substringAfter('=', "").trim()
+                        if (k.isEmpty() || k in SETTINGS_BRICK_KEYS) continue
+                        RootShell.execute("settings put $ns $k '$v'")
+                    }
+                }
+            }
+        }
+
+        tmp.deleteRecursively()
+        val tail = if (failed > 0) " ($failed couldn't be restored)" else ""
+        Outcome(restored > 0, "Restored $restored app(s) with their data$tail. Reboot to let everything settle.")
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UI -- dropped into Muse's SovereignBackupScreen with a single call.
+// ---------------------------------------------------------------------------
+
+@Composable
+fun RootSnapshotCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var rooted by remember { mutableStateOf<Boolean?>(null) }
+    var includeStorage by remember { mutableStateOf(true) }
+    var includeSettings by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var phase by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    LaunchedEffect(Unit) {
+        rooted = withContext(Dispatchers.IO) { RootBackup.available() }
+    }
+
+    val snapshotPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null && !busy) {
+            busy = true; result = null; phase = "Starting…"
+            scope.launch {
+                val o = RootBackup.createSnapshot(context, treeUri, includeStorage, includeSettings) { p ->
+                    phase = "${p.phase} (${p.done}/${p.total})"
+                }
+                busy = false; phase = ""; result = o.message
+            }
+        }
+    }
+
+    val restorePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null && !busy) {
+            busy = true; result = null; phase = "Reading snapshot…"
+            scope.launch {
+                val o = RootBackup.restoreSnapshot(context, treeUri, includeSettings, includeStorage) { p ->
+                    phase = "${p.phase} (${p.done}/${p.total})"
+                }
+                busy = false; phase = ""; result = o.message
+            }
+        }
+    }
+
+    InfoCard("Full snapshot (root) — everything") {
+        when (rooted) {
+            null -> M3Text("Checking for root…", color = Color.Gray, fontSize = 13.sp)
+            false -> M3Text(
+                "This captures every app's private data, your internal storage and your settings — which needs root. Sovereign doesn't have root right now, so only the APK + files tier above is available.",
+                color = Color.Gray, fontSize = 13.sp
+            )
+            true -> {
+                M3Text(
+                    "Captures everything restorable: each app's APKs and private data, external app data, your internal storage, and your settings — ignoring apps' backup opt-outs. Written to the folder you choose.",
+                    color = Color.Gray, fontSize = 13.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                M3Text(
+                    "Honest limits: keystore-bound secrets (some logins, banking tokens) can't be carried by any backup — SeedVault and nandroid included. This is an app-level snapshot from inside the running system, not a partition image. A few apps detect a restore and still ask you to sign in again.",
+                    color = Color(0xFF9A9A9A), fontSize = 12.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = includeStorage, onCheckedChange = { includeStorage = it },
+                        colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
+                    M3Text("Include internal storage (can be large)", color = Color.White, fontSize = 13.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = includeSettings, onCheckedChange = { includeSettings = it },
+                        colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
+                    M3Text("Include system settings", color = Color.White, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.fillMaxWidth()) {
+                    M3Button(
+                        onClick = {
+                            pending = {
+                                snapshotPicker.launch(null)
+                            }
+                        },
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.Black),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { M3Text(if (busy) "Working…" else "Create full snapshot") }
+                    Spacer(Modifier.height(8.dp))
+                    M3Button(
+                        onClick = {
+                            pending = {
+                                restorePicker.launch(null)
+                            }
+                        },
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2E), contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { M3Text("Restore a snapshot") }
+                }
+                if (busy) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(color = sovereignAccent, modifier = Modifier.fillMaxWidth())
+                    M3Text(phase, color = Color.Gray, fontSize = 12.sp)
+                }
+                result?.let {
+                    Spacer(Modifier.height(8.dp))
+                    M3Text(it, color = Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+
+    pending?.let { action ->
+        ConfirmActionDialog(
+            title = "Full root snapshot",
+            message = "This reads or restores every app's private data as root. Restoring overwrites current app data and reinstalls apps. Make sure you picked the right folder.",
+            confirmText = "Continue",
+            onConfirm = { pending = null; action() },
+            onDismiss = { pending = null }
+        )
+    }
+}

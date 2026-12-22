@@ -15333,9 +15333,10 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
     var showRoadmapScreen by remember { mutableStateOf(false) }
     var showEventsScreen by remember { mutableStateOf(false) }
     var showRootCheckScreen by remember { mutableStateOf(false) }
+    var showBackupScreen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showRootCheckScreen, showEventsScreen, showRoadmapScreen) {
-        TabJumperGate.hidden = showRootCheckScreen || showEventsScreen || showRoadmapScreen
+    LaunchedEffect(showRootCheckScreen, showEventsScreen, showRoadmapScreen, showBackupScreen) {
+        TabJumperGate.hidden = showRootCheckScreen || showEventsScreen || showRoadmapScreen || showBackupScreen
     }
     DisposableEffect(Unit) {
         onDispose { TabJumperGate.hidden = false }
@@ -15343,6 +15344,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
 
     if (showRootCheckScreen) {
         RootCheckScreen(onBack = { showRootCheckScreen = false })
+    } else if (showBackupScreen) {
+        SovereignBackupScreen(onBack = { showBackupScreen = false })
     } else if (showEventsScreen) {
         EventsScreen(onBack = { showEventsScreen = false })
     } else if (showRoadmapScreen) {
@@ -15461,6 +15464,43 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                     Text(
                         text = "View →",
+                        color = sovereignAccent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1
+                    )
+                }
+            }
+            InfoCard("Sovereign Backup") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showBackupScreen = true }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "💾", fontSize = 24.sp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Backup",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Save your apps and files, restore them on any ROM",
+                                color = Color.Gray,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Open \u2192",
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
