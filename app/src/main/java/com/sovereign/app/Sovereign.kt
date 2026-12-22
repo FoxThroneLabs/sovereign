@@ -10149,6 +10149,7 @@ fun SovereignSuperuser() {
             )
         }
         ThroneRoadmapCard()
+        PowerMenuCard()
         RescueRecoveryCard()
         InfoCard("Unroot") {
             StatusRow("Check Backup", backupStatus, backupGood)
@@ -10809,6 +10810,96 @@ private fun ThroneRoadmapRow(title: String, desc: String, status: String) {
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(status, color = sc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+// Power-menu setup card (experimental). The actual items are added by an
+// LSPosed module running inside SystemUI (module/powermenu/); this card detects
+// where setup stands, guides the LSPosed/module install, and toggles the flag
+// the module reads. It does NOT itself hook anything. Unproven on-device, so the
+// enable switch warns and is gated behind ConfirmActionDialog.
+@Composable
+private fun PowerMenuCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<PowerMenuIntegration.Status?>(null) }
+    var pendingEnable by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun reload() {
+        scope.launch {
+            val s = withContext(Dispatchers.IO) { PowerMenuIntegration.detect(context) }
+            status = s
+        }
+    }
+    LaunchedEffect(Unit) { reload() }
+
+    InfoCard("Power menu (experimental)") {
+        Text(
+            "Adds Reboot to recovery / bootloader to Android's long-press power menu, " +
+                "through an LSPosed module inside SystemUI. Experimental \u2014 not yet proven on this device.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        val s = status
+        when {
+            s == null -> Text("Checking\u2026", color = Color.Gray, fontSize = 13.sp)
+            !s.rooted -> Text(
+                "Root required \u2014 this feature runs inside SystemUI.",
+                color = Color(0xFFEF4444), fontSize = 13.sp
+            )
+            else -> {
+                StatusRow("LSPosed", if (s.lsposedPresent) "Installed" else "Not found", s.lsposedPresent)
+                StatusRow("Module app", if (s.moduleInstalled) "Installed" else "Not installed", s.moduleInstalled)
+                StatusRow("Power-menu items", if (s.featureOn) "On" else "Off", s.featureOn)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(PowerMenuIntegration.guidance(s.step), color = Color(0xFFF2771A), fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Enable power-menu items",
+                        color = Color.White, fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = s.featureOn,
+                        enabled = !busy,
+                        onCheckedChange = { want ->
+                            if (want) {
+                                pendingEnable = true
+                            } else {
+                                busy = true
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { PowerMenuIntegration.setFeatureEnabled(false) }
+                                    busy = false
+                                    reload()
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    if (pendingEnable) {
+        ConfirmActionDialog(
+            title = "Enable power-menu items?",
+            message = "This turns on an experimental SystemUI hook. It only takes effect once " +
+                "LSPosed and the module are installed and enabled. If the hook misbehaves, SystemUI " +
+                "may restart a few times before it self-disables. Continue?",
+            confirmText = "Enable",
+            onConfirm = {
+                pendingEnable = false
+                busy = true
+                scope.launch {
+                    withContext(Dispatchers.IO) { PowerMenuIntegration.setFeatureEnabled(true) }
+                    busy = false
+                    reload()
+                }
+            },
+            onDismiss = { pendingEnable = false }
+        )
     }
 }
 
