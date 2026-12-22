@@ -10149,6 +10149,7 @@ fun SovereignSuperuser() {
             )
         }
         ThroneRoadmapCard()
+        ZygiskCard()
         PowerMenuCard()
         RescueRecoveryCard()
         InfoCard("Unroot") {
@@ -10895,6 +10896,87 @@ private fun PowerMenuCard() {
                 scope.launch {
                     withContext(Dispatchers.IO) { PowerMenuIntegration.setFeatureEnabled(true) }
                     busy = false
+                    reload()
+                }
+            },
+            onDismiss = { pendingEnable = false }
+        )
+    }
+}
+
+// Zygisk control card. Zygisk is the prerequisite for any module Sovereign
+// injects into other processes (the power-menu hook and what follows). On a
+// Magisk/ZygiskNext root it's already there, just off by default; this reads the
+// state and offers a one-tap enable (applies on reboot). It does not provide
+// Zygisk where the root has none.
+@Composable
+private fun ZygiskCard() {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<ZygiskControl.Status?>(null) }
+    var pendingEnable by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var justEnabled by remember { mutableStateOf(false) }
+
+    fun reload() {
+        scope.launch {
+            val s = withContext(Dispatchers.IO) { ZygiskControl.detect() }
+            status = s
+        }
+    }
+    LaunchedEffect(Unit) { reload() }
+
+    InfoCard("Zygisk") {
+        Text(
+            "Zygisk lets Sovereign load its modules into other apps \u2014 the power menu, and more to come. " +
+                "It's part of your root (Magisk ships it, off by default), not a separate app.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        val s = status
+        when {
+            s == null -> Text("Checking\u2026", color = Color.Gray, fontSize = 13.sp)
+            s.state == ZygiskControl.State.NO_ROOT -> Text(
+                "Root required to read or change Zygisk.",
+                color = Color(0xFFEF4444), fontSize = 13.sp
+            )
+            else -> {
+                StatusRow("Zygisk", s.label, s.on)
+                if (justEnabled) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Enabled \u2014 reboot to apply.",
+                        color = Color(0xFF4ADE80), fontSize = 12.sp
+                    )
+                } else if (s.canEnable) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    M3Button(
+                        onClick = { pendingEnable = true },
+                        enabled = !busy
+                    ) { Text("Enable Zygisk") }
+                } else if (s.state == ZygiskControl.State.UNKNOWN) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "This root doesn't expose Zygisk. Bundling it into Sovereign is a separate, larger step.",
+                        color = Color.Gray, fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+
+    if (pendingEnable) {
+        ConfirmActionDialog(
+            title = "Enable Zygisk?",
+            message = "This turns on Magisk's Zygisk so Sovereign can load modules into other apps. " +
+                "It takes effect after you reboot. Continue?",
+            confirmText = "Enable",
+            onConfirm = {
+                pendingEnable = false
+                busy = true
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { ZygiskControl.enableBuiltin() }
+                    busy = false
+                    justEnabled = ok
                     reload()
                 }
             },
