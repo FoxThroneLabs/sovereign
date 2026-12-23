@@ -1,5 +1,0 @@
-int color ic_launcher_background 0x0
-int drawable probe_icon 0x0
-int drawable probe_icon_launcher 0x0
-int mipmap ic_launcher 0x0
-int mipmap ic_launcher_round 0x0
