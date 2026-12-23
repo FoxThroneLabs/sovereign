@@ -1188,4 +1188,22 @@
     <string name="lbl_your_apps">Your apps</string>
     <string name="lbl_your_leaderboard_name">🦊 Your leaderboard name</string>
     <string name="lbl_zygisk">Zygisk</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_boost">Boost</string>
+    <string name="nav_modules">Modules</string>
+    <string name="nav_throne">Throne</string>
+    <string name="nav_spirit">Spirit</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_tweaks">Tweaks</string>
+    <string name="fmt_confirm_execute">Are you sure you want to execute %1$s?</string>
+    <string name="fmt_switch_to_slot_q">Switch to Slot %1$s?</string>
+    <string name="fmt_slot_holds_explain">Slot %1$s holds the other Android build on this phone. After a security update, rollback protection may refuse to boot an older build - if that happens, the bootloader falls back to the current slot on its own after a few tries. Sovereign sets the slot marker and verifies it; nothing reboots until you say so.</string>
+    <string name="fmt_clipboard_explain">Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it %1$s after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.</string>
+    <string name="fmt_wipes_copied">Wipes copied text %1$s after it lands</string>
+    <string name="fmt_confirm_action">Confirm %1$s</string>
+    <string name="fmt_remove_q">Remove %1$s?</string>
+    <string name="fmt_remove_factory_reset">Remove %1$s? This can be undone with a factory reset.</string>
+    <string name="fmt_passkey_delete_warn">You will no longer be able to sign in to %1$s with this passkey. This cannot be undone.</string>
+    <string name="fmt_totp_delete_warn">The setup key for %1$s will be removed from your vault. If you have not saved it anywhere else, you will need to reset two-factor on that account to get a new key. This cannot be undone.</string>
 </resources>

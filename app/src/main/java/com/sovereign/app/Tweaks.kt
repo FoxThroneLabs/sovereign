@@ -218,7 +218,7 @@ fun SovereignTweaks() {
                     }
                     if (animRaw != null && current == null) {
                         Text(
-                            stringResource(R.string.fmt_current_scale_reads, animRaw),
+                            stringResource(R.string.fmt_current_scale_reads, animRaw ?: ""),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )

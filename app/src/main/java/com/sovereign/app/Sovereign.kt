@@ -1461,14 +1461,14 @@ fun SovereignApp() {
     var selectedTab by remember { mutableStateOf(0) }
     var standardSelectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
-        "Home" to "🏠",
-        "Boost" to "⚡",
-        "Modules" to "📦",
-        "Throne" to "👑",
-        "Spirit" to "✨",
-        "Tools" to "🔧",
-        "Settings" to "⚙️",
-        "Tweaks" to "🛠️"
+        stringResource(R.string.nav_home) to "🏠",
+        stringResource(R.string.nav_boost) to "⚡",
+        stringResource(R.string.nav_modules) to "📦",
+        stringResource(R.string.nav_throne) to "👑",
+        stringResource(R.string.nav_spirit) to "✨",
+        stringResource(R.string.nav_tools) to "🔧",
+        stringResource(R.string.nav_settings) to "⚙️",
+        stringResource(R.string.nav_tweaks) to "🛠️"
     )
 
     val wallpaperBitmap = remember(wallpaperUriStr) {
@@ -3914,7 +3914,7 @@ fun HomePowerButton(
             },
             text = {
                 M3Text(
-                    text = "Are you sure you want to execute $spellTitle?",
+                    text = stringResource(R.string.fmt_confirm_execute, spellTitle),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -10094,11 +10094,11 @@ fun SovereignSuperuser() {
             AlertDialog(
                 onDismissRequest = { showSlotSwitchDialog = false },
                 title = {
-                    Text(text = "Switch to Slot $otherSlot?", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.fmt_switch_to_slot_q, otherSlot), color = Color.White, fontWeight = FontWeight.Bold)
                 },
                 text = {
                     Text(
-                        text = "Slot $otherSlot holds the other Android build on this phone. After a security update, rollback protection may refuse to boot an older build - if that happens, the bootloader falls back to the current slot on its own after a few tries. Sovereign sets the slot marker and verifies it; nothing reboots until you say so.",
+                        text = stringResource(R.string.fmt_slot_holds_explain, otherSlot),
                         color = Color.Gray,
                         fontSize = 14.sp
                     )
@@ -11969,7 +11969,7 @@ fun ClipboardGuardCard() {
     val delayLabel = when (delaySec) { 30 -> "30 seconds"; 60 -> "1 minute"; 300 -> "5 minutes"; else -> "$delaySec seconds" }
     InfoCard(stringResource(R.string.lbl_clipboard_guard)) {
         Text(
-            "Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it $delayLabel after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.",
+            stringResource(R.string.fmt_clipboard_explain, delayLabel),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -12004,7 +12004,7 @@ fun ClipboardGuardCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.auto_clear_clipboard), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Wipes copied text $delayLabel after it lands", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    Text(stringResource(R.string.fmt_wipes_copied, delayLabel), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                 }
                 Switch(checked = autoClear, onCheckedChange = {
                     autoClear = it
@@ -15679,8 +15679,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             if (showDialog) {
                 AlertDialog(
                     onDismissRequest = { showDialog = false },
-                    title = { Text("Confirm $selectedActionName", color = Color.White) },
-                    text = { Text("Are you sure you want to execute $selectedActionName?", color = Color.Gray) },
+                    title = { Text(stringResource(R.string.fmt_confirm_action, selectedActionName), color = Color.White) },
+                    text = { Text(stringResource(R.string.fmt_confirm_execute, selectedActionName), color = Color.Gray) },
                     containerColor = currentTheme().cardFill,
                     confirmButton = {
                         TextButton(
@@ -15711,8 +15711,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 val (pkg, name) = appToRemoval!!
                 AlertDialog(
                     onDismissRequest = { showDebloatDialog = false },
-                    title = { Text("Remove $name?", color = Color.White) },
-                    text = { Text("Remove $name? This can be undone with a factory reset.", color = Color.Gray) },
+                    title = { Text(stringResource(R.string.fmt_remove_q, name), color = Color.White) },
+                    text = { Text(stringResource(R.string.fmt_remove_factory_reset, name), color = Color.Gray) },
                     containerColor = currentTheme().cardFill,
                     confirmButton = {
                         TextButton(

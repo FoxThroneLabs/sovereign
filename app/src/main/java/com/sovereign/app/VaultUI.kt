@@ -629,7 +629,7 @@ fun VaultPasskeysScreen(
             title = { Text(stringResource(R.string.delete_this_passkey), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "You will no longer be able to sign in to ${pk.rpId} with this passkey. This cannot be undone.",
+                    stringResource(R.string.fmt_passkey_delete_warn, pk.rpId),
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )
@@ -1855,7 +1855,7 @@ fun VaultCodesScreen(
             title = { Text(stringResource(R.string.delete_this_code), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "The setup key for $label will be removed from your vault. If you have not saved it anywhere else, you will need to reset two-factor on that account to get a new key. This cannot be undone.",
+                    stringResource(R.string.fmt_totp_delete_warn, label),
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )

@@ -1197,4 +1197,22 @@
     <string name="lbl_your_apps">Tus aplicaciones</string>
     <string name="lbl_your_leaderboard_name">🦊 Tu nombre en la clasificación</string>
     <string name="lbl_zygisk">Zygisk</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_boost">Boost</string>
+    <string name="nav_modules">Módulos</string>
+    <string name="nav_throne">Throne</string>
+    <string name="nav_spirit">Spirit</string>
+    <string name="nav_tools">Herramientas</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_tweaks">Retoques</string>
+    <string name="fmt_confirm_execute">¿Seguro que quieres ejecutar %1$s?</string>
+    <string name="fmt_switch_to_slot_q">¿Cambiar a la ranura %1$s?</string>
+    <string name="fmt_slot_holds_explain">La ranura %1$s contiene la otra compilación de Android de este teléfono. Tras una actualización de seguridad, la protección contra reversión puede negarse a arrancar una compilación más antigua; si eso ocurre, el gestor de arranque vuelve por sí solo a la ranura actual tras varios intentos. Sovereign establece el marcador de ranura y lo verifica; nada se reinicia hasta que tú lo indiques.</string>
+    <string name="fmt_clipboard_explain">Lo que copiaste queda en el portapapeles, donde otras aplicaciones pueden leerlo. Guard lo muestra aquí y lo borra %1$s después de que llega, mientras Sovereign está abierto. Android impide que cualquier aplicación, incluida Sovereign, toque el portapapeles en segundo plano.</string>
+    <string name="fmt_wipes_copied">Borra el texto copiado %1$s después de que llega</string>
+    <string name="fmt_confirm_action">Confirmar %1$s</string>
+    <string name="fmt_remove_q">¿Eliminar %1$s?</string>
+    <string name="fmt_remove_factory_reset">¿Eliminar %1$s? Esto se puede deshacer con un restablecimiento de fábrica.</string>
+    <string name="fmt_passkey_delete_warn">Ya no podrás iniciar sesión en %1$s con esta clave de acceso. Esto no se puede deshacer.</string>
+    <string name="fmt_totp_delete_warn">La clave de configuración de %1$s se eliminará de tu bóveda. Si no la has guardado en ningún otro lugar, tendrás que restablecer la verificación en dos pasos de esa cuenta para obtener una clave nueva. Esto no se puede deshacer.</string>
 </resources>
