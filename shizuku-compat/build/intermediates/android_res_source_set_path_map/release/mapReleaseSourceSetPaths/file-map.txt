@@ -1,0 +1,9 @@
+com.sovereign.shizukucompat.shizuku-compat-pngs-0 A:\AndroidStudioProjects\Sovereign\shizuku-compat\build\generated\res\pngs\release
+com.sovereign.shizukucompat.shizuku-compat-updated_navigation_xml-1 A:\AndroidStudioProjects\Sovereign\shizuku-compat\build\generated\updated_navigation_xml\release
+com.sovereign.shizukucompat.shizuku-compat-mergeReleaseResources-2 A:\AndroidStudioProjects\Sovereign\shizuku-compat\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+com.sovereign.shizukucompat.shizuku-compat-mergeReleaseResources-3 A:\AndroidStudioProjects\Sovereign\shizuku-compat\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+com.sovereign.shizukucompat.shizuku-compat-release-4 A:\AndroidStudioProjects\Sovereign\shizuku-compat\build\intermediates\merged_res\release\mergeReleaseResources
+com.sovereign.shizukucompat.shizuku-compat-release-5 A:\AndroidStudioProjects\Sovereign\shizuku-compat\build\intermediates\packaged_res\release\packageReleaseResources
+com.sovereign.shizukucompat.shizuku-compat-main-6 A:\AndroidStudioProjects\Sovereign\shizuku-compat\src\main\res
+com.sovereign.shizukucompat.shizuku-compat-release-7 A:\AndroidStudioProjects\Sovereign\shizuku-compat\src\release\res
+gradleHome-0 C:\Users\natha\.gradle

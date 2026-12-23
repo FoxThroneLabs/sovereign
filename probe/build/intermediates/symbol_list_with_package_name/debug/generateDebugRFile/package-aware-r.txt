@@ -1,0 +1,6 @@
+com.sovereignlabs.probe
+color ic_launcher_background
+drawable probe_icon
+drawable probe_icon_launcher
+mipmap ic_launcher
+mipmap ic_launcher_round
