@@ -17,6 +17,7 @@ package com.sovereign.app
 // ─────────────────────────────────────────────────────────────────────────────
 
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -70,6 +71,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var patchedFile by remember { mutableStateOf<File?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
+    var imageId by remember { mutableStateOf<BootImageIdentifier.Identity?>(null) }
+    var mismatch by remember { mutableStateOf<String?>(null) }
     var useMagiskEngine by remember { mutableStateOf(true) }
 
     // Pick the stock init_boot.img.
@@ -77,7 +80,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
         if (uri != null) {
             selectedUri = uri
             selectedName = uri.lastPathSegment
-            resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null; providerScan = null
+            resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
+            providerScan = null; imageId = null; mismatch = null
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     val head = ByteArray(4096)
@@ -87,19 +91,30 @@ fun BootPatchScreen(onBack: () -> Unit) {
             } catch (e: Exception) {
                 bootInfo = null
             }
-            // Identify which root provider (if any) already patched this image.
-            // Informational only — this never blocks patching.
+            // Read the image once and both (a) identify what it is — device, ROM,
+            // Android version, a device-MISMATCH safety check — and (b) scan for a
+            // root provider that already patched it. Informational only; never blocks.
             scope.launch {
-                providerScan = withContext(Dispatchers.IO) {
-                    try {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        // Pass the bytes as both surfaces so the ramdisk (Sovereign/Magisk)
-                        // and the kernel (KernelSU/APatch) are both scanned, whatever was picked.
-                        if (bytes != null) RootProviderScanner.scan(bytes, bytes) else null
-                    } catch (e: Exception) {
-                        null
+                val analysis: Pair<RootProviderScanner.ScanResult?, BootImageIdentifier.Identity?>? =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: return@withContext null
+                            // Pass the bytes as both surfaces so the ramdisk (Sovereign/Magisk)
+                            // and the kernel (KernelSU/APatch) are both scanned, whatever was picked.
+                            val scan = try { RootProviderScanner.scan(bytes, bytes) } catch (e: Exception) { null }
+                            val id = BootImageIdentifier.identify(bytes)
+                            scan to id
+                        } catch (e: Exception) {
+                            null
+                        }
                     }
-                }
+                providerScan = analysis?.first
+                val id = analysis?.second
+                imageId = id
+                mismatch = if (id != null && id.ok)
+                    BootImageIdentifier.deviceMismatchWarning(id, Build.DEVICE ?: "", Build.PRODUCT ?: "")
+                else null
             }
         }
     }
@@ -169,6 +184,64 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 StatusRow("Ramdisk size", "${info.ramdiskSize} bytes", info.ramdiskSize > 0)
                 if (info.osVersion.isNotBlank()) StatusRow("Android version", info.osVersion, true)
                 if (!info.isValid) StatusRow("Warning", "Not a recognized boot image", false)
+            }
+        }
+
+        imageId?.let { id ->
+            InfoCard("What this image is") {
+                if (!id.ok) {
+                    StatusRow("Readable", "No — ${id.error}", false)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "This file doesn't parse as an Android boot image. Make sure you picked " +
+                            "the raw init_boot.img (or boot.img), not a zip or a factory archive.",
+                        color = Color(0xFFB8B6B3), fontSize = 12.sp
+                    )
+                } else {
+                    StatusRow("Type", id.imageType, true)
+                    if (id.androidVersion.isNotBlank()) StatusRow("Android", id.androidVersion, true)
+                    if (id.securityPatch.isNotBlank()) StatusRow("Security patch", id.securityPatch, true)
+                    if (id.device.isNotBlank()) StatusRow("Device", id.device, true)
+                    if (id.model.isNotBlank()) StatusRow("Model", id.model, true)
+                    val rom = if (id.romVersion.isNotBlank()) "${id.romName} ${id.romVersion}" else id.romName
+                    StatusRow("ROM", rom, id.romName != "Unknown")
+                    val conf = when (id.confidence) {
+                        BootImageIdentifier.Confidence.HIGH -> "High"
+                        BootImageIdentifier.Confidence.MEDIUM -> "Medium"
+                        BootImageIdentifier.Confidence.LOW -> "Low — header only"
+                    }
+                    StatusRow("Confidence", conf, id.confidence != BootImageIdentifier.Confidence.LOW)
+
+                    // The safety net: flag an image that belongs to a DIFFERENT phone.
+                    val warn = mismatch
+                    if (warn != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF3A1A1A), RoundedCornerShape(8.dp))
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                "⚠ Wrong-device image. $warn",
+                                color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else if (id.device.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "✓ This image matches the phone you're on (${Build.DEVICE}).",
+                            color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (id.notes.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        id.notes.forEach { n ->
+                            Text("• $n", color = Color(0xFF9A9A9A), fontSize = 11.sp)
+                        }
+                    }
+                }
             }
         }
 
