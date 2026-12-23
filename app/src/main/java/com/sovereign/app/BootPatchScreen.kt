@@ -334,22 +334,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
             // Hard stop: a proven-wrong image cannot be patched at all. There is no
             // override — most phones aren't A/B-reversible, so one wrong flash can
-            // hard-brick. The banner only explains why the button is disabled.
-            if (blockReason != null) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF3A1A1A), RoundedCornerShape(8.dp))
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        "⛔ Patch blocked — $blockReason Pick the correct stock image for this exact phone and build.",
-                        color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
+            // hard-brick. The button simply greys out and the reason is shown below.
             Spacer(Modifier.height(10.dp))
             var pendingPatch by remember { mutableStateOf(false) }
             Button(
@@ -363,14 +348,13 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     disabledContentColor = Color.Gray
                 ),
                 shape = RoundedCornerShape(8.dp)
-            ) {
+            ) { Text(if (patching) "Patching…" else "Patch image", fontWeight = FontWeight.Bold) }
+
+            if (blocked && blockReason != null) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    when {
-                        patching -> "Patching…"
-                        blocked -> "Patch blocked"
-                        else -> "Patch image"
-                    },
-                    fontWeight = FontWeight.Bold
+                    "$blockReason Pick the correct stock image for this exact phone and build.",
+                    color = Color(0xFFFF8A80), fontSize = 12.sp
                 )
             }
 
