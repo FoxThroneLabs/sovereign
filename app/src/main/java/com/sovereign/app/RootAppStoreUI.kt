@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // ─────────────────────────────────────────────────────────────────────────────
 // Sovereign Root App Store — UI layer.
 //
@@ -359,7 +360,7 @@ fun RootAppStoreDetailPanel(
                 color = entry.availabilityColor()
             )
             Text(
-                "Close",
+                stringResource(R.string.close),
                 color = accent,
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onClose() }
@@ -389,7 +390,7 @@ fun RootAppStoreDetailPanel(
 
         if (entry.availability == RootAppStoreAvailability.VERIFICATION_PENDING) {
             Text(
-                "This entry stays locked until Sovereign has downloaded the official APK and verified both hashes. No mirror copy is used.",
+                stringResource(R.string.this_entry_stays_locked_until_sovereign_has_down),
                 color = Color(0xFFF59E0B),
                 fontSize = 12.sp,
                 lineHeight = 17.sp
@@ -410,7 +411,7 @@ fun RootAppStoreDetailPanel(
                 ),
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Official source", fontSize = 13.sp)
+                Text(stringResource(R.string.official_source), fontSize = 13.sp)
             }
             Box(modifier = Modifier.weight(1f)) {
                 RootAppStoreActionButton(
@@ -528,14 +529,14 @@ fun RootAppStoreContent(
     Column(modifier = Modifier.fillMaxWidth()) {
         RootAppStoreCard(title = "🛡️ Verified from the source", accent = accent) {
             Text(
-                "Root apps from random APK sites are how people get owned. Sovereign will download only from the developer's official release, verify the SHA-256 and signing certificate, and stop if either one does not match.",
+                stringResource(R.string.root_apps_from_random_apk_sites_are_how_people_g),
                 color = Color(0xFFD1D5DB),
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Paid apps are never redistributed. They link out to their official store page.",
+                stringResource(R.string.paid_apps_are_never_redistributed_they_link_out),
                 color = Color(0xFF9CA3AF),
                 fontSize = 12.sp,
                 lineHeight = 17.sp
@@ -548,7 +549,7 @@ fun RootAppStoreContent(
             value = query,
             onValueChange = { query = it },
             placeholder = {
-                Text("Search root apps…", color = Color.Gray, fontSize = 13.sp)
+                Text(stringResource(R.string.search_root_apps), color = Color.Gray, fontSize = 13.sp)
             },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -580,7 +581,7 @@ fun RootAppStoreContent(
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                "Refresh",
+                stringResource(R.string.refresh),
                 color = accent,
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onRefreshClick() }
@@ -604,7 +605,7 @@ fun RootAppStoreContent(
         if (shownEntries.isEmpty()) {
             RootAppStoreCard(title = "No matches", accent = accent) {
                 Text(
-                    "No Root App Store entries match this search and filter.",
+                    stringResource(R.string.no_root_app_store_entries_match_this_search_and),
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp
                 )
@@ -649,14 +650,14 @@ fun RootAppStoreScreen(
             .padding(16.dp)
     ) {
         Text(
-            "🦊 Root App Store",
+            stringResource(R.string.root_app_store),
             color = Color.White,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Root apps, verified from the source.",
+            stringResource(R.string.root_apps_verified_from_the_source),
             color = Color(0xFF9CA3AF),
             fontSize = 14.sp
         )

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // Toolbox III (Dec 4, 2026): eight more app-layer tools in one hub, same
 // discipline as Toolbox I/II - pure Android APIs, plus the existing
 // graduated executor (RootShell) for the one tool that needs the lane
@@ -351,7 +352,7 @@ private fun T3ApkVault() {
             }
             if (sessionBytes > 0) {
                 Text(
-                    "Backed up this session: " + t3FormatBytes(sessionBytes),
+                    stringResource(R.string.backed_up_this_session) + t3FormatBytes(sessionBytes),
                     fontSize = 11.sp, color = T3_GRAY, modifier = Modifier.padding(top = 8.dp)
                 )
             }
@@ -364,14 +365,14 @@ private fun T3ApkVault() {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search apps") },
+            label = { Text(stringResource(R.string.search_apps)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         val list = apps
         if (list == null) {
-            Text("Loading apps...", fontSize = 12.sp, color = T3_GRAY)
+            Text(stringResource(R.string.loading_apps), fontSize = 12.sp, color = T3_GRAY)
         } else {
             val filtered = list.filter {
                 query.isBlank() || it.label.contains(query, ignoreCase = true) ||
@@ -462,7 +463,7 @@ private fun T3CacheHunter() {
     Column(modifier = Modifier.fillMaxSize()) {
         if (!granted) {
             Text(
-                "Cache sizes live behind Android's Usage access. Grant it and this screen can weigh every app's cache.",
+                stringResource(R.string.cache_sizes_live_behind_android_s_usage_access_g),
                 fontSize = 12.sp, color = T3_GRAY
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -517,7 +518,7 @@ private fun T3CacheHunter() {
                                 Text(entry.label, fontSize = 13.sp, color = Color.White)
                                 Text(entry.packageName, fontSize = 10.sp, color = T3_GRAY)
                                 Text(
-                                    "App " + t3FormatBytes(entry.appBytes) + " - Data " + t3FormatBytes(entry.dataBytes),
+                                    stringResource(R.string.app) + t3FormatBytes(entry.appBytes) + " - Data " + t3FormatBytes(entry.dataBytes),
                                     fontSize = 10.sp, color = T3_GRAY
                                 )
                             }
@@ -553,7 +554,7 @@ private fun T3NewChanged() {
     Column(modifier = Modifier.fillMaxSize()) {
         val list = apps
         if (list == null) {
-            Text("Loading apps...", fontSize = 12.sp, color = T3_GRAY)
+            Text(stringResource(R.string.loading_apps), fontSize = 12.sp, color = T3_GRAY)
         } else {
             val now = System.currentTimeMillis()
             Text("${list.size} apps, newest activity first", fontSize = 11.sp, color = T3_GRAY)
@@ -586,7 +587,7 @@ private fun T3NewChanged() {
                             }
                             Text(app.packageName, fontSize = 10.sp, color = T3_GRAY)
                             Text(
-                                "Installed " + dateFmt.format(Date(app.firstInstall)) +
+                                stringResource(R.string.installed) + dateFmt.format(Date(app.firstInstall)) +
                                     if (app.lastUpdate > app.firstInstall + 60_000) "\nUpdated " + dateFmt.format(Date(app.lastUpdate)) else "",
                                 fontSize = 10.sp, color = T3_GRAY
                             )
@@ -715,7 +716,7 @@ private fun T3BatteryLab() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val b = batt
         if (b == null) {
-            Text("Reading battery...", fontSize = 12.sp, color = T3_GRAY)
+            Text(stringResource(R.string.reading_battery), fontSize = 12.sp, color = T3_GRAY)
         } else {
             T3Row("Level", b.level.toString() + "%")
             T3Row("Status", b.status + " - " + b.plugged)
@@ -731,15 +732,15 @@ private fun T3BatteryLab() {
             T3Row("Cycle count", if (b.cycleCount >= 0) b.cycleCount.toString() else "Not exposed (needs Android 14+)")
         }
         Spacer(modifier = Modifier.height(14.dp))
-        Text("Snapshot history", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.snapshot_history), fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
         Text(
-            "One snapshot is added each time you open this screen, kept on this phone only (latest 500). " +
+            stringResource(R.string.one_snapshot_is_added_each_time_you_open_this_sc) +
                 "History starts tonight - it cannot reach back before this screen existed.",
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(6.dp))
         if (history.isEmpty()) {
-            Text("No snapshots yet.", fontSize = 12.sp, color = T3_GRAY)
+            Text(stringResource(R.string.no_snapshots_yet), fontSize = 12.sp, color = T3_GRAY)
         } else {
             val temps = history.filter { it.tempTenths > 0 }.map { it.tempTenths }
             if (temps.isNotEmpty()) {
@@ -844,7 +845,7 @@ private fun T3Profiles() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            "A profile stores brightness, screen timeout and Do Not Disturb. Applying writes what Android lets Sovereign write; " +
+            stringResource(R.string.a_profile_stores_brightness_screen_timeout_and_d) +
                 "Wi-Fi and Bluetooth cannot be toggled by apps anymore, so those rows open the system panel instead of pretending.",
             fontSize = 11.sp, color = T3_GRAY
         )
@@ -864,7 +865,7 @@ private fun T3Profiles() {
                     dndGranted = nm.isNotificationPolicyAccessGranted
                 }
             }
-            Text("Brightness and timeout need the settings-write allowance.", fontSize = 11.sp, color = T3_AMBER)
+            Text(stringResource(R.string.brightness_and_timeout_need_the_settings_write_a), fontSize = 11.sp, color = T3_AMBER)
             Spacer(modifier = Modifier.height(6.dp))
         }
         if (!dndGranted) {
@@ -881,7 +882,7 @@ private fun T3Profiles() {
                     dndGranted = nm.isNotificationPolicyAccessGranted
                 }
             }
-            Text("Do Not Disturb needs its own policy access.", fontSize = 11.sp, color = T3_AMBER)
+            Text(stringResource(R.string.do_not_disturb_needs_its_own_policy_access), fontSize = 11.sp, color = T3_AMBER)
             Spacer(modifier = Modifier.height(6.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -910,12 +911,12 @@ private fun T3Profiles() {
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Save current settings as a profile", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.save_current_settings_as_a_profile), fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = newName,
             onValueChange = { newName = it },
-            label = { Text("Profile name") },
+            label = { Text(stringResource(R.string.profile_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -934,7 +935,7 @@ private fun T3Profiles() {
         }
         Spacer(modifier = Modifier.height(12.dp))
         if (profiles.isEmpty()) {
-            Text("No profiles yet.", fontSize = 12.sp, color = T3_GRAY)
+            Text(stringResource(R.string.no_profiles_yet), fontSize = 12.sp, color = T3_GRAY)
         } else {
             profiles.forEach { profile ->
                 Column(
@@ -944,7 +945,7 @@ private fun T3Profiles() {
                 ) {
                     Text(profile.name, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Brightness " + (if (profile.brightness >= 0) profile.brightness.toString() else "?") +
+                        stringResource(R.string.brightness_2) + (if (profile.brightness >= 0) profile.brightness.toString() else "?") +
                             " - Timeout " + (if (profile.timeoutMs > 0) (profile.timeoutMs / 1000).toString() + "s" else "?") +
                             " - DND " + (T3_DND_LABELS.firstOrNull { it.first == profile.dnd }?.second ?: profile.dnd),
                         fontSize = 11.sp, color = T3_GRAY
@@ -1024,14 +1025,14 @@ private fun T3NotificationVault() {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            "Kept on this phone by Sovereign's notification catcher - newest first, capped at 100, nothing leaves the device. " +
+            stringResource(R.string.kept_on_this_phone_by_sovereign_s_notification_c) +
                 "This is the vault view of the same store the Notification Catcher card reads.",
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!granted) {
             Text(
-                "Notification access is not granted yet, so the catcher cannot keep anything.",
+                stringResource(R.string.notification_access_is_not_granted_yet_so_the_ca),
                 fontSize = 12.sp, color = T3_AMBER
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -1050,7 +1051,7 @@ private fun T3NotificationVault() {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search the vault") },
+            label = { Text(stringResource(R.string.search_the_vault)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1132,7 +1133,7 @@ private fun T3ProvingGround() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            "Quick numbers for comparing ROMs and kernels. Results swing with temperature and background load - " +
+            stringResource(R.string.quick_numbers_for_comparing_roms_and_kernels_res) +
                 "treat them as a yardstick, not a verdict.",
             fontSize = 11.sp, color = T3_GRAY
         )
@@ -1279,12 +1280,12 @@ private fun T3LiveLogcat() {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            "Foxlink lane: " + t3LaneText(),
+            stringResource(R.string.foxlink_lane) + t3LaneText(),
             fontSize = 12.sp,
             color = if (FoxlinkLane.isConnected()) T3_GREEN else T3_AMBER
         )
         Text(
-            "Auto-refreshing: this polls logcat every 2 seconds through the graduated executor and stitches new lines on - " +
+            stringResource(R.string.auto_refreshing_this_polls_logcat_every_2_second) +
                 "it is not a true live stream.",
             fontSize = 11.sp, color = T3_GRAY
         )
@@ -1296,7 +1297,7 @@ private fun T3LiveLogcat() {
         OutlinedTextField(
             value = filter,
             onValueChange = { filter = it },
-            label = { Text("Filter lines") },
+            label = { Text(stringResource(R.string.filter_lines)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )

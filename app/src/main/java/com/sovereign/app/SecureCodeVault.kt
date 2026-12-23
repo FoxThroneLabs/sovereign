@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -358,7 +359,7 @@ fun SecureCodeModuleRow(
 @Composable
 fun SecureCodeFooter(modifier: Modifier = Modifier) {
     Text(
-        text = "CITADEL SECURE CODE · SECURE · AIRGAPPED",
+        text = stringResource(R.string.citadel_secure_code_secure_airgapped),
         color = SecureCodeTextDim,
         fontSize = 10.sp,
         letterSpacing = 2.sp,

@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml:2:13-83
+INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml:2:13-83
+	package
+		INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml
+	xmlns:android
+		ADDED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml:2:23-81
+uses-sdk
+INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml reason: use-sdk injection requested
+INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml
+INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml
+	android:targetSdkVersion
+		INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml
+	android:minSdkVersion
+		INJECTED from /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest6379345546285121431.xml

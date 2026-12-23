@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -157,7 +158,7 @@ fun ModuleStoreContent() {
         // the core Magisk module format, not all of it — say so
         // where modules are installed, not in fine print elsewhere.
         Text(
-            "Magisk-format modules — partial compatibility. Sovereign's engine runs the " +
+            stringResource(R.string.magisk_format_modules_partial_compatibility_sove) +
                 "core format (module.prop, system/ overlay, system.prop, post-fs-data.sh, " +
                 "service.sh). Not supported yet: customize.sh, sepolicy.rule, " +
                 "boot-completed.sh, .replace files, Zygisk modules.",
@@ -167,11 +168,11 @@ fun ModuleStoreContent() {
         Spacer(modifier = Modifier.height(8.dp))
         when {
             loading -> {
-                Text("Loading modules...", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.loading_modules), color = Color.Gray, fontSize = 14.sp)
             }
             modules.isEmpty() -> {
                 Text(
-                    "No modules found — is the sovereign-modules repo live?",
+                    stringResource(R.string.no_modules_found_is_the_sovereign_modules_repo_l),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -299,7 +300,7 @@ fun ModuleStoreContent() {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
         ) {
-            Text("Install from storage", color = Color(0xFFF97316), fontSize = 13.sp)
+            Text(stringResource(R.string.install_from_storage), color = Color(0xFFF97316), fontSize = 13.sp)
         }
 
         status?.let {
@@ -331,7 +332,7 @@ fun ModuleStoreContent() {
                         installLocalZip(file)
                     }
                 ) {
-                    Text("Install anyway", color = Color(0xFFF97316))
+                    Text(stringResource(R.string.install_anyway), color = Color(0xFFF97316))
                 }
             },
             dismissButton = {
@@ -341,7 +342,7 @@ fun ModuleStoreContent() {
                         status = "Install cancelled."
                     }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -426,7 +427,7 @@ private fun ModuleStoreRow(
             // signature line, and the reason is the
             // publisher's own words, shown verbatim.
             Text(
-                "Revoked by Sovereign",
+                stringResource(R.string.revoked_by_sovereign),
                 color = Color(0xFFEF4444),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold

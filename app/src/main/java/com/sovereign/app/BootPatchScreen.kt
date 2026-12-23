@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // ─────────────────────────────────────────────────────────────────────────────
 // Patch Boot Image — the on-phone, Magisk-style init_boot patcher.
 //
@@ -151,14 +152,14 @@ fun BootPatchScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().clickable { onBack() }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("← Back", color = PATCH_ORANGE, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.back), color = PATCH_ORANGE, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
 
         TabHeader("🛠️", "Patch Boot Image", "Build a rooted init_boot on-device")
 
         InfoCard("1 · Select stock init_boot") {
             Text(
-                "Pick the STOCK init_boot.img for YOUR exact build. Get it from the " +
+                stringResource(R.string.pick_the_stock_init_boot_img_for_your_exact_buil) +
                     "factory image for your current build — never a random file.",
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
@@ -169,7 +170,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Choose init_boot.img", color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.choose_init_boot_img), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
             if (selectedName != null) {
                 Spacer(Modifier.height(8.dp))
                 StatusRow("Selected", selectedName!!, true)
@@ -193,7 +194,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     StatusRow("Readable", "No — ${id.error}", false)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "This file doesn't parse as an Android boot image. Make sure you picked " +
+                        stringResource(R.string.this_file_doesn_t_parse_as_an_android_boot_image) +
                             "the raw init_boot.img (or boot.img), not a zip or a factory archive.",
                         color = Color(0xFFB8B6B3), fontSize = 12.sp
                     )
@@ -253,7 +254,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         StatusRow("Detected", names, false)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Heads-up: this image is already rooted by another provider " +
+                            stringResource(R.string.heads_up_this_image_is_already_rooted_by_another) +
                                 "($names). Stacking Sovereign on top of another root can " +
                                 "conflict or bootloop — patch a clean STOCK init_boot instead.",
                             color = PATCH_ORANGE, fontSize = 12.sp
@@ -263,7 +264,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         StatusRow("Detected", "Sovereign (already patched)", true)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "This image is already Sovereign-patched. You normally want a " +
+                            stringResource(R.string.this_image_is_already_sovereign_patched_you_norm) +
                                 "clean STOCK init_boot here, not an already-patched one.",
                             color = Color(0xFFB8B6B3), fontSize = 12.sp
                         )
@@ -275,7 +276,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
         InfoCard("2 · Choose root engine") {
             Text(
-                "Magisk is the proven, recommended engine: Sovereign patches your " +
+                stringResource(R.string.magisk_is_the_proven_recommended_engine_sovereig) +
                     "init_boot with Magisk's own tool on-device, so the result is " +
                     "identical to Magisk — no separate Magisk app needed. The Sovereign " +
                     "engine is our own in-house patcher (experimental).",
@@ -296,7 +297,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
             if (useMagiskEngine) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Based on Magisk (GPL-3.0) by topjohnwu, modified by Sovereign. " +
+                    stringResource(R.string.based_on_magisk_gpl_3_0_by_topjohnwu_modified_by) +
                         "See NOTICE.txt + sovereign-fork.patch bundled in the app.",
                     color = Color(0xFF6E6E6E), fontSize = 11.sp
                 )
@@ -402,14 +403,14 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                     shape = RoundedCornerShape(8.dp)
-                ) { Text("Save patched image", color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.save_patched_image), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
                 if (exportMsg != null) {
                     Spacer(Modifier.height(8.dp))
                     StatusRow("Export", exportMsg!!, exportMsg!!.startsWith("Saved"))
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Flash from a PC with the bootloader unlocked:\n" +
+                    stringResource(R.string.flash_from_a_pc_with_the_bootloader_unlocked) +
                         "  fastboot flash init_boot sovereign_patched_init_boot.img\n\n" +
                         "Flash init_boot ONLY. Never flash vbmeta, and never disable " +
                         "verification — on a Pixel that can lock you out of your data. " +

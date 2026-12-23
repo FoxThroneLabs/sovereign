@@ -1,5 +1,7 @@
 package com.sovereign.app.shizuku
 
+import com.sovereign.app.R
+import androidx.compose.ui.res.stringResource
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
@@ -109,7 +111,7 @@ class ShizukuGrantActivity : ComponentActivity() {
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "This app wants to use Sovereign's Shizuku access. " +
+                            text = stringResource(R.string.this_app_wants_to_use_sovereign_s_shizuku_access) +
                                 "That lets it run commands with shell privileges on your phone.",
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -119,13 +121,13 @@ class ShizukuGrantActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             OutlinedButton(onClick = { reply(uid, pid, requestCode, allowed = false, onetime = false) }) {
-                                Text("Deny")
+                                Text(stringResource(R.string.deny))
                             }
                             OutlinedButton(onClick = { reply(uid, pid, requestCode, allowed = true, onetime = true) }) {
-                                Text("Allow once")
+                                Text(stringResource(R.string.allow_once))
                             }
                             Button(onClick = { reply(uid, pid, requestCode, allowed = true, onetime = false) }) {
-                                Text("Allow")
+                                Text(stringResource(R.string.allow))
                             }
                         }
                     }

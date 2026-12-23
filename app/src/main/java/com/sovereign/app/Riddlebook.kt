@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -354,13 +355,13 @@ fun RiddlebookSection() {
     BetaEggHuntProgressCard()
     when {
         !resolved -> {
-            Text("Opening the Riddlebook...", color = Color.Gray, fontSize = 13.sp)
+            Text(stringResource(R.string.opening_the_riddlebook), color = Color.Gray, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(16.dp))
         }
         currentPack == null -> {
             InfoCard("📖 The Riddlebook") {
                 Text(
-                    "This set's pages are still being written. The eggs in this " +
+                    stringResource(R.string.this_set_s_pages_are_still_being_written_the_egg) +
                         "house have changed, and the book carries no pages for " +
                         "them yet — it never prints riddles for a set that's gone. " +
                         "New pages arrive with the next pack.",
@@ -401,7 +402,7 @@ fun RiddlebookSection() {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent)
                 ) {
-                    Text("Open the Riddlebook", color = Color.White)
+                    Text(stringResource(R.string.open_the_riddlebook), color = Color.White)
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -422,7 +423,7 @@ private fun RiddlebookPage(pack: RiddlePack, onClose: () -> Unit) {
                 onClick = onClose,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
             ) {
-                Text("← Close the book", color = Color.White)
+                Text(stringResource(R.string.close_the_book), color = Color.White)
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
@@ -432,7 +433,7 @@ private fun RiddlebookPage(pack: RiddlePack, onClose: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "Hints open in order — Whisper, then Riddle, then Nudge. " +
+            stringResource(R.string.hints_open_in_order_whisper_then_riddle_then_nud) +
                 "Even the Nudge won't hand you the answer; the finding is yours. " +
                 "Found $foundCount of ${pack.entries.size} — the book takes your word for it.",
             color = Color.Gray, fontSize = 13.sp
@@ -477,7 +478,7 @@ private fun RiddleEntryCard(
                 }
             )
             Text(
-                "I found this one (your word — the book doesn't peek)",
+                stringResource(R.string.i_found_this_one_your_word_the_book_doesn_t_peek),
                 color = Color.Gray, fontSize = 12.sp
             )
         }

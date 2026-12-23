@@ -237,7 +237,7 @@ class SovereignPasskeyActivity : Activity() {
                 result,
                 CreatePublicKeyCredentialResponse(responseJson)
             )
-            Toast.makeText(this, "Passkey saved to Sovereign Vault", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, this.getString(R.string.passkey_saved_to_sovereign_vault), Toast.LENGTH_SHORT).show()
             setResult(RESULT_OK, result)
             finish()
         } catch (e: Exception) {

@@ -1,0 +1,9 @@
+com.sovereign.shizukucompat.shizuku-compat-pngs-0 /mnt/projects/sovereign-i18n/shizuku-compat/build/generated/res/pngs/debug
+com.sovereign.shizukucompat.shizuku-compat-updated_navigation_xml-1 /mnt/projects/sovereign-i18n/shizuku-compat/build/generated/updated_navigation_xml/debug
+com.sovereign.shizukucompat.shizuku-compat-mergeDebugResources-2 /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+com.sovereign.shizukucompat.shizuku-compat-mergeDebugResources-3 /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+com.sovereign.shizukucompat.shizuku-compat-debug-4 /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/merged_res/debug/mergeDebugResources
+com.sovereign.shizukucompat.shizuku-compat-debug-5 /mnt/projects/sovereign-i18n/shizuku-compat/build/intermediates/packaged_res/debug/packageDebugResources
+com.sovereign.shizukucompat.shizuku-compat-debug-6 /mnt/projects/sovereign-i18n/shizuku-compat/src/debug/res
+com.sovereign.shizukucompat.shizuku-compat-main-7 /mnt/projects/sovereign-i18n/shizuku-compat/src/main/res
+gradleHome-0 /home/nathanaelmyers/.gradle

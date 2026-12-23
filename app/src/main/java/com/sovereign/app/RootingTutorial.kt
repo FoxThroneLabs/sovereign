@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // ─────────────────────────────────────────────────────────────────────────────
 // Rooting 101 — a beginner's guide, shown in Settings.
 //
@@ -53,7 +54,7 @@ fun RootingTutorialCard() {
         var open by remember { mutableStateOf(false) }
 
         Text(
-            "A plain-English walkthrough: what rooting actually is, what can go " +
+            stringResource(R.string.a_plain_english_walkthrough_what_rooting_actuall) +
                 "wrong, and how to do it the Sovereign way without turning your " +
                 "phone into a paperweight.",
             color = currentTheme().mutedText,
@@ -61,7 +62,7 @@ fun RootingTutorialCard() {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Five short sections. If you only read one, read section 2 — the " +
+            stringResource(R.string.five_short_sections_if_you_only_read_one_read_se) +
                 "warnings are the part that keeps phones alive.",
             color = currentTheme().mutedText,
             fontSize = 13.sp
@@ -225,7 +226,7 @@ fun RootingTutorialCard() {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "Take it one step at a time and you'll be fine. Welcome to root.",
+            stringResource(R.string.take_it_one_step_at_a_time_and_you_ll_be_fine_we),
             color = currentTheme().accent,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
@@ -300,7 +301,7 @@ private fun TutLabel(text: String, color: Color) {
 @Composable
 private fun TutBullet(text: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Text("•", color = currentTheme().accent, fontSize = 14.sp)
+        Text(stringResource(R.string.str_7), color = currentTheme().accent, fontSize = 14.sp)
         Spacer(Modifier.width(8.dp))
         Text(text, color = currentTheme().bodyText, fontSize = 14.sp)
     }
@@ -324,7 +325,7 @@ private fun TutWarn(text: String) {
             .background(TUT_RED.copy(alpha = 0.10f))
             .padding(10.dp)
     ) {
-        Text("⚠", color = TUT_RED, fontSize = 13.sp)
+        Text(stringResource(R.string.str_8), color = TUT_RED, fontSize = 13.sp)
         Spacer(Modifier.width(8.dp))
         Text(text, color = TUT_RED, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }

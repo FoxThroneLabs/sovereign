@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -202,14 +203,14 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 .clickable { onBack() }
                 .padding(vertical = 4.dp)
         ) {
-            Text(text = "← Back to Tools", color = Color(0xFFF97316), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(text = stringResource(R.string.back_to_tools), color = Color(0xFFF97316), fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
         TabHeader("🛡️", "ROOT CHECK", "What rules this phone — and how we know.")
         InfoCard("Verdict") {
             val det = detection
             if (checking || det == null) {
-                Text(text = "Checking…", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.checking), color = Color.Gray, fontSize = 14.sp)
             } else {
                 Text(
                     text = det.label,
@@ -234,7 +235,7 @@ fun RootCheckScreen(onBack: () -> Unit) {
         }
         InfoCard("Evidence") {
             if (facts.isEmpty()) {
-                Text(text = "Running the probes…", color = Color.Gray, fontSize = 13.sp)
+                Text(text = stringResource(R.string.running_the_probes), color = Color.Gray, fontSize = 13.sp)
             } else {
                 for (fact in facts) {
                     if (fact.wide) {

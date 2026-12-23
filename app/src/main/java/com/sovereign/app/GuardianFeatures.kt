@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // App Guardian (Dec 4, 2026): a permission & risk audit for installed
 // apps. Report-only and honest by design: every flag comes from
 // Android's own records - installer source, active device admins,
@@ -374,11 +375,11 @@ fun GuardianScreen(onBack: () -> Unit) {
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        "App Guardian",
+                        stringResource(R.string.app_guardian),
                         fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White
                     )
                     Text(
-                        "Permission & risk audit - not a virus scanner",
+                        stringResource(R.string.permission_risk_audit_not_a_virus_scanner),
                         fontSize = 11.sp, color = GD_GRAY
                     )
                 }
@@ -389,7 +390,7 @@ fun GuardianScreen(onBack: () -> Unit) {
             if (list == null) {
                 Column {
                     Text(
-                        "Guardian reads Android's own records for every installed app: " +
+                        stringResource(R.string.guardian_reads_android_s_own_records_for_every_i) +
                             "where it was installed from, whether it holds device admin, " +
                             "accessibility, notification or draw-over-apps access, which " +
                             "dangerous permissions it has actually been granted, whether " +
@@ -404,7 +405,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                     }
                     if (scanning) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Scanning installed apps...", fontSize = 12.sp, color = GD_GRAY)
+                        Text(stringResource(R.string.scanning_installed_apps), fontSize = 12.sp, color = GD_GRAY)
                     }
                 }
             } else {
@@ -423,7 +424,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                             fontSize = 11.sp, color = GD_GRAY
                         )
                         Text(
-                            "Needs a look = holds a powerful access, or was sideloaded with dangerous permissions granted.",
+                            stringResource(R.string.needs_a_look_holds_a_powerful_access_or_was_side),
                             fontSize = 10.sp, color = GD_GRAY
                         )
                     }
@@ -435,7 +436,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search apps") },
+                    label = { Text(stringResource(R.string.search_apps)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -477,7 +478,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 if (app.tier == GdTier.SELF) {
                                     Text(
-                                        "This is Sovereign itself - Guardian does not grade its own app.",
+                                        stringResource(R.string.this_is_sovereign_itself_guardian_does_not_grade),
                                         fontSize = 11.sp, color = GD_GRAY
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -504,7 +505,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                                 }
                                 if (app.dangerousGrants.isNotEmpty()) {
                                     Text(
-                                        "Granted dangerous permissions: " +
+                                        stringResource(R.string.granted_dangerous_permissions) +
                                             app.dangerousGrants.joinToString(", "),
                                         fontSize = 11.sp, color = Color.White
                                     )
@@ -513,7 +514,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                                     app.dangerousGrants.isEmpty() && app.tier != GdTier.SELF
                                 ) {
                                     Text(
-                                        "Nothing flagged in Android's records for this app.",
+                                        stringResource(R.string.nothing_flagged_in_android_s_records_for_this_ap),
                                         fontSize = 11.sp, color = GD_GRAY
                                     )
                                 }
@@ -532,7 +533,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                                     }
                                 } else {
                                     Text(
-                                        "APK SHA-256:",
+                                        stringResource(R.string.apk_sha_256),
                                         fontSize = 11.sp, color = GD_GRAY
                                     )
                                     Text(

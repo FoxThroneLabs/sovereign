@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // Toolbox II (Dec 4, 2026): seven more app-layer tools in one hub, built to
 // the same pattern as ToolboxFeatures.kt. Everything here rides pure Android
 // APIs - no lane, no executor, no root/daemon code, no new dependencies.
@@ -269,7 +270,7 @@ private fun T2FileHasher() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            "Pick any file - a download, an APK, a photo - and see its fingerprints. " +
+            stringResource(R.string.pick_any_file_a_download_an_apk_a_photo_and_see) +
                 "If a hash matches what a developer published, the file is genuine.",
             fontSize = 12.sp, color = Color.White
         )
@@ -426,7 +427,7 @@ private fun T2DuplicateFinder() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!hasAccess) {
             Text(
-                "Duplicate Finder needs permission to read the media library so it can compare photos and videos. " +
+                stringResource(R.string.duplicate_finder_needs_permission_to_read_the_me) +
                     "It only reports duplicates - it never deletes anything.",
                 fontSize = 12.sp, color = Color.White
             )
@@ -442,9 +443,9 @@ private fun T2DuplicateFinder() {
         } else {
             val s = scan
             when {
-                scanning -> Text("Scanning the media library...", fontSize = 12.sp, color = T2_GRAY)
+                scanning -> Text(stringResource(R.string.scanning_the_media_library), fontSize = 12.sp, color = T2_GRAY)
                 s == null -> {
-                    Text("Scan did not finish - try again.", fontSize = 12.sp, color = T2_RED)
+                    Text(stringResource(R.string.scan_did_not_finish_try_again), fontSize = 12.sp, color = T2_RED)
                     Spacer(modifier = Modifier.height(10.dp))
                     T2Button("Retry") { startScan() }
                 }
@@ -457,18 +458,18 @@ private fun T2DuplicateFinder() {
                     if (s.truncated) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            "Library is large - only the first 500 same-size candidates were hash-checked.",
+                            stringResource(R.string.library_is_large_only_the_first_500_same_size_ca),
                             fontSize = 11.sp, color = T2_AMBER
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Report only: nothing here deletes files. To free space, remove copies in your gallery app.",
+                        stringResource(R.string.report_only_nothing_here_deletes_files_to_free_s),
                         fontSize = 11.sp, color = T2_GRAY
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     if (s.groups.isEmpty()) {
-                        Text("No exact duplicates found. Clean library.", fontSize = 12.sp, color = T2_GREEN)
+                        Text(stringResource(R.string.no_exact_duplicates_found_clean_library), fontSize = 12.sp, color = T2_GREEN)
                     }
                     s.groups.take(30).forEach { group ->
                         Column(
@@ -618,7 +619,7 @@ private fun T2DataUsage() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!access) {
             Text(
-                "Android keeps per-app data usage behind a system switch called Usage access. " +
+                stringResource(R.string.android_keeps_per_app_data_usage_behind_a_system) +
                     "Sovereign does not have it yet, so there is nothing to show. Grant it on the next screen " +
                     "(find Sovereign in the list and turn it on), then come back.",
                 fontSize = 12.sp, color = Color.White
@@ -630,13 +631,13 @@ private fun T2DataUsage() {
         } else {
             val d = data
             if (loading) {
-                Text("Reading usage stats...", fontSize = 12.sp, color = T2_GRAY)
+                Text(stringResource(R.string.reading_usage_stats), fontSize = 12.sp, color = T2_GRAY)
             } else if (d == null) {
-                Text("Could not read usage stats - try again.", fontSize = 12.sp, color = T2_RED)
+                Text(stringResource(R.string.could_not_read_usage_stats_try_again), fontSize = 12.sp, color = T2_RED)
                 Spacer(modifier = Modifier.height(10.dp))
                 T2Button("Retry") { startLoad() }
             } else {
-                Text("Last 30 days", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Text(stringResource(R.string.last_30_days), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
                 T2Row("Wi-Fi total", if (d.wifiTotal >= 0) t2FormatBytes(d.wifiTotal) else "Unavailable")
                 T2Row("Mobile total", if (d.mobileTotal >= 0) t2FormatBytes(d.mobileTotal) else "Unavailable")
@@ -645,10 +646,10 @@ private fun T2DataUsage() {
                     Text(it, fontSize = 11.sp, color = T2_AMBER)
                 }
                 Spacer(modifier = Modifier.height(14.dp))
-                Text("Top apps (mobile + Wi-Fi)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Text(stringResource(R.string.top_apps_mobile_wi_fi), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
                 if (d.apps.isEmpty()) {
-                    Text("No per-app usage recorded in this window.", fontSize = 12.sp, color = T2_GRAY)
+                    Text(stringResource(R.string.no_per_app_usage_recorded_in_this_window), fontSize = 12.sp, color = T2_GRAY)
                 }
                 d.apps.take(20).forEach { app ->
                     T2Row(app.label, t2FormatBytes(app.bytes))
@@ -775,7 +776,7 @@ private fun T2WifiAnalyzer() {
         rows.forEach { (label, value) -> T2Row(label, value) }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "Android hides the SSID and BSSID unless location permission is granted - " +
+            stringResource(R.string.android_hides_the_ssid_and_bssid_unless_location) +
                 "everything else above works without it.",
             fontSize = 11.sp, color = T2_GRAY
         )
@@ -810,7 +811,7 @@ private fun T2ClipboardStudio() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            "Whatever text is on the clipboard right now is in the box. Edit it, send it back, or wipe the clipboard clean.",
+            stringResource(R.string.whatever_text_is_on_the_clipboard_right_now_is_i),
             fontSize = 12.sp, color = Color.White
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -819,7 +820,7 @@ private fun T2ClipboardStudio() {
             onValueChange = { editor = it },
             modifier = Modifier.fillMaxWidth().height(160.dp),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Color.White),
-            placeholder = { Text("Clipboard text", color = T2_GRAY, fontSize = 13.sp) }
+            placeholder = { Text(stringResource(R.string.clipboard_text), color = T2_GRAY, fontSize = 13.sp) }
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row {
@@ -849,7 +850,7 @@ private fun T2ClipboardStudio() {
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            "Android only lets an app read the clipboard while it is on screen, which is why this loads when you open the tool.",
+            stringResource(R.string.android_only_lets_an_app_read_the_clipboard_whil),
             fontSize = 11.sp, color = T2_GRAY
         )
     }
@@ -878,7 +879,7 @@ private fun T2TextToolkit() {
             onValueChange = { input = it; note = null },
             modifier = Modifier.fillMaxWidth().height(130.dp),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Color.White),
-            placeholder = { Text("Type or paste text here", color = T2_GRAY, fontSize = 13.sp) }
+            placeholder = { Text(stringResource(R.string.type_or_paste_text_here), color = T2_GRAY, fontSize = 13.sp) }
         )
         Spacer(modifier = Modifier.height(6.dp))
         T2Row("Characters", input.length.toString())
@@ -920,7 +921,7 @@ private fun T2TextToolkit() {
             Text(it, fontSize = 11.sp, color = T2_RED)
         }
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Output", fontSize = 11.sp, color = T2_GRAY, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.output), fontSize = 11.sp, color = T2_GRAY, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             if (output.isEmpty()) "(nothing yet)" else output,
@@ -1011,10 +1012,10 @@ private fun T2ScreenLab() {
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Keep screen awake", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.keep_screen_awake), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Stops the screen sleeping while Sovereign is open. Turns off when the app closes.",
+            stringResource(R.string.stops_the_screen_sleeping_while_sovereign_is_ope),
             fontSize = 12.sp, color = Color.White
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -1033,11 +1034,11 @@ private fun T2ScreenLab() {
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Brightness & timeout", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.brightness_timeout), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         if (!canWrite) {
             Text(
-                "Changing system brightness and the screen timeout needs Android's 'modify system settings' " +
+                stringResource(R.string.changing_system_brightness_and_the_screen_timeou) +
                     "permission for Sovereign. Grant it on the next screen, then come back.",
                 fontSize = 12.sp, color = Color.White
             )

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -418,7 +419,7 @@ fun VaultHost(
     fun handleOtpAuthRaw(raw: String?) {
         val parsed = raw?.let { OtpAuthParser.parse(it) }
         if (parsed == null) {
-            Toast.makeText(context, "That QR isn't a 2FA code — nothing was added.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.that_qr_isn_t_a_2fa_code_nothing_was_added), Toast.LENGTH_LONG).show()
             currentScreen = VaultScreenState.Codes
         } else {
             currentScreen = VaultScreenState.TotpEditor(
@@ -525,7 +526,7 @@ fun VaultHost(
             },
             confirmButton = {
                 TextButton(onClick = { csvResult = null }) {
-                    Text("Done", color = currentTheme().accent)
+                    Text(stringResource(R.string.done), color = currentTheme().accent)
                 }
             }
         )
@@ -549,7 +550,7 @@ fun VaultHost(
                 pendingAutoBackupEnable = false
                 VaultSecurity.setAutoBackupEnabled(context, decoy, true)
                 SovereignVault.requestAutoBackupNow(context)
-                Toast.makeText(context, "Automatic backup is on", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.automatic_backup_is_on), Toast.LENGTH_SHORT).show()
             } else if (VaultSecurity.autoBackupEnabled(context, decoy)) {
                 SovereignVault.requestAutoBackupNow(context)
             }
@@ -636,7 +637,7 @@ fun VaultHost(
                                 VaultSecurity.resetFailures(context)
                                 currentScreen = VaultScreenState.List
                             } else if (res == UnlockResult.REQUIRES_PASSWORD) {
-                                Toast.makeText(context, "Monthly password check-in — enter your vault password to continue.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.monthly_password_check_in_enter_your_vault_passw), Toast.LENGTH_LONG).show()
                             } else {
                                 lockError = "Biometric unlock failed."
                             }
@@ -691,7 +692,7 @@ fun VaultHost(
                                     lockError = null
                                     Toast.makeText(
                                         context,
-                                        "Too many wrong passwords — the vault has been wiped.",
+                                        context.getString(R.string.too_many_wrong_passwords_the_vault_has_been_wipe),
                                         Toast.LENGTH_LONG
                                     ).show()
                                 }
@@ -714,7 +715,7 @@ fun VaultHost(
                     SovereignVault.deleteVault(context)
                     isNew = true
                     lockError = null
-                    Toast.makeText(context, "Vault deleted", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.vault_deleted), Toast.LENGTH_SHORT).show()
                 }
             )
         }
@@ -1009,7 +1010,7 @@ fun VaultHost(
                                 onSuccess = { authCipher ->
                                     SovereignVault.enrollBiometric(context, authCipher)
                                     hasBiometrics = true
-                                    Toast.makeText(context, "Biometric unlock enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.biometric_unlock_enabled), Toast.LENGTH_SHORT).show()
                                 },
                                 onError = { err ->
                                     Toast.makeText(context, "Failed to enable: $err", Toast.LENGTH_SHORT).show()
@@ -1105,7 +1106,7 @@ fun VaultHost(
                 onConfirmComplete = { phrase, kind, extraWord ->
                     try {
                         SovereignVault.enrollRecovery(context, phrase, kind, extraWord)
-                        Toast.makeText(context, "Recovery phrase set!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.recovery_phrase_set), Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Settings
                     } catch (e: Exception) {
                         Toast.makeText(context, "Failed to enroll: ${e.message}", Toast.LENGTH_LONG).show()
@@ -1131,7 +1132,7 @@ fun VaultHost(
                 onRestore = { phrase, newPassword, extraWord ->
                     val ok = SovereignVault.resetPasswordWithRecovery(context, phrase, newPassword, extraWord)
                     if (ok) {
-                        Toast.makeText(context, "Password reset successfully!", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.password_reset_successfully), Toast.LENGTH_LONG).show()
                         recoveryError = null
                         recoveryAttempts = 0
                         recoveryBackoffRemaining = 0
@@ -1158,7 +1159,7 @@ fun VaultHost(
         var exportError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showExportPasswordDialog = false },
-            title = { Text("Export Backup", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.export_backup), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
@@ -1169,7 +1170,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = pwd,
                         onValueChange = { pwd = it; exportError = null },
-                        label = { Text("Backup Passphrase") },
+                        label = { Text(stringResource(R.string.backup_passphrase)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1177,7 +1178,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = pwdConfirm,
                         onValueChange = { pwdConfirm = it; exportError = null },
-                        label = { Text("Confirm Passphrase") },
+                        label = { Text(stringResource(R.string.confirm_passphrase)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1200,14 +1201,14 @@ fun VaultHost(
                         context.contentResolver.openOutputStream(exportUri!!)?.use { out ->
                             out.write(backupData)
                         }
-                        Toast.makeText(context, "Backup exported", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.backup_exported), Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
                         Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Export", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.export), color = currentTheme().accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showExportPasswordDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showExportPasswordDialog = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1218,7 +1219,7 @@ fun VaultHost(
         var abPwdError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showAutoBackupPassphraseDialog = false; pendingAutoBackupEnable = false },
-            title = { Text("Backup Passphrase", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.backup_passphrase), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
@@ -1229,7 +1230,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = abPwd,
                         onValueChange = { abPwd = it; abPwdError = null },
-                        label = { Text("Backup Passphrase") },
+                        label = { Text(stringResource(R.string.backup_passphrase)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1237,7 +1238,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = abPwdConfirm,
                         onValueChange = { abPwdConfirm = it; abPwdError = null },
-                        label = { Text("Confirm Passphrase") },
+                        label = { Text(stringResource(R.string.confirm_passphrase)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1270,14 +1271,14 @@ fun VaultHost(
                             pendingAutoBackupEnable = false
                             VaultSecurity.setAutoBackupEnabled(context, decoy, true)
                             SovereignVault.requestAutoBackupNow(context)
-                            Toast.makeText(context, "Automatic backup is on", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.automatic_backup_is_on), Toast.LENGTH_SHORT).show()
                         }
                     }
                     vaultUiTick++
-                }) { Text("Save", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.save), color = currentTheme().accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showAutoBackupPassphraseDialog = false; pendingAutoBackupEnable = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showAutoBackupPassphraseDialog = false; pendingAutoBackupEnable = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1287,18 +1288,18 @@ fun VaultHost(
         var abNameError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showAutoBackupNameDialog = false },
-            title = { Text("Backup File Name", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.backup_file_name), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
-                        "New backups of this vault are named with this plus the date and time, ending in .svault. Both vaults start with the same standard name; whatever you type here applies to this vault only, and older backups under a previous name are left as they are.",
+                        stringResource(R.string.new_backups_of_this_vault_are_named_with_this_pl),
                         color = currentTheme().mutedText, fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = abName,
                         onValueChange = { abName = it; abNameError = null },
-                        label = { Text("File name") },
+                        label = { Text(stringResource(R.string.file_name)) },
                         singleLine = true,
                         colors = vaultTextFieldColors()
                     )
@@ -1316,10 +1317,10 @@ fun VaultHost(
                     VaultSecurity.setAutoBackupBaseName(context, SovereignVault.isDecoySession(), clean)
                     showAutoBackupNameDialog = false
                     vaultUiTick++
-                }) { Text("Save", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.save), color = currentTheme().accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showAutoBackupNameDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showAutoBackupNameDialog = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1328,12 +1329,12 @@ fun VaultHost(
         var pwd by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showRestorePasswordDialog = false },
-            title = { Text("Restore Backup", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.restore_backup), color = currentTheme().headingText) },
             text = {
                 OutlinedTextField(
                     value = pwd,
                     onValueChange = { pwd = it },
-                    label = { Text("Backup Passphrase") },
+                    label = { Text(stringResource(R.string.backup_passphrase)) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     colors = vaultTextFieldColors()
@@ -1350,16 +1351,16 @@ fun VaultHost(
                             if (contents != null) {
                                 pendingRestore = contents
                             } else {
-                                Toast.makeText(context, "Invalid passphrase or corrupt backup", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.invalid_passphrase_or_corrupt_backup), Toast.LENGTH_LONG).show()
                             }
                         }
                     } catch (e: Exception) {
                         Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Next") }
+                }) { Text(stringResource(R.string.next)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRestorePasswordDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showRestorePasswordDialog = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1368,7 +1369,7 @@ fun VaultHost(
         val incoming = "${contents.entries.size} logins, ${contents.passkeys.size} passkeys, ${contents.totps.size} 2FA codes, ${contents.cards.size} cards"
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
-            title = { Text("Replace vault contents?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.replace_vault_contents), color = currentTheme().headingText) },
             text = {
                 Text(
                     "Your vault now holds $now.\n\nThe backup holds $incoming. Restoring replaces everything in the vault with the backup; anything not in the backup is lost." +
@@ -1383,17 +1384,17 @@ fun VaultHost(
                     pendingRestore = null
                     try {
                         if (SovereignVault.applyBackup(context, contents)) {
-                            Toast.makeText(context, "Backup restored", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.backup_restored), Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "Vault is locked; nothing was restored", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.vault_is_locked_nothing_was_restored), Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
                         Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Replace", color = Color(0xFFF87171)) }
+                }) { Text(stringResource(R.string.replace), color = Color(0xFFF87171)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { pendingRestore = null }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1406,18 +1407,18 @@ fun VaultHost(
         var deleteError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showDeleteVault = false },
-            title = { Text("Delete this vault?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_vault), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
-                        "Every login, passkey and 2FA code in this vault is erased, for good. There is no undo and no recovery — export a backup first if you might need any of it.\n\nYour decoy vault is separate and is NOT deleted.\n\nEnter your master password to confirm.",
+                        stringResource(R.string.every_login_passkey_and_2fa_code_in_this_vault_i),
                         color = currentTheme().bodyText
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = pwd,
                         onValueChange = { pwd = it; deleteError = null },
-                        label = { Text("Master Password") },
+                        label = { Text(stringResource(R.string.master_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1435,15 +1436,15 @@ fun VaultHost(
                         showDeleteVault = false
                         SovereignVault.deleteVault(context)
                         VaultSecurity.resetFailures(context)
-                        Toast.makeText(context, "Vault deleted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.vault_deleted), Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Lock
                     } else {
                         deleteError = "That password doesn't match this vault."
                     }
-                }) { Text("Delete Vault", color = Color(0xFFF87171)) }
+                }) { Text(stringResource(R.string.delete_vault), color = Color(0xFFF87171)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteVault = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showDeleteVault = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1456,18 +1457,18 @@ fun VaultHost(
         var deleteError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showDeleteDecoy = false },
-            title = { Text("Delete this vault?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_vault), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
-                        "Every login, passkey and 2FA code in this vault is erased, for good. There is no undo and no recovery.\n\nEnter your vault PIN to confirm.",
+                        stringResource(R.string.every_login_passkey_and_2fa_code_in_this_vault_i_2),
                         color = currentTheme().bodyText
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = pwd,
                         onValueChange = { pwd = it; deleteError = null },
-                        label = { Text("Vault PIN") },
+                        label = { Text(stringResource(R.string.vault_pin)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1485,15 +1486,15 @@ fun VaultHost(
                         showDeleteDecoy = false
                         SovereignVault.deleteDecoy(context)
                         SovereignVault.lock()
-                        Toast.makeText(context, "Vault deleted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.vault_deleted), Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Lock
                     } else {
                         deleteError = "That PIN doesn't match this vault."
                     }
-                }) { Text("Delete Vault", color = Color(0xFFF87171)) }
+                }) { Text(stringResource(R.string.delete_vault), color = Color(0xFFF87171)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDecoy = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showDeleteDecoy = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1507,18 +1508,18 @@ fun VaultHost(
                 showReauthPassword = false
                 pendingReauth = null
             },
-            title = { Text("Confirm it's you", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.confirm_it_s_you), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
-                        "Enter your vault password to continue. This check covers one action only.",
+                        stringResource(R.string.enter_your_vault_password_to_continue_this_check),
                         color = currentTheme().bodyText, fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = pwd,
                         onValueChange = { pwd = it; reauthError = null },
-                        label = { Text("Vault Password") },
+                        label = { Text(stringResource(R.string.vault_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1537,13 +1538,13 @@ fun VaultHost(
                     } else {
                         reauthError = "That's not the vault password."
                     }
-                }) { Text("Confirm", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.confirm), color = currentTheme().accent) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showReauthPassword = false
                     pendingReauth = null
-                }) { Text("Cancel", color = currentTheme().bodyText) }
+                }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1555,18 +1556,18 @@ fun VaultHost(
         var decoyError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showDecoySet = false },
-            title = { Text("Set Decoy PIN", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.set_decoy_pin), color = currentTheme().headingText) },
             text = {
                 Column {
                     Text(
-                        "The decoy PIN opens a separate vault with its own items. It must be different from your master password.",
+                        stringResource(R.string.the_decoy_pin_opens_a_separate_vault_with_its_ow),
                         color = currentTheme().bodyText, fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = pin,
                         onValueChange = { pin = it; decoyError = null },
-                        label = { Text("Decoy PIN") },
+                        label = { Text(stringResource(R.string.decoy_pin)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1575,7 +1576,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = confirm,
                         onValueChange = { confirm = it; decoyError = null },
-                        label = { Text("Confirm Decoy PIN") },
+                        label = { Text(stringResource(R.string.confirm_decoy_pin)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1598,13 +1599,13 @@ fun VaultHost(
                             SovereignVault.createDecoy(context, pin)
                             showDecoySet = false
                             vaultUiTick++
-                            Toast.makeText(context, "Decoy PIN set — it opens a separate vault.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.decoy_pin_set_it_opens_a_separate_vault), Toast.LENGTH_LONG).show()
                         }
                     }
-                }) { Text("Set PIN", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.set_pin), color = currentTheme().accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showDecoySet = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showDecoySet = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1617,13 +1618,13 @@ fun VaultHost(
         var decoyError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showDecoyChange = false },
-            title = { Text("Change Decoy PIN", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.change_decoy_pin), color = currentTheme().headingText) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = oldPin,
                         onValueChange = { oldPin = it; decoyError = null },
-                        label = { Text("Current Decoy PIN") },
+                        label = { Text(stringResource(R.string.current_decoy_pin)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1632,7 +1633,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = newPin,
                         onValueChange = { newPin = it; decoyError = null },
-                        label = { Text("New Decoy PIN") },
+                        label = { Text(stringResource(R.string.new_decoy_pin)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1641,7 +1642,7 @@ fun VaultHost(
                     OutlinedTextField(
                         value = confirm,
                         onValueChange = { confirm = it; decoyError = null },
-                        label = { Text("Confirm New Decoy PIN") },
+                        label = { Text(stringResource(R.string.confirm_new_decoy_pin)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = vaultTextFieldColors()
@@ -1664,14 +1665,14 @@ fun VaultHost(
                         SovereignVault.changeDecoyPin(context, oldPin, newPin) -> {
                             showDecoyChange = false
                             vaultUiTick++
-                            Toast.makeText(context, "Decoy PIN changed.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.decoy_pin_changed), Toast.LENGTH_SHORT).show()
                         }
                         else -> decoyError = "Current decoy PIN is wrong."
                     }
-                }) { Text("Change PIN", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.change_pin), color = currentTheme().accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showDecoyChange = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showDecoyChange = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1680,10 +1681,10 @@ fun VaultHost(
     if (showDecoyRemove) {
         AlertDialog(
             onDismissRequest = { showDecoyRemove = false },
-            title = { Text("Remove Decoy PIN?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.remove_decoy_pin), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "This deletes the separate vault and everything in it. Your main vault is not touched.",
+                    stringResource(R.string.this_deletes_the_separate_vault_and_everything_i),
                     color = currentTheme().bodyText
                 )
             },
@@ -1693,11 +1694,11 @@ fun VaultHost(
                     SovereignVault.deleteDecoy(context)
                     showDecoyRemove = false
                     vaultUiTick++
-                    Toast.makeText(context, "Decoy vault removed.", Toast.LENGTH_SHORT).show()
-                }) { Text("Remove", color = Color(0xFFF87171)) }
+                    Toast.makeText(context, context.getString(R.string.decoy_vault_removed), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.remove), color = Color(0xFFF87171)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDecoyRemove = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { showDecoyRemove = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }

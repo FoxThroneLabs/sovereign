@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -530,7 +531,7 @@ fun BetaEggHuntProgressCard() {
                 color = theme.bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold
             )
             Text(
-                "A new hunt arrives with a future build — this one doesn't roll over by itself.",
+                stringResource(R.string.a_new_hunt_arrives_with_a_future_build_this_one),
                 color = theme.mutedText, fontSize = 13.sp
             )
         } else {
@@ -554,13 +555,13 @@ fun BetaEggHuntProgressCard() {
         Spacer(modifier = Modifier.height(10.dp))
         when {
             progress.foundReal && claimed -> Text(
-                "🦊 You found the real egg." +
+                stringResource(R.string.you_found_the_real_egg) +
                     if (claimMessage.isNotEmpty()) " $claimMessage" else "",
                 color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold
             )
             progress.foundReal -> {
                 Text(
-                    "🦊 You found the real egg.",
+                    stringResource(R.string.you_found_the_real_egg),
                     color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
                 if (!countdown.closed) {
@@ -568,7 +569,7 @@ fun BetaEggHuntProgressCard() {
                     Button(
                         onClick = { showClaim = true },
                         colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
-                    ) { Text("Claim your spot", color = Color.White) }
+                    ) { Text(stringResource(R.string.claim_your_spot), color = Color.White) }
                 }
             }
             else -> Text(
@@ -623,15 +624,15 @@ fun BetaEggUsernameCard() {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Pick your Discord username now, so a find is one tap from the board.",
+            stringResource(R.string.pick_your_discord_username_now_so_a_find_is_one),
             color = theme.mutedText, fontSize = 13.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedTextField(
             value = draft,
             onValueChange = { draft = it; fieldError = null; note = null },
-            label = { Text("Discord username") },
-            placeholder = { Text("your_discord_name") },
+            label = { Text(stringResource(R.string.discord_username)) },
+            placeholder = { Text(stringResource(R.string.your_discord_name)) },
             singleLine = true,
             isError = fieldError != null,
             supportingText = fieldError?.let { { Text(it) } },
@@ -662,7 +663,7 @@ fun BetaEggUsernameCard() {
                     draft = ""
                     fieldError = null
                     note = "Username cleared from this phone."
-                }) { Text("Clear") }
+                }) { Text(stringResource(R.string.clear)) }
             }
         }
         note?.let {
@@ -701,13 +702,13 @@ fun BetaEggLeaderboardCard() {
 
     InfoCard("🏆 Egg Hunt Leaderboard") {
         when (val r = result) {
-            null -> Text("Checking the board…", color = theme.mutedText, fontSize = 13.sp)
+            null -> Text(stringResource(R.string.checking_the_board), color = theme.mutedText, fontSize = 13.sp)
             is BetaEggBoardResult.NotLive -> Text(
-                "Leaderboard isn't live yet.",
+                stringResource(R.string.leaderboard_isn_t_live_yet),
                 color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold
             )
             is BetaEggBoardResult.Offline -> Text(
-                "Couldn't reach the leaderboard — check your connection and refresh.",
+                stringResource(R.string.couldn_t_reach_the_leaderboard_check_your_connec),
                 color = theme.bodyText, fontSize = 14.sp
             )
             is BetaEggBoardResult.Failed -> Text(r.message, color = theme.bodyText, fontSize = 14.sp)
@@ -725,7 +726,7 @@ fun BetaEggLeaderboardCard() {
                     if (board.live) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "The first finder takes the crown here, under their Discord name.",
+                            stringResource(R.string.the_first_finder_takes_the_crown_here_under_thei),
                             color = theme.mutedText, fontSize = 13.sp
                         )
                     }
@@ -741,9 +742,9 @@ fun BetaEggLeaderboardCard() {
                                     .padding(14.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("👑", fontSize = 34.sp)
+                                Text(stringResource(R.string.str_3), fontSize = 34.sp)
                                 Text(
-                                    "#1 — FIRST FINDER",
+                                    stringResource(R.string.s_1_first_finder),
                                     color = theme.accent, fontSize = 12.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -780,7 +781,7 @@ fun BetaEggLeaderboardCard() {
                     if (!board.live) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            "Board closed — these winners stay.",
+                            stringResource(R.string.board_closed_these_winners_stay),
                             color = theme.mutedText, fontSize = 12.sp
                         )
                     }
@@ -788,7 +789,7 @@ fun BetaEggLeaderboardCard() {
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
-        TextButton(onClick = { refresh++ }) { Text("Refresh") }
+        TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.refresh)) }
     }
 }
 
@@ -817,13 +818,13 @@ fun BetaEggClaimDialog(onDismiss: () -> Unit, onClaimed: () -> Unit = {}) {
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("🦊 You found the real egg") },
+        title = { Text(stringResource(R.string.you_found_the_real_egg_2)) },
         text = {
             Column {
                 val r = result
                 when {
                     r != null -> {
-                        if (r.ok && r.rank == 1) Text("👑", fontSize = 34.sp)
+                        if (r.ok && r.rank == 1) Text(stringResource(R.string.str_3), fontSize = 34.sp)
                         Text(
                             when {
                                 r.ok && r.rank != null -> "#${r.rank} — ${r.message}"
@@ -839,14 +840,14 @@ fun BetaEggClaimDialog(onDismiss: () -> Unit, onClaimed: () -> Unit = {}) {
                     )
                     else -> {
                         Text(
-                            "Put your Discord username on the leaderboard. " +
+                            stringResource(R.string.put_your_discord_username_on_the_leaderboard) +
                                 "First finder takes the crown."
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedTextField(
                             value = username,
                             onValueChange = { username = it; fieldError = null },
-                            label = { Text("Discord username") },
+                            label = { Text(stringResource(R.string.discord_username)) },
                             singleLine = true,
                             isError = fieldError != null,
                             supportingText = fieldError?.let { { Text(it) } },

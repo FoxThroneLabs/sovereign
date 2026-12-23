@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
@@ -148,7 +149,7 @@ fun WinkingFoxEgg(modifier: Modifier = Modifier) {
                         }
                         taps > 7 && taps % 7 == 0 -> {
                             tts?.speak(FOX_LINE, TextToSpeech.QUEUE_FLUSH, null, "fox-egg")
-                            Toast.makeText(context, "The fox speaks.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.the_fox_speaks), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -233,10 +234,10 @@ fun MascotEggs(rooted: Boolean, modifier: Modifier = Modifier) {
     if (courtInSession) {
         AlertDialog(
             onDismissRequest = { courtInSession = false },
-            title = { Text("⚖️ THE DIVINE COURT CONVENES") },
+            title = { Text(stringResource(R.string.the_divine_court_convenes)) },
             text = { Text(if (rooted) COURT_VERDICT_ROOTED else COURT_VERDICT_UNROOTED) },
             confirmButton = {
-                TextButton(onClick = { courtInSession = false }) { Text("Adjourn") }
+                TextButton(onClick = { courtInSession = false }) { Text(stringResource(R.string.adjourn)) }
             }
         )
     }
@@ -258,7 +259,7 @@ fun MascotEggs(rooted: Boolean, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "LINEAGE ERASURE",
+                    text = stringResource(R.string.lineage_erasure),
                     color = Color(0xFFFF2A6D),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
@@ -285,7 +286,7 @@ fun SleepingFoxIdleEgg() {
     LaunchedEffect(Unit) {
         Toast.makeText(
             context,
-            "Even sovereigns rest. The Court reconvenes at dawn.",
+            context.getString(R.string.even_sovereigns_rest_the_court_reconvenes_at_daw),
             Toast.LENGTH_LONG
         ).show()
     }
@@ -294,9 +295,9 @@ fun SleepingFoxIdleEgg() {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "🦊💤", fontSize = 72.sp)
+            Text(text = stringResource(R.string.str_4), fontSize = 72.sp)
             Text(
-                text = "The Court is in recess.",
+                text = stringResource(R.string.the_court_is_in_recess),
                 color = Color.White.copy(alpha = 0.75f),
                 fontStyle = FontStyle.Italic,
                 fontSize = 15.sp
@@ -350,17 +351,17 @@ fun BetaEggBanner(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "🦊", fontSize = 24.sp)
+            Text(text = stringResource(R.string.str_5), fontSize = 24.sp)
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "The hunt is on",
+                    text = stringResource(R.string.the_hunt_is_on),
                     color = theme.bodyText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "15 doors are scattered around Sovereign. Only one hides the real egg — the rest are hollow. No map, no root needed.",
+                    text = stringResource(R.string.s_15_doors_are_scattered_around_sovereign_only_o),
                     color = theme.mutedText,
                     fontSize = 12.sp
                 )
@@ -368,7 +369,7 @@ fun BetaEggBanner(modifier: Modifier = Modifier) {
             TextButton(onClick = {
                 prefs.edit().putBoolean(BetaEggRules.BANNER_DISMISSED_PREF, true).apply()
                 dismissed = true
-            }) { Text("Got it") }
+            }) { Text(stringResource(R.string.got_it)) }
         }
     }
 }

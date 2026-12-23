@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // Foxlink Tools (Dec 3, 2026): four tools for the Spirit Link lane, each
 // inspired by a proven Shizuku-ecosystem app, all riding the existing
 // graduated executor (RootShell: daemon when rooted, Foxlink lane as the
@@ -85,11 +86,11 @@ fun FoxlinkToolsScreen(onBack: () -> Unit) {
                     onClick = onBack,
                     colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                     shape = RoundedCornerShape(8.dp)
-                ) { Text("Back", fontSize = 12.sp, color = Color.White) }
+                ) { Text(stringResource(R.string.back_2), fontSize = 12.sp, color = Color.White) }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text("Foxlink Tools", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
-                    Text("Spirit Link lane tools", fontSize = 11.sp, color = FL_GRAY)
+                    Text(stringResource(R.string.foxlink_tools), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
+                    Text(stringResource(R.string.spirit_link_lane_tools), fontSize = 11.sp, color = FL_GRAY)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -215,7 +216,7 @@ private fun FoxlinkTerminal() {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "That badge is checked live, not assumed — and every result below is tagged with who ran it.",
+            stringResource(R.string.that_badge_is_checked_live_not_assumed_and_every),
             fontSize = 11.sp, color = FL_GRAY
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -236,7 +237,7 @@ private fun FoxlinkTerminal() {
         OutlinedTextField(
             value = input,
             onValueChange = { input = it },
-            label = { Text("Command") },
+            label = { Text(stringResource(R.string.command)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -254,7 +255,7 @@ private fun FoxlinkTerminal() {
                 enabled = history.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Clear", fontSize = 12.sp, color = Color.White) }
+            ) { Text(stringResource(R.string.clear), fontSize = 12.sp, color = Color.White) }
         }
         Spacer(modifier = Modifier.height(12.dp))
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -334,14 +335,14 @@ private fun FoxlinkPermissions() {
     if (sel == null) {
         Column(modifier = Modifier.fillMaxSize()) {
             Text(
-                "Per-app permission control through the lane (App Ops style). Pick an app to tune it.",
+                stringResource(R.string.per_app_permission_control_through_the_lane_app),
                 fontSize = 11.sp, color = FL_GRAY
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search apps") },
+                label = { Text(stringResource(R.string.search_apps)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -369,7 +370,7 @@ private fun FoxlinkPermissions() {
                 onClick = { selected = null },
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("All apps", fontSize = 12.sp, color = Color.White) }
+            ) { Text(stringResource(R.string.all_apps), fontSize = 12.sp, color = Color.White) }
             Spacer(modifier = Modifier.height(8.dp))
             Text(sel.label, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
             Text(sel.packageName, fontSize = 11.sp, color = FL_GRAY)
@@ -390,25 +391,25 @@ private fun FoxlinkPermissions() {
                         enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                         shape = RoundedCornerShape(8.dp)
-                    ) { Text("Allow", fontSize = 10.sp, color = FL_GREEN) }
+                    ) { Text(stringResource(R.string.allow), fontSize = 10.sp, color = FL_GREEN) }
                     Spacer(modifier = Modifier.width(6.dp))
                     Button(
                         onClick = { setOp(sel, op, "ignore") },
                         enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                         shape = RoundedCornerShape(8.dp)
-                    ) { Text("Ignore", fontSize = 10.sp, color = FL_AMBER) }
+                    ) { Text(stringResource(R.string.ignore), fontSize = 10.sp, color = FL_AMBER) }
                     Spacer(modifier = Modifier.width(6.dp))
                     Button(
                         onClick = { setOp(sel, op, "default") },
                         enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                         shape = RoundedCornerShape(8.dp)
-                    ) { Text("Reset", fontSize = 10.sp, color = FL_GRAY) }
+                    ) { Text(stringResource(R.string.reset), fontSize = 10.sp, color = FL_GRAY) }
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Current state (cmd appops get):", fontSize = 11.sp, color = FL_GRAY)
+            Text(stringResource(R.string.current_state_cmd_appops_get), fontSize = 11.sp, color = FL_GRAY)
             Spacer(modifier = Modifier.height(4.dp))
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -503,7 +504,7 @@ private fun FoxlinkInstaller() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            "Install APKs through the lane with the options the normal installer hides (InstallWithOptions style). Pick a single APK, or several files of one split app.",
+            stringResource(R.string.install_apks_through_the_lane_with_the_options_t),
             fontSize = 11.sp, color = FL_GRAY
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -512,7 +513,7 @@ private fun FoxlinkInstaller() {
             enabled = !busy,
             colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
             shape = RoundedCornerShape(8.dp)
-        ) { Text("Pick APK file(s)", fontSize = 12.sp, color = Color.White) }
+        ) { Text(stringResource(R.string.pick_apk_file_s), fontSize = 12.sp, color = Color.White) }
         if (picked.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
             Text("${picked.size} file(s) picked", fontSize = 11.sp, color = Color.White)
@@ -520,15 +521,15 @@ private fun FoxlinkInstaller() {
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = allowDowngrade, onCheckedChange = { allowDowngrade = it })
-            Text("Allow downgrade (-d)", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.allow_downgrade_d), fontSize = 12.sp, color = Color.White)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = grantAll, onCheckedChange = { grantAll = it })
-            Text("Grant all permissions at install (-g)", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.grant_all_permissions_at_install_g), fontSize = 12.sp, color = Color.White)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = allowTest, onCheckedChange = { allowTest = it })
-            Text("Allow test packages (-t)", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.allow_test_packages_t), fontSize = 12.sp, color = Color.White)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Button(
@@ -598,17 +599,17 @@ private fun FoxlinkMonitor() {
     LaunchedEffect(Unit) { refresh() }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Lane", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.lane), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Foxlink lane: " + if (FoxlinkLane.isConnected()) "Connected"
+            stringResource(R.string.foxlink_lane) + if (FoxlinkLane.isConnected()) "Connected"
                 else if (FoxlinkLane.hasEndpoint()) "Endpoint known, not connected"
                 else "Not connected",
             fontSize = 12.sp,
             color = if (FoxlinkLane.isConnected()) FL_GREEN else FL_AMBER
         )
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Shizuku server (Stage 3)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.shizuku_server_stage_3), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(serverStatus, fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(8.dp))
@@ -634,7 +635,7 @@ private fun FoxlinkMonitor() {
                 enabled = !busy && !serverStatus.startsWith("Running"),
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Start server", fontSize = 12.sp, color = Color.White) }
+            ) { Text(stringResource(R.string.start_server), fontSize = 12.sp, color = Color.White) }
             Button(
                 onClick = {
                     busy = true
@@ -646,7 +647,7 @@ private fun FoxlinkMonitor() {
                 enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Self-test", fontSize = 12.sp, color = Color.White) }
+            ) { Text(stringResource(R.string.self_test), fontSize = 12.sp, color = Color.White) }
         }
         selfTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
@@ -658,12 +659,12 @@ private fun FoxlinkMonitor() {
             fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White
         )
         Text(
-            "Apps that request the Shizuku API and their grant state in the server's own store.",
+            stringResource(R.string.apps_that_request_the_shizuku_api_and_their_gran),
             fontSize = 11.sp, color = FL_GRAY
         )
         Spacer(modifier = Modifier.height(6.dp))
         if (clients.isEmpty()) {
-            Text("No client apps found (or the lane is still connecting).", fontSize = 11.sp, color = FL_GRAY)
+            Text(stringResource(R.string.no_client_apps_found_or_the_lane_is_still_connec), fontSize = 11.sp, color = FL_GRAY)
         }
         clients.forEach { client ->
             Row(

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -164,10 +165,10 @@ fun SovereignTweaks() {
         TabHeader("🔧", "ROM Tweaks", "Every write is read back and proven.")
 
         when (probe) {
-            null -> Text("Reading your settings…", color = theme.mutedText, fontSize = 14.sp)
+            null -> Text(stringResource(R.string.reading_your_settings), color = theme.mutedText, fontSize = 14.sp)
             false -> InfoCard("Tweaks need a connection") {
                 Text(
-                    "Reading and writing Android's settings store needs the Spirit Link lane (Foxlink) or root. Connect one, then reopen this tab.",
+                    stringResource(R.string.reading_and_writing_android_s_settings_store_nee),
                     color = theme.mutedText,
                     fontSize = 13.sp
                 )
@@ -185,14 +186,14 @@ fun SovereignTweaks() {
                         enabled = !busy
                     ) { toggleBlacklist("battery", it) }
                     Text(
-                        "Written to the secure icon blacklist and read back.",
+                        stringResource(R.string.written_to_the_secure_icon_blacklist_and_read_ba),
                         color = theme.mutedText,
                         fontSize = 12.sp
                     )
                 }
 
                 InfoCard("Display & Interaction") {
-                    Text("Animation speed", color = theme.bodyText, fontSize = 14.sp)
+                    Text(stringResource(R.string.animation_speed), color = theme.bodyText, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     val current = when (animRaw) {
                         "0", "0.0" -> "0.0"
@@ -235,7 +236,7 @@ fun SovereignTweaks() {
                     ) { setDt2w(it) }
                     if (dt2w == null) {
                         Text(
-                            "This device hasn't set double-tap to wake — the switch tries the write and reports what reads back.",
+                            stringResource(R.string.this_device_hasn_t_set_double_tap_to_wake_the_sw),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )
@@ -265,13 +266,13 @@ fun SovereignTweaks() {
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            "Your current tiles, in order, read live from this phone. Tile editing lands in a later pass.",
+                            stringResource(R.string.your_current_tiles_in_order_read_live_from_this),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )
                     } else {
                         Text(
-                            "Couldn't read your tile list.",
+                            stringResource(R.string.couldn_t_read_your_tile_list),
                             color = theme.mutedText,
                             fontSize = 13.sp
                         )
@@ -282,7 +283,7 @@ fun SovereignTweaks() {
                     StatusRow("Clock position", "Needs root", false)
                     StatusRow("Battery icon style", "Needs root", false)
                     Text(
-                        "These live in SystemUI overlays — they unlock when Sovereign has root.",
+                        stringResource(R.string.these_live_in_systemui_overlays_they_unlock_when),
                         color = theme.mutedText,
                         fontSize = 12.sp
                     )

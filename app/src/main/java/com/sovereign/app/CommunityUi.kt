@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.content.ClipData
@@ -425,7 +426,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
         context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
             .edit().putString("interface_style", "custom").apply()
         currentInterfaceStyle = "custom"
-        Toast.makeText(context, "Now wearing: " + pack.name, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.now_wearing) + pack.name, Toast.LENGTH_SHORT).show()
         onDismiss()
     }
 
@@ -458,9 +459,9 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 CustomUiStore.savePack(context, pack)
                 packList = CustomUiStore.savedPacks(context)
                 loadIntoEditor(pack)
-                Toast.makeText(context, "Pack imported: " + pack.name, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.pack_imported) + pack.name, Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "That file is not a valid UI pack.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.that_file_is_not_a_valid_ui_pack), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -473,9 +474,9 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp)
             ) {
-                Text("Customize Your UI", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.customize_your_ui), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Your colors, your layout. Save it as a pack and share the file with the community - a pack is just text, no code.",
+                    stringResource(R.string.your_colors_your_layout_save_it_as_a_pack_and_sh),
                     color = Color.Gray, fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -483,7 +484,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Pack name") },
+                    label = { Text(stringResource(R.string.pack_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -497,7 +498,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = author,
                     onValueChange = { author = it },
-                    label = { Text("Author (optional)") },
+                    label = { Text(stringResource(R.string.author_optional)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -509,9 +510,9 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text("Start from a built-in style", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.start_from_a_built_in_style), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Load any style Sovereign already has into the editor, then change its colors and save it as your own pack. The original style is never changed.",
+                    stringResource(R.string.load_any_style_sovereign_already_has_into_the_ed),
                     color = Color.Gray, fontSize = 11.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -553,7 +554,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 ColorField("Text", textC) { textC = it }
                 ColorField("Muted Text", muted) { muted = it }
 
-                Text("Card Corners", color = Color.Gray, fontSize = 12.sp)
+                Text(stringResource(R.string.card_corners), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
                     listOf(0 to "Sharp", 8 to "Soft", 16 to "Round", 24 to "Pillowy").forEach { (r, label) ->
@@ -574,27 +575,27 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Pill Bottom Bar", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Floating pill navigation instead of the classic bar.", color = Color.Gray, fontSize = 11.sp)
+                        Text(stringResource(R.string.pill_bottom_bar), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.floating_pill_navigation_instead_of_the_classic), color = Color.Gray, fontSize = 11.sp)
                     }
                     Switch(checked = pill, onCheckedChange = { pill = it })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Serif Sections", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Flat editorial sections with rules, like Newsprint.", color = Color.Gray, fontSize = 11.sp)
+                        Text(stringResource(R.string.serif_sections), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.flat_editorial_sections_with_rules_like_newsprin), color = Color.Gray, fontSize = 11.sp)
                     }
                     Switch(checked = serif, onCheckedChange = { serif = it })
                 }
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text("Layout", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.layout), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Text size applies everywhere in the app. Card hiding applies to the main Home layout.",
+                    stringResource(R.string.text_size_applies_everywhere_in_the_app_card_hid),
                     color = Color.Gray, fontSize = 11.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Text Size", color = Color.Gray, fontSize = 12.sp)
+                Text(stringResource(R.string.text_size), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
                     listOf(0.9f to "Compact", 1.0f to "Normal", 1.15f to "Large", 1.3f to "Extra large").forEach { (scale, label) ->
@@ -612,7 +613,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("Home Cards (tap to hide or show)", color = Color.Gray, fontSize = 12.sp)
+                Text(stringResource(R.string.home_cards_tap_to_hide_or_show), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 HOME_CARD_OPTIONS.chunked(3).forEach { rowCards ->
                     Row {
@@ -644,7 +645,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Text("Preview", color = Color.Gray, fontSize = 12.sp)
+                Text(stringResource(R.string.preview), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
@@ -662,9 +663,9 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                                 .padding(12.dp)
                         ) {
                             Column {
-                                Text("Sample Card", color = hexToColor(accent), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text("Body text in your colors.", color = hexToColor(textC), fontSize = 12.sp)
-                                Text("Muted text underneath.", color = hexToColor(muted), fontSize = 11.sp)
+                                Text(stringResource(R.string.sample_card), color = hexToColor(accent), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.body_text_in_your_colors), color = hexToColor(textC), fontSize = 12.sp)
+                                Text(stringResource(R.string.muted_text_underneath), color = hexToColor(muted), fontSize = 11.sp)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -674,7 +675,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                                 .background(hexToColor(accent))
                                 .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
-                            Text("Button", color = if (hexToColor(accent).luminance() > 0.55f) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.button), color = if (hexToColor(accent).luminance() > 0.55f) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -688,30 +689,30 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                         context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
                             .edit().putString("interface_style", "custom").apply()
                         currentInterfaceStyle = "custom"
-                        Toast.makeText(context, "Your UI is live.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.your_ui_is_live), Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
                 ) {
-                    Text("Apply My UI", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.apply_my_ui), color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Row {
                     TextButton(onClick = {
                         val cm = context.getSystemService(ClipboardManager::class.java)
                         cm?.setPrimaryClip(ClipData.newPlainText("Sovereign UI Pack", editorPack().toJson().toString()))
-                        Toast.makeText(context, "Pack copied - paste it anywhere to share.", Toast.LENGTH_SHORT).show()
-                    }) { Text("Copy Pack", color = Color(0xFFF97316)) }
+                        Toast.makeText(context, context.getString(R.string.pack_copied_paste_it_anywhere_to_share), Toast.LENGTH_SHORT).show()
+                    }) { Text(stringResource(R.string.copy_pack), color = Color(0xFFF97316)) }
                     TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                        Text("Import Pack", color = Color(0xFFF97316))
+                        Text(stringResource(R.string.import_pack), color = Color(0xFFF97316))
                     }
-                    TextButton(onClick = onDismiss) { Text("Close", color = Color.Gray) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.close), color = Color.Gray) }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
-                Text("Community Packs", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Tap Use to wear a pack. Long-press a pack in the editor above to remix it.", color = Color.Gray, fontSize = 11.sp)
+                Text(stringResource(R.string.community_packs), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tap_use_to_wear_a_pack_long_press_a_pack_in_the), color = Color.Gray, fontSize = 11.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 (CustomUiStore.builtIns + packList).forEach { pack ->
                     Row(
@@ -731,49 +732,49 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(pack.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             if (pack.author.isNotBlank()) {
-                                Text("by " + pack.author, color = Color.Gray, fontSize = 11.sp)
+                                Text(stringResource(R.string.by) + pack.author, color = Color.Gray, fontSize = 11.sp)
                             }
                         }
-                        TextButton(onClick = { loadIntoEditor(pack) }) { Text("Remix", color = Color.Gray) }
+                        TextButton(onClick = { loadIntoEditor(pack) }) { Text(stringResource(R.string.remix), color = Color.Gray) }
                         TextButton(onClick = {
                             CustomUiStore.applyPack(context, pack)
                             context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
                                 .edit().putString("interface_style", "custom").apply()
                             currentInterfaceStyle = "custom"
-                            Toast.makeText(context, "Now wearing: " + pack.name, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.now_wearing) + pack.name, Toast.LENGTH_SHORT).show()
                             onDismiss()
-                        }) { Text("Use", color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                        }) { Text(stringResource(R.string.use), color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
                         if (sharingOn && packList.any { it.name == pack.name }) {
                             TextButton(onClick = {
                                 scope.launch {
                                     val sent = UiPackGallery.submitPack(context, pack)
                                     if (sent) {
-                                        Toast.makeText(context, "Shared! It goes live after a quick review.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, context.getString(R.string.shared_it_goes_live_after_a_quick_review), Toast.LENGTH_LONG).show()
                                     } else {
                                         val cm = context.getSystemService(ClipboardManager::class.java)
                                         cm?.setPrimaryClip(ClipData.newPlainText("Sovereign UI Pack", pack.toJson().toString()))
-                                        Toast.makeText(context, "Could not reach the gallery - pack copied instead, paste it anywhere to share.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, context.getString(R.string.could_not_reach_the_gallery_pack_copied_instead), Toast.LENGTH_LONG).show()
                                     }
                                 }
-                            }) { Text("Share", color = Color(0xFF38BDF8)) }
+                            }) { Text(stringResource(R.string.share), color = Color(0xFF38BDF8)) }
                         }
                         if (packList.any { it.name == pack.name }) {
                             TextButton(onClick = {
                                 CustomUiStore.deletePack(context, pack.name)
                                 packList = CustomUiStore.savedPacks(context)
-                            }) { Text("Delete", color = Color(0xFFC81E1E)) }
+                            }) { Text(stringResource(R.string.delete), color = Color(0xFFC81E1E)) }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
-                Text("Community Gallery", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Packs other makers shared, checked before they list. Get saves a pack to this phone - it stays yours until you switch, even if the maker revokes it later.", color = Color.Gray, fontSize = 11.sp)
+                Text(stringResource(R.string.community_gallery), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.packs_other_makers_shared_checked_before_they_li), color = Color.Gray, fontSize = 11.sp)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Community Sharing", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("On: browse the gallery and share your packs. Off: the gallery closes and your packs stay private.", color = Color.Gray, fontSize = 11.sp)
+                        Text(stringResource(R.string.community_sharing), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.on_browse_the_gallery_and_share_your_packs_off_t), color = Color.Gray, fontSize = 11.sp)
                     }
                     Switch(checked = sharingOn, onCheckedChange = { v ->
                         sharingOn = v
@@ -782,13 +783,13 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 if (!sharingOn) {
-                    Text("Sharing is off. Turn it on to see packs from the community.", color = Color.Gray, fontSize = 12.sp)
+                    Text(stringResource(R.string.sharing_is_off_turn_it_on_to_see_packs_from_the), color = Color.Gray, fontSize = 12.sp)
                 } else if (galleryError) {
-                    Text("Could not load the gallery. Check your connection and reopen this screen.", color = Color(0xFFF87171), fontSize = 12.sp)
+                    Text(stringResource(R.string.could_not_load_the_gallery_check_your_connection), color = Color(0xFFF87171), fontSize = 12.sp)
                 } else if (galleryPacks == null) {
-                    Text("Loading gallery...", color = Color.Gray, fontSize = 12.sp)
+                    Text(stringResource(R.string.loading_gallery), color = Color.Gray, fontSize = 12.sp)
                 } else if (galleryPacks!!.isEmpty()) {
-                    Text("No packs in the gallery yet - yours could be the first.", color = Color.Gray, fontSize = 12.sp)
+                    Text(stringResource(R.string.no_packs_in_the_gallery_yet_yours_could_be_the_f), color = Color.Gray, fontSize = 12.sp)
                 } else {
                     galleryPacks!!.forEach { pack ->
                         Row(
@@ -808,19 +809,19 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(pack.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 if (pack.author.isNotBlank()) {
-                                    Text("by " + pack.author, color = Color.Gray, fontSize = 11.sp)
+                                    Text(stringResource(R.string.by) + pack.author, color = Color.Gray, fontSize = 11.sp)
                                 }
                             }
                             if ((CustomUiStore.builtIns + packList).any { it.name == pack.name }) {
-                                Text("On this phone", color = Color.Gray, fontSize = 11.sp)
+                                Text(stringResource(R.string.on_this_phone), color = Color.Gray, fontSize = 11.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                TextButton(onClick = { wearPack(pack) }) { Text("Use", color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                                TextButton(onClick = { wearPack(pack) }) { Text(stringResource(R.string.use), color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
                             } else {
                                 TextButton(onClick = {
                                     CustomUiStore.savePack(context, pack)
                                     packList = CustomUiStore.savedPacks(context)
-                                    Toast.makeText(context, "Saved: " + pack.name + " - find it under Community Packs.", Toast.LENGTH_SHORT).show()
-                                }) { Text("Get", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold) }
+                                    Toast.makeText(context, context.getString(R.string.saved) + pack.name + " - find it under Community Packs.", Toast.LENGTH_SHORT).show()
+                                }) { Text(stringResource(R.string.get), color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -871,16 +872,16 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(14.dp))
-        Text("Wallpaper Gallery", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.wallpaper_gallery), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Wallpapers shared by the community, checked before they list. Use saves the image to this phone - it stays yours until you switch, even if the maker revokes it later.",
+            stringResource(R.string.wallpapers_shared_by_the_community_checked_befor),
             color = Color.Gray, fontSize = 11.sp
         )
         Spacer(modifier = Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Community Sharing", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("On: browse and share wallpapers. Off: the gallery closes and sharing stops.", color = Color.Gray, fontSize = 11.sp)
+                Text(stringResource(R.string.community_sharing), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.on_browse_and_share_wallpapers_off_the_gallery_c), color = Color.Gray, fontSize = 11.sp)
             }
             Switch(checked = sharingOn, onCheckedChange = { v ->
                 sharingOn = v
@@ -889,15 +890,15 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         if (!sharingOn) {
-            Text("Sharing is off. Turn it on to see community wallpapers.", color = Color.Gray, fontSize = 12.sp)
+            Text(stringResource(R.string.sharing_is_off_turn_it_on_to_see_community_wallp), color = Color.Gray, fontSize = 12.sp)
             return@Column
         }
         if (loadError) {
-            Text("Could not load the wallpaper gallery. Check your connection and reopen Settings.", color = Color(0xFFF87171), fontSize = 12.sp)
+            Text(stringResource(R.string.could_not_load_the_wallpaper_gallery_check_your), color = Color(0xFFF87171), fontSize = 12.sp)
         } else if (wallpapers == null) {
-            Text("Loading gallery...", color = Color.Gray, fontSize = 12.sp)
+            Text(stringResource(R.string.loading_gallery), color = Color.Gray, fontSize = 12.sp)
         } else if (wallpapers!!.isEmpty()) {
-            Text("No wallpapers in the gallery yet - yours could be the first.", color = Color.Gray, fontSize = 12.sp)
+            Text(stringResource(R.string.no_wallpapers_in_the_gallery_yet_yours_could_be), color = Color.Gray, fontSize = 12.sp)
         } else {
             wallpapers!!.forEach { wp ->
                 Row(
@@ -928,7 +929,7 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(wp.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         if (wp.author.isNotBlank()) {
-                            Text("by " + wp.author, color = Color.Gray, fontSize = 11.sp)
+                            Text(stringResource(R.string.by) + wp.author, color = Color.Gray, fontSize = 11.sp)
                         }
                     }
                     TextButton(enabled = !busy, onClick = {
@@ -943,24 +944,24 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
                                 file.writeBytes(bytes)
                                 prefs.edit().putString("custom_wallpaper_uri_" + currentInterfaceStyle, Uri.fromFile(file).toString()).apply()
                                 onWallpaperChanged()
-                                Toast.makeText(context, "Wallpaper set: " + wp.name, Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.wallpaper_set) + wp.name, Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Could not download that wallpaper.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.could_not_download_that_wallpaper), Toast.LENGTH_SHORT).show()
                             }
                             busy = false
                         }
-                    }) { Text("Use", color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                    }) { Text(stringResource(R.string.use), color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
                 }
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text("Share My Wallpaper", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text("Shares the wallpaper this style is wearing right now. It goes live after a quick review.", color = Color.Gray, fontSize = 11.sp)
+        Text(stringResource(R.string.share_my_wallpaper), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.shares_the_wallpaper_this_style_is_wearing_right), color = Color.Gray, fontSize = 11.sp)
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = wpName,
             onValueChange = { wpName = it },
-            label = { Text("Wallpaper name") },
+            label = { Text(stringResource(R.string.wallpaper_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
@@ -974,7 +975,7 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
         OutlinedTextField(
             value = wpAuthor,
             onValueChange = { wpAuthor = it },
-            label = { Text("Your name") },
+            label = { Text(stringResource(R.string.your_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
@@ -990,9 +991,9 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
             onClick = {
                 val uriStr = prefs.getString("custom_wallpaper_uri_" + currentInterfaceStyle, null)
                 if (uriStr.isNullOrBlank()) {
-                    Toast.makeText(context, "Pick a wallpaper for this style first (Choose above).", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.pick_a_wallpaper_for_this_style_first_choose_abo), Toast.LENGTH_LONG).show()
                 } else if (wpName.isBlank()) {
-                    Toast.makeText(context, "Give your wallpaper a name first.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.give_your_wallpaper_a_name_first), Toast.LENGTH_SHORT).show()
                 } else {
                     busy = true
                     scope.launch {
@@ -1013,9 +1014,9 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
                         }
                         busy = false
                         if (ok) {
-                            Toast.makeText(context, "Shared! It goes live after a quick review.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.shared_it_goes_live_after_a_quick_review), Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(context, "Could not share - the gallery takes shares from active beta testers, and the image must be under 6 MB.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.could_not_share_the_gallery_takes_shares_from_ac), Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -1023,7 +1024,7 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
         ) {
-            Text("Share My Wallpaper", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.share_my_wallpaper), color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
     }

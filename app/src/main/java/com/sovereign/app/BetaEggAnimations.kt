@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -129,7 +130,7 @@ private fun EggStage(background: Color, onDismiss: () -> Unit, content: @Composa
         ) {
             content()
             Text(
-                text = "✕",
+                text = stringResource(R.string.str),
                 color = Color.White.copy(alpha = 0.65f),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -147,7 +148,7 @@ private fun EggStage(background: Color, onDismiss: () -> Unit, content: @Composa
 @Composable
 private fun TapHint(alpha: Float, color: Color = Color.White) {
     Text(
-        text = "tap anywhere to return",
+        text = stringResource(R.string.tap_anywhere_to_return),
         color = color.copy(alpha = 0.45f * alpha),
         fontSize = 11.sp,
         letterSpacing = 2.sp,
@@ -334,7 +335,7 @@ fun TerminalFoxEggScene(onDismiss: () -> Unit, claimNext: Boolean = true) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "NINE TAILS. ZERO BACKDOORS.",
+                    text = stringResource(R.string.nine_tails_zero_backdoors),
                     color = EggCream,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 19.sp,
@@ -455,7 +456,7 @@ fun MarginFoxEggScene(onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "The Riddlebook",
+                    text = stringResource(R.string.the_riddlebook),
                     color = ink,
                     fontFamily = FontFamily.Serif,
                     fontStyle = FontStyle.Italic,
@@ -463,7 +464,7 @@ fun MarginFoxEggScene(onDismiss: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "— a page that is not in the table of contents —",
+                    text = stringResource(R.string.a_page_that_is_not_in_the_table_of_contents),
                     color = ink.copy(alpha = 0.65f),
                     fontFamily = FontFamily.Serif,
                     fontStyle = FontStyle.Italic,
@@ -497,7 +498,7 @@ fun MarginFoxEggScene(onDismiss: () -> Unit) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Fig. 9 — the author, caught in his own margin.",
+                            text = stringResource(R.string.fig_9_the_author_caught_in_his_own_margin),
                             color = ink.copy(alpha = 0.8f),
                             fontFamily = FontFamily.Serif,
                             fontStyle = FontStyle.Italic,
@@ -512,7 +513,7 @@ fun MarginFoxEggScene(onDismiss: () -> Unit) {
                     modifier = Modifier.alpha(easeOut(caption))
                 ) {
                     Text(
-                        text = "A HOLLOW DOOR",
+                        text = stringResource(R.string.a_hollow_door),
                         color = ink,
                         fontFamily = FontFamily.Serif,
                         fontSize = 20.sp,
@@ -521,7 +522,7 @@ fun MarginFoxEggScene(onDismiss: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Paw prints and a portrait — some foxes are not in the book because they are holding it. The egg is elsewhere.",
+                        text = stringResource(R.string.paw_prints_and_a_portrait_some_foxes_are_not_in),
                         color = ink.copy(alpha = 0.8f),
                         fontFamily = FontFamily.Serif,
                         fontStyle = FontStyle.Italic,
@@ -588,7 +589,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
         ) {
             Spacer(Modifier.height(72.dp))
             Text(
-                text = "SEARCHING THE BIG REPOS…",
+                text = stringResource(R.string.searching_the_big_repos),
                 color = Color.White.copy(alpha = 0.55f * (1f - burst)),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp,
@@ -631,7 +632,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                     ) {
                         Column(Modifier.padding(18.dp)) {
                             Text(
-                                text = "nine-tails",
+                                text = stringResource(R.string.nine_tails),
                                 color = EggCream,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 20.sp,
@@ -639,7 +640,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "v9.9.9  ·  publisher unknown  ·  9 tails",
+                                text = stringResource(R.string.v9_9_9_publisher_unknown_9_tails),
                                 color = Color.White.copy(alpha = 0.5f),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp
@@ -705,7 +706,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                 // The verdict, stamped crooked like every honest stamp.
                 if (stamp > 0f) {
                     Text(
-                        text = " PACKAGE NOT FOUND ",
+                        text = stringResource(R.string.package_not_found),
                         color = Color(0xFFEF4444),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 17.sp,
@@ -729,7 +730,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                 modifier = Modifier.alpha(easeOut(phase(p, 0.78f, 0.92f)))
             ) {
                 Text(
-                    text = "Hollow door. This one installed itself.",
+                    text = stringResource(R.string.hollow_door_this_one_installed_itself),
                     color = EggCream,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -737,7 +738,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "nine-tails is not in F-Droid, IzzyOnDroid, or anyone else's catalog. Your phone, your rules.",
+                    text = stringResource(R.string.nine_tails_is_not_in_f_droid_izzyondroid_or_anyo),
                     color = Color.White.copy(alpha = 0.65f),
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
@@ -873,7 +874,7 @@ fun DecoyEggScene(title: String, wrongLine: String, accent: Color, onDismiss: ()
                 }
                 if (verdict > 0f) {
                     Text(
-                        text = " HOLLOW DOOR ",
+                        text = stringResource(R.string.hollow_door),
                         color = accent,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 16.sp,
@@ -900,7 +901,7 @@ fun DecoyEggScene(title: String, wrongLine: String, accent: Color, onDismiss: ()
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "14 hollow doors. One real egg. Keep hunting.",
+                text = stringResource(R.string.s_14_hollow_doors_one_real_egg_keep_hunting),
                 color = accent.copy(alpha = 0.85f * easeOut(verdict)),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
@@ -947,7 +948,7 @@ private fun DecoyFrame(
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "14 hollow doors. One real egg. Keep hunting.",
+                text = stringResource(R.string.s_14_hollow_doors_one_real_egg_keep_hunting),
                 color = accent.copy(alpha = 0.85f * easeOut(phase(p, 0.72f, 0.88f))),
                 fontFamily = FontFamily.Monospace, fontSize = 11.sp, textAlign = TextAlign.Center
             )
@@ -1003,9 +1004,9 @@ fun OverTappedEggScene(title: String, wrongLine: String, accent: Color, onDismis
                         .clip(RoundedCornerShape(8.dp)).background(Color(0xFF1C1410))
                         .border(1.dp, accent, RoundedCornerShape(8.dp)).padding(14.dp)
                 ) {
-                    Text("ENOUGH.", color = accent,
+                    Text(stringResource(R.string.enough), color = accent,
                         fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("one (1) fox, tapped past reason.\nhe would like his dignity back.",
+                    Text(stringResource(R.string.one_1_fox_tapped_past_reason_he_would_like_his_d),
                         color = Color.White.copy(alpha = 0.7f), fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp, textAlign = TextAlign.Center)
                 }
@@ -1078,7 +1079,7 @@ fun LateNightEggScene(title: String, wrongLine: String, accent: Color, onDismiss
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Text("the court keeps strange hours.",
+            Text(stringResource(R.string.the_court_keeps_strange_hours),
                 color = accent.copy(alpha = easeOut(fox)), fontFamily = FontFamily.Serif,
                 fontStyle = FontStyle.Italic, fontSize = 14.sp)
             Spacer(Modifier.height(14.dp))
