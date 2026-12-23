@@ -23,7 +23,13 @@ object LocaleHelper {
     val supported: List<Pair<String, String>> = listOf(
         "" to "System default",
         "en" to "English",
-        "es" to "Español"
+        "es" to "Español",
+        "pt-BR" to "Português (Brasil)",
+        "de" to "Deutsch",
+        "fr" to "Français",
+        "ru" to "Русский",
+        "tr" to "Türkçe",
+        "id" to "Bahasa Indonesia"
     )
 
     fun getSavedTag(context: Context): String =
