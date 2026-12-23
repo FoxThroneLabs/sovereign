@@ -304,7 +304,23 @@ fun BootPatchScreen(onBack: () -> Unit) {
         }
 
         InfoCard("3 · Patch") {
-            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching
+            // Refuse to patch an image we can PROVE is wrong — no patched file means
+            // nothing to flash, which is the only point where the app can stop a bad
+            // flash. Only a certain-wrong image blocks; when detection can't tell
+            // (e.g. a Pixel init_boot with no build.prop) it does NOT block, so the
+            // normal flow still works. A conscious override stays available.
+            val blockReason: String? = when {
+                imageId?.ok == false ->
+                    "This file isn't a valid Android boot image. Pick the raw init_boot.img (or boot.img) for your build."
+                mismatch != null ->
+                    "This image is built for a DIFFERENT device than this phone. Patching and flashing it can hard-brick your phone."
+                providerScan?.conflict == true ->
+                    "This image is already rooted by another provider. Stacking Sovereign on top can conflict or bootloop — start from a clean stock image."
+                else -> null
+            }
+            val blocked = blockReason != null
+            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching && !blocked
+
             Text(
                 if (useMagiskEngine)
                     "Runs Magisk's own engine on-device to patch the ramdisk. Produces a " +
@@ -315,6 +331,25 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         "/init.real). Produces a new file only — nothing is flashed.",
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
+
+            // Hard stop: a proven-wrong image cannot be patched at all. There is no
+            // override — most phones aren't A/B-reversible, so one wrong flash can
+            // hard-brick. The banner only explains why the button is disabled.
+            if (blockReason != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF3A1A1A), RoundedCornerShape(8.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        "⛔ Patch blocked — $blockReason Pick the correct stock image for this exact phone and build.",
+                        color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
             Spacer(Modifier.height(10.dp))
             var pendingPatch by remember { mutableStateOf(false) }
             Button(
@@ -328,7 +363,16 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     disabledContentColor = Color.Gray
                 ),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(if (patching) "Patching…" else "Patch image", fontWeight = FontWeight.Bold) }
+            ) {
+                Text(
+                    when {
+                        patching -> "Patching…"
+                        blocked -> "Patch blocked"
+                        else -> "Patch image"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
             if (pendingPatch) {
                 ConfirmActionDialog(
