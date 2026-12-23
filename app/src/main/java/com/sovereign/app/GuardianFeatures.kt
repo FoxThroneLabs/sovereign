@@ -115,15 +115,15 @@ private data class GdApp(
 
 // Dangerous permissions Guardian reports in plain words, in the order
 // they should be listed.
-private val GD_DANGEROUS: List<Pair<String, String>> = listOf(
-    Manifest.permission.READ_SMS to "read texts (SMS)",
-    Manifest.permission.SEND_SMS to "send texts (SMS)",
-    Manifest.permission.RECEIVE_SMS to "receive texts (SMS)",
-    Manifest.permission.READ_CALL_LOG to "call log",
-    Manifest.permission.READ_CONTACTS to "contacts",
-    Manifest.permission.ACCESS_FINE_LOCATION to "precise location",
-    Manifest.permission.RECORD_AUDIO to "microphone",
-    Manifest.permission.CAMERA to "camera"
+private val GD_DANGEROUS: List<Pair<String, Int>> = listOf(
+    Manifest.permission.READ_SMS to R.string.gd_perm_read_sms,
+    Manifest.permission.SEND_SMS to R.string.gd_perm_send_sms,
+    Manifest.permission.RECEIVE_SMS to R.string.gd_perm_receive_sms,
+    Manifest.permission.READ_CALL_LOG to R.string.gd_perm_call_log,
+    Manifest.permission.READ_CONTACTS to R.string.gd_perm_contacts,
+    Manifest.permission.ACCESS_FINE_LOCATION to R.string.gd_perm_location,
+    Manifest.permission.RECORD_AUDIO to R.string.gd_perm_mic,
+    Manifest.permission.CAMERA to R.string.gd_perm_camera
 )
 
 private fun gdInstallerOf(pm: PackageManager, pkg: String): String? {
@@ -229,9 +229,9 @@ private fun auditGuardian(context: Context): List<GdApp> {
         val installer = gdInstallerOf(pm, pkg)
         val sideloaded = !isSystem && installer != "com.android.vending"
         val installerText = when {
-            isSystem -> "System app (came with the phone)"
+            isSystem -> context.getString(R.string.gd_system_app)
             installer == "com.android.vending" -> "Google Play"
-            installer == null -> "No installer recorded"
+            installer == null -> context.getString(R.string.gd_no_installer)
             else -> try {
                 pm.getApplicationLabel(pm.getApplicationInfo(installer, 0)).toString()
             } catch (e: Exception) { installer }
@@ -240,16 +240,16 @@ private fun auditGuardian(context: Context): List<GdApp> {
         // Checks 2-5: the powerful accesses
         val power = mutableListOf<String>()
         if (adminPkgs.contains(pkg)) {
-            power.add("Device admin is ON - this app can enforce device policies and is harder to uninstall.")
+            power.add(context.getString(R.string.gd_power_admin))
         }
         if (a11yPkgs.contains(pkg)) {
-            power.add("Accessibility access is ON - this app can read what is on the screen and act on your behalf.")
+            power.add(context.getString(R.string.gd_power_a11y))
         }
         if (listenerPkgs.contains(pkg)) {
-            power.add("Notification access is ON - this app can read your notifications.")
+            power.add(context.getString(R.string.gd_power_notif))
         }
         if (gdCanDrawOverlays(context, pkg, ai.uid)) {
-            power.add("Draw-over-apps is ON - this app can put windows on top of other apps.")
+            power.add(context.getString(R.string.gd_power_overlay))
         }
 
         // Check 6: granted dangerous permissions
@@ -265,7 +265,7 @@ private fun auditGuardian(context: Context): List<GdApp> {
                 }
             }
         }
-        val dangerous = GD_DANGEROUS.filter { granted.contains(it.first) }.map { it.second }
+        val dangerous = GD_DANGEROUS.filter { granted.contains(it.first) }.map { context.getString(it.second) }
         val hasSms = listOf(
             Manifest.permission.READ_SMS,
             Manifest.permission.SEND_SMS,
@@ -278,16 +278,16 @@ private fun auditGuardian(context: Context): List<GdApp> {
         val oldTarget = ai.targetSdkVersion < 28
         val notes = mutableListOf<String>()
         if (sideloaded) {
-            notes.add("Not installed by Google Play - installer: $installerText.")
+            notes.add(context.getString(R.string.gd_note_sideloaded, installerText))
         }
         if (debuggable) {
-            notes.add("Debuggable build - that is a developer build, not a normal release.")
+            notes.add(context.getString(R.string.gd_note_debuggable))
         }
         if (oldTarget) {
-            notes.add("Targets Android API ${ai.targetSdkVersion} - that misses years of permission protections added since.")
+            notes.add(context.getString(R.string.gd_note_oldtarget, ai.targetSdkVersion))
         }
         if (hasSms && hasInternet) {
-            notes.add("Holds texting permissions AND internet access - the pair that matters for text-message scams.")
+            notes.add(context.getString(R.string.gd_note_sms_internet))
         }
 
         val tier = when {
@@ -338,7 +338,14 @@ private fun GdChip(tier: GdTier) {
         GdTier.SELF -> GD_GRAY
     }
     Text(
-        tier.label,
+        stringResource(
+            when (tier) {
+                GdTier.NEEDS_LOOK -> R.string.gd_tier_needs
+                GdTier.WORTH_KNOWING -> R.string.gd_tier_worth
+                GdTier.CLEAN -> R.string.gd_tier_clean
+                GdTier.SELF -> R.string.gd_tier_self
+            }
+        ),
         fontSize = 10.sp,
         color = Color(0xFF17171D),
         fontWeight = FontWeight.Bold,
@@ -371,7 +378,7 @@ fun GuardianScreen(onBack: () -> Unit) {
     Surface(color = GD_BG, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GdButton("Back") { onBack() }
+                GdButton(stringResource(R.string.gd_back)) { onBack() }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
@@ -390,17 +397,11 @@ fun GuardianScreen(onBack: () -> Unit) {
             if (list == null) {
                 Column {
                     Text(
-                        stringResource(R.string.guardian_reads_android_s_own_records_for_every_i) +
-                            "where it was installed from, whether it holds device admin, " +
-                            "accessibility, notification or draw-over-apps access, which " +
-                            "dangerous permissions it has actually been granted, whether " +
-                            "it is a debuggable build, and how old its Android target is. " +
-                            "It reports only what those records prove - nothing is deleted, " +
-                            "blocked or changed.",
+                        stringResource(R.string.gd_scan_intro),
                         fontSize = 12.sp, color = GD_GRAY
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    GdButton(if (scanning) "Scanning..." else "Run scan", enabled = !scanning) {
+                    GdButton(if (scanning) stringResource(R.string.gd_scanning_btn) else stringResource(R.string.gd_run_scan), enabled = !scanning) {
                         runScan()
                     }
                     if (scanning) {
@@ -428,7 +429,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                             fontSize = 10.sp, color = GD_GRAY
                         )
                     }
-                    GdButton(if (scanning) "Scanning..." else "Rescan", enabled = !scanning) {
+                    GdButton(if (scanning) stringResource(R.string.gd_scanning_btn) else stringResource(R.string.gd_rescan), enabled = !scanning) {
                         runScan()
                     }
                 }
@@ -521,12 +522,12 @@ fun GuardianScreen(onBack: () -> Unit) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 val hash = hashes[app.packageName]
                                 if (hash == null) {
-                                    GdButton("Compute APK fingerprint (SHA-256)") {
-                                        hashes = hashes + (app.packageName to "computing...")
+                                    GdButton(stringResource(R.string.gd_compute_fp)) {
+                                        hashes = hashes + (app.packageName to context.getString(R.string.gd_computing))
                                         scope.launch {
                                             val h = withContext(Dispatchers.IO) {
                                                 try { gdSha256(app.sourceDir) }
-                                                catch (e: Exception) { "could not read the APK file" }
+                                                catch (e: Exception) { context.getString(R.string.gd_cant_read_apk) }
                                             }
                                             hashes = hashes + (app.packageName to h)
                                         }
@@ -541,18 +542,16 @@ fun GuardianScreen(onBack: () -> Unit) {
                                         fontSize = 10.sp, color = Color.White,
                                         fontFamily = FontFamily.Monospace
                                     )
-                                    if (!hash.startsWith("computing") &&
-                                        !hash.startsWith("could not")
-                                    ) {
+                                    if (hash.length == 64) {
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        GdButton("Copy fingerprint") {
+                                        GdButton(stringResource(R.string.gd_copy_fp)) {
                                             clipboard.setText(AnnotatedString(hash))
                                         }
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    GdButton("App settings") {
+                                    GdButton(stringResource(R.string.gd_app_settings)) {
                                         try {
                                             context.startActivity(
                                                 Intent(
@@ -563,7 +562,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                                         } catch (e: Exception) { }
                                     }
                                     if (!app.isSystem && app.tier != GdTier.SELF) {
-                                        GdButton("Uninstall") {
+                                        GdButton(stringResource(R.string.gd_uninstall)) {
                                             try {
                                                 context.startActivity(
                                                     Intent(
