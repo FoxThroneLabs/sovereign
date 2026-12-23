@@ -932,4 +932,6 @@
     <string name="your_phone_your_rules">Your phone, your rules.</string>
     <string name="your_ui_is_live">Your UI is live.</string>
     <string name="zygisk_lets_sovereign_load_its_modules_into_othe">Zygisk lets Sovereign load its modules into other apps \u2014 the power menu, and more to come. </string>
+    <string name="app_language">App language</string>
+    <string name="app_language_explainer">Choose the language Sovereign uses. System default follows your phone.</string>
 </resources>

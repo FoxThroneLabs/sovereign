@@ -1180,6 +1180,10 @@ object CrashReporter {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     var uiVisible by mutableStateOf(true)
     var lastTouchMs = System.currentTimeMillis()
     var windowHasFocus by mutableStateOf(true)
@@ -16917,6 +16921,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             }
         }
         SettingsBackupCard()
+        LanguageCard()
         InfoCard("Interface Style") {
             var stylesExpanded by remember { mutableStateOf(false) }
             var showCustomizeUi by remember { mutableStateOf(false) }
