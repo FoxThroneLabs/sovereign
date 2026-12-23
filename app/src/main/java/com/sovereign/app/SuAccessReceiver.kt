@@ -32,6 +32,14 @@ class SuAccessReceiver : BroadcastReceiver() {
                     try { SuAccess.deny(app, uid) } finally { pending.finish() }
                 }
             }
+            Intent.ACTION_BOOT_COMPLETED -> {
+                // Re-arm the watcher after a reboot without the user opening the app.
+                SuAccess.ensureChannel(app)
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try { SuAccess.seedWatch(app) } finally { pending.finish() }
+                }
+            }
             Intent.ACTION_PACKAGE_ADDED -> {
                 // Skip the "replaced" half of an update — the uid is already watched.
                 if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return

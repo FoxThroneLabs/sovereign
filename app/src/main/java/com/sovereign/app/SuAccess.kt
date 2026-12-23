@@ -62,17 +62,31 @@ object SuAccess {
     }
 
     /**
-     * Called from the Throne screen when the Magisk backend is active. Creates the
-     * channel and seeds the notify-watch over installed apps. Runs its root work
-     * off the main thread; guarded to once per process.
+     * Arm the watcher: create the channel and, on the Magisk backend, seed the
+     * notify-watch over installed apps so the engine calls us when any of them
+     * asks for root. Called at app launch (MainActivity) and at boot
+     * (SuAccessReceiver) — the user never has to open a particular screen.
+     * Guarded to once per process; the root work runs off the main thread.
      */
     fun ensureSetup(context: Context) {
         if (setupDone) return
         setupDone = true
         val app = context.applicationContext
         ensureChannel(app)
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.IO).launch { seedWatch(app) }
+    }
+
+    /**
+     * Enable the notify-watch over every installed user app, but only when the
+     * Magisk engine is the active backend (no-op otherwise). Suspends until done
+     * so a boot receiver can keep its process alive via goAsync.
+     */
+    suspend fun seedWatch(context: Context): Boolean {
+        val app = context.applicationContext
+        return if (GrantSource.backend() == GrantSource.Backend.MAGISK) {
             MagiskGrants.enableWatch(userAppUids(app))
+        } else {
+            false
         }
     }
 

@@ -1246,6 +1246,10 @@ class MainActivity : ComponentActivity() {
         StorageForecast.recordSnapshot(applicationContext)
         captureWidgetIntent(intent)
         Stage3Shizuku.onAppLaunch(applicationContext)
+        // Arm the Magisk su-request watcher on launch (no-op off the Magisk
+        // backend). Also re-armed at boot by SuAccessReceiver, so the user never
+        // has to open a particular screen for apps to get the root prompt.
+        SuAccess.ensureSetup(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
         captureOtpAuthIntent(intent)
