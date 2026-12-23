@@ -1,0 +1,234 @@
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggAnimations.kt:313 [interpolated]  ${BetaEggBoardRules.REAL_EGG_HEADLINE} 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:503 [interpolated] ${progress.checked} of ${BetaEggHunt.candidates.size} checke
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:528 [interpolated] The ${BetaEggBoardRules.HUNT_MONTH_LABEL} hunt is closed.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:537 [interpolated] ${BetaEggBoardRules.HUNT_MONTH_LABEL} hunt ends in
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:548 [interpolated] Ends at the end of ${BetaEggBoardRules.HUNT_MONTH_LABEL} 31,
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:574 [interpolated] Only one of the ${BetaEggHunt.candidates.size} doors hides t
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:750 [interpolated] @${winner.discordUsername}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:768 [interpolated] @${winner.discordUsername}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BetaEggLeaderboard.kt:836 [interpolated] The ${BetaEggBoardRules.HUNT_MONTH_LABEL} hunt is closed, 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BootPatchScreen.kt:225 [interpolated] ⚠ Wrong-device image. $warn
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BootPatchScreen.kt:232 [interpolated] ✓ This image matches the phone you're on (${Build.DEVICE}).
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BootPatchScreen.kt:241 [interpolated] • $n
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/BootPatchScreen.kt:355 [interpolated] $blockReason Pick the correct stock image for this exact pho
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ChargeAlarm.kt:275 [interpolated] $pct%
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/CommunityUi.kt:528 [toast interpolated] $styleName loaded - make it yours.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:201 [interpolated] No red flags in ${fileLines.count { !it.startsWith(
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:206 [interpolated] ⚠ ${flags.size} red flag(s) - read these before installing:
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:208 [interpolated] • ${fl.file}: ${fl.pattern}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:209 [interpolated]     ${fl.line}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:218 [interpolated] …and ${fileLines.size - 60} more files.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:502 [interpolated] …and ${driftLines.size - 40} more.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:568 [interpolated] ${corpses!!.size} leftover folder(s):
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:576 [interpolated] $path · $size
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:655 [interpolated] Current grants: ${grantsNow.size}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:657 [interpolated] • ${g.packages.joinToString(
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:677 [interpolated] Save \"$name\"
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:685 [interpolated] Profile \"$name\"
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:927 [interpolated] ${if (op == 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:962 [interpolated] 📁 ${e.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:968 [interpolated] 📄 ${e.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:971 [interpolated] 📄 ${e.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1052 [interpolated] Showing the first 80 of ${entries!!.size} entries.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1135 [interpolated] ${rows.size} sideloaded app(s).
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1141 [interpolated] $label
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1144 [interpolated] updated $ch
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1146 [interpolated] v$version
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1151 [interpolated] …and ${rows.size - 40} more.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1319 [interpolated] When ${WHENDO_TRIGGERS.firstOrNull { it.first == rule.first 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1330 [interpolated] When: ${WHENDO_TRIGGERS[triggerIdx].second} (tap to change)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1333 [interpolated] Do: ${WHENDO_ACTIONS[actionIdx].second} (tap to change)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1344 [interpolated] Last check: $lastRun
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:584 [toast interpolated] Deleted $path
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:940 [toast interpolated] ${if (op == 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1000 [toast interpolated] Renamed to $newName
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FeaturePack.kt:1033 [toast interpolated] Deleted ${e.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FoxlinkFeatures.kt:267 [interpolated] $ 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FoxlinkFeatures.kt:518 [interpolated] ${picked.size} file(s) picked
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FoxlinkFeatures.kt:653 [interpolated] Self-test (newProcess): $it
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FoxlinkFeatures.kt:656 [interpolated] Client apps (${clients.size})
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FreezeFeatures.kt:178 [interpolated] Freeze ${app.label}?
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FreezeFeatures.kt:180 [interpolated] Android will disable ${app.label} (${app.packageName}) for t
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/FreezeFeatures.kt:248 [interpolated] ${filtered.size} user apps - $frozenCount frozen
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GrantPromptActivity.kt:176 [interpolated] $appLabel ($firstPkg)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GrantPromptActivity.kt:184 [interpolated] UID ${target.uid}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GrantPromptActivity.kt:215 [interpolated] cwd: ${target.cwd}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GrantPromptActivity.kt:228 [interpolated] ⏱ Expires in ${remaining / 60}:${(remaining % 60).toString()
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GuardianFeatures.kt:416 [interpolated] Scanned ${list.size} apps
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GuardianFeatures.kt:421 [interpolated] $needs need a look - $worth worth knowing - $clean clean
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GuardianFeatures.kt:485 [interpolated] Installer: ${app.installerText}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GuardianFeatures.kt:489 [interpolated] Targets Android API ${app.targetSdk}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GuardianFeatures.kt:494 [interpolated] - $flag
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/GuardianFeatures.kt:500 [interpolated] - $note
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/HomeExtras.kt:122 [interpolated] •  $note
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ModuleCodeViewer.kt:553 [interpolated] ${ModuleCodeRules.formatSize(entry.sizeBytes)}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ModuleCodeViewer.kt:605 [interpolated] Package SHA-256: $sha
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ModuleCodeViewer.kt:664 [interpolated] ${current.entries.size} files · 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ModuleStore.kt:416 [interpolated] v${module.version} by ${module.author}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RepoSearchUI.kt:236 [interpolated] v${app.version.versionName} · ${repo.displayName}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RepoSearchUI.kt:415 [interpolated] Type to search ${allApps.size} apps across F-Droid and IzzyO
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Riddlebook.kt:381 [interpolated] New pages: ${currentPack.title} — ${currentPack.setLabel.low
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Riddlebook.kt:387 [interpolated] “${it.whisper}”
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Riddlebook.kt:428 [interpolated] 📖 ${pack.title}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Riddlebook.kt:507 [interpolated] Open the ${tier.label}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RomHubContent.kt:72 [interpolated] No catalog entry for this build (${Build.ID}) yet — the hub 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RomHubContent.kt:85 [interpolated] ${rom.version} — ${rom.build}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RomHubContent.kt:91 [interpolated] ${rom.type.uppercase()} · ${rom.sizeGb} GB
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RootAppStoreUI.kt:462 [interpolated] ${entry.versionLabel} · ${entry.developer}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RootCheckUI.kt:251 [interpolated] ${fact.tier} — ${fact.basis}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/RootingTutorial.kt:312 [interpolated] $number.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:1333 [interpolated] This beta build stopped working on ${betaEndDateText(endMs)}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2413 [interpolated] $icon $title
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2927 [interpolated] ${mod.version} · by ${mod.author}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3187 [interpolated] ${space.name} · 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3197 [interpolated] $modCount modules · $suCount SU policies
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3239 [interpolated] ${space.name} · 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3249 [interpolated] $spiritCount Spirit policies · $grantCount grants
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3418 [interpolated] p. ${tab + 1}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:8151 [interpolated] Enter a whole number from ${DozeTiming.MIN_MINUTES} to ${Doz
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:8196 [interpolated] $minutes min
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:8361 [interpolated] CPU Max: ${(cpuMaxFreqPct * 100).roundToInt()}%
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:8402 [interpolated] GPU Max: ${(gpuMaxFreqPct * 100).roundToInt()}%
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:8432 [interpolated] Charge Limit: ${chargeLimit}%
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:8484 [interpolated] Throttle at: ${thermalLimit}°C
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9217 [interpolated] ${space.name} · 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9227 [interpolated] $modCount modules · $suCount SU policies
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9269 [interpolated] ${space.name} · 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9279 [interpolated] $spiritCount Spirit policies · $grantCount grants
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9471 [interpolated] Add ${if (selectedManager == SpaceManager.ROOT) 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9534 [interpolated] Assign Content to ${space.name} (Root)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9557 [interpolated] Snapshot SU Policies (${space.suPolicies.size})
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9624 [interpolated] Assign Content to ${space.name} (Shizuku)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9650 [interpolated] Spirit Policies (${space.spiritPolicies.size}):
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9665 [interpolated] Granted Packages Profile (${space.shizukuGrants.size}):
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9670 [interpolated] • $pkg
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9837 [interpolated] Used ${grant.uses} times
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9991 [interpolated] Switch to Slot $otherSlot
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10034 [interpolated] Reboot into Slot ${if (throneSlot == 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10092 [interpolated] Switch to Slot $otherSlot?
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10095 [interpolated] Slot $otherSlot holds the other Android build on this phone.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10626 [interpolated] ✓$a
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10628 [interpolated] ✗$d
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10759 [interpolated] { ${d.perm} }
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:10760 [interpolated] ×$count
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:11620 [interpolated] ${shown.size} of ${caught.size} match
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:11811 [interpolated] Mobile ${fmtBytes(a.mobile)} - Wi-Fi ${fmtBytes(a.wifi)}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:11907 [interpolated] Data ${fmtBytes(a.dataBytes)}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:11966 [interpolated] Whatever you copied sits on the clipboard where other apps c
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:12002 [interpolated] Wipes copied text $delayLabel after it lands
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:12183 [interpolated] ${group.title} - ${group.apps.size} app${if (group.apps.size
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:13257 [interpolated] Installed ${fmtDateShort(app.installed)} - Updated ${fmtDate
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:13265 [interpolated] ...and ${apps.size - 40} more
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:13881 [interpolated] Duplicates - ${fmtBytes(reclaimable)} reclaimable
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:13888 [interpolated] ${g.name} x${g.count}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:13895 [interpolated] $oversizedGroups same-size group(s) over 512 MB were not has
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:14438 [interpolated] Updated ${fmt.format(java.util.Date(app.lastUpdateMs))}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15192 [interpolated] Requesting Access (${promptTimeLeft}s)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15201 [interpolated] App: ${info.appName} (${info.packageName})
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15203 [interpolated] Cert Fingerprint: ${info.certFingerprint}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15207 [interpolated] • $scopeText
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15210 [interpolated] Reason: ${info.reason}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15677 [interpolated] Confirm $selectedActionName
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15678 [interpolated] Are you sure you want to execute $selectedActionName?
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15709 [interpolated] Remove $name?
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15710 [interpolated] Remove $name? This can be undone with a factory reset.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:17356 [interpolated] ${seconds}s
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:17374 [interpolated] Wallpaper ($styleDisplayName)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:17877 [interpolated] $headerRemaining spots left
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2949 [toast interpolated] ${mod.name} ${if (checked) 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2951 [toast interpolated] Couldn't ${if (checked) 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2956 [toast interpolated] Couldn't disable ${mod.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2958 [toast interpolated] ${mod.name} disabled — reboot to apply
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2963 [toast interpolated] Couldn't enable ${mod.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:2965 [toast interpolated] ${mod.name} enabled — reboot to apply
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3046 [toast interpolated] Updating ${mod.name}...
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3082 [toast interpolated] Update download failed for ${mod.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3107 [toast interpolated] Couldn't mark ${mod.name} for removal
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:3109 [toast interpolated] ${mod.name} marked for removal — reboot to apply
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9035 [toast interpolated] Apply failed — $mismatches setting(s) did not change
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9097 [toast interpolated] Couldn't apply '${space.name}' — the Spirit policy write fai
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9336 [toast interpolated] $name ${if (isEnabled) 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9338 [toast interpolated] Couldn't ${if (isEnabled) 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9343 [toast interpolated] Couldn't disable $name
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9345 [toast interpolated] $name disabled — reboot to apply
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9350 [toast interpolated] Couldn't enable $name
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9352 [toast interpolated] $name enabled — reboot to apply
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9551 [toast interpolated] Captured snapshot of ${suPol.size} SU policies
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:9641 [toast interpolated] Captured ${spiritPol.size} Spirit policies & ${grants.size} 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:11145 [toast interpolated] Migrated $migratedCount Spirit policy records to daemon
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:14617 [toast interpolated] Saved: ${app.name}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15687 [toast interpolated] Couldn't run $selectedActionName — needs root or the Spirit 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15719 [toast interpolated] $name removed
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Sovereign.kt:15721 [toast interpolated] Couldn't remove $name — needs root or the Spirit Link lane
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:264 [interpolated] ${row.link.packageName} · ${row.link.repo}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:504 [interpolated] On-device only. Titles, apps, and times — never message bodi
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:535 [interpolated] ${entry.appLabel} · ${stockLaneTimeText(entry.timeMs)}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:542 [interpolated] …and ${entries.size - 50} more in the journal.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:837 [interpolated] …and ${entries.size - 50} older entries.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:978 [interpolated] ${stockLaneAppLabel(context, row.packageName)} — ${row.senso
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/StockLane.kt:983 [interpolated] ${row.packageName} · ${row.timeText}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:437 [interpolated] ${sorted.size} apps
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:460 [interpolated] v${app.versionName} (${app.versionCode}) - ${formatBytes(app
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:507 [interpolated] ${sensors.size} sensors on this device. Tap one for live rea
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:518 [interpolated] ${sensor.vendor} - ${sensor.stringType}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:557 [interpolated] [$i] 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:742 [interpolated] ${iface.name} - ${if (iface.up) 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:747 [interpolated]    $addr
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:758 [interpolated] $host -> $result
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:764 [interpolated] Gateway: $gatewayResult
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures.kt:1004 [interpolated] ${lines.size} lines
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures2.kt:479 [interpolated] ${group.names.size} copies - ${t2FormatBytes(group.size)} ea
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures2.kt:491 [interpolated] ...and ${s.groups.size - 30} more groups.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:380 [interpolated] ${filtered.size} apps
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:483 [interpolated] Checking app $scannedCount...
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:492 [interpolated] ${list.size} apps - 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:559 [interpolated] ${list.size} apps, newest activity first
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:746 [interpolated] Snapshots: ${history.size} - temp min 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:1073 [interpolated] ${shown.size} of ${items.size} kept
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:1237 [interpolated] Last run: $it (results are kept between visits)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/ToolboxFeatures3.kt:1321 [interpolated] ${shown.size} lines
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Tweaks.kt:219 [interpolated] Current scale reads \"$animRaw\" — set by another tool.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Tweaks.kt:253 [interpolated] ${i + 1}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/Tweaks.kt:106 [toast interpolated] $label updated
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/UpdateBanner.kt:451 [interpolated] Sovereign ${info.versionName} is available
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1164 [interpolated] Anyone with the file and this passphrase can open everything
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1224 [interpolated] Automatic backups of this vault are encrypted under this pas
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1373 [interpolated] Your vault now holds $now.\n\nThe backup holds $incoming. Re
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:147 [toast interpolated] $label copied to clipboard (clears in 30s)
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1015 [toast interpolated] Failed to enable: $err
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1020 [toast interpolated] Biometric setup failed: ${e.javaClass.simpleName}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1111 [toast interpolated] Failed to enroll: ${e.message}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1205 [toast interpolated] Export failed: ${e.message}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1357 [toast interpolated] Restore failed: ${e.message}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultHost.kt:1391 [toast interpolated] Restore failed: ${e.message}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:470 [interpolated] Updated: ${entry.updatedLabel}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:597 [interpolated] Site: ${pk.rpId}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:599 [interpolated] Account: ${pk.userDisplayName}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:601 [interpolated] Created: ${pk.createdLabel}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:602 [interpolated] Last used: ${pk.lastUsedLabel}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:603 [interpolated] Credential ID: ${pk.credentialId.take(24)}…
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:630 [interpolated] You will no longer be able to sign in to ${pk.rpId} with thi
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:1378 [interpolated] ${i + 1}. ${words.getOrElse(i) { 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:1388 [interpolated] ${i + 1}. ${words.getOrElse(i) { 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:1467 [interpolated] Word ${index + 1}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:1630 [interpolated] Try again in ${backoffRemainingSeconds}s
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:1856 [interpolated] The setup key for $label will be removed from your vault. If
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2232 [interpolated] Exp ${card.expiry}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2252 [interpolated] Brand: ${brand.label}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2254 [interpolated] Name on card: ${card.cardholderName}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2256 [interpolated] Number: ${if (revealed) CardRules.grouped(card.number) else 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2262 [interpolated] Expires: ${card.expiry}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2265 [interpolated] CVV: ${card.cvv}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2268 [interpolated] Note: ${card.note}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2314 [interpolated] ${card.label.ifBlank { 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2454 [interpolated] Detected: ${CardRules.brandOf(number).label}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2530 [interpolated] ${existing.label.ifBlank { 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2642 [interpolated] Serial ${key.serial}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2667 [interpolated] Serial: ${key.serial}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2676 [interpolated] Note: ${key.note}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2727 [interpolated] ${key.label.ifBlank { 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:2906 [interpolated] ${existing.label.ifBlank { 
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:3083 [interpolated] ${index + 1}.
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:3384 [interpolated] Word ${active + 1}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:3400 [interpolated] Set word ${active + 1}
+/mnt/projects/sovereign-i18n/app/src/main/java/com/sovereign/app/VaultUI.kt:3412 [interpolated] Search words for slot ${active + 1}
