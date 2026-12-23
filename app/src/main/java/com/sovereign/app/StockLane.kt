@@ -503,7 +503,7 @@ fun NotificationJournalCard() {
             }
         } else {
             Text(
-                text = "On-device only. Titles, apps, and times — never message bodies. Keeps the newest $JOURNAL_CAP.",
+                text = stringResource(R.string.fmt_ondevice_only, JOURNAL_CAP),
                 color = Color.Gray,
                 fontSize = 14.sp
             )
@@ -540,7 +540,7 @@ fun NotificationJournalCard() {
                     )
                 }
                 if (entries.size > 50) {
-                    Text("…and ${entries.size - 50} more in the journal.", color = Color.Gray, fontSize = 12.sp)
+                    Text(stringResource(R.string.fmt_and_n_more_journal, entries.size - 50), color = Color.Gray, fontSize = 12.sp)
                 }
             }
         }
@@ -835,7 +835,7 @@ fun PrivacyDiaryCard() {
                         Text(stockLaneTimeText(entry.timeMs), color = Color.Gray, fontSize = 12.sp)
                     }
                     if (entries.size > 50) {
-                        Text("…and ${entries.size - 50} older entries.", color = Color.Gray, fontSize = 12.sp)
+                        Text(stringResource(R.string.fmt_and_n_older_entries, entries.size - 50), color = Color.Gray, fontSize = 12.sp)
                     }
                 }
             }

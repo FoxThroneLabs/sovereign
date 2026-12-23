@@ -204,7 +204,7 @@ fun ModuleXRayCard() {
                     color = FP_GREEN, fontSize = 13.sp
                 )
             } else {
-                Text("⚠ ${flags.size} red flag(s) - read these before installing:", color = FP_RED, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fmt_red_flags, flags.size), color = FP_RED, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for (fl in flags.take(20)) {
                     Text("• ${fl.file}: ${fl.pattern}", color = FP_RED, fontSize = 12.sp)
                     Text("    ${fl.line}", color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
@@ -216,7 +216,7 @@ fun ModuleXRayCard() {
                 color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace
             )
             if (fileLines.size > 60) {
-                Text("…and ${fileLines.size - 60} more files.", color = theme.mutedText, fontSize = 11.sp)
+                Text(stringResource(R.string.fmt_and_n_more_files, fileLines.size - 60), color = theme.mutedText, fontSize = 11.sp)
             }
             if (scannedZip != null) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -566,7 +566,7 @@ fun CorpseFinderCard() {
             if (corpses!!.isEmpty()) {
                 Text(stringResource(R.string.no_leftovers_every_folder_belongs_to_an_installe), color = FP_GREEN, fontSize = 13.sp)
             } else {
-                Text("${corpses!!.size} leftover folder(s):", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fmt_leftover_folders, corpses!!.size), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for ((path, size) in corpses!!) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -582,7 +582,7 @@ fun CorpseFinderCard() {
                                     val res = RootShell.execute("rm -rf \"$path\" && echo DELETED")
                                     if (res.contains("DELETED")) {
                                         corpses = corpses!!.filter { it.first != path }
-                                        Toast.makeText(context, "Deleted $path", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.fmt_deleted, path), Toast.LENGTH_SHORT).show()
                                     } else {
                                         message = "Delete failed: $res"
                                     }
@@ -653,7 +653,7 @@ fun RootProfilesCard() {
                 color = theme.mutedText, fontSize = 13.sp
             )
             true -> {
-                Text("Current grants: ${grantsNow.size}", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fmt_current_grants, grantsNow.size), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for (g in grantsNow.take(12)) {
                     Text(
                         "• ${g.packages.joinToString(", ").ifBlank { "uid ${g.uid}" }} · used ${g.uses}x",
@@ -998,7 +998,7 @@ fun RootFileManagerCard() {
                                         val dest = if (path == "/") "/$newName" else "$path/$newName"
                                         val res = RootShell.execute("mv \"$fullPath\" \"$dest\" && echo OKDONE")
                                         if (res.contains("OKDONE")) {
-                                            Toast.makeText(context, "Renamed to $newName", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.fmt_renamed_to, newName), Toast.LENGTH_SHORT).show()
                                             renameTarget = null
                                             actionFor = null
                                             load(path)
@@ -1031,7 +1031,7 @@ fun RootFileManagerCard() {
                                     scope.launch {
                                         val res = RootShell.execute("rm \"$fullPath\" && echo GONE")
                                         if (res.contains("GONE")) {
-                                            Toast.makeText(context, "Deleted ${e.name}", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.fmt_deleted, e.name), Toast.LENGTH_SHORT).show()
                                             load(path)
                                         } else {
                                             error = "Delete failed: $res"
@@ -1050,7 +1050,7 @@ fun RootFileManagerCard() {
                 }
             }
             if (entries!!.size > 80) {
-                Text("Showing the first 80 of ${entries!!.size} entries.", color = theme.mutedText, fontSize = 11.sp)
+                Text(stringResource(R.string.fmt_showing_first_80, entries!!.size), color = theme.mutedText, fontSize = 11.sp)
             }
             Text(
                 stringResource(R.string.tap_a_file_s_name_for_copy_move_rename_and_delet),
@@ -1133,7 +1133,7 @@ fun SideloadTrackerCard() {
         if (!loaded) {
             Text(stringResource(R.string.reading_installed_apps), color = theme.mutedText, fontSize = 13.sp)
         } else {
-            Text("${rows.size} sideloaded app(s).", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.fmt_sideloaded_apps, rows.size), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             for ((label, pkg, version) in rows.take(40)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -1342,7 +1342,7 @@ fun WhenDoCard() {
         ) { Text(stringResource(R.string.add_rule), fontWeight = FontWeight.Bold) }
         if (lastRun != null) {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Last check: $lastRun", color = theme.mutedText, fontSize = 11.sp)
+            Text(stringResource(R.string.fmt_last_check, lastRun), color = theme.mutedText, fontSize = 11.sp)
         }
         Text(
             stringResource(R.string.actions_run_through_the_lane_or_root_so_they_nee),

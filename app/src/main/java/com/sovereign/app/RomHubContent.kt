@@ -71,7 +71,7 @@ fun RomHubContent() {
             }
             roms.isEmpty() -> {
                 Text(
-                    "No catalog entry for this build (${Build.ID}) yet — the hub lists only the ROM this phone is running.",
+                    stringResource(R.string.fmt_no_catalog, Build.ID),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )

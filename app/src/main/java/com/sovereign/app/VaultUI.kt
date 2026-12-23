@@ -469,7 +469,7 @@ fun VaultListScreen(
                                 }
                                 if (entry.updatedLabel.isNotBlank()) {
                                     Text(
-                                        text = "Updated: ${entry.updatedLabel}",
+                                        text = stringResource(R.string.fmt_updated_label, entry.updatedLabel),
                                         color = currentTheme().mutedText,
                                         fontSize = 11.sp
                                     )
@@ -595,14 +595,14 @@ fun VaultPasskeysScreen(
             title = { Text(pk.rpName.ifBlank { pk.rpId }, color = currentTheme().headingText) },
             text = {
                 Column {
-                    Text("Site: ${pk.rpId}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    Text(stringResource(R.string.fmt_site_label, pk.rpId), color = currentTheme().bodyText, fontSize = 13.sp)
                     if (pk.userDisplayName.isNotBlank()) {
-                        Text("Account: ${pk.userDisplayName}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_account_label, pk.userDisplayName), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
-                    Text("Created: ${pk.createdLabel}", color = currentTheme().bodyText, fontSize = 13.sp)
-                    Text("Last used: ${pk.lastUsedLabel}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    Text(stringResource(R.string.fmt_created_label, pk.createdLabel), color = currentTheme().bodyText, fontSize = 13.sp)
+                    Text(stringResource(R.string.fmt_last_used_label, pk.lastUsedLabel), color = currentTheme().bodyText, fontSize = 13.sp)
                     Text(
-                        "Credential ID: ${pk.credentialId.take(24)}…",
+                        stringResource(R.string.fmt_credential_id, pk.credentialId.take(24)),
                         color = currentTheme().mutedText,
                         fontSize = 11.sp,
                         softWrap = false,
@@ -1465,7 +1465,7 @@ fun VaultRecoverySetupScreen(
                         inputs[index] = it.trim()
                         error = null
                     },
-                    label = { Text("Word ${index + 1}") },
+                    label = { Text(stringResource(R.string.fmt_word_n, index + 1)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
@@ -1628,7 +1628,7 @@ fun VaultRecoveryEntryScreen(
             colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText)
         ) {
             if (backoffRemainingSeconds > 0) {
-                Text("Try again in ${backoffRemainingSeconds}s", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fmt_try_again_in, backoffRemainingSeconds), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             } else {
                 Text(stringResource(R.string.recover_vault), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
@@ -2231,7 +2231,7 @@ fun VaultCardsScreen(
                     )
                     if (card.expiry.isNotBlank()) {
                         Text(
-                            "Exp ${card.expiry}",
+                            stringResource(R.string.fmt_exp_label, card.expiry),
                             color = currentTheme().mutedText,
                             fontSize = 11.sp
                         )
@@ -2250,23 +2250,23 @@ fun VaultCardsScreen(
             title = { Text(card.label.ifBlank { brand.label }, color = currentTheme().headingText) },
             text = {
                 Column {
-                    Text("Brand: ${brand.label}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    Text(stringResource(R.string.fmt_brand_label, brand.label), color = currentTheme().bodyText, fontSize = 13.sp)
                     if (card.cardholderName.isNotBlank()) {
-                        Text("Name on card: ${card.cardholderName}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_name_on_card, card.cardholderName), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     Text(
-                        "Number: ${if (revealed) CardRules.grouped(card.number) else CardRules.masked(card.number)}",
+                        stringResource(R.string.fmt_number_label, if (revealed) CardRules.grouped(card.number) else CardRules.masked(card.number)),
                         color = currentTheme().bodyText,
                         fontSize = 13.sp
                     )
                     if (card.expiry.isNotBlank()) {
-                        Text("Expires: ${card.expiry}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_expires_label, card.expiry), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     if (revealed && card.cvv.isNotBlank()) {
-                        Text("CVV: ${card.cvv}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_cvv_label, card.cvv), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     if (card.note.isNotBlank()) {
-                        Text("Note: ${card.note}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_note_label, card.note), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     if (!revealed) {
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2640,7 +2640,7 @@ fun VaultSecurityKeysScreen(
                 )
                 if (key.serial.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Serial ${key.serial}", color = currentTheme().mutedText, fontSize = 11.sp)
+                    Text(stringResource(R.string.fmt_serial_plain, key.serial), color = currentTheme().mutedText, fontSize = 11.sp)
                 }
                 val accountLines = key.accounts.lines().filter { it.isNotBlank() }
                 if (accountLines.isNotEmpty()) {
@@ -2665,7 +2665,7 @@ fun VaultSecurityKeysScreen(
             text = {
                 Column {
                     if (key.serial.isNotBlank()) {
-                        Text("Serial: ${key.serial}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_serial_label, key.serial), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     if (key.accounts.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
@@ -2674,7 +2674,7 @@ fun VaultSecurityKeysScreen(
                     }
                     if (key.note.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Note: ${key.note}", color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_note_label, key.note), color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     if (key.recoveryCodes.isNotBlank()) {
                         Spacer(modifier = Modifier.height(8.dp))
@@ -3382,7 +3382,7 @@ fun VaultRecoveryChooseScreen(
                     OutlinedTextField(
                         value = typed,
                         onValueChange = { typed = it },
-                        label = { Text("Word ${active + 1}") },
+                        label = { Text(stringResource(R.string.fmt_word_n, active + 1)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
@@ -3398,7 +3398,7 @@ fun VaultRecoveryChooseScreen(
                             contentColor = currentTheme().buttonText
                         )
                     ) {
-                        Text("Set word ${active + 1}", fontSize = 14.sp)
+                        Text(stringResource(R.string.fmt_set_word_n, active + 1), fontSize = 14.sp)
                     }
                     Text(
                         text = stringResource(R.string.word_list_suggestions_appear_below_as_you_type_t),
@@ -3410,7 +3410,7 @@ fun VaultRecoveryChooseScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = { Text("Search words for slot ${active + 1}") },
+                        label = { Text(stringResource(R.string.fmt_search_words_slot, active + 1)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),

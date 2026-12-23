@@ -604,7 +604,7 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                         current.packageSha256?.let { sha ->
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Package SHA-256: $sha",
+                                text = stringResource(R.string.fmt_package_sha, sha),
                                 color = theme.mutedText,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
@@ -663,10 +663,13 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${current.entries.size} files · " +
+                            text = stringResource(
+                                R.string.fmt_n_files_size,
+                                current.entries.size,
                                 ModuleCodeRules.formatSize(
                                     current.entries.sumOf { maxOf(it.sizeBytes, 0L) }
-                                ),
+                                )
+                            ),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )

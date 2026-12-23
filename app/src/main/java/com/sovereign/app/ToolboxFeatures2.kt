@@ -478,8 +478,7 @@ private fun T2DuplicateFinder() {
                                 .padding(10.dp)
                         ) {
                             Text(
-                                "${group.names.size} copies - ${t2FormatBytes(group.size)} each - " +
-                                    "${t2FormatBytes(group.wasted)} in extra copies",
+                                stringResource(R.string.fmt_copies_each_extra, group.names.size, t2FormatBytes(group.size), t2FormatBytes(group.wasted)),
                                 fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold
                             )
                             group.names.forEach { name ->
@@ -489,7 +488,7 @@ private fun T2DuplicateFinder() {
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     if (s.groups.size > 30) {
-                        Text("...and ${s.groups.size - 30} more groups.", fontSize = 11.sp, color = T2_GRAY)
+                        Text(stringResource(R.string.fmt_and_n_more_groups, s.groups.size - 30), fontSize = 11.sp, color = T2_GRAY)
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     T2Button("Scan again", enabled = !scanning) {

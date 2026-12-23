@@ -227,7 +227,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                     if (remaining != null) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "⏱ Expires in ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')} — no answer is a denial",
+                            text = stringResource(R.string.fmt_expires_in, remaining / 60, (remaining % 60).toString().padStart(2, '0')),
                             color = if (remaining <= 10) Color(0xFFEF4444) else theme.mutedText,
                             fontSize = 12.sp
                         )

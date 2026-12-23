@@ -2951,23 +2951,23 @@ fun StandardModules() {
                                             if (mod.id in sovereignEngineModuleIds) {
                                                 val ok = withContext(Dispatchers.IO) { ModuleEngine.setEnabled(mod.id, checked) }
                                                 if (ok) {
-                                                    Toast.makeText(context, "${mod.name} ${if (checked) "enabled" else "disabled"} — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(if (checked) R.string.fmt_mod_enabled_reboot else R.string.fmt_mod_disabled_reboot, mod.name), Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    Toast.makeText(context, "Couldn't ${if (checked) "enable" else "disable"} ${mod.name}", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(if (checked) R.string.fmt_couldnt_enable else R.string.fmt_couldnt_disable, mod.name), Toast.LENGTH_SHORT).show()
                                                 }
                                             } else if (!checked) {
                                                 val disRes = RootShell.execute("touch /data/adb/modules/${mod.id}/disable")
                                                 if (disRes.startsWith("Error")) {
-                                                    Toast.makeText(context, "Couldn't disable ${mod.name}", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.fmt_couldnt_disable, mod.name), Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    Toast.makeText(context, "${mod.name} disabled — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.fmt_mod_disabled_reboot, mod.name), Toast.LENGTH_SHORT).show()
                                                 }
                                             } else {
                                                 val enRes = RootShell.execute("rm /data/adb/modules/${mod.id}/disable")
                                                 if (enRes.startsWith("Error")) {
-                                                    Toast.makeText(context, "Couldn't enable ${mod.name}", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.fmt_couldnt_enable, mod.name), Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    Toast.makeText(context, "${mod.name} enabled — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.fmt_mod_enabled_reboot, mod.name), Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                             reloadModules()
@@ -3048,7 +3048,7 @@ fun StandardModules() {
                                             val rm = remoteModules.find { it.id == mod.id }
                                             if (rm != null) {
                                                 coroutineScope.launch {
-                                                    Toast.makeText(context, "Updating ${mod.name}...", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.fmt_updating, mod.name), Toast.LENGTH_SHORT).show()
                                                     val res = RomDownloader.download(rm.zipUrl, rm.id + ".zip") { _, _, _ -> }
                                                     if (res.success && res.file != null) {
                                                         // Install gate (1.0.17), same as the
@@ -3084,7 +3084,7 @@ fun StandardModules() {
                                                         }
                                                         reloadModules()
                                                     } else {
-                                                        Toast.makeText(context, "Update download failed for ${mod.name}", Toast.LENGTH_LONG).show()
+                                                        Toast.makeText(context, context.getString(R.string.fmt_update_dl_failed, mod.name), Toast.LENGTH_LONG).show()
                                                     }
                                                 }
                                             }
@@ -3109,9 +3109,9 @@ fun StandardModules() {
                                                 RootShell.execute("touch /data/adb/modules/${mod.id}/remove").startsWith("Error")
                                             }
                                             if (removeFailed) {
-                                                Toast.makeText(context, "Couldn't mark ${mod.name} for removal", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.fmt_couldnt_mark_removal, mod.name), Toast.LENGTH_SHORT).show()
                                             } else {
-                                                Toast.makeText(context, "${mod.name} marked for removal — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.fmt_marked_removal, mod.name), Toast.LENGTH_SHORT).show()
                                             }
                                             reloadModules()
                                         }
@@ -8154,7 +8154,7 @@ fun BatteryGuardianCard() {
                     if (editError) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            "Enter a whole number from ${DozeTiming.MIN_MINUTES} to ${DozeTiming.MAX_MINUTES}.",
+                            stringResource(R.string.fmt_enter_whole_number, DozeTiming.MIN_MINUTES, DozeTiming.MAX_MINUTES),
                             color = Color(0xFFEF4444), fontSize = 12.sp
                         )
                     }
@@ -9037,7 +9037,7 @@ suspend fun applyRootSpace(
         onUpdateModules(verifiedInstalled)
         onSuccess()
     } else {
-        Toast.makeText(context, "Apply failed — $mismatches setting(s) did not change", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.fmt_apply_failed_n, mismatches), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -9099,7 +9099,7 @@ suspend fun applyShizukuSpace(
 
     val writeRes = SovereignBridge.policyWrite(context, rootObj.toString())
     if (!writeRes.startsWith("ok")) {
-        Toast.makeText(context, "Couldn't apply '${space.name}' — the Spirit policy write failed", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.fmt_couldnt_apply_space, space.name), Toast.LENGTH_LONG).show()
         return
     }
 
@@ -9338,23 +9338,23 @@ fun SovereignModules() {
                                     if (name in sovereignEngineModuleIds) {
                                         val ok = withContext(Dispatchers.IO) { ModuleEngine.setEnabled(name, !isEnabled) }
                                         if (ok) {
-                                            android.widget.Toast.makeText(context, "$name ${if (isEnabled) "disabled" else "enabled"} — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(if (isEnabled) R.string.fmt_mod_disabled_reboot else R.string.fmt_mod_enabled_reboot, name), android.widget.Toast.LENGTH_SHORT).show()
                                         } else {
-                                            android.widget.Toast.makeText(context, "Couldn't ${if (isEnabled) "disable" else "enable"} $name", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(if (isEnabled) R.string.fmt_couldnt_disable else R.string.fmt_couldnt_enable, name), android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     } else if (isEnabled) {
                                         val disRes = RootShell.execute("touch /data/adb/modules/$name/disable")
                                         if (disRes.startsWith("Error")) {
-                                            android.widget.Toast.makeText(context, "Couldn't disable $name", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(R.string.fmt_couldnt_disable, name), android.widget.Toast.LENGTH_SHORT).show()
                                         } else {
-                                            android.widget.Toast.makeText(context, "$name disabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(R.string.fmt_mod_disabled_reboot, name), android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val enRes = RootShell.execute("rm /data/adb/modules/$name/disable")
                                         if (enRes.startsWith("Error")) {
-                                            android.widget.Toast.makeText(context, "Couldn't enable $name", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(R.string.fmt_couldnt_enable, name), android.widget.Toast.LENGTH_SHORT).show()
                                         } else {
-                                            android.widget.Toast.makeText(context, "$name enabled — reboot to apply", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(R.string.fmt_mod_enabled_reboot, name), android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     modules = getInstalledModules()
@@ -9536,7 +9536,7 @@ fun SovereignModules() {
             val space = rootSpaces[index]
             AlertDialog(
                 onDismissRequest = { assignDialogSpaceIndex = null },
-                title = { Text("Assign Content to ${space.name} (Root)", color = Color.White) },
+                title = { Text(stringResource(R.string.fmt_assign_content_root, space.name), color = Color.White) },
                 text = {
                     val currentModules = modules
                     Column(
@@ -9553,13 +9553,13 @@ fun SovereignModules() {
                                     updated[index] = space.copy(suPolicies = suPol)
                                     rootSpaces = updated
                                     saveRootVirtualSpaces(context, updated)
-                                    Toast.makeText(context, "Captured snapshot of ${suPol.size} SU policies", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.fmt_captured_su, suPol.size), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF374151))
                         ) {
-                            Text("Snapshot SU Policies (${space.suPolicies.size})", color = Color.White, fontSize = 12.sp)
+                            Text(stringResource(R.string.fmt_snapshot_su_policies, space.suPolicies.size), color = Color.White, fontSize = 12.sp)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(stringResource(R.string.modules), color = Color.Gray, fontSize = 12.sp)
@@ -9626,7 +9626,7 @@ fun SovereignModules() {
             val space = shizukuSpaces[index]
             AlertDialog(
                 onDismissRequest = { assignDialogSpaceIndex = null },
-                title = { Text("Assign Content to ${space.name} (Shizuku)", color = Color.White) },
+                title = { Text(stringResource(R.string.fmt_assign_content_shizuku, space.name), color = Color.White) },
                 text = {
                     Column(
                         modifier = Modifier
@@ -9643,7 +9643,7 @@ fun SovereignModules() {
                                     updated[index] = space.copy(spiritPolicies = spiritPol, shizukuGrants = grants)
                                     shizukuSpaces = updated
                                     saveShizukuVirtualSpaces(context, updated)
-                                    Toast.makeText(context, "Captured ${spiritPol.size} Spirit policies & ${grants.size} grants", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.fmt_captured_spirit, spiritPol.size, grants.size), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -9652,7 +9652,7 @@ fun SovereignModules() {
                             Text(stringResource(R.string.snapshot_spirit_policies_grants), color = Color.White, fontSize = 12.sp)
                         }
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Spirit Policies (${space.spiritPolicies.size}):", color = Color.Gray, fontSize = 12.sp)
+                        Text(stringResource(R.string.fmt_spirit_policies_n, space.spiritPolicies.size), color = Color.Gray, fontSize = 12.sp)
                         if (space.spiritPolicies.isEmpty()) {
                             Text(stringResource(R.string.no_policies_saved_yet_tap_snapshot_to_capture), color = Color.Gray, fontSize = 12.sp)
                         } else {
@@ -9667,7 +9667,7 @@ fun SovereignModules() {
                             }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Granted Packages Profile (${space.shizukuGrants.size}):", color = Color.Gray, fontSize = 12.sp)
+                        Text(stringResource(R.string.fmt_granted_packages_n, space.shizukuGrants.size), color = Color.Gray, fontSize = 12.sp)
                         if (space.shizukuGrants.isEmpty()) {
                             Text(stringResource(R.string.no_grant_snapshot_recorded), color = Color.Gray, fontSize = 12.sp)
                         } else {
@@ -9839,7 +9839,7 @@ fun SovereignSuperuser() {
                             Text(text = label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(text = pkg, color = Color.Gray, fontSize = 12.sp)
                             Text(text = if (dateStr != null) "Granted $dateStr" else "Root access granted", color = Color.Gray, fontSize = 12.sp)
-                            if (grant.uses > 0) Text(text = "Used ${grant.uses} times", color = Color.Gray, fontSize = 12.sp)
+                            if (grant.uses > 0) Text(text = stringResource(R.string.fmt_used_n_times, grant.uses), color = Color.Gray, fontSize = 12.sp)
                         }
                         Button(
                             onClick = {
@@ -9993,7 +9993,7 @@ fun SovereignSuperuser() {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = "Switch to Slot $otherSlot", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+                    Text(text = stringResource(R.string.fmt_switch_to_slot, otherSlot), fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
                 }
             } else {
                 Button(
@@ -11147,7 +11147,7 @@ suspend fun performSpiritPolicyMigrationIfNeeded(context: Context) = withContext
         editor.apply()
 
         withContext(Dispatchers.Main) {
-            Toast.makeText(context, "Migrated $migratedCount Spirit policy records to daemon", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.fmt_migrated, migratedCount), Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -11622,7 +11622,7 @@ fun NotificationCatcherCard() {
                     item.appLabel.lowercase().contains(q) || item.title.lowercase().contains(q) || item.text.lowercase().contains(q)
                 }
                 if (searchQuery.isNotBlank()) {
-                    Text("${shown.size} of ${caught.size} match", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    Text(stringResource(R.string.fmt_n_of_m_match, shown.size, caught.size), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                     Spacer(modifier = Modifier.height(4.dp))
                 }
                 if (shown.isEmpty()) {
@@ -11813,7 +11813,7 @@ fun DataUsageCard() {
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(a.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("Mobile ${fmtBytes(a.mobile)} - Wi-Fi ${fmtBytes(a.wifi)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                            Text(stringResource(R.string.fmt_mobile_wifi, fmtBytes(a.mobile), fmtBytes(a.wifi)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                         }
                         Text(fmtBytes(a.mobile + a.wifi), color = sovereignAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
@@ -11909,7 +11909,7 @@ fun CacheSizesCard() {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(a.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("Data ${fmtBytes(a.dataBytes)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                            Text(stringResource(R.string.fmt_data_bytes, fmtBytes(a.dataBytes)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                         }
                         Text(fmtBytes(a.cacheBytes), color = sovereignAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
@@ -13259,7 +13259,7 @@ fun SideloadWatchCard() {
                     Column(Modifier.weight(1f)) {
                         Text(app.label, color = Color.White, fontSize = 13.sp)
                         Text(app.installer, color = Color(0xFF9CA3AF), fontSize = 11.sp)
-                        Text("Installed ${fmtDateShort(app.installed)} - Updated ${fmtDateShort(app.updated)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        Text(stringResource(R.string.fmt_installed_updated, fmtDateShort(app.installed), fmtDateShort(app.updated)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                     }
                     if (staleDays >= 180) {
                         Text(stringResource(R.string.stale), color = sovereignAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -13267,7 +13267,7 @@ fun SideloadWatchCard() {
                 }
             }
             if (apps.size > 40) {
-                Text("...and ${apps.size - 40} more", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                Text(stringResource(R.string.fmt_and_n_more, apps.size - 40), color = Color(0xFF9CA3AF), fontSize = 11.sp)
             }
         }
     }
@@ -13883,7 +13883,7 @@ fun BigFilesCard() {
             }
             if (dups.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Duplicates - ${fmtBytes(reclaimable)} reclaimable", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fmt_duplicates_reclaimable, fmtBytes(reclaimable)), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 for (g in dups.take(10)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -14619,7 +14619,7 @@ fun SovereignSpiritLink() {
                         val storeJson = SovereignBridge.policyRead(context)
                         spiritPolicies = parseDaemonStoreToMap(storeJson)
                     }
-                    Toast.makeText(context, "Saved: ${app.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.fmt_saved, app.name), Toast.LENGTH_SHORT).show()
                 },
                 onError = {
                     coroutineScope.launch {
@@ -15195,7 +15195,7 @@ fun SovereignSpiritLink() {
             },
             title = {
                 Text(
-                    text = "Requesting Access (${promptTimeLeft}s)",
+                    text = stringResource(R.string.fmt_requesting_access, promptTimeLeft),
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
@@ -15203,16 +15203,16 @@ fun SovereignSpiritLink() {
             },
             text = {
                 Column {
-                    Text(text = "App: ${info.appName} (${info.packageName})", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.fmt_app_pkg, info.appName, info.packageName), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(text = "Cert Fingerprint: ${info.certFingerprint}", color = Color.Gray, fontSize = 11.sp)
+                    Text(text = stringResource(R.string.fmt_cert_fingerprint, info.certFingerprint), color = Color.Gray, fontSize = 11.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = stringResource(R.string.requested_scopes), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     mappedScopes.forEach { scopeText ->
                         Text(text = "• $scopeText", color = sovereignAccent, fontSize = 12.sp)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Reason: ${info.reason}", color = Color.Gray, fontSize = 12.sp)
+                    Text(text = stringResource(R.string.fmt_reason_label, info.reason), color = Color.Gray, fontSize = 12.sp)
                 }
             },
             containerColor = currentTheme().cardFill,
@@ -15689,7 +15689,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                                 coroutineScope.launch {
                                     val res = RootShell.execute(selectedCommand)
                                     if (res.startsWith("Error")) {
-                                        Toast.makeText(context, "Couldn't run $selectedActionName — needs root or the Spirit Link lane", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, context.getString(R.string.fmt_couldnt_run, selectedActionName), Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
@@ -15721,9 +15721,9 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                                 coroutineScope.launch {
                                     val res = RootShell.execute("pm uninstall -k --user 0 $pkg")
                                     if (res.contains("Success")) {
-                                        android.widget.Toast.makeText(context, "$name removed", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, context.getString(R.string.fmt_name_removed, name), android.widget.Toast.LENGTH_SHORT).show()
                                     } else {
-                                        android.widget.Toast.makeText(context, "Couldn't remove $name — needs root or the Spirit Link lane", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, context.getString(R.string.fmt_couldnt_remove, name), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                     val pm = context.packageManager
                                     val installed = pm.getInstalledApplications(0)
@@ -17377,7 +17377,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Wallpaper ($styleDisplayName)", color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f, fill = false))
+                Text(text = stringResource(R.string.fmt_wallpaper_style, styleDisplayName), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f, fill = false))
                 Spacer(modifier = Modifier.width(8.dp))
                 Row {
                     Button(
@@ -17881,7 +17881,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     if (headerPatrons != null && !fetchFailed) {
                         val headerRemaining = maxOf(0, 20 - headerPatrons.size)
                         Text(
-                            text = "$headerRemaining spots left",
+                            text = stringResource(R.string.fmt_spots_left, headerRemaining),
                             color = Color(0xFF4ADE80),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold

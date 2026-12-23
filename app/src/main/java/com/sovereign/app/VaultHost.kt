@@ -145,7 +145,7 @@ fun copyToClipboard(context: Context, label: String, text: String) {
         }
     }
     clipboardManager.setPrimaryClip(clipData)
-    Toast.makeText(context, "$label copied to clipboard (clears in 30s)", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.fmt_copied_clipboard_30s, label), Toast.LENGTH_SHORT).show()
 
     CoroutineScope(Dispatchers.Main).launch {
         delay(30_000L)
@@ -1013,12 +1013,12 @@ fun VaultHost(
                                     Toast.makeText(context, context.getString(R.string.biometric_unlock_enabled), Toast.LENGTH_SHORT).show()
                                 },
                                 onError = { err ->
-                                    Toast.makeText(context, "Failed to enable: $err", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.fmt_failed_to_enable, err), Toast.LENGTH_SHORT).show()
                                 }
                             )
                         } catch (e: Exception) {
                             android.util.Log.e("SovereignVault", "Biometric setup failed", e)
-                            Toast.makeText(context, "Biometric setup failed: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.fmt_biometric_setup_failed, e.javaClass.simpleName), Toast.LENGTH_LONG).show()
                         }
                     } else {
                         SovereignVault.disableBiometric(context)
@@ -1109,7 +1109,7 @@ fun VaultHost(
                         Toast.makeText(context, context.getString(R.string.recovery_phrase_set), Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Settings
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Failed to enroll: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.fmt_failed_to_enroll, e.message ?: ""), Toast.LENGTH_LONG).show()
                     }
                 },
                 onBack = {
@@ -1163,7 +1163,7 @@ fun VaultHost(
             text = {
                 Column {
                     Text(
-                        "Anyone with the file and this passphrase can open everything in your vault. Use at least ${PassphrasePolicy.MIN_LENGTH} characters, and keep it safe: without it the file can't be opened.",
+                        stringResource(R.string.fmt_passphrase_warn_export, PassphrasePolicy.MIN_LENGTH),
                         color = currentTheme().mutedText, fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1203,7 +1203,7 @@ fun VaultHost(
                         }
                         Toast.makeText(context, context.getString(R.string.backup_exported), Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.fmt_export_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
                     }
                 }) { Text(stringResource(R.string.export), color = currentTheme().accent) }
             },
@@ -1223,7 +1223,7 @@ fun VaultHost(
             text = {
                 Column {
                     Text(
-                        "Automatic backups of this vault are encrypted under this passphrase, and it is stored only inside this vault's encrypted data. Use at least ${PassphrasePolicy.MIN_LENGTH} characters — without it, a backup file cannot be opened.",
+                        stringResource(R.string.fmt_passphrase_warn_backup, PassphrasePolicy.MIN_LENGTH),
                         color = currentTheme().mutedText, fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1355,7 +1355,7 @@ fun VaultHost(
                             }
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.fmt_restore_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
                     }
                 }) { Text(stringResource(R.string.next)) }
             },
@@ -1372,9 +1372,9 @@ fun VaultHost(
             title = { Text(stringResource(R.string.replace_vault_contents), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "Your vault now holds $now.\n\nThe backup holds $incoming. Restoring replaces everything in the vault with the backup; anything not in the backup is lost." +
-                        (if (contents.sageKeys.isNotEmpty()) "\n\nThe backup's Sage API keys replace the ones on this phone." else "") +
-                        "\n\nYour vault password, fingerprint unlock and recovery phrase stay the same.",
+                    stringResource(R.string.fmt_restore_vault_1, now, incoming) +
+                        (if (contents.sageKeys.isNotEmpty()) stringResource(R.string.fmt_restore_vault_sage) else "") +
+                        stringResource(R.string.fmt_restore_vault_2),
                     color = currentTheme().bodyText
                 )
             },
@@ -1389,7 +1389,7 @@ fun VaultHost(
                             Toast.makeText(context, context.getString(R.string.vault_is_locked_nothing_was_restored), Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.fmt_restore_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
                     }
                 }) { Text(stringResource(R.string.replace), color = Color(0xFFF87171)) }
             },

@@ -378,7 +378,7 @@ private fun T3ApkVault() {
                 query.isBlank() || it.label.contains(query, ignoreCase = true) ||
                     it.packageName.contains(query, ignoreCase = true)
             }
-            Text("${filtered.size} apps", fontSize = 11.sp, color = T3_GRAY)
+            Text(stringResource(R.string.fmt_n_apps, filtered.size), fontSize = 11.sp, color = T3_GRAY)
             Spacer(modifier = Modifier.height(6.dp))
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(filtered, key = { it.packageName }) { app ->
@@ -481,7 +481,7 @@ private fun T3CacheHunter() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 T3Button(if (scanning) "Scanning..." else "Rescan", enabled = !scanning) { scan() }
                 if (scanning) {
-                    Text("Checking app $scannedCount...", fontSize = 11.sp, color = T3_GRAY, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.fmt_checking_app, scannedCount), fontSize = 11.sp, color = T3_GRAY, modifier = Modifier.padding(top = 8.dp))
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -491,7 +491,7 @@ private fun T3CacheHunter() {
             } else {
                 val totalCache = list.fold(0L) { acc, e -> acc + e.cacheBytes }
                 Text(
-                    "${list.size} apps - " + t3FormatBytes(totalCache) + " of cache total. Tap an app to open its system page, where the Clear cache button lives.",
+                    stringResource(R.string.fmt_n_apps_cache, list.size, t3FormatBytes(totalCache)),
                     fontSize = 11.sp, color = T3_GRAY
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -557,7 +557,7 @@ private fun T3NewChanged() {
             Text(stringResource(R.string.loading_apps), fontSize = 12.sp, color = T3_GRAY)
         } else {
             val now = System.currentTimeMillis()
-            Text("${list.size} apps, newest activity first", fontSize = 11.sp, color = T3_GRAY)
+            Text(stringResource(R.string.fmt_n_apps_newest, list.size), fontSize = 11.sp, color = T3_GRAY)
             Spacer(modifier = Modifier.height(6.dp))
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(list, key = { it.packageName }) { app ->
@@ -745,10 +745,10 @@ private fun T3BatteryLab() {
             val temps = history.filter { it.tempTenths > 0 }.map { it.tempTenths }
             if (temps.isNotEmpty()) {
                 Text(
-                    "Snapshots: ${history.size} - temp min " +
-                        String.format(Locale.US, "%.1f", temps.min() / 10f) + " C, max " +
-                        String.format(Locale.US, "%.1f", temps.max() / 10f) + " C, avg " +
-                        String.format(Locale.US, "%.1f", temps.average() / 10f) + " C",
+                    stringResource(R.string.fmt_snapshots_temps, history.size,
+                        String.format(Locale.US, "%.1f", temps.min() / 10f),
+                        String.format(Locale.US, "%.1f", temps.max() / 10f),
+                        String.format(Locale.US, "%.1f", temps.average() / 10f)),
                     fontSize = 11.sp, color = T3_GRAY
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -1071,7 +1071,7 @@ private fun T3NotificationVault() {
             item.appLabel.lowercase().contains(q) || item.title.lowercase().contains(q) ||
                 item.text.lowercase().contains(q) || item.packageName.lowercase().contains(q)
         }
-        Text("${shown.size} of ${items.size} kept", fontSize = 11.sp, color = T3_GRAY)
+        Text(stringResource(R.string.fmt_n_of_m_kept, shown.size, items.size), fontSize = 11.sp, color = T3_GRAY)
         Spacer(modifier = Modifier.height(6.dp))
         if (shown.isEmpty()) {
             Text(
@@ -1235,7 +1235,7 @@ private fun T3ProvingGround() {
         }
         lastWhen?.let {
             Spacer(modifier = Modifier.height(10.dp))
-            Text("Last run: $it (results are kept between visits)", fontSize = 11.sp, color = T3_GRAY)
+            Text(stringResource(R.string.fmt_last_run_kept, it), fontSize = 11.sp, color = T3_GRAY)
         }
     }
 }
@@ -1320,7 +1320,7 @@ private fun T3LiveLogcat() {
             )
         } else {
             Text(
-                "${shown.size} lines" + if (auto) " - refreshing" else " - paused",
+                stringResource(R.string.fmt_n_lines, shown.size) + (if (auto) stringResource(R.string.fmt_refreshing) else stringResource(R.string.fmt_paused)),
                 fontSize = 11.sp, color = T3_GRAY
             )
             Spacer(modifier = Modifier.height(4.dp))

@@ -415,7 +415,7 @@ private fun ModuleStoreRow(
             fontWeight = FontWeight.Bold
         )
         Text(
-            "v${module.version} by ${module.author}",
+            stringResource(R.string.fmt_version_by, module.version, module.author),
             color = Color.Gray,
             fontSize = 12.sp
         )

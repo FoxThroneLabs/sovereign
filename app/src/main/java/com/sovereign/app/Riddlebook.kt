@@ -380,7 +380,7 @@ fun RiddlebookSection() {
             InfoCard(stringResource(R.string.lbl_the_riddlebook)) {
                 if (seenEdition != currentPack.editionKey) {
                     Text(
-                        "New pages: ${currentPack.title} — ${currentPack.setLabel.lowercase()}.",
+                        stringResource(R.string.fmt_new_pages, currentPack.title, currentPack.setLabel.lowercase()),
                         color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -505,7 +505,7 @@ private fun RiddleEntryCard(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
                     ) {
-                        Text("Open the ${tier.label}", color = Color.White, fontSize = 13.sp)
+                        Text(stringResource(R.string.fmt_open_tier, tier.label), color = Color.White, fontSize = 13.sp)
                     }
                     else -> Text(
                         RiddlebookRules.lockedReason(tier),

@@ -435,7 +435,7 @@ private fun TbAppExplorer() {
                 AppSort.SIZE -> filtered.sortedByDescending { it.apkSize }
                 AppSort.NEWEST -> filtered.sortedByDescending { it.firstInstall }
             }
-            Text("${sorted.size} apps", fontSize = 11.sp, color = TB_GRAY)
+            Text(stringResource(R.string.fmt_n_apps, sorted.size), fontSize = 11.sp, color = TB_GRAY)
             Spacer(modifier = Modifier.height(6.dp))
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(sorted, key = { it.packageName }) { app ->
@@ -505,7 +505,7 @@ private fun TbSensors() {
 
     if (sel == null) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Text("${sensors.size} sensors on this device. Tap one for live readings.",
+            Text(stringResource(R.string.fmt_n_sensors, sensors.size),
                 fontSize = 11.sp, color = TB_GRAY)
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -762,7 +762,7 @@ private fun TbNetworkDoctor() {
                 )
             }
         }
-        Text("Gateway: $gatewayResult", fontSize = 12.sp, color = Color.White)
+        Text(stringResource(R.string.fmt_gateway, gatewayResult), fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
         TbButton(if (checking) "Checking..." else "Refresh checks", enabled = !checking) { tick++ }
     }
@@ -1002,7 +1002,7 @@ private fun TbLogViewer() {
                 fontSize = 12.sp, color = TB_GRAY
             )
         } else {
-            Text("${lines.size} lines", fontSize = 11.sp, color = TB_GRAY)
+            Text(stringResource(R.string.fmt_n_lines, lines.size), fontSize = 11.sp, color = TB_GRAY)
             Spacer(modifier = Modifier.height(4.dp))
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(lines) { line ->
