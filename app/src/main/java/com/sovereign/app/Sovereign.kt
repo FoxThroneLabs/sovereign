@@ -5464,8 +5464,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             }
             WhatsNewCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_system_status)) {
-                StatusRow(stringResource(R.string.lbl_root_access), if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
-                StatusRow(stringResource(R.string.lbl_foxlink), when (wirelessStatus) {
+                StatusRow(stringResource(R.string.lbl_root_access), if (displayDetail.isNotEmpty()) "${locStatus(context, displayStatus)} · ${locStatus(context, displayDetail)}" else locStatus(context, displayStatus), rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
+                StatusRow(stringResource(R.string.lbl_foxlink), locStatus(context, when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
                     WirelessStatus.Paired -> "Paired"
                     WirelessStatus.Starting -> "Connecting"
@@ -5477,24 +5477,24 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     WirelessStatus.PairingLost -> "Pairing lost"
                     WirelessStatus.Interrupted -> "Interrupted"
                     WirelessStatus.Idle -> "Not paired"
-                }, wirelessStatus == WirelessStatus.Connected || wirelessStatus == WirelessStatus.Paired)
+                }), wirelessStatus == WirelessStatus.Connected || wirelessStatus == WirelessStatus.Paired)
                 StatusRow(stringResource(R.string.lbl_model), deviceModel, true)
                 StatusRow(stringResource(R.string.lbl_android_version_2), androidVersion, true)
-                StatusRow(stringResource(R.string.lbl_selinux), selinuxMode, selinuxGood)
+                StatusRow(stringResource(R.string.lbl_selinux), locStatus(context, selinuxMode), selinuxGood)
             }
             if ("alpha_core" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_alpha_core)) {
-                StatusRow(stringResource(R.string.lbl_zygisk), zygiskText, zygiskText.startsWith("ON"))
-                StatusRow(stringResource(R.string.lbl_denylist), if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
-                StatusRow(stringResource(R.string.lbl_throne), if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
-                StatusRow(stringResource(R.string.lbl_boot_parser), "Ready", true)
+                StatusRow(stringResource(R.string.lbl_zygisk), locStatus(context, zygiskText), zygiskText.startsWith("ON"))
+                StatusRow(stringResource(R.string.lbl_denylist), if (denylistText == "—") "—" else stringResource(R.string.fmt_apps_count, denylistText), denylistText != "—")
+                StatusRow(stringResource(R.string.lbl_throne), if (superuserGrantedText == "—") "—" else stringResource(R.string.fmt_granted_count, superuserGrantedText), superuserGrantedText != "—")
+                StatusRow(stringResource(R.string.lbl_boot_parser), stringResource(R.string.sv_ready), true)
             }
             if ("spirit_link" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_spirit_link)) {
-                StatusRow(stringResource(R.string.lbl_status), if (spiritLinkConnected) "Running" else "Not Running", spiritLinkConnected)
-                StatusRow(stringResource(R.string.lbl_authorized_apps), if (spiritAuthorizedText == "—") "—" else "$spiritAuthorizedText apps", spiritAuthorizedText != "—")
+                StatusRow(stringResource(R.string.lbl_status), locStatus(context, if (spiritLinkConnected) "Running" else "Not Running"), spiritLinkConnected)
+                StatusRow(stringResource(R.string.lbl_authorized_apps), if (spiritAuthorizedText == "—") "—" else stringResource(R.string.fmt_apps_count, spiritAuthorizedText), spiritAuthorizedText != "—")
             }
             if ("battery" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_battery)) {
-                StatusRow(stringResource(R.string.lbl_level), batteryText, chargingState)
-                StatusRow(stringResource(R.string.lbl_health), batteryHealthText, batteryHealthText == "Good")
+                StatusRow(stringResource(R.string.lbl_level), locStatus(context, batteryText), chargingState)
+                StatusRow(stringResource(R.string.lbl_health), locStatus(context, batteryHealthText), batteryHealthText == "Good")
                 StatusRow(stringResource(R.string.lbl_temperature), batteryTempText, batteryTempText != "—")
             }
             Card(
@@ -17908,6 +17908,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 @Composable
 fun QuickToggle(icon: String, label: String, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit = {}) {
     var isOn by remember { mutableStateOf(false) }
+    val toggleCtx = androidx.compose.ui.platform.LocalContext.current
     Column(
         modifier = modifier
             .aspectRatio(1f)
@@ -17929,7 +17930,7 @@ fun QuickToggle(icon: String, label: String, modifier: Modifier = Modifier, onTo
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = label,
+            text = toggleLabel(toggleCtx, label),
             color = Color.White,
             fontSize = 10.sp,
             maxLines = 1,
