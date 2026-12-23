@@ -85,3 +85,26 @@ fun toggleLabel(ctx: Context, key: String): String {
     }
     return if (res != null) ctx.getString(res) else key
 }
+
+/** Display label for a When->Do trigger whose internal key stays English. */
+fun whenDoTriggerLabel(ctx: Context, key: String): String = when (key) {
+    "battery<=20" -> ctx.getString(R.string.fp_trig_bat20)
+    "battery<=30" -> ctx.getString(R.string.fp_trig_bat30)
+    "battery<=50" -> ctx.getString(R.string.fp_trig_bat50)
+    "charging" -> ctx.getString(R.string.fp_trig_charging)
+    "not_charging" -> ctx.getString(R.string.fp_trig_not_charging)
+    else -> key
+}
+
+/** Display label for a When->Do action whose internal key stays English. */
+fun whenDoActionLabel(ctx: Context, key: String): String = when (key) {
+    "dnd_on" -> ctx.getString(R.string.fp_act_dnd_on)
+    "dnd_off" -> ctx.getString(R.string.fp_act_dnd_off)
+    "saver_on" -> ctx.getString(R.string.fp_act_saver_on)
+    "saver_off" -> ctx.getString(R.string.fp_act_saver_off)
+    "night_on" -> ctx.getString(R.string.fp_act_night_on)
+    "night_off" -> ctx.getString(R.string.fp_act_night_off)
+    "sync_on" -> ctx.getString(R.string.fp_act_sync_on)
+    "sync_off" -> ctx.getString(R.string.fp_act_sync_off)
+    else -> key
+}

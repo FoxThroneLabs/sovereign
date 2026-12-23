@@ -119,7 +119,7 @@ fun ModuleXRayCard() {
 
     fun doXRayInstall(zip: File) {
         scope.launch {
-            installResult = "Installing…"
+            installResult = context.getString(R.string.fp_installing)
             installResult = ModuleEngine.installZip(context, zip)
         }
     }
@@ -135,12 +135,12 @@ fun ModuleXRayCard() {
             val outcome = withContext(Dispatchers.IO) {
                 val zip = ModuleEngine.copyPickedZip(context, uri)
                 if (zip == null) {
-                    Triple("Couldn't read that zip.", emptyList<XRayFlag>(), emptyList<String>())
+                    Triple(context.getString(R.string.fp_couldnt_read_zip), emptyList<XRayFlag>(), emptyList<String>())
                 } else {
                     scannedZip = zip
                     val dir = ModuleEngine.unpackModuleZip(context, zip)
                     if (dir == null) {
-                        Triple("Couldn't unpack that zip.", emptyList<XRayFlag>(), emptyList<String>())
+                        Triple(context.getString(R.string.fp_couldnt_unpack_zip), emptyList<XRayFlag>(), emptyList<String>())
                     } else {
                         val foundFlags = mutableListOf<XRayFlag>()
                         val lines = mutableListOf<String>()
@@ -164,14 +164,14 @@ fun ModuleXRayCard() {
                                         }
                                     }
                                 } else if (f.extension in setOf("so", "bin", "ko") || (f.canExecute() && f.extension.isEmpty())) {
-                                    lines.add("   ^ binary payload - X-Ray can list it but cannot read it")
+                                    lines.add(context.getString(R.string.fp_binary_payload))
                                 }
                             }
                         val prop = propText?.let { ModuleEngine.parseModuleProp(it) }
                         val head = if (prop != null) {
                             "Module: ${prop["name"] ?: prop["id"] ?: "unknown"}  ·  id ${prop["id"] ?: "?"}  ·  v${prop["version"] ?: "?"}"
                         } else {
-                            "No module.prop found - not a standard module zip."
+                            context.getString(R.string.fp_no_moduleprop)
                         }
                         Triple(head, foundFlags, lines)
                     }
@@ -185,22 +185,22 @@ fun ModuleXRayCard() {
     }
 
     FeatureCard(
-        "Module X-Ray",
-        "See every file and every red flag inside a module zip before it installs."
+        stringResource(R.string.fp_module_xray_title),
+        stringResource(R.string.fp_module_xray_desc)
     ) {
         M3Button(
             onClick = { picker.launch("*/*") },
             enabled = !scanning,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
         ) {
-            Text(if (scanning) "Scanning…" else "Pick a module zip", fontWeight = FontWeight.Bold)
+            Text(if (scanning) stringResource(R.string.fp_scanning) else stringResource(R.string.fp_pick_module_zip), fontWeight = FontWeight.Bold)
         }
         if (report != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(report!!, color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (flags.isEmpty()) {
                 Text(
-                    "No red flags in ${fileLines.count { !it.startsWith("   ^") }} files. Scripts were read line by line; binaries can only be listed.",
+                    stringResource(R.string.fp_no_red_flags, fileLines.count { !it.startsWith("   ^") }),
                     color = FP_GREEN, fontSize = 13.sp
                 )
             } else {
@@ -233,7 +233,7 @@ fun ModuleXRayCard() {
                             // revocation list; anything unverifiable
                             // asks first, and a mismatched signature
                             // or a revoked release never installs.
-                            installResult = "Checking module…"
+                            installResult = context.getString(R.string.fp_checking_module)
                             val decision = withContext(Dispatchers.IO) {
                                 val catalog = ModuleRepositoryClient.fetchAvailableModules()
                                 val revocations = ModuleRevocationClient.load(context)
@@ -282,7 +282,7 @@ fun ModuleXRayCard() {
         AlertDialog(
             onDismissRequest = {
                 confirmUnsigned = false
-                installResult = "Install cancelled."
+                installResult = context.getString(R.string.fp_install_cancelled)
             },
             title = { Text(ModuleInstallGate.CONFIRM_TITLE) },
             text = { Text(ModuleInstallGate.CONFIRM_BODY) },
@@ -300,7 +300,7 @@ fun ModuleXRayCard() {
                 TextButton(
                     onClick = {
                         confirmUnsigned = false
-                        installResult = "Install cancelled."
+                        installResult = context.getString(R.string.fp_install_cancelled)
                     }
                 ) {
                     Text(stringResource(R.string.cancel))
@@ -318,13 +318,14 @@ fun ModuleXRayCard() {
 fun WakelockCard() {
     val theme = currentTheme()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var heldNow by remember { mutableStateOf<List<String>?>(null) }
     var history by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
 
     FeatureCard(
-        "Wakelock Detective",
-        "Which apps are holding your phone awake right now, and the wakelock lines from battery stats."
+        stringResource(R.string.fp_wakelock_title),
+        stringResource(R.string.fp_wakelock_desc)
     ) {
         M3Button(
             onClick = {
@@ -333,12 +334,12 @@ fun WakelockCard() {
                 scope.launch {
                     val power = RootShell.execute("dumpsys power")
                     heldNow = if (power.startsWith("Error")) {
-                        listOf("Couldn't read power state: $power")
+                        listOf(context.getString(R.string.fp_couldnt_read_power, power))
                     } else {
                         val lines = power.lines()
                         val start = lines.indexOfFirst { it.contains("Wake Locks:") }
                         if (start < 0) {
-                            listOf("No wake lock section in dumpsys power.")
+                            listOf(context.getString(R.string.fp_no_wakelock_section))
                         } else {
                             val out = mutableListOf<String>()
                             for (i in start + 1 until lines.size) {
@@ -347,13 +348,13 @@ fun WakelockCard() {
                                 if (l.isNotEmpty()) out.add(l)
                                 if (out.size >= 15) break
                             }
-                            if (out.isEmpty()) listOf("No wakelocks held right now.") else out
+                            if (out.isEmpty()) listOf(context.getString(R.string.fp_no_wakelocks_held)) else out
                         }
                     }
                     val stats = RootShell.execute("dumpsys batterystats | grep -i \"wake lock\" | head -n 40")
                     history = when {
-                        stats.startsWith("Error") -> "Battery stats unavailable: $stats"
-                        stats.isBlank() -> "No wakelock lines in battery stats since last charge."
+                        stats.startsWith("Error") -> context.getString(R.string.fp_battery_stats_unavail, stats)
+                        stats.isBlank() -> context.getString(R.string.fp_no_wakelock_lines)
                         else -> stats
                     }
                     scanning = false
@@ -362,7 +363,7 @@ fun WakelockCard() {
             enabled = !scanning,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
         ) {
-            Text(if (scanning) "Scanning…" else "Scan wakelocks", fontWeight = FontWeight.Bold)
+            Text(if (scanning) stringResource(R.string.fp_scanning) else stringResource(R.string.fp_scan_wakelocks), fontWeight = FontWeight.Bold)
         }
         if (heldNow != null) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -423,8 +424,8 @@ fun PermissionDriftCard() {
     val baselineFile = remember { File(context.filesDir, "perm-baseline.json") }
 
     FeatureCard(
-        "Permission Drift Watcher",
-        "Snapshot every app's dangerous permissions once - then see exactly which apps gained access later."
+        stringResource(R.string.fp_permdrift_title),
+        stringResource(R.string.fp_permdrift_desc)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             M3Button(
@@ -439,7 +440,7 @@ fun PermissionDriftCard() {
                         for ((pkg, perms) in snap) apps.put(pkg, JSONArray(perms))
                         root.put("apps", apps)
                         withContext(Dispatchers.IO) { baselineFile.writeText(root.toString()) }
-                        status = "Baseline saved: ${snap.size} apps with dangerous permissions."
+                        status = context.getString(R.string.fp_baseline_saved, snap.size)
                         driftLines = emptyList()
                         busy = false
                     }
@@ -453,7 +454,7 @@ fun PermissionDriftCard() {
                     busy = true
                     scope.launch {
                         if (!baselineFile.exists()) {
-                            status = "No baseline yet - take one first."
+                            status = context.getString(R.string.fp_no_baseline)
                             busy = false
                             return@launch
                         }
@@ -473,17 +474,17 @@ fun PermissionDriftCard() {
                         val lines = mutableListOf<String>()
                         for ((pkg, perms) in now) {
                             val before = base[pkg] ?: emptySet()
-                            for (p in perms) if (p !in before) lines.add("+$pkg gained $p")
+                            for (p in perms) if (p !in before) lines.add(context.getString(R.string.fp_pkg_gained, pkg, p))
                         }
                         for ((pkg, perms) in base) {
                             val after = now[pkg]?.toSet() ?: emptySet()
-                            for (p in perms) if (p !in after) lines.add("-$pkg no longer has $p")
+                            for (p in perms) if (p !in after) lines.add(context.getString(R.string.fp_pkg_lost, pkg, p))
                         }
                         driftLines = lines.sorted()
                         status = if (lines.isEmpty()) {
-                            "No drift - permissions match the baseline."
+                            context.getString(R.string.fp_no_drift)
                         } else {
-                            "${lines.size} change(s) since the baseline."
+                            context.getString(R.string.fp_n_changes, lines.size)
                         }
                         busy = false
                     }
@@ -500,7 +501,7 @@ fun PermissionDriftCard() {
             Text(l, color = if (l.startsWith("+")) FP_RED else FP_GREEN, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
         }
         if (driftLines.size > 40) {
-            Text("…and ${driftLines.size - 40} more.", color = theme.mutedText, fontSize = 12.sp)
+            Text(stringResource(R.string.fp_and_n_more_period, driftLines.size - 40), color = theme.mutedText, fontSize = 12.sp)
         }
     }
 }
@@ -520,8 +521,8 @@ fun CorpseFinderCard() {
     var message by remember { mutableStateOf<String?>(null) }
 
     FeatureCard(
-        "Corpse Finder",
-        "Folders left behind in Android/data and Android/media by apps you already uninstalled."
+        stringResource(R.string.fp_corpse_title),
+        stringResource(R.string.fp_corpse_desc)
     ) {
         M3Button(
             onClick = {
@@ -540,7 +541,7 @@ fun CorpseFinderCard() {
                     for (base in listOf("/sdcard/Android/data", "/sdcard/Android/media")) {
                         val listing = RootShell.execute("ls -1 $base")
                         if (listing.startsWith("Error")) {
-                            message = "Can't read $base without the lane or root: $listing"
+                            message = context.getString(R.string.fp_cant_read_base, base, listing)
                             continue
                         }
                         for (name in listing.lines().map { it.trim() }.filter { it.contains('.') }) {
@@ -556,7 +557,7 @@ fun CorpseFinderCard() {
             },
             enabled = !scanning,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-        ) { Text(if (scanning) "Scanning…" else "Scan for leftovers", fontWeight = FontWeight.Bold) }
+        ) { Text(if (scanning) stringResource(R.string.fp_scanning) else stringResource(R.string.fp_scan_leftovers), fontWeight = FontWeight.Bold) }
         if (message != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(message!!, color = FP_RED, fontSize = 12.sp)
@@ -584,7 +585,7 @@ fun CorpseFinderCard() {
                                         corpses = corpses!!.filter { it.first != path }
                                         Toast.makeText(context, context.getString(R.string.fmt_deleted, path), Toast.LENGTH_SHORT).show()
                                     } else {
-                                        message = "Delete failed: $res"
+                                        message = context.getString(R.string.fp_delete_failed, res)
                                     }
                                     confirmPath = null
                                 }
@@ -643,8 +644,8 @@ fun RootProfilesCard() {
     LaunchedEffect(Unit) { refresh() }
 
     FeatureCard(
-        "Root Profiles",
-        "Save the current root grant list as a named profile. Applying it later revokes every grant that isn't in the snapshot."
+        stringResource(R.string.fp_rootprofiles_title),
+        stringResource(R.string.fp_rootprofiles_desc)
     ) {
         when (daemonUp) {
             null -> Text(stringResource(R.string.checking_the_daemon), color = theme.mutedText, fontSize = 13.sp)
@@ -656,7 +657,7 @@ fun RootProfilesCard() {
                 Text(stringResource(R.string.fmt_current_grants, grantsNow.size), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for (g in grantsNow.take(12)) {
                     Text(
-                        "• ${g.packages.joinToString(", ").ifBlank { "uid ${g.uid}" }} · used ${g.uses}x",
+                        stringResource(R.string.fp_grant_bullet, g.packages.joinToString(", ").ifBlank { context.getString(R.string.fp_uid, g.uid) }, g.uses),
                         color = theme.mutedText, fontSize = 12.sp
                     )
                 }
@@ -672,10 +673,10 @@ fun RootProfilesCard() {
                                     .putString("root_profiles", (profileNames() + name).distinct().joinToString(","))
                                     .apply()
                                 profiles = profileNames()
-                                status = "Profile \"$name\" saved with ${grantsNow.size} grant(s)."
+                                status = context.getString(R.string.fp_profile_saved, name, grantsNow.size)
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
-                        ) { Text("Save \"$name\"", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text(stringResource(R.string.fp_save_named, name), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
                 for (name in profiles) {
@@ -683,7 +684,7 @@ fun RootProfilesCard() {
                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Profile \"$name\"", color = theme.bodyText, fontSize = 13.sp)
+                        Text(stringResource(R.string.fp_profile_named, name), color = theme.bodyText, fontSize = 13.sp)
                         TextButton(onClick = { pendingApply = name }) {
                             Text(stringResource(R.string.apply), color = theme.accent, fontWeight = FontWeight.Bold)
                         }
@@ -704,7 +705,7 @@ fun RootProfilesCard() {
                                 }
                                 confirmLockdown = false
                                 refresh()
-                                status = "Lockdown done: revoked $n grant(s). Apps must ask again."
+                                status = context.getString(R.string.fp_lockdown_done, n)
                             }
                         }) { Text(stringResource(R.string.yes_revoke_all), color = FP_RED, fontWeight = FontWeight.Bold) }
                         TextButton(onClick = { confirmLockdown = false }) {
@@ -717,10 +718,9 @@ fun RootProfilesCard() {
                 }
                 pendingApply?.let { name ->
                     ConfirmActionDialog(
-                        title = "Apply \"$name\"?",
-                        message = "This revokes every current grant that isn't saved in this profile. " +
-                            "Apps not in the profile lose root until they ask again.",
-                        confirmText = "Apply",
+                        title = context.getString(R.string.fp_apply_named_q, name),
+                        message = context.getString(R.string.fp_apply_msg),
+                        confirmText = context.getString(R.string.apply),
                         onConfirm = {
                             pendingApply = null
                             scope.launch {
@@ -734,7 +734,7 @@ fun RootProfilesCard() {
                                     }
                                 }
                                 refresh()
-                                status = "Applied \"$name\": revoked $revoked grant(s) not in the profile. Apps in the profile that aren't granted right now come back when they ask again."
+                                status = context.getString(R.string.fp_applied_named, name, revoked)
                             }
                         },
                         onDismiss = { pendingApply = null },
@@ -754,6 +754,7 @@ fun RootProfilesCard() {
 fun ShellConsoleCard() {
     val theme = currentTheme()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var identity by remember { mutableStateOf<String?>(null) }
     var command by remember { mutableStateOf("") }
     var output by remember { mutableStateOf<String?>(null) }
@@ -762,17 +763,17 @@ fun ShellConsoleCard() {
     LaunchedEffect(Unit) {
         val id = RootShell.execute("id")
         identity = when {
-            id.startsWith("Error") -> "No shell available - connect Foxlink or root."
-            id.contains("uid=0") -> "Running as root (daemon)."
-            else -> "Running as the shell user (Foxlink lane): $id"
+            id.startsWith("Error") -> context.getString(R.string.fp_no_shell)
+            id.contains("uid=0") -> context.getString(R.string.fp_running_root)
+            else -> context.getString(R.string.fp_running_shell, id)
         }
     }
 
     FeatureCard(
-        "Shell Console",
-        "Run a command through Sovereign's root shell or the Foxlink lane and read exactly what comes back."
+        stringResource(R.string.fp_shell_title),
+        stringResource(R.string.fp_shell_desc)
     ) {
-        Text(identity ?: "Checking identity…", color = theme.mutedText, fontSize = 12.sp)
+        Text(identity ?: stringResource(R.string.fp_checking_identity), color = theme.mutedText, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = command,
@@ -795,7 +796,7 @@ fun ShellConsoleCard() {
             },
             enabled = !running,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-        ) { Text(if (running) "Running…" else "Run", fontWeight = FontWeight.Bold) }
+        ) { Text(if (running) stringResource(R.string.fp_running_ellipsis) else stringResource(R.string.fp_run), fontWeight = FontWeight.Bold) }
         if (output != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -814,13 +815,14 @@ fun ShellConsoleCard() {
 fun LogcatCard() {
     val theme = currentTheme()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var log by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
 
     FeatureCard(
-        "Logcat Viewer",
-        "The newest system log lines, read through the lane or root. Filter by any word."
+        stringResource(R.string.fp_logcat_title),
+        stringResource(R.string.fp_logcat_desc)
     ) {
         OutlinedTextField(
             value = filter,
@@ -844,7 +846,7 @@ fun LogcatCard() {
                     val res = RootShell.execute(cmd)
                     log = when {
                         res.startsWith("Error") -> res
-                        res.isBlank() -> "No lines matched."
+                        res.isBlank() -> context.getString(R.string.fp_no_lines_matched)
                         else -> res.take(8000)
                     }
                     loading = false
@@ -852,7 +854,7 @@ fun LogcatCard() {
             },
             enabled = !loading,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-        ) { Text(if (loading) "Reading…" else "Read log", fontWeight = FontWeight.Bold) }
+        ) { Text(if (loading) stringResource(R.string.fp_reading) else stringResource(R.string.fp_read_log), fontWeight = FontWeight.Bold) }
         if (log != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(log!!, color = theme.mutedText, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
@@ -909,8 +911,8 @@ fun RootFileManagerCard() {
     LaunchedEffect(path) { load(path) }
 
     FeatureCard(
-        "Root File Manager",
-        "Browse the whole filesystem through Sovereign - no second file app to trust. Folders open; inside /sdcard, files can be copied, moved, renamed and deleted."
+        stringResource(R.string.fp_rootfm_title),
+        stringResource(R.string.fp_rootfm_desc)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
@@ -926,7 +928,7 @@ fun RootFileManagerCard() {
             val op = pendingOp!!.second
             val srcName = srcPath.substringAfterLast('/')
             Text(
-                "${if (op == "cp") "Copying" else "Moving"} $srcName - open the destination folder, then paste:",
+                stringResource(R.string.fp_cp_mv_prompt, if (op == "cp") stringResource(R.string.fp_copying) else stringResource(R.string.fp_moving), srcName),
                 color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -938,11 +940,11 @@ fun RootFileManagerCard() {
                         val cmd = if (op == "cp") "cp \"$srcPath\" \"$dest\" && echo OKDONE" else "mv \"$srcPath\" \"$dest\" && echo OKDONE"
                         val res = RootShell.execute(cmd)
                         if (res.contains("OKDONE")) {
-                            Toast.makeText(context, "${if (op == "cp") "Copied" else "Moved"} $srcName", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.fp_cp_mv_done, if (op == "cp") context.getString(R.string.fp_copied) else context.getString(R.string.fp_moved), srcName), Toast.LENGTH_SHORT).show()
                             pendingOp = null
                             load(path)
                         } else {
-                            error = "Paste failed: $res"
+                            error = context.getString(R.string.fp_paste_failed, res)
                         }
                     }
                 }) { Text(stringResource(R.string.paste_here), color = theme.accent, fontWeight = FontWeight.Bold) }
@@ -991,7 +993,7 @@ fun RootFileManagerCard() {
                             TextButton(onClick = {
                                 val newName = renameText.trim()
                                 if (newName.isEmpty() || newName.contains('/') || newName == e.name) {
-                                    error = "Pick a new name with no slashes."
+                                    error = context.getString(R.string.fp_pick_newname)
                                     renameTarget = null
                                 } else {
                                     scope.launch {
@@ -1003,7 +1005,7 @@ fun RootFileManagerCard() {
                                             actionFor = null
                                             load(path)
                                         } else {
-                                            error = "Rename failed: $res"
+                                            error = context.getString(R.string.fp_rename_failed, res)
                                         }
                                     }
                                 }
@@ -1034,7 +1036,7 @@ fun RootFileManagerCard() {
                                             Toast.makeText(context, context.getString(R.string.fmt_deleted, e.name), Toast.LENGTH_SHORT).show()
                                             load(path)
                                         } else {
-                                            error = "Delete failed: $res"
+                                            error = context.getString(R.string.fp_delete_failed, res)
                                         }
                                         confirmDelete = null
                                         actionFor = null
@@ -1127,8 +1129,8 @@ fun SideloadTrackerCard() {
     }
 
     FeatureCard(
-        "Sideload Tracker",
-        "Apps that didn't come from the Play Store, and a flag when one's version changes."
+        stringResource(R.string.fp_sideload_title),
+        stringResource(R.string.fp_sideload_desc)
     ) {
         if (!loaded) {
             Text(stringResource(R.string.reading_installed_apps), color = theme.mutedText, fontSize = 13.sp)
@@ -1142,14 +1144,14 @@ fun SideloadTrackerCard() {
                     Text("$label", color = theme.bodyText, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     val ch = changed[pkg]
                     if (ch != null) {
-                        Text("updated $ch", color = FP_GREEN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.fp_updated, ch), color = FP_GREEN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     } else {
                         Text("v$version", color = theme.mutedText, fontSize = 11.sp)
                     }
                 }
             }
             if (rows.size > 40) {
-                Text("…and ${rows.size - 40} more.", color = theme.mutedText, fontSize = 11.sp)
+                Text(stringResource(R.string.fp_and_n_more_period, rows.size - 40), color = theme.mutedText, fontSize = 11.sp)
             }
             Spacer(modifier = Modifier.height(6.dp))
             M3Button(
@@ -1306,8 +1308,8 @@ fun WhenDoCard() {
     }
 
     FeatureCard(
-        "When → Do",
-        "Simple automation: when a trigger hits, Sovereign runs the action. Checked every ~15 minutes."
+        stringResource(R.string.fp_whendo_title),
+        stringResource(R.string.fp_whendo_desc)
     ) {
         if (rules.isEmpty()) {
             Text(stringResource(R.string.no_rules_yet), color = theme.mutedText, fontSize = 13.sp)
@@ -1318,7 +1320,7 @@ fun WhenDoCard() {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "When ${WHENDO_TRIGGERS.firstOrNull { it.first == rule.first }?.second ?: rule.first} → ${WHENDO_ACTIONS.firstOrNull { it.first == rule.second }?.second ?: rule.second}",
+                    stringResource(R.string.fp_when_rule, whenDoTriggerLabel(context, rule.first), whenDoActionLabel(context, rule.second)),
                     color = theme.bodyText, fontSize = 12.sp, modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { saveRules(rules.filterIndexed { i, _ -> i != idx }) }) {
@@ -1328,10 +1330,10 @@ fun WhenDoCard() {
         }
         Spacer(modifier = Modifier.height(6.dp))
         TextButton(onClick = { triggerIdx = (triggerIdx + 1) % WHENDO_TRIGGERS.size }) {
-            Text("When: ${WHENDO_TRIGGERS[triggerIdx].second} (tap to change)", color = theme.accent, fontSize = 13.sp)
+            Text(stringResource(R.string.fp_when_pick, whenDoTriggerLabel(context, WHENDO_TRIGGERS[triggerIdx].first)), color = theme.accent, fontSize = 13.sp)
         }
         TextButton(onClick = { actionIdx = (actionIdx + 1) % WHENDO_ACTIONS.size }) {
-            Text("Do: ${WHENDO_ACTIONS[actionIdx].second} (tap to change)", color = theme.accent, fontSize = 13.sp)
+            Text(stringResource(R.string.fp_do_pick, whenDoActionLabel(context, WHENDO_ACTIONS[actionIdx].first)), color = theme.accent, fontSize = 13.sp)
         }
         M3Button(
             onClick = {
