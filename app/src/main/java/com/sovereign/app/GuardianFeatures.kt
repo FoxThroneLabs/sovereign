@@ -415,12 +415,12 @@ fun GuardianScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Scanned ${list.size} apps",
+                            stringResource(R.string.fmt_scanned_n_apps, list.size),
                             fontSize = 13.sp, color = Color.White,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "$needs need a look - $worth worth knowing - $clean clean",
+                            stringResource(R.string.fmt_guardian_counts, needs, worth, clean),
                             fontSize = 11.sp, color = GD_GRAY
                         )
                         Text(
@@ -484,11 +484,11 @@ fun GuardianScreen(onBack: () -> Unit) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                 }
                                 Text(
-                                    "Installer: ${app.installerText}",
+                                    stringResource(R.string.fmt_installer, app.installerText),
                                     fontSize = 11.sp, color = GD_GRAY
                                 )
                                 Text(
-                                    "Targets Android API ${app.targetSdk}",
+                                    stringResource(R.string.fmt_targets_api, app.targetSdk),
                                     fontSize = 11.sp, color = GD_GRAY
                                 )
                                 app.powerFlags.forEach { flag ->

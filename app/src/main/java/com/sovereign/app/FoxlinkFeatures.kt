@@ -516,7 +516,7 @@ private fun FoxlinkInstaller() {
         ) { Text(stringResource(R.string.pick_apk_file_s), fontSize = 12.sp, color = Color.White) }
         if (picked.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("${picked.size} file(s) picked", fontSize = 11.sp, color = Color.White)
+            Text(stringResource(R.string.fmt_files_picked, picked.size), fontSize = 11.sp, color = Color.White)
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -655,7 +655,7 @@ private fun FoxlinkMonitor() {
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            "Client apps (${clients.size})",
+            stringResource(R.string.fmt_client_apps, clients.size),
             fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White
         )
         Text(

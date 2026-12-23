@@ -176,12 +176,10 @@ fun FreezeScreen(onBack: () -> Unit) {
     confirmFreeze?.let { app ->
         AlertDialog(
             onDismissRequest = { confirmFreeze = null },
-            title = { Text("Freeze ${app.label}?") },
+            title = { Text(stringResource(R.string.fmt_freeze_q, app.label)) },
             text = {
                 Text(
-                    "Android will disable ${app.label} (${app.packageName}) for this user. " +
-                        "It disappears from the launcher and stops running until you unfreeze it here. " +
-                        "Its data is kept."
+                    stringResource(R.string.fmt_freeze_disable_explain, app.label, app.packageName)
                 )
             },
             confirmButton = {
@@ -247,7 +245,7 @@ fun FreezeScreen(onBack: () -> Unit) {
                 }
                 val frozenCount = list.count { it.frozen }
                 Text(
-                    "${filtered.size} user apps - $frozenCount frozen",
+                    stringResource(R.string.fmt_user_apps_frozen, filtered.size, frozenCount),
                     fontSize = 11.sp, color = FZ_GRAY
                 )
                 Spacer(modifier = Modifier.height(6.dp))

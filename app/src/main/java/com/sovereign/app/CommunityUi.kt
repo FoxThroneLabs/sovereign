@@ -526,7 +526,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                                     .background(Color(0xFF2A2A35))
                                     .clickable {
                                         loadIntoEditor(pack)
-                                        Toast.makeText(context, "$styleName loaded - make it yours.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.fmt_style_loaded, styleName), Toast.LENGTH_SHORT).show()
                                     }
                                     .padding(horizontal = 8.dp, vertical = 8.dp)
                             ) {

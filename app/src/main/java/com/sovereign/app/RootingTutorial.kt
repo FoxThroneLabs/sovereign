@@ -50,7 +50,7 @@ private val TUT_GREEN = Color(0xFF34D399)
  */
 @Composable
 fun RootingTutorialCard() {
-    InfoCard("New to rooting? Start here") {
+    InfoCard(stringResource(R.string.lbl_new_to_rooting_start_here)) {
         var open by remember { mutableStateOf(false) }
 
         Text(

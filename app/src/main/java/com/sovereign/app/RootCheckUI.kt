@@ -207,7 +207,7 @@ fun RootCheckScreen(onBack: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         TabHeader("🛡️", "ROOT CHECK", "What rules this phone — and how we know.")
-        InfoCard("Verdict") {
+        InfoCard(stringResource(R.string.lbl_verdict)) {
             val det = detection
             if (checking || det == null) {
                 Text(text = stringResource(R.string.checking), color = Color.Gray, fontSize = 14.sp)
@@ -233,7 +233,7 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 Text(text = line, color = Color.Gray, fontSize = 12.sp)
             }
         }
-        InfoCard("Evidence") {
+        InfoCard(stringResource(R.string.lbl_evidence)) {
             if (facts.isEmpty()) {
                 Text(text = stringResource(R.string.running_the_probes), color = Color.Gray, fontSize = 13.sp)
             } else {

@@ -617,7 +617,7 @@ fun BetaEggUsernameCard() {
         prefs.getString(betaEggClaimedUsernamePref(), "") ?: ""
     )
 
-    InfoCard("🦊 Your leaderboard name") {
+    InfoCard(stringResource(R.string.lbl_your_leaderboard_name)) {
         Text(
             if (saved != null) "Hunting as @${saved}" else "No username picked yet.",
             color = theme.bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold
@@ -700,7 +700,7 @@ fun BetaEggLeaderboardCard() {
     }
     val closed = BetaEggBoardRules.countdown(System.currentTimeMillis()).closed
 
-    InfoCard("🏆 Egg Hunt Leaderboard") {
+    InfoCard(stringResource(R.string.lbl_egg_hunt_leaderboard)) {
         when (val r = result) {
             null -> Text(stringResource(R.string.checking_the_board), color = theme.mutedText, fontSize = 13.sp)
             is BetaEggBoardResult.NotLive -> Text(

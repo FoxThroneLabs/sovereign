@@ -202,7 +202,7 @@ fun DeviceReportCard() {
     val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf<String?>(null) }
     var building by remember { mutableStateOf(false) }
-    InfoCard("Device Report") {
+    InfoCard(stringResource(R.string.lbl_device_report)) {
         Text(
             text = stringResource(R.string.a_plain_text_summary_of_this_phone_and_app_handy),
             color = Color.Gray,

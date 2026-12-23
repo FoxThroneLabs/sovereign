@@ -414,7 +414,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
             }
             query.isBlank() -> {
                 Text(
-                    "Type to search ${allApps.size} apps across F-Droid and IzzyOnDroid.",
+                    stringResource(R.string.fmt_type_to_search_apps, allApps.size),
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp
                 )

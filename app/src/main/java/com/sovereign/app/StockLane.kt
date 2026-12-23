@@ -249,7 +249,7 @@ fun SideloadUpdateWatchCard() {
         refreshAll()
     }
 
-    InfoCard("Sideload Update Watch") {
+    InfoCard(stringResource(R.string.lbl_sideload_update_watch)) {
         Text(
             text = stringResource(R.string.apps_installed_outside_the_play_store_never_anno),
             color = Color.Gray,
@@ -478,7 +478,7 @@ fun NotificationJournalCard() {
 
     LaunchedEffect(Unit) { reload() }
 
-    InfoCard("Notification Journal") {
+    InfoCard(stringResource(R.string.lbl_notification_journal)) {
         if (!accessGranted) {
             Text(
                 text = stringResource(R.string.sovereign_can_keep_a_private_on_device_journal_o),
@@ -794,7 +794,7 @@ fun PrivacyDiaryCard() {
 
     LaunchedEffect(Unit) { reload() }
 
-    InfoCard("Privacy Diary") {
+    InfoCard(stringResource(R.string.lbl_privacy_diary)) {
         Text(
             text = stringResource(R.string.a_timeline_of_app_installs_updates_removals_and),
             color = Color.Gray,
@@ -947,7 +947,7 @@ fun MicCameraLogCard() {
 
     LaunchedEffect(Unit) { load() }
 
-    InfoCard("Mic & Camera Log") {
+    InfoCard(stringResource(R.string.lbl_mic_camera_log)) {
         when (val current = state) {
             SensorLogState.Loading -> Text(stringResource(R.string.reading_sensor_history), color = Color.Gray, fontSize = 14.sp)
             SensorLogState.LaneUnavailable -> {

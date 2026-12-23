@@ -450,7 +450,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Sovereign ${info.versionName} is available",
+                    text = stringResource(R.string.fmt_sovereign_version_available, info.versionName),
                     color = theme.bodyText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,

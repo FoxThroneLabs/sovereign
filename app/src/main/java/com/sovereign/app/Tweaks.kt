@@ -104,7 +104,7 @@ fun SovereignTweaks() {
             readAll()
             busy = false
             if (ok) {
-                Toast.makeText(context, "$label updated", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.fmt_label_updated, label), Toast.LENGTH_SHORT).show()
             } else {
                 note = "$label didn't take on this device."
             }
@@ -166,7 +166,7 @@ fun SovereignTweaks() {
 
         when (probe) {
             null -> Text(stringResource(R.string.reading_your_settings), color = theme.mutedText, fontSize = 14.sp)
-            false -> InfoCard("Tweaks need a connection") {
+            false -> InfoCard(stringResource(R.string.lbl_tweaks_need_a_connection)) {
                 Text(
                     stringResource(R.string.reading_and_writing_android_s_settings_store_nee),
                     color = theme.mutedText,
@@ -174,7 +174,7 @@ fun SovereignTweaks() {
                 )
             }
             true -> {
-                InfoCard("Status Bar") {
+                InfoCard(stringResource(R.string.lbl_status_bar)) {
                     TweakSwitchRow(
                         label = "Hide clock",
                         checked = blacklist.contains("clock"),
@@ -192,7 +192,7 @@ fun SovereignTweaks() {
                     )
                 }
 
-                InfoCard("Display & Interaction") {
+                InfoCard(stringResource(R.string.lbl_display_interaction)) {
                     Text(stringResource(R.string.animation_speed), color = theme.bodyText, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     val current = when (animRaw) {
@@ -218,7 +218,7 @@ fun SovereignTweaks() {
                     }
                     if (animRaw != null && current == null) {
                         Text(
-                            "Current scale reads \"$animRaw\" — set by another tool.",
+                            stringResource(R.string.fmt_current_scale_reads, animRaw),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )
@@ -243,7 +243,7 @@ fun SovereignTweaks() {
                     }
                 }
 
-                InfoCard("Quick Settings") {
+                InfoCard(stringResource(R.string.lbl_quick_settings)) {
                     if (qsLabels.isNotEmpty()) {
                         qsLabels.forEachIndexed { i, label ->
                             Row(
@@ -279,9 +279,9 @@ fun SovereignTweaks() {
                     }
                 }
 
-                InfoCard("Root-only tweaks") {
-                    StatusRow("Clock position", "Needs root", false)
-                    StatusRow("Battery icon style", "Needs root", false)
+                InfoCard(stringResource(R.string.lbl_root_only_tweaks)) {
+                    StatusRow(stringResource(R.string.lbl_clock_position), "Needs root", false)
+                    StatusRow(stringResource(R.string.lbl_battery_icon_style), "Needs root", false)
                     Text(
                         stringResource(R.string.these_live_in_systemui_overlays_they_unlock_when),
                         color = theme.mutedText,

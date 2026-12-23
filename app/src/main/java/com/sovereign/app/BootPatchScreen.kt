@@ -157,7 +157,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
         TabHeader("🛠️", "Patch Boot Image", "Build a rooted init_boot on-device")
 
-        InfoCard("1 · Select stock init_boot") {
+        InfoCard(stringResource(R.string.lbl_1_select_stock_init_boot)) {
             Text(
                 stringResource(R.string.pick_the_stock_init_boot_img_for_your_exact_buil) +
                     "factory image for your current build — never a random file.",
@@ -173,25 +173,25 @@ fun BootPatchScreen(onBack: () -> Unit) {
             ) { Text(stringResource(R.string.choose_init_boot_img), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
             if (selectedName != null) {
                 Spacer(Modifier.height(8.dp))
-                StatusRow("Selected", selectedName!!, true)
+                StatusRow(stringResource(R.string.lbl_selected), selectedName!!, true)
             }
         }
 
         if (bootInfo != null) {
-            InfoCard("Image info") {
+            InfoCard(stringResource(R.string.lbl_image_info)) {
                 val info = bootInfo!!
-                StatusRow("Magic", info.magic, info.isValid)
-                StatusRow("Kernel size", "${info.kernelSize} bytes", true)
-                StatusRow("Ramdisk size", "${info.ramdiskSize} bytes", info.ramdiskSize > 0)
-                if (info.osVersion.isNotBlank()) StatusRow("Android version", info.osVersion, true)
-                if (!info.isValid) StatusRow("Warning", "Not a recognized boot image", false)
+                StatusRow(stringResource(R.string.lbl_magic), info.magic, info.isValid)
+                StatusRow(stringResource(R.string.lbl_kernel_size), "${info.kernelSize} bytes", true)
+                StatusRow(stringResource(R.string.lbl_ramdisk_size), "${info.ramdiskSize} bytes", info.ramdiskSize > 0)
+                if (info.osVersion.isNotBlank()) StatusRow(stringResource(R.string.lbl_android_version), info.osVersion, true)
+                if (!info.isValid) StatusRow(stringResource(R.string.lbl_warning), "Not a recognized boot image", false)
             }
         }
 
         imageId?.let { id ->
-            InfoCard("What this image is") {
+            InfoCard(stringResource(R.string.lbl_what_this_image_is)) {
                 if (!id.ok) {
-                    StatusRow("Readable", "No — ${id.error}", false)
+                    StatusRow(stringResource(R.string.lbl_readable), "No — ${id.error}", false)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         stringResource(R.string.this_file_doesn_t_parse_as_an_android_boot_image) +
@@ -199,19 +199,19 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         color = Color(0xFFB8B6B3), fontSize = 12.sp
                     )
                 } else {
-                    StatusRow("Type", id.imageType, true)
-                    if (id.androidVersion.isNotBlank()) StatusRow("Android", id.androidVersion, true)
-                    if (id.securityPatch.isNotBlank()) StatusRow("Security patch", id.securityPatch, true)
-                    if (id.device.isNotBlank()) StatusRow("Device", id.device, true)
-                    if (id.model.isNotBlank()) StatusRow("Model", id.model, true)
+                    StatusRow(stringResource(R.string.lbl_type), id.imageType, true)
+                    if (id.androidVersion.isNotBlank()) StatusRow(stringResource(R.string.lbl_android), id.androidVersion, true)
+                    if (id.securityPatch.isNotBlank()) StatusRow(stringResource(R.string.lbl_security_patch), id.securityPatch, true)
+                    if (id.device.isNotBlank()) StatusRow(stringResource(R.string.lbl_device), id.device, true)
+                    if (id.model.isNotBlank()) StatusRow(stringResource(R.string.lbl_model), id.model, true)
                     val rom = if (id.romVersion.isNotBlank()) "${id.romName} ${id.romVersion}" else id.romName
-                    StatusRow("ROM", rom, id.romName != "Unknown")
+                    StatusRow(stringResource(R.string.lbl_rom), rom, id.romName != "Unknown")
                     val conf = when (id.confidence) {
                         BootImageIdentifier.Confidence.HIGH -> "High"
                         BootImageIdentifier.Confidence.MEDIUM -> "Medium"
                         BootImageIdentifier.Confidence.LOW -> "Low — header only"
                     }
-                    StatusRow("Confidence", conf, id.confidence != BootImageIdentifier.Confidence.LOW)
+                    StatusRow(stringResource(R.string.lbl_confidence), conf, id.confidence != BootImageIdentifier.Confidence.LOW)
 
                     // The safety net: flag an image that belongs to a DIFFERENT phone.
                     val warn = mismatch
@@ -224,14 +224,14 @@ fun BootPatchScreen(onBack: () -> Unit) {
                                 .padding(12.dp)
                         ) {
                             Text(
-                                "⚠ Wrong-device image. $warn",
+                                stringResource(R.string.fmt_wrong_device_image, warn),
                                 color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold
                             )
                         }
                     } else if (id.device.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "✓ This image matches the phone you're on (${Build.DEVICE}).",
+                            stringResource(R.string.fmt_image_matches_phone, Build.DEVICE ?: ""),
                             color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.Bold
                         )
                     }
@@ -247,11 +247,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
         }
 
         providerScan?.let { scan ->
-            InfoCard("Root provider check") {
+            InfoCard(stringResource(R.string.lbl_root_provider_check)) {
                 when {
                     scan.conflict -> {
                         val names = scan.foreignRoots.joinToString(", ") { it.provider.name }
-                        StatusRow("Detected", names, false)
+                        StatusRow(stringResource(R.string.lbl_detected), names, false)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             stringResource(R.string.heads_up_this_image_is_already_rooted_by_another) +
@@ -261,7 +261,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         )
                     }
                     scan.sovereignPresent -> {
-                        StatusRow("Detected", "Sovereign (already patched)", true)
+                        StatusRow(stringResource(R.string.lbl_detected), "Sovereign (already patched)", true)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             stringResource(R.string.this_image_is_already_sovereign_patched_you_norm) +
@@ -269,12 +269,12 @@ fun BootPatchScreen(onBack: () -> Unit) {
                             color = Color(0xFFB8B6B3), fontSize = 12.sp
                         )
                     }
-                    else -> StatusRow("Detected", "Stock / no known root", true)
+                    else -> StatusRow(stringResource(R.string.lbl_detected), "Stock / no known root", true)
                 }
             }
         }
 
-        InfoCard("2 · Choose root engine") {
+        InfoCard(stringResource(R.string.lbl_2_choose_root_engine)) {
             Text(
                 stringResource(R.string.magisk_is_the_proven_recommended_engine_sovereig) +
                     "init_boot with Magisk's own tool on-device, so the result is " +
@@ -304,7 +304,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
             }
         }
 
-        InfoCard("3 · Patch") {
+        InfoCard(stringResource(R.string.lbl_3_patch)) {
             // Refuse to patch an image we can PROVE is wrong — no patched file means
             // nothing to flash, which is the only point where the app can stop a bad
             // flash. Only a certain-wrong image blocks; when detection can't tell
@@ -354,7 +354,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
             if (blocked && blockReason != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "$blockReason Pick the correct stock image for this exact phone and build.",
+                    stringResource(R.string.fmt_block_reason_pick_correct, blockReason),
                     color = Color(0xFFFF8A80), fontSize = 12.sp
                 )
             }
@@ -383,7 +383,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
             if (resultOk != null) {
                 Spacer(Modifier.height(8.dp))
-                StatusRow("Result", if (resultOk == true) "Patched & verified" else "Failed", resultOk == true)
+                StatusRow(stringResource(R.string.lbl_result), if (resultOk == true) "Patched & verified" else "Failed", resultOk == true)
             }
             if (resultLog.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
@@ -392,7 +392,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
         }
 
         if (resultOk == true && patchedFile != null) {
-            InfoCard("4 · Export & flash") {
+            InfoCard(stringResource(R.string.lbl_4_export_flash)) {
                 Button(
                     onClick = {
                         exporter.launch(
@@ -406,7 +406,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.save_patched_image), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
                 if (exportMsg != null) {
                     Spacer(Modifier.height(8.dp))
-                    StatusRow("Export", exportMsg!!, exportMsg!!.startsWith("Saved"))
+                    StatusRow(stringResource(R.string.lbl_export), exportMsg!!, exportMsg!!.startsWith("Saved"))
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(

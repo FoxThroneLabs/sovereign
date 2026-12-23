@@ -245,16 +245,16 @@ fun ChargeAlarmCard() {
         lastFired = ChargeAlarm.lastFired(context)
     }
 
-    InfoCard("Charge Alarm") {
+    InfoCard(stringResource(R.string.lbl_charge_alarm)) {
         Text(
             stringResource(R.string.sovereign_watches_while_your_phone_charges_and_s),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
-        StatusRow("Battery now", if (snapshot.first >= 0) "${snapshot.first}%${if (snapshot.second) " (charging)" else ""}" else "Unknown", snapshot.first >= 0)
-        StatusRow("Watcher", if (enabled) "On" else "Off", enabled)
+        StatusRow(stringResource(R.string.lbl_battery_now), if (snapshot.first >= 0) "${snapshot.first}%${if (snapshot.second) " (charging)" else ""}" else "Unknown", snapshot.first >= 0)
+        StatusRow(stringResource(R.string.lbl_watcher), if (enabled) "On" else "Off", enabled)
         if (lastFired.isNotBlank()) {
-            StatusRow("Last alarm", lastFired, true)
+            StatusRow(stringResource(R.string.lbl_last_alarm), lastFired, true)
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {

@@ -359,7 +359,7 @@ fun RiddlebookSection() {
             Spacer(modifier = Modifier.height(16.dp))
         }
         currentPack == null -> {
-            InfoCard("📖 The Riddlebook") {
+            InfoCard(stringResource(R.string.lbl_the_riddlebook)) {
                 Text(
                     stringResource(R.string.this_set_s_pages_are_still_being_written_the_egg) +
                         "house have changed, and the book carries no pages for " +
@@ -377,7 +377,7 @@ fun RiddlebookSection() {
             )
         }
         else -> {
-            InfoCard("📖 The Riddlebook") {
+            InfoCard(stringResource(R.string.lbl_the_riddlebook)) {
                 if (seenEdition != currentPack.editionKey) {
                     Text(
                         "New pages: ${currentPack.title} — ${currentPack.setLabel.lowercase()}.",

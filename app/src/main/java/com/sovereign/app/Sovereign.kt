@@ -2607,12 +2607,12 @@ fun StandardHomeContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         WhatsNewCard()
-        InfoCard("Device Information") {
-            StatusRow("Device", "$modelName ($deviceCodename)", true)
-            StatusRow("Android Version", androidVer, true)
-            StatusRow("Root Manager", "Alpha Core", rootGood || rootStatus.contains("SOVEREINED"))
-            StatusRow("SELinux", selinuxMode.ifBlank { "—" }, selinuxGood)
-            StatusRow("Battery", batteryText, chargingState)
+        InfoCard(stringResource(R.string.lbl_device_information)) {
+            StatusRow(stringResource(R.string.lbl_device), "$modelName ($deviceCodename)", true)
+            StatusRow(stringResource(R.string.lbl_android_version_2), androidVer, true)
+            StatusRow(stringResource(R.string.lbl_root_manager), "Alpha Core", rootGood || rootStatus.contains("SOVEREINED"))
+            StatusRow(stringResource(R.string.lbl_selinux), selinuxMode.ifBlank { "—" }, selinuxGood)
+            StatusRow(stringResource(R.string.lbl_battery), batteryText, chargingState)
         }
         DeviceReportCard()
 
@@ -2730,7 +2730,7 @@ fun StandardHomeContent(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        InfoCard("Power Tools") {
+        InfoCard(stringResource(R.string.lbl_power_tools)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2760,7 +2760,7 @@ fun StandardHomeContent(
             }
         }
 
-        InfoCard("Support Sovereign") {
+        InfoCard(stringResource(R.string.lbl_support_sovereign)) {
             val uriHandler = LocalUriHandler.current
             val links = listOf(
                 "Patreon" to "https://www.patreon.com/c/Sovereign541",
@@ -2900,12 +2900,12 @@ fun StandardModules() {
         )
         Spacer(modifier = Modifier.height(16.dp))
 
-        InfoCard("Installed Modules") {
+        InfoCard(stringResource(R.string.lbl_installed_modules)) {
             val currentList = modulesList
             if (currentList == null) {
-                StatusRow("Modules", "Loading...", true)
+                StatusRow(stringResource(R.string.lbl_modules), "Loading...", true)
             } else if (currentList.isEmpty()) {
-                StatusRow("Modules", "No modules found or not rooted", false)
+                StatusRow(stringResource(R.string.lbl_modules), "No modules found or not rooted", false)
             } else if (filteredModules.isEmpty()) {
                 Text(stringResource(R.string.no_modules_match_search), color = Color(0xFF9A97A3), fontSize = 14.sp)
             } else {
@@ -3135,7 +3135,7 @@ fun StandardModules() {
             )
         }
 
-        InfoCard("Virtual Spaces") {
+        InfoCard(stringResource(R.string.lbl_virtual_spaces)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3292,14 +3292,14 @@ fun StandardModules() {
             }
         }
 
-        InfoCard("Module Store") {
-            StatusRow("Source", "Sovereign Repo + GitHub", true)
-            StatusRow("WebUI Support", "Yes", true)
+        InfoCard(stringResource(R.string.lbl_module_store)) {
+            StatusRow(stringResource(R.string.lbl_source), "Sovereign Repo + GitHub", true)
+            StatusRow(stringResource(R.string.lbl_webui_support), "Yes", true)
             Spacer(modifier = Modifier.height(8.dp))
             ModuleStoreContent()
         }
 
-        InfoCard("Root App Store") {
+        InfoCard(stringResource(R.string.lbl_root_app_store)) {
             var remoteApps by remember { mutableStateOf<List<RemoteRootApp>>(emptyList()) }
             var storeEntries by remember { mutableStateOf<List<RootAppStoreEntryUi>>(emptyList()) }
             var isLoadingStore by remember { mutableStateOf(true) }
@@ -4911,7 +4911,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
 
         // STANDARD HOME CARDS
-        InfoCard("Sovereign Throne") {
+        InfoCard(stringResource(R.string.lbl_sovereign_throne)) {
             Text(
                 text = stringResource(R.string.manage_root_permissions_logging_and_settings_for),
                 color = currentTheme().mutedText,
@@ -4925,7 +4925,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                 Text(stringResource(R.string.open_throne), fontWeight = FontWeight.Bold)
             }
         }
-        InfoCard("Spirit Link") {
+        InfoCard(stringResource(R.string.lbl_spirit_link)) {
             Text(
                 text = stringResource(R.string.secure_local_api_allowing_trusted_apps_to_intera),
                 color = currentTheme().mutedText,
@@ -5454,7 +5454,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             if (isBetaHuntChannel()) {
-                InfoCard("Easter Eggs Hidden") {
+                InfoCard(stringResource(R.string.lbl_easter_eggs_hidden)) {
                     Text(
                         text = stringResource(R.string.there_are_easter_eggs_hidden_around_sovereign_15),
                         color = Color.Gray,
@@ -5463,9 +5463,9 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 }
             }
             WhatsNewCard()
-            if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard("System Status") {
-                StatusRow("Root Access", if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
-                StatusRow("Foxlink", when (wirelessStatus) {
+            if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_system_status)) {
+                StatusRow(stringResource(R.string.lbl_root_access), if (displayDetail.isNotEmpty()) "$displayStatus · $displayDetail" else displayStatus, rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
+                StatusRow(stringResource(R.string.lbl_foxlink), when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
                     WirelessStatus.Paired -> "Paired"
                     WirelessStatus.Starting -> "Connecting"
@@ -5478,24 +5478,24 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     WirelessStatus.Interrupted -> "Interrupted"
                     WirelessStatus.Idle -> "Not paired"
                 }, wirelessStatus == WirelessStatus.Connected || wirelessStatus == WirelessStatus.Paired)
-                StatusRow("Model", deviceModel, true)
-                StatusRow("Android Version", androidVersion, true)
-                StatusRow("SELinux", selinuxMode, selinuxGood)
+                StatusRow(stringResource(R.string.lbl_model), deviceModel, true)
+                StatusRow(stringResource(R.string.lbl_android_version_2), androidVersion, true)
+                StatusRow(stringResource(R.string.lbl_selinux), selinuxMode, selinuxGood)
             }
-            if ("alpha_core" !in CustomUiStore.hiddenHomeCards) InfoCard("Alpha Core") {
-                StatusRow("Zygisk", zygiskText, zygiskText.startsWith("ON"))
-                StatusRow("DenyList", if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
-                StatusRow("Throne", if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
-                StatusRow("Boot Parser", "Ready", true)
+            if ("alpha_core" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_alpha_core)) {
+                StatusRow(stringResource(R.string.lbl_zygisk), zygiskText, zygiskText.startsWith("ON"))
+                StatusRow(stringResource(R.string.lbl_denylist), if (denylistText == "—") "—" else "$denylistText apps", denylistText != "—")
+                StatusRow(stringResource(R.string.lbl_throne), if (superuserGrantedText == "—") "—" else "$superuserGrantedText granted", superuserGrantedText != "—")
+                StatusRow(stringResource(R.string.lbl_boot_parser), "Ready", true)
             }
-            if ("spirit_link" !in CustomUiStore.hiddenHomeCards) InfoCard("Spirit Link") {
-                StatusRow("Status", if (spiritLinkConnected) "Running" else "Not Running", spiritLinkConnected)
-                StatusRow("Authorized Apps", if (spiritAuthorizedText == "—") "—" else "$spiritAuthorizedText apps", spiritAuthorizedText != "—")
+            if ("spirit_link" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_spirit_link)) {
+                StatusRow(stringResource(R.string.lbl_status), if (spiritLinkConnected) "Running" else "Not Running", spiritLinkConnected)
+                StatusRow(stringResource(R.string.lbl_authorized_apps), if (spiritAuthorizedText == "—") "—" else "$spiritAuthorizedText apps", spiritAuthorizedText != "—")
             }
-            if ("battery" !in CustomUiStore.hiddenHomeCards) InfoCard("Battery") {
-                StatusRow("Level", batteryText, chargingState)
-                StatusRow("Health", batteryHealthText, batteryHealthText == "Good")
-                StatusRow("Temperature", batteryTempText, batteryTempText != "—")
+            if ("battery" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_battery)) {
+                StatusRow(stringResource(R.string.lbl_level), batteryText, chargingState)
+                StatusRow(stringResource(R.string.lbl_health), batteryHealthText, batteryHealthText == "Good")
+                StatusRow(stringResource(R.string.lbl_temperature), batteryTempText, batteryTempText != "—")
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -5602,18 +5602,18 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            if ("community" !in CustomUiStore.hiddenHomeCards) InfoCard("Community") {
+            if ("community" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_community)) {
                 val stats = communityStats
                 val downloadsStr = if (stats != null) formatCompactCount(stats.downloads) else "—"
                 val starsStr = if (stats != null) formatCompactCount(stats.stars) else "—"
                 val contribStr = if (stats != null) formatCompactCount(stats.contributors) else "—"
                 val versionStr = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
-                StatusRow("Downloads", downloadsStr, stats != null)
-                StatusRow("GitHub Stars", starsStr, stats != null)
-                StatusRow("Patrons", "Launches with beta", true)
-                StatusRow("Contributors", contribStr, stats != null)
-                StatusRow("Version", versionStr, true)
+                StatusRow(stringResource(R.string.lbl_downloads), downloadsStr, stats != null)
+                StatusRow(stringResource(R.string.lbl_github_stars), starsStr, stats != null)
+                StatusRow(stringResource(R.string.lbl_patrons), "Launches with beta", true)
+                StatusRow(stringResource(R.string.lbl_contributors), contribStr, stats != null)
+                StatusRow(stringResource(R.string.lbl_version), versionStr, true)
             }
             DeviceReportCard()
         }
@@ -7935,7 +7935,7 @@ fun OneTapCleanupCard() {
     val coroutineScope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
-    InfoCard("One-Tap Cleanup") {
+    InfoCard(stringResource(R.string.lbl_one_tap_cleanup)) {
         Text(
             stringResource(R.string.one_tap_clears_sovereign_s_own_cache_then_asks_a),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -8052,17 +8052,17 @@ fun BatteryGuardianCard() {
         run(DozeTiming.applyCommand(DozeTiming.withControlValues(constsMap, newLight, newDeep)))
     }
 
-    InfoCard("Battery Guardian") {
+    InfoCard(stringResource(R.string.lbl_battery_guardian)) {
         Text(
             stringResource(R.string.doze_is_android_s_deep_sleep_guardian_reads_it_l),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!hasLane) {
-            StatusRow("Doze", "Connect the Foxlink lane to read", false)
+            StatusRow(stringResource(R.string.lbl_doze), "Connect the Foxlink lane to read", false)
         } else {
-            StatusRow("Deep Doze", deepState, deepState.contains("IDLE"))
-            StatusRow("Light Doze", lightState, lightState.contains("IDLE"))
+            StatusRow(stringResource(R.string.lbl_deep_doze), deepState, deepState.contains("IDLE"))
+            StatusRow(stringResource(R.string.lbl_light_doze), lightState, lightState.contains("IDLE"))
             StatusRow(
                 "Aggressive timers",
                 when {
@@ -8351,16 +8351,16 @@ fun SovereignBoost() {
         Spacer(modifier = Modifier.height(16.dp))
         ChargeAlarmCard()
         Spacer(modifier = Modifier.height(16.dp))
-        InfoCard("CPU Tuning") {
+        InfoCard(stringResource(R.string.lbl_cpu_tuning)) {
             val info = cpuInfo
             if (info == null) {
-                StatusRow("CPU", "Loading...", true)
+                StatusRow(stringResource(R.string.lbl_cpu), "Loading...", true)
             } else if (fetchFailed || info.isEmpty()) {
-                StatusRow("CPU", if (hasExecutor) "Unable to read" else "Connect the Foxlink lane to read", false)
+                StatusRow(stringResource(R.string.lbl_cpu), if (hasExecutor) "Unable to read" else "Connect the Foxlink lane to read", false)
             } else {
-                StatusRow("Big Cluster Max", info["bigMax"] ?: "N/A", true)
-                StatusRow("Little Cluster Max", info["littleMax"] ?: "N/A", true)
-                StatusRow("Governor", info["governor"] ?: "N/A", true)
+                StatusRow(stringResource(R.string.lbl_big_cluster_max), info["bigMax"] ?: "N/A", true)
+                StatusRow(stringResource(R.string.lbl_little_cluster_max), info["littleMax"] ?: "N/A", true)
+                StatusRow(stringResource(R.string.lbl_governor), info["governor"] ?: "N/A", true)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "CPU Max: ${(cpuMaxFreqPct * 100).roundToInt()}%", color = Color.Gray, fontSize = 14.sp)
@@ -8387,16 +8387,16 @@ fun SovereignBoost() {
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         }
-        InfoCard("GPU Tuning") {
+        InfoCard(stringResource(R.string.lbl_gpu_tuning)) {
             val gpuFreqText = when {
                 maxGpuClkHz >= 1_000_000 -> "${maxGpuClkHz / 1_000_000} MHz"
                 maxGpuClkHz > 0 -> "$maxGpuClkHz Hz"
                 else -> null
             }
             if (gpuFreqText != null) {
-                StatusRow("GPU Max Freq", gpuFreqText, true)
+                StatusRow(stringResource(R.string.lbl_gpu_max_freq), gpuFreqText, true)
             } else {
-                StatusRow("GPU Max Freq", if (hasExecutor) "No GPU clock node on this device" else "Connect the Foxlink lane to read", false)
+                StatusRow(stringResource(R.string.lbl_gpu_max_freq), if (hasExecutor) "No GPU clock node on this device" else "Connect the Foxlink lane to read", false)
             }
             StatusRow(
                 "GPU Governor",
@@ -8433,7 +8433,7 @@ fun SovereignBoost() {
                 )
             }
         }
-        InfoCard("Charging Controls") {
+        InfoCard(stringResource(R.string.lbl_charging_controls)) {
             Text(text = "Charge Limit: ${chargeLimit}%", color = Color.Gray, fontSize = 14.sp)
             Slider(
                 value = chargeLimit.toFloat(),
@@ -8470,20 +8470,20 @@ fun SovereignBoost() {
                 try { context.registerReceiver(chargeReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (e: Exception) { }
                 onDispose { try { context.unregisterReceiver(chargeReceiver) } catch (e: Exception) { } }
             }
-            StatusRow("Fast Charging", chargeState.first, chargeState.second)
+            StatusRow(stringResource(R.string.lbl_fast_charging), chargeState.first, chargeState.second)
         }
-        InfoCard("Thermal") {
+        InfoCard(stringResource(R.string.lbl_thermal)) {
             if (!cpuTempRead) {
-                StatusRow("CPU Temp", "Loading...", true)
+                StatusRow(stringResource(R.string.lbl_cpu_temp), "Loading...", true)
             } else if (cpuTempC != null) {
-                StatusRow("CPU Temp", "${cpuTempC}°C", true)
+                StatusRow(stringResource(R.string.lbl_cpu_temp), "${cpuTempC}°C", true)
             } else {
-                StatusRow("CPU Temp", "Unable to read", false)
+                StatusRow(stringResource(R.string.lbl_cpu_temp), "Unable to read", false)
             }
-            StatusRow("Throttle Threshold", "${thermalLimit}°C", true)
+            StatusRow(stringResource(R.string.lbl_throttle_threshold), "${thermalLimit}°C", true)
             if (!thermalSupported) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusRow("Thermal Limit", "Not Supported", false)
+                StatusRow(stringResource(R.string.lbl_thermal_limit), "Not Supported", false)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Throttle at: ${thermalLimit}°C", color = Color.Gray, fontSize = 14.sp)
@@ -8508,7 +8508,7 @@ fun SovereignBoost() {
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        InfoCard("App Hibernation") {
+        InfoCard(stringResource(R.string.lbl_app_hibernation)) {
             var frozenState by remember { mutableStateOf(getFrozenState(context)) }
             LaunchedEffect(Unit) {
                 while (true) {
@@ -8516,15 +8516,15 @@ fun SovereignBoost() {
                     frozenState = getFrozenState(context)
                 }
             }
-            StatusRow("Deep Sleeping", "${frozenState.first} apps", frozenState.first > 0)
-            StatusRow("Smart Freeze", frozenState.third, frozenState.third == "ON" || frozenState.third == "Partial")
+            StatusRow(stringResource(R.string.lbl_deep_sleeping), "${frozenState.first} apps", frozenState.first > 0)
+            StatusRow(stringResource(R.string.lbl_smart_freeze), frozenState.third, frozenState.third == "ON" || frozenState.third == "Partial")
         }
-        InfoCard("Ghost Display") {
-            StatusRow("Status", "Ready", true)
-            StatusRow("AI Agent", "Sage", true)
+        InfoCard(stringResource(R.string.lbl_ghost_display)) {
+            StatusRow(stringResource(R.string.lbl_status), "Ready", true)
+            StatusRow(stringResource(R.string.lbl_ai_agent), "Sage", true)
         }
         OneTapCleanupCard()
-        InfoCard("Sage AI") {
+        InfoCard(stringResource(R.string.lbl_sage_ai)) {
             var showSageDialog by remember { mutableStateOf(false) }
             var userPrompt by remember { mutableStateOf("") }
             var sageResponse by remember { mutableStateOf<String?>(null) }
@@ -8541,7 +8541,7 @@ fun SovereignBoost() {
                 prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
             }
 
-            StatusRow("Provider", selectedProvider, true)
+            StatusRow(stringResource(R.string.lbl_provider), selectedProvider, true)
             var autoDiagnose by remember { mutableStateOf(prefs.getBoolean("sage_auto_diagnose", true)) }
             var predictions by remember { mutableStateOf(prefs.getBoolean("sage_predictions", true)) }
             var crashQueueCount by remember { mutableStateOf(CrashReporter.getQueuedReports(context).size) }
@@ -8567,8 +8567,8 @@ fun SovereignBoost() {
                 Text(text = stringResource(R.string.predictions), color = Color.Gray, fontSize = 14.sp)
                 Switch(checked = predictions, onCheckedChange = { v -> predictions = v; prefs.edit().putBoolean("sage_predictions", v).apply() })
             }
-            StatusRow("Crash Reports", if (crashQueueCount == 0) "None queued" else "$crashQueueCount queued", crashQueueCount == 0)
-            StatusRow("Sage Alerts", if (prefs.getBoolean("sage_alerts_enabled", true)) "ON" else "OFF", prefs.getBoolean("sage_alerts_enabled", true))
+            StatusRow(stringResource(R.string.lbl_crash_reports), if (crashQueueCount == 0) "None queued" else "$crashQueueCount queued", crashQueueCount == 0)
+            StatusRow(stringResource(R.string.lbl_sage_alerts), if (prefs.getBoolean("sage_alerts_enabled", true)) "ON" else "OFF", prefs.getBoolean("sage_alerts_enabled", true))
             var batteryForecast by remember { mutableStateOf(getBatteryForecast(context)) }
             LaunchedEffect(Unit) {
                 while (true) {
@@ -8585,7 +8585,7 @@ fun SovereignBoost() {
                 try { context.registerReceiver(forecastReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (e: Exception) { }
                 onDispose { try { context.unregisterReceiver(forecastReceiver) } catch (e: Exception) { } }
             }
-            StatusRow("Battery Forecast", batteryForecast, true)
+            StatusRow(stringResource(R.string.lbl_battery_forecast), batteryForecast, true)
 
             Spacer(modifier = Modifier.height(8.dp))
             Button(
@@ -9165,7 +9165,7 @@ fun SovereignModules() {
     ) {
         TabHeader("📦", "MODULES", "Extend your phone's powers.")
         ModuleXRayCard()
-        InfoCard("Virtual Spaces") {
+        InfoCard(stringResource(R.string.lbl_virtual_spaces)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -9321,12 +9321,12 @@ fun SovereignModules() {
                 Text(text = stringResource(R.string.new_space), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
             }
         }
-        InfoCard("Installed Modules") {
+        InfoCard(stringResource(R.string.lbl_installed_modules)) {
             val currentModules = modules
             if (currentModules == null) {
-                StatusRow("Modules", "Loading...", true)
+                StatusRow(stringResource(R.string.lbl_modules), "Loading...", true)
             } else if (currentModules.isEmpty()) {
-                StatusRow("Modules", "No modules found or not rooted", false)
+                StatusRow(stringResource(R.string.lbl_modules), "No modules found or not rooted", false)
             } else {
                 currentModules.forEach { (name, isEnabled) ->
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -9388,13 +9388,13 @@ fun SovereignModules() {
                 onDismiss = { codeViewerModuleId = null }
             )
         }
-        InfoCard("Module Store") {
-            StatusRow("Source", "Sovereign Repo + GitHub", true)
-            StatusRow("WebUI Support", "Yes", true)
+        InfoCard(stringResource(R.string.lbl_module_store)) {
+            StatusRow(stringResource(R.string.lbl_source), "Sovereign Repo + GitHub", true)
+            StatusRow(stringResource(R.string.lbl_webui_support), "Yes", true)
             Spacer(modifier = Modifier.height(8.dp))
             ModuleStoreContent()
         }
-        InfoCard("Root App Store") {
+        InfoCard(stringResource(R.string.lbl_root_app_store)) {
             var remoteApps by remember { mutableStateOf<List<RemoteRootApp>>(emptyList()) }
             var storeEntries by remember { mutableStateOf<List<RootAppStoreEntryUi>>(emptyList()) }
             var isLoadingStore by remember { mutableStateOf(true) }
@@ -9465,8 +9465,8 @@ fun SovereignModules() {
                 )
             }
         }
-        InfoCard("Conflict Check") {
-            StatusRow("Conflicts", "None", true)
+        InfoCard(stringResource(R.string.lbl_conflict_check)) {
+            StatusRow(stringResource(R.string.lbl_conflicts), "None", true)
         }
     }
 
@@ -9866,7 +9866,7 @@ fun SovereignSuperuser() {
         // it on that app's next request. Gated to the Magisk backend, which is
         // the one that supports writing policies here.
         if (grantBackend == GrantSource.Backend.MAGISK) {
-            InfoCard("App List") {
+            InfoCard(stringResource(R.string.lbl_app_list)) {
                 Text(
                     stringResource(R.string.grant_or_deny_root_for_any_installed_app_a_chang),
                     color = Color.Gray, fontSize = 13.sp
@@ -9891,7 +9891,7 @@ fun SovereignSuperuser() {
             )
         }
 
-        InfoCard("Recent requests") {
+        InfoCard(stringResource(R.string.lbl_recent_requests)) {
             if (isLoading && history == null) {
                 Text(stringResource(R.string.loading), color = Color.Gray, fontSize = 14.sp)
             } else if (history == null) {
@@ -9932,9 +9932,9 @@ fun SovereignSuperuser() {
         }
         GrantLedgerCard()
         DenialExplainerCard()
-        InfoCard("Root Settings") {
-            StatusRow("Auto-response", "Ask", true)
-            StatusRow("Request Timeout", "60s", true)
+        InfoCard(stringResource(R.string.lbl_root_settings)) {
+            StatusRow(stringResource(R.string.lbl_auto_response), "Ask", true)
+            StatusRow(stringResource(R.string.lbl_request_timeout), "60s", true)
         }
         // Boot Slot (founder addition, 2026-11-25): the Throne is where root
         // lives, so the slot switch lives here. Reading the current slot
@@ -9975,11 +9975,11 @@ fun SovereignSuperuser() {
                 }
             }
         }
-        InfoCard("Boot Slot") {
+        InfoCard(stringResource(R.string.lbl_boot_slot)) {
             if (throneSlot != null) {
-                StatusRow("Current Slot", throneSlot!!, true)
+                StatusRow(stringResource(R.string.lbl_current_slot), throneSlot!!, true)
             } else {
-                StatusRow("Current Slot", "\u2014", false)
+                StatusRow(stringResource(R.string.lbl_current_slot), "\u2014", false)
             }
             Spacer(modifier = Modifier.height(8.dp))
             if (throneRooted && throneSlot != null) {
@@ -10019,7 +10019,7 @@ fun SovereignSuperuser() {
             }
             if (slotSwitchNote != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Last Switch", slotSwitchNote!!, slotSwitchGood)
+                StatusRow(stringResource(R.string.lbl_last_switch), slotSwitchNote!!, slotSwitchGood)
             }
             if (slotSwitchGood && throneSlot != null) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -10040,13 +10040,13 @@ fun SovereignSuperuser() {
                 }
             }
         }
-        InfoCard("OTA Survival") {
-            StatusRow("Assistant", if (throneRooted) "Ready" else "Waiting for root", throneRooted)
+        InfoCard(stringResource(R.string.lbl_ota_survival)) {
+            StatusRow(stringResource(R.string.lbl_assistant), if (throneRooted) "Ready" else "Waiting for root", throneRooted)
             if (throneSlot != null) {
-                StatusRow("Current Slot", throneSlot!!, true)
-                StatusRow("Update Lands On", if (throneSlot == "A") "Slot B" else "Slot A", true)
+                StatusRow(stringResource(R.string.lbl_current_slot), throneSlot!!, true)
+                StatusRow(stringResource(R.string.lbl_update_lands_on), if (throneSlot == "A") "Slot B" else "Slot A", true)
             } else {
-                StatusRow("Current Slot", "\u2014", false)
+                StatusRow(stringResource(R.string.lbl_current_slot), "\u2014", false)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -10157,12 +10157,12 @@ fun SovereignSuperuser() {
         ZygiskCard()
         PowerMenuCard()
         RescueRecoveryCard()
-        InfoCard("Unroot") {
-            StatusRow("Check Backup", backupStatus, backupGood)
-            StatusRow("Patched Backup", patchedBackupStatus, patchedBackupGood)
+        InfoCard(stringResource(R.string.lbl_unroot)) {
+            StatusRow(stringResource(R.string.lbl_check_backup), backupStatus, backupGood)
+            StatusRow(stringResource(R.string.lbl_patched_backup), patchedBackupStatus, patchedBackupGood)
             if (backupSavedStatus != null) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusRow("Backup", backupSavedStatus!!, backupSavedGood)
+                StatusRow(stringResource(R.string.lbl_backup), backupSavedStatus!!, backupSavedGood)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
@@ -10236,11 +10236,11 @@ fun SovereignSuperuser() {
             }
             if (restoreStatusMessage != null) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusRow("Backup", restoreStatusMessage!!, restoreGood)
+                StatusRow(stringResource(R.string.lbl_backup), restoreStatusMessage!!, restoreGood)
             }
             if (unrootStatusMessage != null) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusRow("Unroot", unrootStatusMessage!!, unrootGood)
+                StatusRow(stringResource(R.string.lbl_unroot), unrootStatusMessage!!, unrootGood)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -10583,7 +10583,7 @@ private fun GrantLedgerCard() {
         loading = false
     }
 
-    InfoCard("Grant Ledger") {
+    InfoCard(stringResource(R.string.lbl_grant_ledger)) {
         when {
             loading -> Text(stringResource(R.string.loading), color = Color.Gray, fontSize = 14.sp)
             !reachable -> Text(stringResource(R.string.needs_root_no_root_backend_is_active), color = Color.Red, fontSize = 14.sp)
@@ -10742,7 +10742,7 @@ private fun DenialExplainerCard() {
 
     LaunchedEffect(Unit) { scan() }
 
-    InfoCard("Denial explainer") {
+    InfoCard(stringResource(R.string.lbl_denial_explainer)) {
         Text(
             stringResource(R.string.selinux_denials_in_plain_words_what_an_app_tried),
             color = Color.Gray, fontSize = 12.sp
@@ -10788,7 +10788,7 @@ private fun DenialExplainerCard() {
 // works today; nothing here claims to work before it does.
 @Composable
 private fun ThroneRoadmapCard() {
-    InfoCard("Root roadmap") {
+    InfoCard(stringResource(R.string.lbl_root_roadmap)) {
         Text(
             stringResource(R.string.what_s_coming_to_the_throne_honest_status_nothin),
             color = Color.Gray, fontSize = 12.sp
@@ -10840,7 +10840,7 @@ private fun PowerMenuCard() {
     }
     LaunchedEffect(Unit) { reload() }
 
-    InfoCard("Power menu (experimental)") {
+    InfoCard(stringResource(R.string.lbl_power_menu_experimental)) {
         Text(
             stringResource(R.string.adds_reboot_to_recovery_bootloader_to_android_s) +
                 "through an LSPosed module inside SystemUI. Experimental \u2014 not yet proven on this device.",
@@ -10855,9 +10855,9 @@ private fun PowerMenuCard() {
                 color = Color(0xFFEF4444), fontSize = 13.sp
             )
             else -> {
-                StatusRow("LSPosed", if (s.lsposedPresent) "Installed" else "Not found", s.lsposedPresent)
-                StatusRow("Module app", if (s.moduleInstalled) "Installed" else "Not installed", s.moduleInstalled)
-                StatusRow("Power-menu items", if (s.featureOn) "On" else "Off", s.featureOn)
+                StatusRow(stringResource(R.string.lbl_lsposed), if (s.lsposedPresent) "Installed" else "Not found", s.lsposedPresent)
+                StatusRow(stringResource(R.string.lbl_module_app), if (s.moduleInstalled) "Installed" else "Not installed", s.moduleInstalled)
+                StatusRow(stringResource(R.string.lbl_power_menu_items), if (s.featureOn) "On" else "Off", s.featureOn)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(PowerMenuIntegration.guidance(s.step), color = Color(0xFFF2771A), fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(10.dp))
@@ -10930,7 +10930,7 @@ private fun ZygiskCard() {
     }
     LaunchedEffect(Unit) { reload() }
 
-    InfoCard("Zygisk") {
+    InfoCard(stringResource(R.string.lbl_zygisk)) {
         Text(
             stringResource(R.string.zygisk_lets_sovereign_load_its_modules_into_othe) +
                 "It's part of your root (Magisk ships it, off by default), not a separate app.",
@@ -10945,7 +10945,7 @@ private fun ZygiskCard() {
                 color = Color(0xFFEF4444), fontSize = 13.sp
             )
             else -> {
-                StatusRow("Zygisk", s.label, s.on)
+                StatusRow(stringResource(R.string.lbl_zygisk), s.label, s.on)
                 if (justEnabled) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
@@ -11306,13 +11306,13 @@ fun Stage3ShizukuCard() {
         }
     }
 
-    InfoCard("Shizuku Server - Stage 3") {
+    InfoCard(stringResource(R.string.lbl_shizuku_server_stage_3)) {
         Text(
             stringResource(R.string.apps_that_speak_the_shizuku_api_can_use_sovereig),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
-        StatusRow("Server", status, status.startsWith("Running"))
+        StatusRow(stringResource(R.string.lbl_server), status, status.startsWith("Running"))
         Spacer(modifier = Modifier.height(4.dp))
         Text(serverInfo, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         Spacer(modifier = Modifier.height(8.dp))
@@ -11559,7 +11559,7 @@ fun NotificationCatcherCard() {
 
     LaunchedEffect(Unit) { refresh() }
 
-    InfoCard("Notification Catcher") {
+    InfoCard(stringResource(R.string.lbl_notification_catcher)) {
         Text(
             stringResource(R.string.a_copy_of_every_notification_your_apps_post_kept),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -11772,7 +11772,7 @@ fun DataUsageCard() {
     }
     LaunchedEffect(expanded) { if (expanded) load() }
     val total = apps.sumOf { it.mobile + it.wifi }
-    InfoCard("Data Hogs") {
+    InfoCard(stringResource(R.string.lbl_data_hogs)) {
         Text(
             stringResource(R.string.which_apps_used_your_data_this_month_mobile_and),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -11861,7 +11861,7 @@ fun CacheSizesCard() {
     }
     LaunchedEffect(expanded) { if (expanded) load() }
     val totalCache = apps.sumOf { it.cacheBytes }
-    InfoCard("Cache Hogs") {
+    InfoCard(stringResource(R.string.lbl_cache_hogs)) {
         Text(
             stringResource(R.string.which_apps_are_sitting_on_the_biggest_caches_rea),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -11967,7 +11967,7 @@ fun ClipboardGuardCard() {
     val secondsLeft = if (clipText != null && clipSince > 0 && autoClear)
         (delaySec - (System.currentTimeMillis() - clipSince) / 1000).coerceAtLeast(0) else -1L
     val delayLabel = when (delaySec) { 30 -> "30 seconds"; 60 -> "1 minute"; 300 -> "5 minutes"; else -> "$delaySec seconds" }
-    InfoCard("Clipboard Guard") {
+    InfoCard(stringResource(R.string.lbl_clipboard_guard)) {
         Text(
             "Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it $delayLabel after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.",
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -12131,7 +12131,7 @@ fun PermissionAuditorCard() {
 
     LaunchedEffect(Unit) { refresh() }
 
-    InfoCard("Permission Auditor") {
+    InfoCard(stringResource(R.string.lbl_permission_auditor)) {
         Text(
             stringResource(R.string.apps_holding_dangerous_permissions_right_now_rea),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -12265,7 +12265,7 @@ fun ShizukuAppsCard() {
 
     LaunchedEffect(Unit) { refresh() }
 
-    InfoCard("Shizuku Apps") {
+    InfoCard(stringResource(R.string.lbl_shizuku_apps)) {
         Text(
             stringResource(R.string.installed_apps_that_speak_the_shizuku_api_and_wh),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -12502,7 +12502,7 @@ fun FoxlinkGuidedStartCard(
         }
     }
 
-    InfoCard("Foxlink") {
+    InfoCard(stringResource(R.string.lbl_foxlink)) {
         Text(
             text = stringResource(R.string.sovereign_s_own_wireless_bridge_pair_once_with_w),
             color = Color.Gray,
@@ -13064,7 +13064,7 @@ fun BreachWatchCard() {
     var checking by remember { mutableStateOf(false) }
     var resultCount by remember { mutableStateOf<Long?>(null) }
     var failed by remember { mutableStateOf(false) }
-    InfoCard("Breach Watch") {
+    InfoCard(stringResource(R.string.lbl_breach_watch)) {
         Text(
             stringResource(R.string.has_a_password_you_use_already_leaked_in_a_data),
             color = theme.mutedText, fontSize = 12.sp
@@ -13147,7 +13147,7 @@ fun OpenDoorsCard() {
         doors = withContext(Dispatchers.Default) { scanOpenDoors(context) }
     }
     val openCount = doors.count { it.warn }
-    InfoCard("Open Doors") {
+    InfoCard(stringResource(R.string.lbl_open_doors)) {
         Text(
             stringResource(R.string.the_five_powers_spyware_and_scam_apps_reach_for),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13228,7 +13228,7 @@ fun SideloadWatchCard() {
         loaded = true
     }
     val now = System.currentTimeMillis()
-    InfoCard("Sideload Watch") {
+    InfoCard(stringResource(R.string.lbl_sideload_watch)) {
         Text(
             stringResource(R.string.apps_that_did_not_come_from_the_play_store_and_h),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13325,7 +13325,7 @@ fun StorageBreakdownCard() {
     val granted = usageAccessGranted(context)
     val totalBytes = slices.sumOf { it.bytes }
     val usedBytes = slices.filter { it.label != "Free" }.sumOf { it.bytes }
-    InfoCard("Storage Breakdown") {
+    InfoCard(stringResource(R.string.lbl_storage_breakdown)) {
         Text(
             stringResource(R.string.where_the_whole_storage_goes_in_one_look_the_tot),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13442,7 +13442,7 @@ fun ScreenTimeCard() {
 
     val shown = apps.filter { it.fgMs >= 60000 }.sortedByDescending { it.fgMs }
     val totalMs = shown.sumOf { it.fgMs }
-    InfoCard("Screen Time") {
+    InfoCard(stringResource(R.string.lbl_screen_time)) {
         Text(
             stringResource(R.string.how_long_each_app_has_been_on_screen_today_from),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13511,7 +13511,7 @@ fun AppTimelineCard() {
     LaunchedEffect(Unit) { if (granted) refresh() }
 
     val shown = apps.filter { it.lastUsed > 0 }.sortedByDescending { it.lastUsed }
-    InfoCard("App Timeline") {
+    InfoCard(stringResource(R.string.lbl_app_timeline)) {
         Text(
             stringResource(R.string.when_each_app_was_last_opened_today_and_how_long),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13625,7 +13625,7 @@ fun BatteryHealthCard() {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { info = readBatteryHealth(context) }
     val i = info
-    InfoCard("Battery Health") {
+    InfoCard(stringResource(R.string.lbl_battery_health)) {
         Text(
             stringResource(R.string.the_battery_facts_android_buries_health_charge_c),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13650,13 +13650,13 @@ fun BatteryHealthCard() {
             }
         }
         if (expanded && i != null) {
-            StatusRow("Health", i.health, i.health == "Good")
-            StatusRow("Charge cycles", i.cycles, true)
-            StatusRow("Charge right now", i.chargeNowMah, true)
-            StatusRow("Full capacity", i.estFullMah, true)
-            StatusRow("Temperature", i.tempC, true)
-            StatusRow("Thermal status", i.thermal, i.thermal == "None" || i.thermal == "Light")
-            StatusRow("Voltage", i.voltageV, true)
+            StatusRow(stringResource(R.string.lbl_health), i.health, i.health == "Good")
+            StatusRow(stringResource(R.string.lbl_charge_cycles), i.cycles, true)
+            StatusRow(stringResource(R.string.lbl_charge_right_now), i.chargeNowMah, true)
+            StatusRow(stringResource(R.string.lbl_full_capacity), i.estFullMah, true)
+            StatusRow(stringResource(R.string.lbl_temperature), i.tempC, true)
+            StatusRow(stringResource(R.string.lbl_thermal_status), i.thermal, i.thermal == "None" || i.thermal == "Light")
+            StatusRow(stringResource(R.string.lbl_voltage), i.voltageV, true)
             Spacer(modifier = Modifier.height(6.dp))
             Button(onClick = { info = readBatteryHealth(context) }) { Text(stringResource(R.string.refresh)) }
         }
@@ -13807,7 +13807,7 @@ fun BigFilesCard() {
     var scanning by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val reclaimable = dups.sumOf { it.size * (it.count - 1) }
-    InfoCard("Big Files + Duplicates") {
+    InfoCard(stringResource(R.string.lbl_big_files_duplicates)) {
         Text(
             stringResource(R.string.the_largest_files_in_your_storage_index_plus_tru),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13987,7 +13987,7 @@ fun ConnectionDoctorCard() {
         }
     }
     LaunchedEffect(Unit) { run() }
-    InfoCard("Connection Doctor") {
+    InfoCard(stringResource(R.string.lbl_connection_doctor)) {
         Text(
             stringResource(R.string.a_real_checkup_growing_out_of_the_ping_daemon_wh),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14104,7 +14104,7 @@ fun NotificationHealthCard() {
     LaunchedEffect(Unit) { if (granted) refresh() }
 
     val atRisk = apps.filter { it.atRisk }
-    InfoCard("Notification Health") {
+    InfoCard(stringResource(R.string.lbl_notification_health)) {
         Text(
             stringResource(R.string.why_did_that_notification_never_show_up_the_usua),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14237,7 +14237,7 @@ fun SmartFreezeCard() {
     LaunchedEffect(Unit) { refresh() }
 
     val frozenCount = apps.count { it.frozen }
-    InfoCard("Smart Freeze") {
+    InfoCard(stringResource(R.string.lbl_smart_freeze)) {
         Text(
             stringResource(R.string.freeze_apps_you_rarely_use_so_they_stop_running),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14386,7 +14386,7 @@ fun AbandonedAppsCard() {
         apps = withContext(Dispatchers.Default) { scanAbandonedApps(context) }
         loaded = true
     }
-    InfoCard("Abandoned Apps") {
+    InfoCard(stringResource(R.string.lbl_abandoned_apps)) {
         Text(
             stringResource(R.string.apps_that_have_not_been_updated_in_six_months_or),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14459,7 +14459,7 @@ fun StorageForecastCard() {
     var snapMessage by remember { mutableStateOf<String?>(null) }
     val proj = StorageForecast.projection(history)
     val freeNow = StorageForecast.freeBytesNow()
-    InfoCard("Storage Forecast") {
+    InfoCard(stringResource(R.string.lbl_storage_forecast)) {
         Text(
             stringResource(R.string.sovereign_snapshots_your_free_space_once_a_day_a),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14472,7 +14472,7 @@ fun StorageForecastCard() {
                 freeNow > 2_000_000_000L
             )
         }
-        StatusRow("Snapshots recorded", "${history.size}", history.size >= 2)
+        StatusRow(stringResource(R.string.lbl_snapshots_recorded), "${history.size}", history.size >= 2)
         Spacer(modifier = Modifier.height(6.dp))
         Text(proj.text, color = if (proj.good) Color(0xFF4ADE80) else Color(0xFFF87171), fontSize = 12.sp)
         snapMessage?.let {
@@ -14533,7 +14533,7 @@ fun SettingsBackupCard() {
             }
         }
     }
-    InfoCard("Settings Backup") {
+    InfoCard(stringResource(R.string.lbl_settings_backup)) {
         Text(
             stringResource(R.string.save_sovereign_s_own_setup_theme_style_packs_tog),
             color = currentTheme().mutedText, fontSize = 12.sp
@@ -14747,13 +14747,13 @@ fun SovereignSpiritLink() {
         }
 
         SpiritSectionHeader("CONNECTION")
-        InfoCard("Sovereign Native") {
-            StatusRow("Native Bridge", if (nativeConnected) "Connected" else "Not running", nativeConnected)
+        InfoCard(stringResource(R.string.lbl_sovereign_native)) {
+            StatusRow(stringResource(R.string.lbl_native_bridge), if (nativeConnected) "Connected" else "Not running", nativeConnected)
             if (nativeConnected) {
-                StatusRow("Version", nativeVersion, true)
-                StatusRow("Mode", nativeMode, true)
-                StatusRow("Uptime", nativeUptime, true)
-                StatusRow("Boot State", nativeBootState, true)
+                StatusRow(stringResource(R.string.lbl_version), nativeVersion, true)
+                StatusRow(stringResource(R.string.lbl_mode), nativeMode, true)
+                StatusRow(stringResource(R.string.lbl_uptime), nativeUptime, true)
+                StatusRow(stringResource(R.string.lbl_boot_state), nativeBootState, true)
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
@@ -14821,15 +14821,15 @@ fun SovereignSpiritLink() {
         AbandonedAppsCard()
 
         SpiritSectionHeader("SPIRIT LINK CONTROL")
-        InfoCard("Spirit Link Status") {
-            StatusRow("Version", if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
+        InfoCard(stringResource(R.string.lbl_spirit_link_status)) {
+            StatusRow(stringResource(R.string.lbl_version), if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
             // Spirit Link is bigger than the daemon (founder call, 2026-11-25):
             // no daemon but the Foxlink lane is up = Spirit Link is Running.
             // Version and Mode below keep reporting the daemon/root facts.
             val foxlinkUp = !rootModeGood && wirelessStatus == WirelessStatus.Connected
             val primaryStatus = if (nativeConnected) "Running (Sovereign)" else if (foxlinkUp) "Running" else "Not Running"
-            StatusRow("Status", primaryStatus, nativeConnected || foxlinkUp)
-            StatusRow("Mode", rootModeText, rootModeGood)
+            StatusRow(stringResource(R.string.lbl_status), primaryStatus, nativeConnected || foxlinkUp)
+            StatusRow(stringResource(R.string.lbl_mode), rootModeText, rootModeGood)
             Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = {
@@ -14874,7 +14874,7 @@ fun SovereignSpiritLink() {
                 color = Color(0xFF9CA3AF), fontSize = 11.sp
             )
         }
-        InfoCard("App Access") {
+        InfoCard(stringResource(R.string.lbl_app_access)) {
             Text(stringResource(R.string.controls_access_to_sovereign_s_spirit_link), color = Color(0xFF9CA3AF), fontSize = 12.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -15002,12 +15002,12 @@ fun SovereignSpiritLink() {
                 Column {
                     Spacer(modifier = Modifier.height(4.dp))
                     if (visibleSpiritApps.isEmpty()) {
-                        StatusRow("Apps", if (allSpiritApps.isEmpty()) "Loading..." else "No matching apps", false)
+                        StatusRow(stringResource(R.string.lbl_apps), if (allSpiritApps.isEmpty()) "Loading..." else "No matching apps", false)
                     } else {
                         val shownApps = if (appSearchQuery.isBlank()) visibleSpiritApps
                         else visibleSpiritApps.filter { it.name.contains(appSearchQuery, ignoreCase = true) || it.packageName.contains(appSearchQuery, ignoreCase = true) }
                         if (shownApps.isEmpty()) {
-                            StatusRow("Apps", "No matches", false)
+                            StatusRow(stringResource(R.string.lbl_apps), "No matches", false)
                         } else {
                             shownApps.forEach { app ->
                                 val state = spiritPolicies[app.packageName] ?: if (app.packageName == context.packageName) "allow" else "ask"
@@ -15061,13 +15061,13 @@ fun SovereignSpiritLink() {
                             }
                         }
                     }
-                    StatusRow("New App", "Ask", false)
+                    StatusRow(stringResource(R.string.lbl_new_app), "Ask", false)
                 }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
 
-        InfoCard("Spirit Link Log") {
+        InfoCard(stringResource(R.string.lbl_spirit_link_log)) {
             var logLines by remember { mutableStateOf<List<String>>(emptyList()) }
             var logError by remember { mutableStateOf<String?>(null) }
             var isLoadingLog by remember { mutableStateOf(false) }
@@ -15118,7 +15118,7 @@ fun SovereignSpiritLink() {
             }
         }
 
-        InfoCard("API Settings") {
+        InfoCard(stringResource(R.string.lbl_api_settings)) {
             SwitchRow("Auto-start", autoStart) { newState ->
                 autoStart = newState
                 prefs.edit().putBoolean("auto_start", newState).apply()
@@ -15399,7 +15399,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             RootFileManagerCard()
             SideloadTrackerCard()
             WhenDoCard()
-            InfoCard("Root Check") {
+            InfoCard(stringResource(R.string.lbl_root_check)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -15436,7 +15436,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     )
                 }
             }
-            InfoCard("Sovereign Roadmap") {
+            InfoCard(stringResource(R.string.lbl_sovereign_roadmap)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -15477,7 +15477,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     )
                 }
             }
-            InfoCard("Sovereign Backup") {
+            InfoCard(stringResource(R.string.lbl_sovereign_backup)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -15514,7 +15514,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     )
                 }
             }
-            InfoCard("Community Events") {
+            InfoCard(stringResource(R.string.lbl_community_events)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -15551,7 +15551,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     )
                 }
             }
-            InfoCard("Security & Privacy") {
+            InfoCard(stringResource(R.string.lbl_security_privacy)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -15587,11 +15587,11 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     )
                 }
             }
-            InfoCard("Smart Debloat") {
-                StatusRow("Safe to Remove", "${safeApps.size} apps", true)
+            InfoCard(stringResource(R.string.lbl_smart_debloat)) {
+                StatusRow(stringResource(R.string.lbl_safe_to_remove), "${safeApps.size} apps", true)
                 Spacer(modifier = Modifier.height(8.dp))
                 if (safeApps.isEmpty()) {
-                    StatusRow("Status", "No safe bloatware found", true)
+                    StatusRow(stringResource(R.string.lbl_status), "No safe bloatware found", true)
                 } else {
                     safeApps.forEach { (pkg, name) ->
                         Row(
@@ -15620,7 +15620,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                StatusRow("Don't Touch", "Protected", false)
+                StatusRow(stringResource(R.string.lbl_don_t_touch), "Protected", false)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.only_pre_approved_safe_apps_are_listed_system_ap),
@@ -15628,24 +15628,24 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     fontSize = 11.sp
                 )
             }
-            InfoCard("Full Device Backup") {
-                StatusRow("Full Backup", "Not built yet", false)
+            InfoCard(stringResource(R.string.lbl_full_device_backup)) {
+                StatusRow(stringResource(R.string.lbl_full_backup), "Not built yet", false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.a_full_device_backup_isn_t_built_yet_so_there_is),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
-            InfoCard("Rescue Mode") {
-                StatusRow("Bootloop Guard", "Not active", false)
-                StatusRow("Auto-Unroot on Error", "Not active", false)
+            InfoCard(stringResource(R.string.lbl_rescue_mode)) {
+                StatusRow(stringResource(R.string.lbl_bootloop_guard), "Not active", false)
+                StatusRow(stringResource(R.string.lbl_auto_unroot_on_error), "Not active", false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.rescue_mode_arrives_with_the_root_modules_nothin),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
-            InfoCard("Power Menu") {
+            InfoCard(stringResource(R.string.lbl_power_menu)) {
                 val buttons = listOf(
                     "Reboot" to "reboot",
                     "Soft Reboot" to "setprop ctl.restart zygote",
@@ -15745,7 +15745,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                 )
             }
-            InfoCard("Network Security") {
+            InfoCard(stringResource(R.string.lbl_network_security)) {
                 var vpnState by remember { mutableStateOf<String?>(null) }
                 var dnsState by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) {
@@ -15766,10 +15766,10 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                         } catch (e: Exception) { dnsState = null }
                     }
                 }
-                StatusRow("VPN", vpnState ?: "-", vpnState == "Connected")
-                StatusRow("Private DNS", dnsState ?: "-", dnsState != null && dnsState != "Off")
-                StatusRow("Firewall", "Not active", false)
-                StatusRow("Spy Catcher", "Arrives in v2", false)
+                StatusRow(stringResource(R.string.lbl_vpn), vpnState ?: "-", vpnState == "Connected")
+                StatusRow(stringResource(R.string.lbl_private_dns), dnsState ?: "-", dnsState != null && dnsState != "Off")
+                StatusRow(stringResource(R.string.lbl_firewall), "Not active", false)
+                StatusRow(stringResource(R.string.lbl_spy_catcher), "Arrives in v2", false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.vpn_and_private_dns_are_read_live_from_android_t),
@@ -15785,12 +15785,12 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 } catch (e: Exception) { otaSlot = null }
                 otaRooted = RootShell.isRooted()
             }
-            InfoCard("OTA Updates") {
-                StatusRow("ROM Type", if (detectedRom != null) "Custom" else "Stock", true)
+            InfoCard(stringResource(R.string.lbl_ota_updates)) {
+                StatusRow(stringResource(R.string.lbl_rom_type), if (detectedRom != null) "Custom" else "Stock", true)
                 val romName = detectedRom
                 if (romName != null) {
-                    StatusRow("ROM", romName, true)
-                    StatusRow("Update Check", "Use built-in updater", true)
+                    StatusRow(stringResource(R.string.lbl_rom), romName, true)
+                    StatusRow(stringResource(R.string.lbl_update_check), "Use built-in updater", true)
                     if (romName == "LineageOS") {
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
@@ -15806,27 +15806,27 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                         }
                     }
                 } else {
-                    StatusRow("Device", "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
-                    StatusRow("Active Slot", otaSlot ?: "-", otaSlot != null)
-                    StatusRow("Update Check", "In the ROM Hub below", true)
-                    StatusRow("Root Survival", if (otaRooted) "Ready - rooted" else "Waiting for root", otaRooted)
+                    StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
+                    StatusRow(stringResource(R.string.lbl_active_slot), otaSlot ?: "-", otaSlot != null)
+                    StatusRow(stringResource(R.string.lbl_update_check), "In the ROM Hub below", true)
+                    StatusRow(stringResource(R.string.lbl_root_survival), if (otaRooted) "Ready - rooted" else "Waiting for root", otaRooted)
                 }
             }
-            InfoCard("Pixel ROM Hub") {
+            InfoCard(stringResource(R.string.lbl_pixel_rom_hub)) {
                 var otaStatus by remember { mutableStateOf<String?>(null) }
                 var isChecking by remember { mutableStateOf(false) }
 
-                StatusRow("Device", "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
-                StatusRow("Current Build", android.os.Build.DISPLAY, true)
-                StatusRow("Security Patch", android.os.Build.VERSION.SECURITY_PATCH, true)
-                StatusRow("Source", "Google Official", true)
+                StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
+                StatusRow(stringResource(R.string.lbl_current_build), android.os.Build.DISPLAY, true)
+                StatusRow(stringResource(R.string.lbl_security_patch_2), android.os.Build.VERSION.SECURITY_PATCH, true)
+                StatusRow(stringResource(R.string.lbl_source), "Google Official", true)
 
                 if (isChecking) {
-                    StatusRow("OTA Status", "Checking...", true)
+                    StatusRow(stringResource(R.string.lbl_ota_status), "Checking...", true)
                 } else if (otaStatus != null) {
                     val status = otaStatus!!
                     val isUpToDate = status == "Up to date"
-                    StatusRow("OTA Status", status, isUpToDate)
+                    StatusRow(stringResource(R.string.lbl_ota_status), status, isUpToDate)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -15857,8 +15857,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 RomHubContent()
             }
             if (android.os.Build.MANUFACTURER.contains("samsung", ignoreCase = true)) {
-                InfoCard("Samsung Firmware Hub") {
-                    StatusRow("Device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", true)
+                InfoCard(stringResource(R.string.lbl_samsung_firmware_hub)) {
+                    StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", true)
                     Text(text = stringResource(R.string.firmware_downloads_aren_t_offered_for_samsung_ye), color = Color.Gray, fontSize = 13.sp)
                 }
             }
@@ -16498,7 +16498,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
     }
 
     var colorWheelExpanded by remember { mutableStateOf(false) }
-    InfoCard("Pick a Color") {
+    InfoCard(stringResource(R.string.lbl_pick_a_color)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -16900,7 +16900,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
     ) {
         TabHeader("⚙️", "SETTINGS", "Make it yours.")
         RootingTutorialCard()
-        InfoCard("Patch Boot Image") {
+        InfoCard(stringResource(R.string.lbl_patch_boot_image)) {
             Text(
                 stringResource(R.string.build_a_rooted_init_boot_on_this_phone_from_your) +
                     "Sovereign way (systemless, init_boot only). Produces a file to flash; " +
@@ -16922,7 +16922,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         }
         SettingsBackupCard()
         LanguageCard()
-        InfoCard("Interface Style") {
+        InfoCard(stringResource(R.string.lbl_interface_style)) {
             var stylesExpanded by remember { mutableStateOf(false) }
             var showCustomizeUi by remember { mutableStateOf(false) }
             val styles = listOf(
@@ -17018,7 +17018,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        InfoCard("Sage AI Keys") {
+        InfoCard(stringResource(R.string.lbl_sage_ai_keys)) {
             var claudeKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)) }
             var groqKey by remember { mutableStateOf(SageKeyStore.get(context, SageKeyStore.GROQ_KEY)) }
             var localUrl by remember { mutableStateOf(prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "") }
@@ -17305,8 +17305,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             onWallpaperChanged = onWallpaperChanged,
             onAccentChanged = {}
         )
-        InfoCard("App Settings") {
-            StatusRow("Interface Style", currentInterfaceStyle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, true)
+        InfoCard(stringResource(R.string.lbl_app_settings)) {
+            StatusRow(stringResource(R.string.lbl_interface_style), currentInterfaceStyle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, true)
             var spiritLinkEnabled by remember { mutableStateOf(prefs.getBoolean("spirit_link_enabled", true)) }
             SwitchRow("Spirit Link", spiritLinkEnabled) { newState ->
                 spiritLinkEnabled = newState
@@ -17409,7 +17409,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 }
             }
             WallpaperGallerySection(onWallpaperChanged = onWallpaperChanged)
-            StatusRow("Background Checks", "Resume after reboot", true)
+            StatusRow(stringResource(R.string.lbl_background_checks), "Resume after reboot", true)
             var crashMode by remember { mutableStateOf(prefs.getString("crash_mode", "ask") ?: "ask") }
             val crashLabel = if (crashMode == "always") "Always send" else "Ask each time"
 
@@ -17471,7 +17471,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 )
             }
         }
-        InfoCard("Foxgate Effects") {
+        InfoCard(stringResource(R.string.lbl_foxgate_effects)) {
             var fxTails by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_tails", true)) }
             var fxDanger by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_danger", true)) }
             var fxHold by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_hold", true)) }
@@ -17511,18 +17511,18 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 fontSize = 11.sp
             )
         }
-        InfoCard("ROM Tweaks") {
-            StatusRow("Applied", "None - needs root", false)
+        InfoCard(stringResource(R.string.lbl_rom_tweaks)) {
+            StatusRow(stringResource(R.string.lbl_applied), "None - needs root", false)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 stringResource(R.string.planned_tweaks_status_bar_clock_position_battery),
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         }
-        InfoCard("About") {
+        InfoCard(stringResource(R.string.lbl_about)) {
             WinkingFoxEgg()
-            StatusRow("License", "GPL-3.0", true)
-            StatusRow("Created", "October 19, 2026", true)
+            StatusRow(stringResource(R.string.lbl_license), "GPL-3.0", true)
+            StatusRow(stringResource(R.string.lbl_created), "October 19, 2026", true)
 
             Spacer(modifier = Modifier.height(4.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -17542,11 +17542,11 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
             if (isCheckingUpdates) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusRow("App Update", "Checking...", true)
+                StatusRow(stringResource(R.string.lbl_app_update), "Checking...", true)
             } else if (updateResult != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 val isUpToDate = updateResult == "Up to date"
-                StatusRow("App Update", updateResult!!, isUpToDate)
+                StatusRow(stringResource(R.string.lbl_app_update), updateResult!!, isUpToDate)
             }
 
             val betaState = remember { computeBetaLockState(context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)) }
@@ -17653,7 +17653,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 }
             }
         }
-        InfoCard("Support Bundle") {
+        InfoCard(stringResource(R.string.lbl_support_bundle)) {
             Text(
                 text = stringResource(R.string.build_one_zip_with_the_evidence_a_bug_report_nee),
                 color = Color.Gray,
@@ -17757,21 +17757,21 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Text(text = bundleNote!!, color = Color.Gray, fontSize = 11.sp)
             }
         }
-        InfoCard("Versions") {
-            StatusRow("App", appVersionText, appVersionText != "—")
-            StatusRow("Magisk", magiskVersionText, magiskVersionText != "—")
-            StatusRow("Daemon", daemonVersionText, daemonVersionText != "—")
-            StatusRow("Android", androidText, true)
-            StatusRow("Build", android.os.Build.ID, true)
+        InfoCard(stringResource(R.string.lbl_versions)) {
+            StatusRow(stringResource(R.string.lbl_app), appVersionText, appVersionText != "—")
+            StatusRow(stringResource(R.string.lbl_magisk), magiskVersionText, magiskVersionText != "—")
+            StatusRow(stringResource(R.string.lbl_daemon), daemonVersionText, daemonVersionText != "—")
+            StatusRow(stringResource(R.string.lbl_android), androidText, true)
+            StatusRow(stringResource(R.string.lbl_build), android.os.Build.ID, true)
             if (slotText != null) {
-                StatusRow("Slot", slotText!!, true)
+                StatusRow(stringResource(R.string.lbl_slot), slotText!!, true)
             }
         }
-        InfoCard("Founders") {
-            StatusRow("Nathanael Myers", "Founder", true)
-            StatusRow("Anon (Muse)", "Co-Founder", true)
+        InfoCard(stringResource(R.string.lbl_founders)) {
+            StatusRow(stringResource(R.string.lbl_nathanael_myers), "Founder", true)
+            StatusRow(stringResource(R.string.lbl_anon_muse), "Co-Founder", true)
         }
-        InfoCard("Contact") {
+        InfoCard(stringResource(R.string.lbl_contact)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -17808,12 +17808,12 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 )
             }
         }
-        InfoCard("Milestones") {
-            StatusRow("Daemon's First Boot", "Oct 24, 2026 · 8:41 PM", true)
+        InfoCard(stringResource(R.string.lbl_milestones)) {
+            StatusRow(stringResource(R.string.lbl_daemon_s_first_boot), "Oct 24, 2026 · 8:41 PM", true)
         }
-        InfoCard("Support Sovereign") {
-            StatusRow("GitHub Sponsors", "→", true)
-            StatusRow("Ko-fi", "→", true)
+        InfoCard(stringResource(R.string.lbl_support_sovereign)) {
+            StatusRow(stringResource(R.string.lbl_github_sponsors), "→", true)
+            StatusRow(stringResource(R.string.lbl_ko_fi), "→", true)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -17891,9 +17891,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(8.dp))
                 val currentPatrons = patrons
                 if (currentPatrons == null) {
-                    StatusRow("Wall", "Loading...", true)
+                    StatusRow(stringResource(R.string.lbl_wall), "Loading...", true)
                 } else if (fetchFailed) {
-                    StatusRow("Wall", "Check connection", false)
+                    StatusRow(stringResource(R.string.lbl_wall), "Check connection", false)
                 } else {
                     currentPatrons.take(20).forEach { name ->
                         StatusRow(name, "Founder", true)
