@@ -33,6 +33,7 @@ object MagiskGrants {
     private const val TAG = "MagiskGrants"
     const val ALLOW = 2
     const val DENY = 1
+    const val QUERY = 0
 
     /**
      * Run one SQL statement against magisk.db via `magisk --sqlite`, as root
@@ -126,6 +127,62 @@ object MagiskGrants {
             "VALUES ($uid,$policy,0,1,1)"
         val r = ForeignRoot.execute("magisk --sqlite \"$sql\"")
         r != null && r.exitCode == 0
+    }
+
+    /**
+     * Write a uid's full policy row, choosing the logging/notification flags.
+     * Used when denying (flags off, so the engine stops calling us about that
+     * app) vs. granting (SovereignSu/setPolicy keeps them on).
+     */
+    suspend fun setPolicyFull(
+        uid: Int,
+        policy: Int,
+        logging: Boolean,
+        notification: Boolean
+    ): Boolean = withContext(Dispatchers.IO) {
+        val sql = "REPLACE INTO policies (uid,policy,until,logging,notification) " +
+            "VALUES ($uid,$policy,0,${if (logging) 1 else 0},${if (notification) 1 else 0})"
+        val r = ForeignRoot.execute("magisk --sqlite \"$sql\"")
+        r != null && r.exitCode == 0
+    }
+
+    /**
+     * Turn on magiskd's notify callback for [uids] WITHOUT changing any existing
+     * grant. magiskd only calls Sovereign's provider for a uid whose policy row
+     * has logging or notification on (native su/connect.rs notify_app guard), so
+     * this is what makes a first-time su request from a watched app reach
+     * SovereignMagiskProvider — even though the engine itself still denies it
+     * (v31.1 has no live prompt; it grants only a stored Allow).
+     *
+     *   - a uid with no row      -> insert QUERY (still denied) with log+notify on
+     *   - a uid whose policy != ALLOW -> keep the policy, turn log+notify on
+     *   - an ALLOW row           -> left untouched (already granted)
+     *
+     * Statements are batched into a few `magisk --sqlite` calls. Returns true
+     * only if every batch ran (or there was nothing to do).
+     */
+    suspend fun enableWatch(uids: List<Int>): Boolean = withContext(Dispatchers.IO) {
+        if (uids.isEmpty()) return@withContext true
+        val existing = allPolicies()
+        val stmts = ArrayList<String>()
+        for (uid in uids.distinct()) {
+            when (existing[uid]) {
+                null -> stmts.add(
+                    "INSERT INTO policies (uid,policy,until,logging,notification) " +
+                        "VALUES ($uid,$QUERY,0,1,1)"
+                )
+                ALLOW -> { /* already granted; leave it alone */ }
+                else -> stmts.add("UPDATE policies SET logging=1,notification=1 WHERE uid=$uid")
+            }
+        }
+        if (stmts.isEmpty()) return@withContext true
+        var ok = true
+        stmts.chunked(40).forEach { chunk ->
+            val sql = chunk.joinToString("; ")
+            val r = ForeignRoot.execute("magisk --sqlite \"$sql\"")
+            if (r == null || r.exitCode != 0) ok = false
+        }
+        ok
     }
 }
 

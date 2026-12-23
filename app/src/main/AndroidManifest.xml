@@ -178,6 +178,32 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- The ContentProvider the bundled Magisk engine (fork: JAVA_PACKAGE_NAME
+             = com.sovereign.app) calls for su notify/log callbacks. Authority must
+             stay exactly "com.sovereign.app.provider"; exported=false mirrors
+             upstream (magiskd calls it as root). See SovereignMagiskProvider. -->
+        <provider
+            android:name=".SovereignMagiskProvider"
+            android:authorities="com.sovereign.app.provider"
+            android:directBootAware="true"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Grant/Deny buttons on the su-request notification, plus watching newly
+             installed apps so the engine notifies us on their first su request. -->
+        <receiver
+            android:name=".SuAccessReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.sovereign.app.SU_GRANT" />
+                <action android:name="com.sovereign.app.SU_DENY" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
         <!-- Stage 3: receives the binder push from Sovereign's own Shizuku server. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

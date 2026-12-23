@@ -1,0 +1,178 @@
+package com.sovereign.app
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.os.Bundle
+import android.os.Process
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * SuAccess — "auto-grant by notification" for the bundled Magisk engine (Option A).
+ *
+ * The engine (v31.1) grants root only from a stored `Allow` policy and has no live
+ * prompt, so an un-granted app is silently denied. This module closes that gap
+ * without touching the engine:
+ *
+ *   1. enableWatch() turns on magiskd's notify callback for installed apps.
+ *   2. When such an app asks for root, magiskd calls SovereignMagiskProvider,
+ *      which routes here (onEngineCallback).
+ *   3. We raise a high-priority notification "App X wants root — Grant?".
+ *   4. The Grant button (SuAccessReceiver) writes the Allow policy, so the app
+ *      works on its NEXT launch. (It is not a blocking dialog — the engine does
+ *      not support one — but most root apps re-check on resume.)
+ */
+object SuAccess {
+    const val CHANNEL = "sovereign_su_request"
+    const val ACTION_GRANT = "com.sovereign.app.SU_GRANT"
+    const val ACTION_DENY = "com.sovereign.app.SU_DENY"
+    const val EXTRA_UID = "su_uid"
+    const val EXTRA_PKG = "su_pkg"
+
+    @Volatile private var setupDone = false
+
+    /** magiskd may encode an int extra as Int, Long, or (pre-SDK-30) String. */
+    private fun Bundle.intOf(key: String, def: Int): Int = when (val v = get(key)) {
+        is Int -> v
+        is Long -> v.toInt()
+        is String -> v.toIntOrNull() ?: def
+        else -> def
+    }
+
+    fun ensureChannel(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL,
+                    context.getString(R.string.su_channel_name),
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply { description = context.getString(R.string.su_channel_desc) }
+            )
+        }
+    }
+
+    /**
+     * Called from the Throne screen when the Magisk backend is active. Creates the
+     * channel and seeds the notify-watch over installed apps. Runs its root work
+     * off the main thread; guarded to once per process.
+     */
+    fun ensureSetup(context: Context) {
+        if (setupDone) return
+        setupDone = true
+        val app = context.applicationContext
+        ensureChannel(app)
+        CoroutineScope(Dispatchers.IO).launch {
+            MagiskGrants.enableWatch(userAppUids(app))
+        }
+    }
+
+    private fun userAppUids(context: Context): List<Int> {
+        val pm = context.packageManager
+        return try {
+            @Suppress("DEPRECATION")
+            pm.getInstalledApplications(0)
+                .asSequence()
+                .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+                .filter { it.packageName != "com.sovereign.app" }
+                .map { it.uid }
+                .distinct()
+                .toList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Entry point from SovereignMagiskProvider for a magiskd notify/log callback. */
+    fun onEngineCallback(context: Context, data: Bundle) {
+        val fromUid = data.intOf("from.uid", -1)
+        if (fromUid < 0) return
+        // We never prompt for ourselves (the engine auto-allows the manager).
+        if (fromUid == Process.myUid()) return
+        // Only act on a denied / undecided request. An already-granted app
+        // (policy >= ALLOW) needs nothing from us.
+        val policy = data.intOf("policy", MagiskGrants.ALLOW)
+        if (policy >= MagiskGrants.ALLOW) return
+        postPrompt(context.applicationContext, fromUid)
+    }
+
+    private fun labelAndPkg(context: Context, uid: Int): Pair<String, String> {
+        val pm = context.packageManager
+        val pkg = try { pm.getPackagesForUid(uid)?.firstOrNull() } catch (e: Exception) { null }
+            ?: return context.getString(R.string.su_uid_fallback, uid) to ""
+        val label = try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            pkg
+        }
+        return label to pkg
+    }
+
+    private fun postPrompt(context: Context, uid: Int) {
+        ensureChannel(context)
+        val nmc = NotificationManagerCompat.from(context)
+        if (!nmc.areNotificationsEnabled()) return
+        val (label, pkg) = labelAndPkg(context, uid)
+
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        fun pending(act: String): PendingIntent {
+            val i = Intent(context, SuAccessReceiver::class.java).apply {
+                action = act
+                putExtra(EXTRA_UID, uid)
+                putExtra(EXTRA_PKG, pkg)
+            }
+            return PendingIntent.getBroadcast(context, act.hashCode() * 31 + uid, i, piFlags)
+        }
+
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle(context.getString(R.string.su_prompt_title))
+            .setContentText(context.getString(R.string.su_prompt_text, label))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setAutoCancel(true)
+            .addAction(0, context.getString(R.string.su_grant), pending(ACTION_GRANT))
+            .addAction(0, context.getString(R.string.su_deny), pending(ACTION_DENY))
+            .build()
+        try {
+            nmc.notify(uid, n)
+        } catch (e: SecurityException) {
+            // POST_NOTIFICATIONS not granted; nothing more we can do here.
+        }
+    }
+
+    suspend fun grant(context: Context, uid: Int): Boolean = withContext(Dispatchers.IO) {
+        val ok = MagiskGrants.setPolicy(uid, MagiskGrants.ALLOW)
+        NotificationManagerCompat.from(context).cancel(uid)
+        if (ok) {
+            val (label, _) = labelAndPkg(context, uid)
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.su_granted_toast, label),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        ok
+    }
+
+    suspend fun deny(context: Context, uid: Int): Boolean = withContext(Dispatchers.IO) {
+        // Deny and stop the engine nagging us about this app (flags off).
+        val ok = MagiskGrants.setPolicyFull(uid, MagiskGrants.DENY, logging = false, notification = false)
+        NotificationManagerCompat.from(context).cancel(uid)
+        ok
+    }
+
+    /** Seed watch for a single newly-installed app (from SuAccessReceiver). */
+    suspend fun watchUid(uid: Int): Boolean = MagiskGrants.enableWatch(listOf(uid))
+}

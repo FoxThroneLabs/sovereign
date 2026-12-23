@@ -9765,6 +9765,10 @@ fun SovereignSuperuser() {
                         liveGrants = g
                         liveHistory = h
                         isLoading = false
+                        // On the Magisk engine, wire up auto-grant-by-notification:
+                        // make the engine notify us when an app asks for root so we
+                        // can offer a one-tap Grant (the engine has no live prompt).
+                        if (be == GrantSource.Backend.MAGISK) SuAccess.ensureSetup(context)
                     }
                 }
             } catch (e: Exception) {

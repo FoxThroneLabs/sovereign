@@ -1475,4 +1475,12 @@
     <string name="gd_note_oldtarget">Targets Android API %1$d - that misses years of permission protections added since.</string>
     <string name="gd_note_sms_internet">Holds texting permissions AND internet access - the pair that matters for text-message scams.</string>
     <string name="gd_scan_intro">Guardian reads Android\'s own records for every installed app: where it was installed from, whether it holds device admin, accessibility, notification or draw-over-apps access, which dangerous permissions it has actually been granted, whether it is a debuggable build, and how old its Android target is. It reports only what those records prove - nothing is deleted, blocked or changed.</string>
+    <string name="su_channel_name">Root requests</string>
+    <string name="su_channel_desc">Asks you when an app wants root access</string>
+    <string name="su_prompt_title">Root request</string>
+    <string name="su_prompt_text">%1$s wants root access. Grant it?</string>
+    <string name="su_grant">Grant</string>
+    <string name="su_deny">Deny</string>
+    <string name="su_granted_toast">Granted root to %1$s — reopen it</string>
+    <string name="su_uid_fallback">UID %1$d</string>
 </resources>

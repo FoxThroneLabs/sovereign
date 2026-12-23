@@ -1484,4 +1484,12 @@
     <string name="gd_note_oldtarget">Apunta a la API de Android %1$d - eso se pierde años de protecciones de permisos añadidas desde entonces.</string>
     <string name="gd_note_sms_internet">Tiene permisos de mensajería Y acceso a internet - la combinación que importa para las estafas por mensaje de texto.</string>
     <string name="gd_scan_intro">Guardian lee los registros propios de Android de cada aplicación instalada: de dónde se instaló, si tiene admin de dispositivo, acceso de accesibilidad, de notificaciones o de superposición sobre otras apps, qué permisos peligrosos se le han concedido realmente, si es una compilación depurable y qué tan antiguo es su objetivo de Android. Solo informa de lo que esos registros prueban: no se elimina, bloquea ni cambia nada.</string>
+    <string name="su_channel_name">Solicitudes de root</string>
+    <string name="su_channel_desc">Te avisa cuando una app quiere acceso root</string>
+    <string name="su_prompt_title">Solicitud de root</string>
+    <string name="su_prompt_text">%1$s quiere acceso root. ¿Concederlo?</string>
+    <string name="su_grant">Conceder</string>
+    <string name="su_deny">Denegar</string>
+    <string name="su_granted_toast">Root concedido a %1$s — vuelve a abrirla</string>
+    <string name="su_uid_fallback">UID %1$d</string>
 </resources>
