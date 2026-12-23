@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -111,14 +112,14 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
-                        text = "Request Timed Out",
+                        text = stringResource(R.string.request_timed_out),
                         color = theme.headingText,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "This request timed out and was denied.",
+                        text = stringResource(R.string.this_request_timed_out_and_was_denied),
                         color = theme.bodyText,
                         fontSize = 14.sp
                     )
@@ -131,7 +132,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             contentColor = theme.buttonText
                         )
                     ) {
-                        Text("Close", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.close), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -165,7 +166,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Root Request",
+                                text = stringResource(R.string.root_request),
                                 color = theme.headingText,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
@@ -263,7 +264,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Always allow", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.always_allow), fontWeight = FontWeight.Bold)
                         }
                         
                         Button(
@@ -276,7 +277,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Allow once", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.allow_once), fontWeight = FontWeight.Bold)
                         }
                         
                         Button(
@@ -289,7 +290,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Deny", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.deny), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

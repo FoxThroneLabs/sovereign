@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // ─────────────────────────────────────────────────────────────────────────────
 // Sovereign Root App Store — repo search UI (round 1.0.18).
 //
@@ -323,7 +324,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
             if (anyFailed) {
                 Toast.makeText(
                     context,
-                    "One of the repo indexes could not be downloaded — showing the last good copy.",
+                    context.getString(R.string.one_of_the_repo_indexes_could_not_be_downloaded),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -333,7 +334,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
     Column(modifier = Modifier.fillMaxWidth()) {
         RepoSearchCard(title = "🔎 Search the big repos", accent = accent) {
             Text(
-                "The list above is hand-verified against each developer's own key. Search casts a wider net: F-Droid and IzzyOnDroid publish big catalogs of apps, and Sovereign checks every download against the hash that repo published for it. Different check, clearly labeled — the repo vouches for the file, not the developer's key.",
+                stringResource(R.string.the_list_above_is_hand_verified_against_each_dev),
                 color = Color(0xFFD1D5DB),
                 fontSize = 13.sp,
                 lineHeight = 19.sp
@@ -378,7 +379,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
             onValueChange = { query = it },
             placeholder = {
                 Text(
-                    "Search F-Droid + IzzyOnDroid…",
+                    stringResource(R.string.search_f_droid_izzyondroid),
                     color = Color.Gray,
                     fontSize = 13.sp
                 )
@@ -399,14 +400,14 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
         when {
             allApps.isEmpty() && loading -> {
                 Text(
-                    "Downloading the repo indexes…",
+                    stringResource(R.string.downloading_the_repo_indexes),
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp
                 )
             }
             allApps.isEmpty() -> {
                 Text(
-                    "No repo index on the device yet. Check your connection, then tap Refresh indexes.",
+                    stringResource(R.string.no_repo_index_on_the_device_yet_check_your_conne),
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp
                 )
@@ -420,7 +421,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
             }
             results.isEmpty() -> {
                 Text(
-                    "No apps in F-Droid or IzzyOnDroid match that search.",
+                    stringResource(R.string.no_apps_in_f_droid_or_izzyondroid_match_that_sea),
                     color = Color(0xFF9CA3AF),
                     fontSize = 13.sp
                 )
@@ -428,7 +429,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
             else -> {
                 if (results.size >= 60) {
                     Text(
-                        "Showing the first 60 matches — keep typing to narrow it down.",
+                        stringResource(R.string.showing_the_first_60_matches_keep_typing_to_narr),
                         color = Color(0xFF9CA3AF),
                         fontSize = 12.sp
                     )
@@ -467,7 +468,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                         color = repoBadgeColor(repo.id)
                     )
                     Text(
-                        "Close",
+                        stringResource(R.string.close),
                         color = accent,
                         fontSize = 13.sp,
                         modifier = Modifier.clickable { selectedKey = null }

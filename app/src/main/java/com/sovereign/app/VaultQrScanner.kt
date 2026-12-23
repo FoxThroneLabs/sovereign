@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -164,21 +165,21 @@ fun VaultQrScannerScreen(
             .padding(16.dp)
     ) {
         Text(
-            "← Back",
+            stringResource(R.string.back),
             color = currentTheme().accent,
             fontSize = 14.sp,
             modifier = Modifier.clickable { onBack() }
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "📷 Scan QR Code",
+            stringResource(R.string.scan_qr_code),
             color = currentTheme().headingText,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Point the camera at the QR code the account shows when you turn on two-factor. Decoding happens on this device — nothing is sent anywhere.",
+            stringResource(R.string.point_the_camera_at_the_qr_code_the_account_show),
             color = currentTheme().mutedText,
             fontSize = 12.sp
         )
@@ -238,13 +239,13 @@ fun VaultQrScannerScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                "Hold the code inside the frame. It is read automatically.",
+                stringResource(R.string.hold_the_code_inside_the_frame_it_is_read_automa),
                 color = currentTheme().mutedText,
                 fontSize = 12.sp
             )
         } else {
             Text(
-                "Sovereign needs camera permission to scan a QR code. The camera is used only on this screen, only while it is open.",
+                stringResource(R.string.sovereign_needs_camera_permission_to_scan_a_qr_c),
                 color = currentTheme().bodyText,
                 fontSize = 13.sp
             )
@@ -260,7 +261,7 @@ fun VaultQrScannerScreen(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Allow Camera", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(stringResource(R.string.allow_camera), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
     }

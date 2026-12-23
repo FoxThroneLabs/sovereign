@@ -1,4 +1,5 @@
 package com.sovereign.app
+import androidx.compose.ui.res.stringResource
 import com.sovereign.app.shizuku.Stage3Shizuku
 import android.os.Build
 import androidx.compose.runtime.collectAsState
@@ -1179,6 +1180,10 @@ object CrashReporter {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     var uiVisible by mutableStateOf(true)
     var lastTouchMs = System.currentTimeMillis()
     var windowHasFocus by mutableStateOf(true)
@@ -1326,9 +1331,9 @@ fun BetaEndedScreen(endMs: Long, onOpenSettings: () -> Unit, onOpenVault: () -> 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(text = "🦊", fontSize = 48.sp)
+        Text(text = stringResource(R.string.str_5), fontSize = 48.sp)
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Beta period ended", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(text = stringResource(R.string.beta_period_ended), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "This beta build stopped working on ${betaEndDateText(endMs)}. Your settings and Vault data are still on this phone — Settings and the Vault stay open so you can reach them.",
@@ -1343,7 +1348,7 @@ fun BetaEndedScreen(endMs: Long, onOpenSettings: () -> Unit, onOpenVault: () -> 
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316), contentColor = Color.White),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(text = "Open Settings", fontWeight = FontWeight.Bold)
+            Text(text = stringResource(R.string.open_settings), fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(12.dp))
         Button(
@@ -1352,7 +1357,7 @@ fun BetaEndedScreen(endMs: Long, onOpenSettings: () -> Unit, onOpenVault: () -> 
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(text = "Open Vault", fontWeight = FontWeight.Bold)
+            Text(text = stringResource(R.string.open_vault), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1499,14 +1504,14 @@ fun SovereignApp() {
             },
             title = {
                 Text(
-                    text = "Sovereign crashed",
+                    text = stringResource(R.string.sovereign_crashed),
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "A crash report is ready. It contains the error's stack trace, app version, Android version, device model codename, the time, and a random install ID that links your reports together — never keys, files, or account info.",
+                    text = stringResource(R.string.a_crash_report_is_ready_it_contains_the_error_s),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -1527,7 +1532,7 @@ fun SovereignApp() {
                                 }
                             }
                         ) {
-                            Text("Don't send", color = Color.Gray)
+                            Text(stringResource(R.string.don_t_send), color = Color.Gray)
                         }
                         TextButton(
                             onClick = {
@@ -1538,7 +1543,7 @@ fun SovereignApp() {
                                 }
                             }
                         ) {
-                            Text("Send report", color = sovereignAccent, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.send_report), color = sovereignAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                     Row(
@@ -1555,7 +1560,7 @@ fun SovereignApp() {
                                 }
                             }
                         ) {
-                            Text("Always send", color = sovereignAccent, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.always_send), color = sovereignAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -2475,7 +2480,7 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = { detailScreen = null }) {
-                        Text("← Back to Home", color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(stringResource(R.string.back_to_home), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
                 SovereignBoost()
@@ -2490,7 +2495,7 @@ fun StandardHome(onNavigateToTab: (Int) -> Unit = {}, onOpenVault: () -> Unit = 
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = { detailScreen = null }) {
-                        Text("← Back to Home", color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(stringResource(R.string.back_to_home), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
                 SovereignTools(onOpenVault = onOpenVault)
@@ -2567,7 +2572,7 @@ fun StandardHomeContent(
                 modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = "🦊", fontSize = 42.sp)
+                Text(text = stringResource(R.string.str_5), fontSize = 42.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -2591,7 +2596,7 @@ fun StandardHomeContent(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Your phone, your rules.",
+                    text = stringResource(R.string.your_phone_your_rules),
                     color = Color(0xFF9A97A3),
                     fontSize = 13.sp,
                     maxLines = 1,
@@ -2622,13 +2627,13 @@ fun StandardHomeContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Quick Toggles",
+                        text = stringResource(R.string.quick_toggles),
                         color = Color(0xFFFF7A1A),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = onNavigateToBoost) {
-                        Text("Full Boost →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.full_boost), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -2653,25 +2658,25 @@ fun StandardHomeContent(
                                                 adBlockModuleExists()
                                             }
                                             if (!moduleExists) {
-                                                Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                             } else {
                                                 if (isOn) {
                                                     val success = withContext(Dispatchers.IO) {
                                                         installAdBlockHosts()
                                                     }
                                                     if (success) {
-                                                        Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                                     } else {
-                                                        Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                                     }
                                                 } else {
                                                     val adBlockRemoved = withContext(Dispatchers.IO) {
                                                         clearAdBlockHosts()
                                                     }
                                                     if (adBlockRemoved) {
-                                                        Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                                     } else {
-                                                        Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                                     }
                                                 }
                                             }
@@ -2704,7 +2709,7 @@ fun StandardHomeContent(
                                                 val updated = spaces.map { it.copy(isActive = false) }
                                                 saveVirtualSpaces(context, updated)
                                             } else {
-                                                Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                         "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -2735,9 +2740,9 @@ fun StandardHomeContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "🔐 Password Vault", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.password_vault), color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = "Open →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                Text(text = stringResource(R.string.open_2), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
 
             Row(
@@ -2749,9 +2754,9 @@ fun StandardHomeContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "🔧 Debloat & Rescue Tools", color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.debloat_rescue_tools), color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = "All Tools →", color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                Text(text = stringResource(R.string.all_tools), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
         }
 
@@ -2771,7 +2776,7 @@ fun StandardHomeContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(text = name, color = Color(0xFFE8E6E3), fontSize = 14.sp)
-                    Text(text = "→", color = Color(0xFFFF7A1A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.str_9), color = Color(0xFFFF7A1A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2881,7 +2886,7 @@ fun StandardModules() {
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search installed modules...", color = Color(0xFF9A97A3)) },
+            placeholder = { Text(stringResource(R.string.search_installed_modules), color = Color(0xFF9A97A3)) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -2902,7 +2907,7 @@ fun StandardModules() {
             } else if (currentList.isEmpty()) {
                 StatusRow("Modules", "No modules found or not rooted", false)
             } else if (filteredModules.isEmpty()) {
-                Text("No modules match search.", color = Color(0xFF9A97A3), fontSize = 14.sp)
+                Text(stringResource(R.string.no_modules_match_search), color = Color(0xFF9A97A3), fontSize = 14.sp)
             } else {
                 filteredModules.forEach { mod ->
                     Card(
@@ -3005,7 +3010,7 @@ fun StandardModules() {
                                         .padding(10.dp)
                                 ) {
                                     Text(
-                                        "⚠ REVOKED BY SOVEREIGN",
+                                        stringResource(R.string.revoked_by_sovereign_2),
                                         color = Color(0xFFF87171),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold
@@ -3020,7 +3025,7 @@ fun StandardModules() {
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        "Sovereign pulled this release. It has NOT been removed — that choice stays yours. REMOVE below takes effect at the next reboot.",
+                                        stringResource(R.string.sovereign_pulled_this_release_it_has_not_been_re),
                                         color = Color(0xFF9A97A3),
                                         fontSize = 11.sp
                                     )
@@ -3085,14 +3090,14 @@ fun StandardModules() {
                                             }
                                         }
                                     ) {
-                                        Text("UPDATE", color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(stringResource(R.string.update), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                                 if (mod.id in sovereignEngineModuleIds) {
                                     TextButton(
                                         onClick = { codeViewerModuleId = mod.id }
                                     ) {
-                                        Text("VIEW CODE", color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                                 TextButton(
@@ -3112,7 +3117,7 @@ fun StandardModules() {
                                         }
                                     }
                                 ) {
-                                    Text("REMOVE", color = Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(stringResource(R.string.remove_2), color = Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -3120,7 +3125,7 @@ fun StandardModules() {
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Changes take effect after reboot", color = Color(0xFF9A97A3), fontSize = 12.sp)
+            Text(stringResource(R.string.changes_take_effect_after_reboot), color = Color(0xFF9A97A3), fontSize = 12.sp)
         }
 
         codeViewerModuleId?.let { mid ->
@@ -3148,7 +3153,7 @@ fun StandardModules() {
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Root Manager", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.root_manager), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Box(
                     modifier = Modifier
@@ -3159,7 +3164,7 @@ fun StandardModules() {
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Shizuku", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.shizuku), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -3212,7 +3217,7 @@ fun StandardModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text("Assign Content", color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.assign_content), color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -3264,7 +3269,7 @@ fun StandardModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text("Assign Content", color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.assign_content), color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -3283,7 +3288,7 @@ fun StandardModules() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "+ New Space", color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.new_space), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold)
             }
         }
 
@@ -3317,11 +3322,11 @@ fun StandardModules() {
             }
 
             if (isLoadingStore) {
-                Text("Loading catalog…", color = Color(0xFF9A97A3), fontSize = 14.sp)
+                Text(stringResource(R.string.loading_catalog_2), color = Color(0xFF9A97A3), fontSize = 14.sp)
             } else if (storeEntries.isEmpty()) {
-                Text("Could not load the catalog — check your connection.", color = Color(0xFF9A97A3), fontSize = 14.sp)
+                Text(stringResource(R.string.could_not_load_the_catalog_check_your_connection), color = Color(0xFF9A97A3), fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = loadStore) { Text("Retry") }
+                Button(onClick = loadStore) { Text(stringResource(R.string.retry)) }
             } else {
                 RootAppStoreContent(
                     accent = Color(0xFFFF7A1A),
@@ -3361,41 +3366,41 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
         modifier = Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp).verticalScroll(rememberScrollState()).padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = "THE SOVEREIGN DAILY", color = red, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Text(text = stringResource(R.string.the_sovereign_daily), color = red, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         Spacer(modifier = Modifier.height(6.dp))
-        Text(text = "SOVEREIGN", color = ink, fontSize = 42.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 2.sp)
+        Text(text = stringResource(R.string.sovereign), color = ink, fontSize = 42.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 2.sp)
         Spacer(modifier = Modifier.height(8.dp))
         Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(ink))
         Spacer(modifier = Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(text = today, color = muted, fontSize = 11.sp)
-            Text(text = "Beta Edition", color = muted, fontSize = 11.sp)
+            Text(text = stringResource(R.string.beta_edition), color = muted, fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ink))
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Your phone, your rules.", color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        Text(text = stringResource(R.string.your_phone_your_rules), color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = "The root toolkit that answers to its owner - printed fresh every morning, no retractions.", color = muted, fontSize = 13.sp)
+        Text(text = stringResource(R.string.the_root_toolkit_that_answers_to_its_owner_print), color = muted, fontSize = 13.sp)
         Spacer(modifier = Modifier.height(16.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = "ANDROID", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(text = stringResource(R.string.android), color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(text = Build.VERSION.RELEASE, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = "CHANNEL", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(text = stringResource(R.string.channel), color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(text = BuildConfig.CHANNEL.uppercase(), color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = "VERSION", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(text = stringResource(R.string.version), color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(text = BuildConfig.VERSION_NAME, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
             }
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "INSIDE THIS EDITION", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.fillMaxWidth())
+        Text(text = stringResource(R.string.inside_this_edition), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
         val sections = listOf(
             Triple("Boost", "Tune the phone to the max", 1),
@@ -3420,7 +3425,7 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(rule))
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Printed by FoxThrone Labs. AI help credited openly - no exceptions.", color = muted, fontSize = 11.sp)
+        Text(text = stringResource(R.string.printed_by_foxthrone_labs_ai_help_credited_openl), color = muted, fontSize = 11.sp)
     }
 }
 
@@ -4681,25 +4686,25 @@ when (label) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -4733,7 +4738,7 @@ when (label) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -4908,7 +4913,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
         // STANDARD HOME CARDS
         InfoCard("Sovereign Throne") {
             Text(
-                text = "Manage root permissions, logging, and settings for apps requiring superuser access.",
+                text = stringResource(R.string.manage_root_permissions_logging_and_settings_for),
                 color = currentTheme().mutedText,
                 fontSize = 14.sp
             )
@@ -4917,12 +4922,12 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                 onClick = { onNavigateToTab(3) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open Throne", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.open_throne), fontWeight = FontWeight.Bold)
             }
         }
         InfoCard("Spirit Link") {
             Text(
-                text = "Secure local API allowing trusted apps to interact with Sovereign features directly.",
+                text = stringResource(R.string.secure_local_api_allowing_trusted_apps_to_intera),
                 color = currentTheme().mutedText,
                 fontSize = 14.sp
             )
@@ -4931,7 +4936,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                 onClick = { onNavigateToTab(4) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open Spirit Link", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.open_spirit_link), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -5007,25 +5012,25 @@ fun SovereignAwakenedHome() {
                                             adBlockModuleExists()
                                         }
                                         if (!moduleExists) {
-                                            Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                         } else {
                                             if (isOn) {
                                                 val success = withContext(Dispatchers.IO) {
                                                     installAdBlockHosts()
                                                 }
                                                 if (success) {
-                                                    Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                                 }
                                             } else {
                                                 val adBlockRemoved = withContext(Dispatchers.IO) {
                                                     clearAdBlockHosts()
                                                 }
                                                 if (adBlockRemoved) {
-                                                    Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                         }
@@ -5059,7 +5064,7 @@ fun SovereignAwakenedHome() {
                                             val updated = spaces.map { it.copy(isActive = false) }
                                             saveVirtualSpaces(context, updated)
                                         } else {
-                                            Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -5437,13 +5442,13 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     .clip(CircleShape)
             )
             Text(
-                text = "SOVEREIGN",
+                text = stringResource(R.string.sovereign),
                 color = sovereignAccent,
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Your phone, your rules.",
+                text = stringResource(R.string.your_phone_your_rules),
                 color = Color.Gray,
                 fontSize = 16.sp
             )
@@ -5451,7 +5456,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             if (isBetaHuntChannel()) {
                 InfoCard("Easter Eggs Hidden") {
                     Text(
-                        text = "There are Easter eggs hidden around Sovereign — 15 doors are scattered across the app, and only one hides the real egg. Check the Events tab to track your progress and set your leaderboard name. No map, no root needed.",
+                        text = stringResource(R.string.there_are_easter_eggs_hidden_around_sovereign_15),
                         color = Color.Gray,
                         fontSize = 14.sp
                     )
@@ -5498,7 +5503,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Quick Toggles",
+                        text = stringResource(R.string.quick_toggles),
                         color = sovereignAccent,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -5525,25 +5530,25 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                                     adBlockModuleExists()
                                                 }
                                                 if (!moduleExists) {
-                                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     if (isOn) {
                                                         val success = withContext(Dispatchers.IO) {
                                                             installAdBlockHosts()
                                                         }
                                                         if (success) {
-                                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                                         } else {
-                                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                                         }
                                                     } else {
                                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                                             clearAdBlockHosts()
                                                         }
                                                         if (adBlockRemoved) {
-                                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                                         } else {
-                                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                                         }
                                                     }
                                                 }
@@ -5577,7 +5582,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                                     val updated = spaces.map { it.copy(isActive = false) }
                                                     saveVirtualSpaces(context, updated)
                                                 } else {
-                                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -5772,25 +5777,25 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -5824,7 +5829,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -6014,25 +6019,25 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -6066,7 +6071,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -6426,25 +6431,25 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -6478,7 +6483,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -6741,25 +6746,25 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -6793,7 +6798,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -7084,25 +7089,25 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -7136,7 +7141,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -7457,25 +7462,25 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -7509,7 +7514,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -7815,25 +7820,25 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                                     adBlockModuleExists()
                                 }
                                 if (!moduleExists) {
-                                    Toast.makeText(context, "Systemless hosts module not enabled", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.systemless_hosts_module_not_enabled), Toast.LENGTH_SHORT).show()
                                 } else {
                                     if (isOn) {
                                         val success = withContext(Dispatchers.IO) {
                                             installAdBlockHosts()
                                         }
                                         if (success) {
-                                            Toast.makeText(context, "Ad block applied — reboot to activate", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_applied_reboot_to_activate), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't apply ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_apply_ad_block_needs_root_or_the_spirit), Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         val adBlockRemoved = withContext(Dispatchers.IO) {
                                             clearAdBlockHosts()
                                         }
                                         if (adBlockRemoved) {
-                                            Toast.makeText(context, "Ad block removed — reboot to apply", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ad_block_removed_reboot_to_apply), Toast.LENGTH_SHORT).show()
                                         } else {
-                                            Toast.makeText(context, "Couldn't remove ad block — needs root or the Spirit Link lane", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.couldn_t_remove_ad_block_needs_root_or_the_spiri), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -7867,7 +7872,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                                     val updated = spaces.map { it.copy(isActive = false) }
                                     saveVirtualSpaces(context, updated)
                                 } else {
-                                    Toast.makeText(context, "Pick a space in the Modules tab", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
@@ -7932,7 +7937,7 @@ fun OneTapCleanupCard() {
     var result by remember { mutableStateOf<String?>(null) }
     InfoCard("One-Tap Cleanup") {
         Text(
-            "One tap: clears Sovereign's own cache, then asks Android to trim app caches the same way Settings' free-up-space does. That second part needs the Spirit Link lane or root. Free space is measured before and after - the number shown is the real change, nothing padded.",
+            stringResource(R.string.one_tap_clears_sovereign_s_own_cache_then_asks_a),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -8049,7 +8054,7 @@ fun BatteryGuardianCard() {
 
     InfoCard("Battery Guardian") {
         Text(
-            "Doze is Android's deep-sleep. Guardian reads it live and can force the phone to sleep now or make Doze kick in faster — through the Foxlink lane, no root. Doze only saves power with the screen off, and aggressive timers can delay some notifications.",
+            stringResource(R.string.doze_is_android_s_deep_sleep_guardian_reads_it_l),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -8091,7 +8096,7 @@ fun BatteryGuardianCard() {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Short delays make Doze kick in sooner — and can delay some notifications. Tap a value to type exact minutes.",
+                stringResource(R.string.short_delays_make_doze_kick_in_sooner_and_can_de),
                 color = Color(0xFF9CA3AF), fontSize = 11.sp
             )
         }
@@ -8102,14 +8107,14 @@ fun BatteryGuardianCard() {
                 enabled = hasLane && !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
                 modifier = Modifier.weight(1f)
-            ) { Text("Force Doze now") }
+            ) { Text(stringResource(R.string.force_doze_now)) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = { run("dumpsys deviceidle unforce") },
                 enabled = hasLane && !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                 modifier = Modifier.weight(1f)
-            ) { Text("Resume") }
+            ) { Text(stringResource(R.string.resume)) }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -8118,14 +8123,14 @@ fun BatteryGuardianCard() {
                 enabled = hasLane && !busy && !aggressive,
                 colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
                 modifier = Modifier.weight(1f)
-            ) { Text("Make Doze aggressive") }
+            ) { Text(stringResource(R.string.make_doze_aggressive)) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = { run("settings delete global device_idle_constants") },
                 enabled = hasLane && !busy && hasOverride,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                 modifier = Modifier.weight(1f)
-            ) { Text("Reset Doze to stock") }
+            ) { Text(stringResource(R.string.reset_doze_to_stock)) }
         }
     }
 
@@ -8142,7 +8147,7 @@ fun BatteryGuardianCard() {
                             editText = it.filter { c -> c.isDigit() }.take(3)
                             editError = false
                         },
-                        label = { Text("Minutes") },
+                        label = { Text(stringResource(R.string.minutes)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -8164,10 +8169,10 @@ fun BatteryGuardianCard() {
                         editTarget = null
                         if (isLight) applyControls(v, deepMin) else applyControls(lightMin, v)
                     }
-                }) { Text("Apply") }
+                }) { Text(stringResource(R.string.apply)) }
             },
             dismissButton = {
-                TextButton(onClick = { editTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { editTarget = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -8229,13 +8234,13 @@ fun DozeDelayControl(
         }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(12.dp)) {
             val tickX = 10.dp + (maxWidth - 20.dp) * (stockIndex.toFloat() / (stops.size - 1))
-            Text("1 min", color = Color(0xFF9CA3AF), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterStart))
+            Text(stringResource(R.string.s_1_min), color = Color(0xFF9CA3AF), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterStart))
             Text(
-                "stock",
+                stringResource(R.string.stock),
                 color = Color(0xFF9CA3AF), fontSize = 9.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.offset(x = tickX - 12.dp).width(24.dp).align(Alignment.CenterStart)
             )
-            Text("4 h", color = Color(0xFF9CA3AF), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterEnd))
+            Text(stringResource(R.string.s_4_h), color = Color(0xFF9CA3AF), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }
@@ -8378,7 +8383,7 @@ fun SovereignBoost() {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Changing the CPU max needs root (the shell alone can't write it); Sovereign applies it through its root lane.",
+                stringResource(R.string.changing_the_cpu_max_needs_root_the_shell_alone),
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         }
@@ -8423,7 +8428,7 @@ fun SovereignBoost() {
             if (gpuMaxFreqPath == null && hasExecutor) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "No GPU clock node Sovereign can read on this device, so the slider can't apply anything here.",
+                    stringResource(R.string.no_gpu_clock_node_sovereign_can_read_on_this_dev),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -8445,7 +8450,7 @@ fun SovereignBoost() {
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "This writes a charge-limit setting directly. On stock Pixel, Android's own limit is a fixed 80% (Battery - Charging optimization), and Sovereign can't confirm this slider's value is honored until the phone is rooted and tested.",
+                stringResource(R.string.this_writes_a_charge_limit_setting_directly_on_s),
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -8551,7 +8556,7 @@ fun SovereignBoost() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Auto-Diagnose", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.auto_diagnose), color = Color.Gray, fontSize = 14.sp)
                 Switch(checked = autoDiagnose, onCheckedChange = { v -> autoDiagnose = v; prefs.edit().putBoolean("sage_auto_diagnose", v).apply() })
             }
             Row(
@@ -8559,7 +8564,7 @@ fun SovereignBoost() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Predictions", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.predictions), color = Color.Gray, fontSize = 14.sp)
                 Switch(checked = predictions, onCheckedChange = { v -> predictions = v; prefs.edit().putBoolean("sage_predictions", v).apply() })
             }
             StatusRow("Crash Reports", if (crashQueueCount == 0) "None queued" else "$crashQueueCount queued", crashQueueCount == 0)
@@ -8592,7 +8597,7 @@ fun SovereignBoost() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "Chat with Sage 🧙‍♂️", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.chat_with_sage), fontWeight = FontWeight.Bold)
             }
 
             if (showSageDialog) {
@@ -8603,7 +8608,7 @@ fun SovereignBoost() {
                         }
                     },
                     title = {
-                        Text("Sage AI Assistant 🧙‍♂️", color = Color.White, fontSize = 16.sp)
+                        Text(stringResource(R.string.sage_ai_assistant), color = Color.White, fontSize = 16.sp)
                     },
                     text = {
                         Column {
@@ -8631,13 +8636,13 @@ fun SovereignBoost() {
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                             if (isThinking) {
-                                Text("Thinking...", color = sovereignAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.thinking), color = sovereignAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                             val lastSageText = chatTurns.lastOrNull { it.role == "sage" }?.text
                             if (sageResponse != null && sageResponse != lastSageText) {
                                 Text(
-                                    text = "Sage: " + sageResponse,
+                                    text = stringResource(R.string.sage) + sageResponse,
                                     color = Color.White,
                                     fontSize = 14.sp,
                                     modifier = Modifier
@@ -8651,7 +8656,7 @@ fun SovereignBoost() {
                             OutlinedTextField(
                                 value = userPrompt,
                                 onValueChange = { userPrompt = it },
-                                placeholder = { Text("Ask Sage anything...", color = Color.Gray) },
+                                placeholder = { Text(stringResource(R.string.ask_sage_anything), color = Color.Gray) },
                                 enabled = !isThinking,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -8681,7 +8686,7 @@ fun SovereignBoost() {
                                     }
                                 }
                             ) {
-                                Text("Send", color = sovereignAccent, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.send), color = sovereignAccent, fontWeight = FontWeight.Bold)
                             }
                         }
                     },
@@ -8700,7 +8705,7 @@ fun SovereignBoost() {
                                 },
                                 enabled = !isThinking
                             ) {
-                                Text("Diagnose", color = sovereignAccent, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.diagnose), color = sovereignAccent, fontWeight = FontWeight.Bold)
                             }
                             TextButton(
                                 onClick = {
@@ -8710,7 +8715,7 @@ fun SovereignBoost() {
                                 },
                                 enabled = !isThinking
                             ) {
-                                Text("Forget", color = Color.Gray)
+                                Text(stringResource(R.string.forget), color = Color.Gray)
                             }
                             TextButton(
                                 onClick = {
@@ -8718,7 +8723,7 @@ fun SovereignBoost() {
                                 },
                                 enabled = !isThinking
                             ) {
-                                Text("Close", color = Color.Gray)
+                                Text(stringResource(R.string.close), color = Color.Gray)
                             }
                         }
                     }
@@ -8976,7 +8981,7 @@ suspend fun applyRootSpace(
 ) {
     val installed = getInstalledModules()
     if (installed.isEmpty()) {
-        Toast.makeText(context, "No modules found or not rooted", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.no_modules_found_or_not_rooted), Toast.LENGTH_SHORT).show()
         return
     }
 
@@ -9178,7 +9183,7 @@ fun SovereignModules() {
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Root Manager", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.root_manager), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Box(
                     modifier = Modifier
@@ -9189,7 +9194,7 @@ fun SovereignModules() {
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Shizuku", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.shizuku), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -9242,7 +9247,7 @@ fun SovereignModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text("Assign Content", color = Color(0xFFF97316), maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.assign_content), color = Color(0xFFF97316), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -9294,7 +9299,7 @@ fun SovereignModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text("Assign Content", color = Color(0xFFF97316), maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.assign_content), color = Color(0xFFF97316), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -9313,7 +9318,7 @@ fun SovereignModules() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "+ New Space", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.new_space), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
             }
         }
         InfoCard("Installed Modules") {
@@ -9367,7 +9372,7 @@ fun SovereignModules() {
                                 onClick = { codeViewerModuleId = name },
                                 contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
-                                Text("VIEW CODE", color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -9375,7 +9380,7 @@ fun SovereignModules() {
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Changes take effect after reboot", color = Color.Gray, fontSize = 12.sp)
+            Text(text = stringResource(R.string.changes_take_effect_after_reboot), color = Color.Gray, fontSize = 12.sp)
         }
         codeViewerModuleId?.let { mid ->
             ModuleCodeViewerDialog(
@@ -9412,11 +9417,11 @@ fun SovereignModules() {
             }
 
             if (isLoadingStore) {
-                Text("Loading catalog…", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.loading_catalog_2), color = Color.Gray, fontSize = 14.sp)
             } else if (storeEntries.isEmpty()) {
-                Text("Could not load the catalog — check your connection.", color = Color(0xFF9A97A3), fontSize = 14.sp)
+                Text(stringResource(R.string.could_not_load_the_catalog_check_your_connection), color = Color(0xFF9A97A3), fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = loadStore) { Text("Retry") }
+                Button(onClick = loadStore) { Text(stringResource(R.string.retry)) }
             } else {
                 RootAppStoreContent(
                     accent = sovereignAccent,
@@ -9440,7 +9445,7 @@ fun SovereignModules() {
                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Cannot open URL", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.cannot_open_url), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onOpenPlayClick = { uiEntry ->
@@ -9451,7 +9456,7 @@ fun SovereignModules() {
                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Cannot open Play Store link", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.cannot_open_play_store_link), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onRefreshClick = {
@@ -9471,7 +9476,7 @@ fun SovereignModules() {
             title = { Text("Add ${if (selectedManager == SpaceManager.ROOT) "Root" else "Shizuku"} Virtual Space", color = Color.White) },
             text = {
                 Column {
-                    Text("Enter name for the new space:", color = Color.Gray)
+                    Text(stringResource(R.string.enter_name_for_the_new_space), color = Color.Gray)
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = newSpaceName,
@@ -9512,14 +9517,14 @@ fun SovereignModules() {
                         showNewSpaceDialog = false
                     }
                 ) {
-                    Text("Add", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.add), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showNewSpaceDialog = false }
                 ) {
-                    Text("Cancel", color = Color.Gray)
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -9557,9 +9562,9 @@ fun SovereignModules() {
                             Text("Snapshot SU Policies (${space.suPolicies.size})", color = Color.White, fontSize = 12.sp)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Modules:", color = Color.Gray, fontSize = 12.sp)
+                        Text(stringResource(R.string.modules), color = Color.Gray, fontSize = 12.sp)
                         if (currentModules == null || currentModules.isEmpty()) {
-                            Text("No installed modules found", color = Color.Gray)
+                            Text(stringResource(R.string.no_installed_modules_found), color = Color.Gray)
                         } else {
                             currentModules.forEach { (modId, _) ->
                                 val isPinned = modId == "sovereign-core" || modId == "sovereign-battery-guardian"
@@ -9613,7 +9618,7 @@ fun SovereignModules() {
                 containerColor = currentTheme().cardFill,
                 confirmButton = {
                     TextButton(onClick = { assignDialogSpaceIndex = null }) {
-                        Text("Done", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.done), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -9644,12 +9649,12 @@ fun SovereignModules() {
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF374151))
                         ) {
-                            Text("Snapshot Spirit Policies & Grants", color = Color.White, fontSize = 12.sp)
+                            Text(stringResource(R.string.snapshot_spirit_policies_grants), color = Color.White, fontSize = 12.sp)
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text("Spirit Policies (${space.spiritPolicies.size}):", color = Color.Gray, fontSize = 12.sp)
                         if (space.spiritPolicies.isEmpty()) {
-                            Text("No policies saved yet. Tap Snapshot to capture.", color = Color.Gray, fontSize = 12.sp)
+                            Text(stringResource(R.string.no_policies_saved_yet_tap_snapshot_to_capture), color = Color.Gray, fontSize = 12.sp)
                         } else {
                             space.spiritPolicies.forEach { (pkg, pol) ->
                                 Row(
@@ -9664,7 +9669,7 @@ fun SovereignModules() {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text("Granted Packages Profile (${space.shizukuGrants.size}):", color = Color.Gray, fontSize = 12.sp)
                         if (space.shizukuGrants.isEmpty()) {
-                            Text("No grant snapshot recorded.", color = Color.Gray, fontSize = 12.sp)
+                            Text(stringResource(R.string.no_grant_snapshot_recorded), color = Color.Gray, fontSize = 12.sp)
                         } else {
                             space.shizukuGrants.forEach { pkg ->
                                 Text("• $pkg", color = Color(0xFFA78BFA), fontSize = 12.sp)
@@ -9675,7 +9680,7 @@ fun SovereignModules() {
                 containerColor = currentTheme().cardFill,
                 confirmButton = {
                     TextButton(onClick = { assignDialogSpaceIndex = null }) {
-                        Text("Done", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.done), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -9685,8 +9690,8 @@ fun SovereignModules() {
     if (showRebootPromptDialog) {
         AlertDialog(
             onDismissRequest = { showRebootPromptDialog = false },
-            title = { Text("Space applied", color = Color.White) },
-            text = { Text("Reboot to take effect.", color = Color.Gray) },
+            title = { Text(stringResource(R.string.space_applied), color = Color.White) },
+            text = { Text(stringResource(R.string.reboot_to_take_effect), color = Color.Gray) },
             containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
@@ -9697,14 +9702,14 @@ fun SovereignModules() {
                         }
                     }
                 ) {
-                    Text("Reboot now", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.reboot_now), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showRebootPromptDialog = false }
                 ) {
-                    Text("Cancel", color = Color.Gray)
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -9812,11 +9817,11 @@ fun SovereignSuperuser() {
 
         InfoCard(if (grants != null) "Throne: ${grants.size} granted" else "Throne") {
             if (isLoading && grants == null) {
-                Text("Loading...", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.loading), color = Color.Gray, fontSize = 14.sp)
             } else if (grants == null) {
-                Text("Needs root — no root backend is active.", color = Color.Red, fontSize = 14.sp)
+                Text(stringResource(R.string.needs_root_no_root_backend_is_active), color = Color.Red, fontSize = 14.sp)
             } else if (grants.isEmpty()) {
-                Text("No apps have been granted root.", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.no_apps_have_been_granted_root), color = Color.Gray, fontSize = 14.sp)
             } else {
                 val pm = context.packageManager
                 grants.forEach { grant ->
@@ -9847,7 +9852,7 @@ fun SovereignSuperuser() {
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                         ) {
-                            Text("Revoke", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(R.string.revoke), fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -9863,7 +9868,7 @@ fun SovereignSuperuser() {
         if (grantBackend == GrantSource.Backend.MAGISK) {
             InfoCard("App List") {
                 Text(
-                    "Grant or deny root for any installed app. A change takes effect the next time that app asks for root — no live pop-up needed.",
+                    stringResource(R.string.grant_or_deny_root_for_any_installed_app_a_chang),
                     color = Color.Gray, fontSize = 13.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -9871,7 +9876,7 @@ fun SovereignSuperuser() {
                     onClick = { showAppList = true },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
                 ) {
-                    Text("Open app list", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.open_app_list), fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -9888,11 +9893,11 @@ fun SovereignSuperuser() {
 
         InfoCard("Recent requests") {
             if (isLoading && history == null) {
-                Text("Loading...", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.loading), color = Color.Gray, fontSize = 14.sp)
             } else if (history == null) {
-                Text("Needs root — no root backend is active.", color = Color.Red, fontSize = 14.sp)
+                Text(stringResource(R.string.needs_root_no_root_backend_is_active), color = Color.Red, fontSize = 14.sp)
             } else if (history.isEmpty()) {
-                Text("No recent requests.", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.no_recent_requests), color = Color.Gray, fontSize = 14.sp)
             } else {
                 val pm = context.packageManager
                 history.take(20).forEach { evt ->
@@ -10003,11 +10008,11 @@ fun SovereignSuperuser() {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = "Switch Slot (Root Only)", fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.switch_slot_root_only), fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Switching the active slot needs root - Android won't allow it on a stock phone. This button wakes up when Sovereign is running with root.",
+                    text = stringResource(R.string.switching_the_active_slot_needs_root_android_won),
                     color = Color.Gray,
                     fontSize = 12.sp
                 )
@@ -10045,20 +10050,20 @@ fun SovereignSuperuser() {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "How Sovereign keeps root across a Google update:",
+                text = stringResource(R.string.how_sovereign_keeps_root_across_a_google_update),
                 color = currentTheme().bodyText,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "1. The update downloads onto the inactive slot - the one you are not running.\n2. Before you reboot, Sovereign patches that slot with the hash-checked rooted image.\n3. The patch is verified by reading it back - a bad write never gets booted.\n4. You reboot once, straight into the new build, already rooted.",
+                text = stringResource(R.string.s_1_the_update_downloads_onto_the_inactive_slot),
                 color = Color.Gray,
                 fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Safety rule: Sovereign only ever writes the slot that is NOT running. The running system is never touched.",
+                text = stringResource(R.string.safety_rule_sovereign_only_ever_writes_the_slot),
                 color = Color.Gray,
                 fontSize = 12.sp
             )
@@ -10075,7 +10080,7 @@ fun SovereignSuperuser() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "Patch Inactive Slot (Root Only)", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.patch_inactive_slot_root_only), fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -10132,7 +10137,7 @@ fun SovereignSuperuser() {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Switch", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.str_switch), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -10143,7 +10148,7 @@ fun SovereignSuperuser() {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             )
@@ -10177,11 +10182,11 @@ fun SovereignSuperuser() {
                         if ((hasInit || hasBoot) && !hasError) {
                             patchedBackupStatus = "Saved"
                             patchedBackupGood = true
-                            Toast.makeText(context, "Patched images backed up", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.patched_images_backed_up), Toast.LENGTH_SHORT).show()
                         } else {
                             patchedBackupStatus = "Failed"
                             patchedBackupGood = false
-                            Toast.makeText(context, "Backup FAILED", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.backup_failed), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -10192,7 +10197,7 @@ fun SovereignSuperuser() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "Back Up Patched Images", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+                Text(text = stringResource(R.string.back_up_patched_images), fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
             }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
@@ -10204,7 +10209,7 @@ fun SovereignSuperuser() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "UNROOT", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.unroot), fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
@@ -10227,7 +10232,7 @@ fun SovereignSuperuser() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "Restore Backup", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+                Text(text = stringResource(R.string.restore_backup), fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
             }
             if (restoreStatusMessage != null) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -10239,13 +10244,13 @@ fun SovereignSuperuser() {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "This will remove root. Make sure you have a backup!",
+                text = stringResource(R.string.this_will_remove_root_make_sure_you_have_a_backu),
                 color = Color(0xFFF87171),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text = "Removes root completely. Backup saved for re-rooting later.", color = Color.Gray, fontSize = 12.sp)
+            Text(text = stringResource(R.string.removes_root_completely_backup_saved_for_re_root), color = Color.Gray, fontSize = 12.sp)
         }
         // Round 3: bottom clearance so the last rows scroll clear of the
         // floating tab-jumper button instead of hiding underneath it.
@@ -10255,8 +10260,8 @@ fun SovereignSuperuser() {
     if (showUnrootDialog) {
         AlertDialog(
             onDismissRequest = { showUnrootDialog = false },
-            title = { Text("Confirm Unroot", color = Color.White) },
-            text = { Text("You have been judged unworthy of root. This will restore your stock boot image and remove root completely. Are you sure?", color = Color.Gray) },
+            title = { Text(stringResource(R.string.confirm_unroot), color = Color.White) },
+            text = { Text(stringResource(R.string.you_have_been_judged_unworthy_of_root_this_will), color = Color.Gray) },
             containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
@@ -10323,14 +10328,14 @@ fun SovereignSuperuser() {
                         }
                     }
                 ) {
-                    Text("Confirm", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.confirm), color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showUnrootDialog = false }
                 ) {
-                    Text("Cancel", color = Color.Gray)
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -10339,8 +10344,8 @@ fun SovereignSuperuser() {
     if (showRestoreDialog) {
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text("Confirm Restore", color = Color.White) },
-            text = { Text("Flash the backed-up patched image? This will re-root your device.", color = Color.Gray) },
+            title = { Text(stringResource(R.string.confirm_restore), color = Color.White) },
+            text = { Text(stringResource(R.string.flash_the_backed_up_patched_image_this_will_re_r), color = Color.Gray) },
             containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
@@ -10357,19 +10362,19 @@ fun SovereignSuperuser() {
                             } else {
                                 restoreStatusMessage = "Backup restored successfully"
                                 restoreGood = true
-                                android.widget.Toast.makeText(context, "Backup restored successfully", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, context.getString(R.string.backup_restored_successfully), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
                 ) {
-                    Text("Confirm", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.confirm), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showRestoreDialog = false }
                 ) {
-                    Text("Cancel", color = Color.Gray)
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -10378,8 +10383,8 @@ fun SovereignSuperuser() {
     if (showRebootDialog) {
         AlertDialog(
             onDismissRequest = { showRebootDialog = false },
-            title = { Text("Complete Unroot", color = Color.White) },
-            text = { Text("Reboot now to complete unroot?", color = Color.Gray) },
+            title = { Text(stringResource(R.string.complete_unroot), color = Color.White) },
+            text = { Text(stringResource(R.string.reboot_now_to_complete_unroot), color = Color.Gray) },
             containerColor = currentTheme().cardFill,
             confirmButton = {
                 TextButton(
@@ -10390,14 +10395,14 @@ fun SovereignSuperuser() {
                         }
                     }
                 ) {
-                    Text("Reboot", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.reboot), color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showRebootDialog = false }
                 ) {
-                    Text("Cancel", color = Color.Gray)
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -10453,25 +10458,25 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "App List",
+                        stringResource(R.string.app_list),
                         color = Color(0xFFF97316),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onDismiss) {
-                        Text("Done", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.done), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                     }
                 }
                 Text(
-                    "Root on = this app is allowed. Off = no grant; it must ask again.",
+                    stringResource(R.string.root_on_this_app_is_allowed_off_no_grant_it_must),
                     color = Color.Gray, fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search apps", color = Color.Gray) },
+                    placeholder = { Text(stringResource(R.string.search_apps), color = Color.Gray) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -10485,14 +10490,14 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                 Spacer(modifier = Modifier.height(10.dp))
                 val all = apps
                 if (all == null) {
-                    Text("Loading apps…", color = Color.Gray, fontSize = 14.sp)
+                    Text(stringResource(R.string.loading_apps_2), color = Color.Gray, fontSize = 14.sp)
                 } else {
                     val filtered = if (query.isBlank()) all else all.filter {
                         it.label.contains(query, ignoreCase = true) ||
                             it.pkg.contains(query, ignoreCase = true)
                     }
                     if (filtered.isEmpty()) {
-                        Text("No apps match.", color = Color.Gray, fontSize = 14.sp)
+                        Text(stringResource(R.string.no_apps_match), color = Color.Gray, fontSize = 14.sp)
                     } else {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             items(filtered, key = { it.pkg }) { entry ->
@@ -10580,9 +10585,9 @@ private fun GrantLedgerCard() {
 
     InfoCard("Grant Ledger") {
         when {
-            loading -> Text("Loading...", color = Color.Gray, fontSize = 14.sp)
-            !reachable -> Text("Needs root — no root backend is active.", color = Color.Red, fontSize = 14.sp)
-            events.isEmpty() -> Text("No root decisions recorded yet.", color = Color.Gray, fontSize = 14.sp)
+            loading -> Text(stringResource(R.string.loading), color = Color.Gray, fontSize = 14.sp)
+            !reachable -> Text(stringResource(R.string.needs_root_no_root_backend_is_active), color = Color.Red, fontSize = 14.sp)
+            events.isEmpty() -> Text(stringResource(R.string.no_root_decisions_recorded_yet), color = Color.Gray, fontSize = 14.sp)
             else -> {
                 val allowed = events.count { it.verdict == "once" || it.verdict == "always" }
                 val denied = events.size - allowed
@@ -10593,7 +10598,7 @@ private fun GrantLedgerCard() {
                     LedgerStat("Active", grants.size.toString(), Color(0xFFF97316))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("By app", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.by_app), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 val pm = context.packageManager
                 events.groupBy { it.packageName }
@@ -10739,12 +10744,12 @@ private fun DenialExplainerCard() {
 
     InfoCard("Denial explainer") {
         Text(
-            "SELinux denials, in plain words — what an app tried, what policy blocked, and the likely fix.",
+            stringResource(R.string.selinux_denials_in_plain_words_what_an_app_tried),
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         when {
-            loading -> Text("Scanning the log…", color = Color.Gray, fontSize = 14.sp)
+            loading -> Text(stringResource(R.string.scanning_the_log), color = Color.Gray, fontSize = 14.sp)
             note != null -> Text(note!!, color = Color.Gray, fontSize = 13.sp)
             else -> {
                 denials.forEach { (d, count) ->
@@ -10785,7 +10790,7 @@ private fun DenialExplainerCard() {
 private fun ThroneRoadmapCard() {
     InfoCard("Root roadmap") {
         Text(
-            "What's coming to the Throne — honest status, nothing here pretends to work before it does.",
+            stringResource(R.string.what_s_coming_to_the_throne_honest_status_nothin),
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -10837,16 +10842,16 @@ private fun PowerMenuCard() {
 
     InfoCard("Power menu (experimental)") {
         Text(
-            "Adds Reboot to recovery / bootloader to Android's long-press power menu, " +
+            stringResource(R.string.adds_reboot_to_recovery_bootloader_to_android_s) +
                 "through an LSPosed module inside SystemUI. Experimental \u2014 not yet proven on this device.",
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
         val s = status
         when {
-            s == null -> Text("Checking\u2026", color = Color.Gray, fontSize = 13.sp)
+            s == null -> Text(stringResource(R.string.checking_u2026), color = Color.Gray, fontSize = 13.sp)
             !s.rooted -> Text(
-                "Root required \u2014 this feature runs inside SystemUI.",
+                stringResource(R.string.root_required_u2014_this_feature_runs_inside_sys),
                 color = Color(0xFFEF4444), fontSize = 13.sp
             )
             else -> {
@@ -10858,7 +10863,7 @@ private fun PowerMenuCard() {
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Enable power-menu items",
+                        stringResource(R.string.enable_power_menu_items),
                         color = Color.White, fontSize = 14.sp,
                         modifier = Modifier.weight(1f)
                     )
@@ -10927,16 +10932,16 @@ private fun ZygiskCard() {
 
     InfoCard("Zygisk") {
         Text(
-            "Zygisk lets Sovereign load its modules into other apps \u2014 the power menu, and more to come. " +
+            stringResource(R.string.zygisk_lets_sovereign_load_its_modules_into_othe) +
                 "It's part of your root (Magisk ships it, off by default), not a separate app.",
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
         val s = status
         when {
-            s == null -> Text("Checking\u2026", color = Color.Gray, fontSize = 13.sp)
+            s == null -> Text(stringResource(R.string.checking_u2026), color = Color.Gray, fontSize = 13.sp)
             s.state == ZygiskControl.State.NO_ROOT -> Text(
-                "Root required to read or change Zygisk.",
+                stringResource(R.string.root_required_to_read_or_change_zygisk),
                 color = Color(0xFFEF4444), fontSize = 13.sp
             )
             else -> {
@@ -10944,7 +10949,7 @@ private fun ZygiskCard() {
                 if (justEnabled) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Enabled \u2014 reboot to apply.",
+                        stringResource(R.string.enabled_u2014_reboot_to_apply),
                         color = Color(0xFF4ADE80), fontSize = 12.sp
                     )
                 } else if (s.canEnable) {
@@ -10952,11 +10957,11 @@ private fun ZygiskCard() {
                     M3Button(
                         onClick = { pendingEnable = true },
                         enabled = !busy
-                    ) { Text("Enable Zygisk") }
+                    ) { Text(stringResource(R.string.enable_zygisk)) }
                 } else if (s.state == ZygiskControl.State.UNKNOWN) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "This root doesn't expose Zygisk. Bundling it into Sovereign is a separate, larger step.",
+                        stringResource(R.string.this_root_doesn_t_expose_zygisk_bundling_it_into),
                         color = Color.Gray, fontSize = 12.sp
                     )
                 }
@@ -11016,7 +11021,7 @@ suspend fun updateDaemonAppPolicy(
     val certHash = getCertHash(context, pkg)
     if (certHash == null) {
         withContext(Dispatchers.Main) {
-            Toast.makeText(context, "App not found", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.app_not_found), Toast.LENGTH_SHORT).show()
         }
         return@withContext
     }
@@ -11070,7 +11075,7 @@ suspend fun updateDaemonAppPolicy(
             onSuccess()
         } else {
             if (res.contains("unknown-command")) {
-                Toast.makeText(context, "Daemon update required", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.daemon_update_required), Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
             }
@@ -11303,7 +11308,7 @@ fun Stage3ShizukuCard() {
 
     InfoCard("Shizuku Server - Stage 3") {
         Text(
-            "Apps that speak the Shizuku API can use Sovereign as their provider - no Shizuku app needed. Auto-starts when the Foxlink lane connects, or through the daemon when rooted; the button forces a start.",
+            stringResource(R.string.apps_that_speak_the_shizuku_api_can_use_sovereig),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -11337,11 +11342,11 @@ fun Stage3ShizukuCard() {
         }
         selfTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Self-test (newProcess): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+            Text(stringResource(R.string.self_test_newprocess) + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         }
         userServiceTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Self-test (user service): " + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+            Text(stringResource(R.string.self_test_user_service) + it, color = Color(0xFF9CA3AF), fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(
@@ -11354,7 +11359,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Restart server", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.restart_server), fontSize = 12.sp, color = Color.White)
         }
         restartNote?.let {
             Spacer(modifier = Modifier.height(6.dp))
@@ -11366,7 +11371,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Foxlink Tools", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.foxlink_tools), fontSize = 12.sp, color = Color.White)
         }
         if (showFoxlinkTools) {
             Dialog(
@@ -11382,7 +11387,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Toolbox", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.toolbox), fontSize = 12.sp, color = Color.White)
         }
         if (showToolbox) {
             Dialog(
@@ -11398,7 +11403,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Toolbox II", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.toolbox_ii), fontSize = 12.sp, color = Color.White)
         }
         if (showToolbox2) {
             Dialog(
@@ -11414,7 +11419,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("App Guardian", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.app_guardian), fontSize = 12.sp, color = Color.White)
         }
         if (showGuardian) {
             Dialog(
@@ -11430,7 +11435,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Smart Freeze", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.smart_freeze), fontSize = 12.sp, color = Color.White)
         }
         if (showFreeze) {
             Dialog(
@@ -11446,7 +11451,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Toolbox III", fontSize = 12.sp, color = Color.White)
+            Text(stringResource(R.string.toolbox_iii), fontSize = 12.sp, color = Color.White)
         }
         if (showToolbox3) {
             Dialog(
@@ -11556,7 +11561,7 @@ fun NotificationCatcherCard() {
 
     InfoCard("Notification Catcher") {
         Text(
-            "A copy of every notification your apps post, kept on this phone - even after the sender deletes it or the app takes it back. Sovereign's own alerts are not logged, and nothing here ever leaves the phone.",
+            stringResource(R.string.a_copy_of_every_notification_your_apps_post_kept),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -11571,7 +11576,7 @@ fun NotificationCatcherCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Caught", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.caught), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !granted -> "Needs notification access"
@@ -11593,7 +11598,7 @@ fun NotificationCatcherCard() {
                     colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Grant Notification Access", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.grant_notification_access), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -11608,7 +11613,7 @@ fun NotificationCatcherCard() {
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     singleLine = true,
-                    placeholder = { Text("Search caught notifications...", color = Color.Gray) },
+                    placeholder = { Text(stringResource(R.string.search_caught_notifications), color = Color.Gray) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -11621,7 +11626,7 @@ fun NotificationCatcherCard() {
                     Spacer(modifier = Modifier.height(4.dp))
                 }
                 if (shown.isEmpty()) {
-                    Text("Nothing caught matches that search.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                    Text(stringResource(R.string.nothing_caught_matches_that_search), color = Color(0xFF9CA3AF), fontSize = 12.sp)
                 }
                 shown.forEach { item ->
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -11649,7 +11654,7 @@ fun NotificationCatcherCard() {
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Refresh", fontSize = 12.sp, color = Color.White)
+                    Text(stringResource(R.string.refresh), fontSize = 12.sp, color = Color.White)
                 }
                 if (caught.isNotEmpty()) {
                     Button(
@@ -11660,7 +11665,7 @@ fun NotificationCatcherCard() {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Clear", fontSize = 12.sp, color = Color.White)
+                        Text(stringResource(R.string.clear), fontSize = 12.sp, color = Color.White)
                     }
                 }
             }
@@ -11769,7 +11774,7 @@ fun DataUsageCard() {
     val total = apps.sumOf { it.mobile + it.wifi }
     InfoCard("Data Hogs") {
         Text(
-            "Which apps used your data this month, mobile and Wi-Fi, read live from Android. Nothing leaves the phone.",
+            stringResource(R.string.which_apps_used_your_data_this_month_mobile_and),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -11783,7 +11788,7 @@ fun DataUsageCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !granted -> "Needs Usage access to read per-app data"
@@ -11797,12 +11802,12 @@ fun DataUsageCard() {
         }
         if (expanded) {
             if (!granted) {
-                Text("Android only shares per-app data use after you grant Usage access.", color = Color.White, fontSize = 13.sp)
+                Text(stringResource(R.string.android_only_shares_per_app_data_use_after_you_g), color = Color.White, fontSize = 13.sp)
                 TextButton(onClick = {
                     try { context.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
-                }) { Text("Grant Usage access", color = sovereignAccent) }
+                }) { Text(stringResource(R.string.grant_usage_access), color = sovereignAccent) }
             } else if (!loading && apps.isEmpty()) {
-                Text("Android has no per-app data recorded for this month yet.", color = Color.White, fontSize = 13.sp)
+                Text(stringResource(R.string.android_has_no_per_app_data_recorded_for_this_mo), color = Color.White, fontSize = 13.sp)
             } else {
                 apps.take(12).forEach { a ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -11858,7 +11863,7 @@ fun CacheSizesCard() {
     val totalCache = apps.sumOf { it.cacheBytes }
     InfoCard("Cache Hogs") {
         Text(
-            "Which apps are sitting on the biggest caches, read live from Android. Tap an app to open its system page, where Android lets you clear it.",
+            stringResource(R.string.which_apps_are_sitting_on_the_biggest_caches_rea),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -11872,7 +11877,7 @@ fun CacheSizesCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !granted -> "Needs Usage access to read cache sizes"
@@ -11886,12 +11891,12 @@ fun CacheSizesCard() {
         }
         if (expanded) {
             if (!granted) {
-                Text("Android only shares app storage sizes after you grant Usage access.", color = Color.White, fontSize = 13.sp)
+                Text(stringResource(R.string.android_only_shares_app_storage_sizes_after_you), color = Color.White, fontSize = 13.sp)
                 TextButton(onClick = {
                     try { context.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
-                }) { Text("Grant Usage access", color = sovereignAccent) }
+                }) { Text(stringResource(R.string.grant_usage_access), color = sovereignAccent) }
             } else if (!loading && apps.isEmpty()) {
-                Text("Nothing over 1 MB right now.", color = Color.White, fontSize = 13.sp)
+                Text(stringResource(R.string.nothing_over_1_mb_right_now), color = Color.White, fontSize = 13.sp)
             } else {
                 apps.take(12).forEach { a ->
                     Row(
@@ -11975,7 +11980,7 @@ fun ClipboardGuardCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Clipboard", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.clipboard), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         note.isNotEmpty() -> note
@@ -11989,16 +11994,16 @@ fun ClipboardGuardCard() {
         }
         if (expanded) {
             if (clipText != null) {
-                Text("On the clipboard now:", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                Text(stringResource(R.string.on_the_clipboard_now), color = Color(0xFF9CA3AF), fontSize = 12.sp)
                 Text(clipText!!.take(160), color = Color.White, fontSize = 13.sp, maxLines = 3)
                 Spacer(modifier = Modifier.height(6.dp))
             } else {
-                Text("Nothing on the clipboard right now.", color = Color.White, fontSize = 13.sp)
+                Text(stringResource(R.string.nothing_on_the_clipboard_right_now), color = Color.White, fontSize = 13.sp)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Auto-clear clipboard", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.auto_clear_clipboard), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("Wipes copied text $delayLabel after it lands", color = Color(0xFF9CA3AF), fontSize = 11.sp)
                 }
                 Switch(checked = autoClear, onCheckedChange = {
@@ -12009,7 +12014,7 @@ fun ClipboardGuardCard() {
             if (autoClear) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wipe after:", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                    Text(stringResource(R.string.wipe_after), color = Color(0xFF9CA3AF), fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                     for (sec in listOf(30, 60, 300)) {
                         val lbl = when (sec) { 30 -> "30s"; 60 -> "1m"; else -> "5m" }
@@ -12023,7 +12028,7 @@ fun ClipboardGuardCard() {
                 }
             }
             if (clipText != null) {
-                TextButton(onClick = { clearClip(); note = "Clipboard cleared." }) { Text("Clear now", color = sovereignAccent) }
+                TextButton(onClick = { clearClip(); note = "Clipboard cleared." }) { Text(stringResource(R.string.clear_now), color = sovereignAccent) }
             }
         }
     }
@@ -12128,7 +12133,7 @@ fun PermissionAuditorCard() {
 
     InfoCard("Permission Auditor") {
         Text(
-            "Apps holding dangerous permissions right now, read live from Android. Tap an app to open its system page, where you can take the permission back. Sovereign only reads - it never changes another app's permissions.",
+            stringResource(R.string.apps_holding_dangerous_permissions_right_now_rea),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -12144,7 +12149,7 @@ fun PermissionAuditorCard() {
             Text(text = if (auditorExpanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !loaded || scanning -> "Scanning..."
@@ -12162,8 +12167,8 @@ fun PermissionAuditorCard() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Include system apps", color = Color.White, fontSize = 13.sp)
-                    Text("Off: only apps you installed. On: everything, including Android itself.", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                    Text(stringResource(R.string.include_system_apps), color = Color.White, fontSize = 13.sp)
+                    Text(stringResource(R.string.off_only_apps_you_installed_on_everything_includ), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                 }
                 Switch(
                     checked = showSystem,
@@ -12175,9 +12180,9 @@ fun PermissionAuditorCard() {
             }
             Spacer(modifier = Modifier.height(8.dp))
             if (!loaded || scanning) {
-                Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                Text(stringResource(R.string.scanning), color = Color(0xFF9CA3AF), fontSize = 12.sp)
             } else if (auditGroups.isEmpty()) {
-                Text("No app holds a dangerous permission. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+                Text(stringResource(R.string.no_app_holds_a_dangerous_permission_clean_phone), color = Color(0xFF4ADE80), fontSize = 12.sp)
             } else {
                 auditGroups.forEach { group ->
                     Text(
@@ -12206,7 +12211,7 @@ fun PermissionAuditorCard() {
                                 Text(app.label, color = Color.White, fontSize = 13.sp)
                                 Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
                             }
-                            Text("Open >", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                            Text(stringResource(R.string.open_3), color = Color(0xFF9CA3AF), fontSize = 12.sp)
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -12262,7 +12267,7 @@ fun ShizukuAppsCard() {
 
     InfoCard("Shizuku Apps") {
         Text(
-            "Installed apps that speak the Shizuku API, and whether each one is granted through Sovereign. Grants are decided in the app itself - its own Request Permission raises Sovereign's dialog. Revoke clears a recorded grant through the server itself - it stops that app and drops any user services it was running.",
+            stringResource(R.string.installed_apps_that_speak_the_shizuku_api_and_wh),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -12277,15 +12282,15 @@ fun ShizukuAppsCard() {
             }
         }
         if (!loaded || scanning) {
-            Text("Scanning...", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            Text(stringResource(R.string.scanning), color = Color(0xFF9CA3AF), fontSize = 12.sp)
         } else if (apps.isEmpty()) {
-            Text("No Shizuku apps installed.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            Text(stringResource(R.string.no_shizuku_apps_installed), color = Color(0xFF9CA3AF), fontSize = 12.sp)
         } else {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search apps...", color = Color(0xFF9A97A3)) },
+                placeholder = { Text(stringResource(R.string.search_apps_2), color = Color(0xFF9A97A3)) },
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -12299,7 +12304,7 @@ fun ShizukuAppsCard() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (visibleApps.isEmpty()) {
-                Text("No apps match your search.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                Text(stringResource(R.string.no_apps_match_your_search), color = Color(0xFF9CA3AF), fontSize = 12.sp)
             }
             visibleApps.forEach { app ->
                 Row(
@@ -12338,7 +12343,7 @@ fun ShizukuAppsCard() {
                             launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(launch)
                         }
-                    }) { Text("Open", fontSize = 11.sp, color = Color(0xFF9CA3AF)) }
+                    }) { Text(stringResource(R.string.open), fontSize = 11.sp, color = Color(0xFF9CA3AF)) }
                     TextButton(onClick = {
                         val info = android.content.Intent(
                             android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -12346,12 +12351,12 @@ fun ShizukuAppsCard() {
                         )
                         info.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                         context.startActivity(info)
-                    }) { Text("App info", fontSize = 11.sp, color = Color(0xFF9CA3AF)) }
+                    }) { Text(stringResource(R.string.app_info), fontSize = 11.sp, color = Color(0xFF9CA3AF)) }
                     TextButton(onClick = {
                         coroutineScope.launch {
                             RootShell.execute("am force-stop " + app.packageName)
                         }
-                    }) { Text("Force stop", fontSize = 11.sp, color = Color(0xFFF87171)) }
+                    }) { Text(stringResource(R.string.force_stop), fontSize = 11.sp, color = Color(0xFFF87171)) }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -12366,11 +12371,11 @@ fun ShizukuAppsCard() {
             Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text("Server events", color = Color.White, fontSize = 13.sp)
+        Text(stringResource(R.string.server_events), color = Color.White, fontSize = 13.sp)
         Spacer(modifier = Modifier.height(4.dp))
         if (events.isEmpty()) {
             Text(
-                "No server events logged yet (or the lane is not connected).",
+                stringResource(R.string.no_server_events_logged_yet_or_the_lane_is_not_c),
                 color = Color(0xFF9CA3AF), fontSize = 11.sp
             )
         } else {
@@ -12499,13 +12504,13 @@ fun FoxlinkGuidedStartCard(
 
     InfoCard("Foxlink") {
         Text(
-            text = "Sovereign's own wireless bridge. Pair once with wireless debugging, then Sovereign connects with its own key. No root, no third-party apps.",
+            text = stringResource(R.string.sovereign_s_own_wireless_bridge_pair_once_with_w),
             color = Color.Gray,
             fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Start via wireless debugging",
+            text = stringResource(R.string.start_via_wireless_debugging),
             color = Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
@@ -12515,7 +12520,7 @@ fun FoxlinkGuidedStartCard(
         // Step 1: Open Wireless debugging settings
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Text(
-                text = "1. Open Wireless debugging settings",
+                text = stringResource(R.string.s_1_open_wireless_debugging_settings),
                 color = Color(0xFFE0E7FF),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -12534,7 +12539,7 @@ fun FoxlinkGuidedStartCard(
                             try {
                                 context.startActivity(Intent("android.settings.SETTINGS"))
                             } catch (e3: Exception) {
-                                Toast.makeText(context, "Settings not found", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.settings_not_found), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -12546,7 +12551,7 @@ fun FoxlinkGuidedStartCard(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "Open Wireless Debugging Settings", fontSize = 12.sp, color = sovereignAccent, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(text = stringResource(R.string.open_wireless_debugging_settings), fontSize = 12.sp, color = sovereignAccent, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
 
@@ -12556,7 +12561,7 @@ fun FoxlinkGuidedStartCard(
         if (!isPaired) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text(
-                    text = "2. Pair device (mDNS Auto-Discovery)",
+                    text = stringResource(R.string.s_2_pair_device_mdns_auto_discovery),
                     color = Color(0xFFE0E7FF),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -12564,7 +12569,7 @@ fun FoxlinkGuidedStartCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Arm pairing first, then open 'Pair device with pairing code' on the phone you are pairing and leave that screen open. Foxlink finds it by itself and asks for the code in a notification.",
+                    text = stringResource(R.string.arm_pairing_first_then_open_pair_device_with_pai),
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
@@ -12658,7 +12663,7 @@ fun FoxlinkGuidedStartCard(
                         OutlinedTextField(
                             value = pairingCode,
                             onValueChange = { pairingCode = it },
-                            label = { Text("Pairing code", maxLines = 1) },
+                            label = { Text(stringResource(R.string.pairing_code), maxLines = 1) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
@@ -12699,14 +12704,14 @@ fun FoxlinkGuidedStartCard(
                             colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Pair", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(stringResource(R.string.pair), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
                 if (wirelessStatus is WirelessStatus.Searching) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Listening on this Wi-Fi. Foxlink only hears a phone whose Wireless debugging is ON with its pairing screen open. Pairing this phone? Foxlink keeps listening in the background \u2014 use Step 1 to turn Wireless debugging ON and tap 'Pair device with pairing code', and the code goes in the notification Foxlink sends you.",
+                        text = stringResource(R.string.listening_on_this_wi_fi_foxlink_only_hears_a_pho),
                         color = Color.Gray,
                         fontSize = 11.sp
                     )
@@ -12714,7 +12719,7 @@ fun FoxlinkGuidedStartCard(
                 if (searchingLong) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Still nothing after 30 seconds. Usual causes: Wireless debugging is OFF on the phone you are pairing, its pairing screen is not open, or it is on a different Wi-Fi network. Fix any of those and Foxlink will find it on its own \u2014 or use Manual Fallback below.",
+                        text = stringResource(R.string.still_nothing_after_30_seconds_usual_causes_wire),
                         color = Color(0xFFFBBF24),
                         fontSize = 11.sp
                     )
@@ -12722,7 +12727,7 @@ fun FoxlinkGuidedStartCard(
                 if (nearbyDenied) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Nearby devices permission is off \u2014 Android hides pairing services from Foxlink without it, so searching would find nothing. Tap Arm Pairing to ask again, or allow it in App info \u2192 Permissions.",
+                        text = stringResource(R.string.nearby_devices_permission_is_off_u2014_android_h),
                         color = Color(0xFFF87171),
                         fontSize = 11.sp
                     )
@@ -12730,7 +12735,7 @@ fun FoxlinkGuidedStartCard(
                 if (notifDenied) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Notifications are off \u2014 the pairing code prompt is a notification with a code box, like Shizuku's, and Android will not show it while notifications are denied. Allow notifications for Sovereign in App info \u2192 Permissions, or use Manual Fallback below.",
+                        text = stringResource(R.string.notifications_are_off_u2014_the_pairing_code_pro),
                         color = Color(0xFFF87171),
                         fontSize = 11.sp
                     )
@@ -12738,7 +12743,7 @@ fun FoxlinkGuidedStartCard(
                 if (localNetDenied) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Local network permission is off \u2014 on Android 17, Foxlink cannot hear wireless debugging on your Wi-Fi without it, so searching would find nothing. Tap Arm Pairing to ask again, or allow Local network in App info \u2192 Permissions.",
+                        text = stringResource(R.string.local_network_permission_is_off_u2014_on_android),
                         color = Color(0xFFF87171),
                         fontSize = 11.sp
                     )
@@ -12747,7 +12752,7 @@ fun FoxlinkGuidedStartCard(
         } else {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text(
-                    text = "2. Foxlink Auto-Connect (Paired ✓)",
+                    text = stringResource(R.string.s_2_foxlink_auto_connect_paired),
                     color = Color(0xFFE0E7FF),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -12774,7 +12779,7 @@ fun FoxlinkGuidedStartCard(
                             }
                         }
                     ) {
-                        Text(text = "Retry Auto-Connect", color = sovereignAccent, fontSize = 11.sp, maxLines = 1)
+                        Text(text = stringResource(R.string.retry_auto_connect), color = sovereignAccent, fontSize = 11.sp, maxLines = 1)
                     }
                     TextButton(
                         onClick = {
@@ -12783,7 +12788,7 @@ fun FoxlinkGuidedStartCard(
                             WirelessDebuggingManager.setStatus(WirelessStatus.Idle)
                         }
                     ) {
-                        Text(text = "Re-pair", color = sovereignAccent, fontSize = 11.sp, maxLines = 1)
+                        Text(text = stringResource(R.string.re_pair), color = sovereignAccent, fontSize = 11.sp, maxLines = 1)
                     }
                     TextButton(
                         onClick = {
@@ -12795,7 +12800,7 @@ fun FoxlinkGuidedStartCard(
                             }
                         }
                     ) {
-                        Text(text = "Delete Pairing", color = Color(0xFFF87171), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        Text(text = stringResource(R.string.delete_pairing), color = Color(0xFFF87171), fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -12823,7 +12828,7 @@ fun FoxlinkGuidedStartCard(
                 if (wirelessStatus is WirelessStatus.Searching) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Looking for the paired phone's connect service. It appears when that phone's Wireless debugging is ON and it is on this Wi-Fi \u2014 for this phone, that is the Step 1 switch.",
+                        text = stringResource(R.string.looking_for_the_paired_phone_s_connect_service_i),
                         color = Color.Gray,
                         fontSize = 11.sp
                     )
@@ -12850,7 +12855,7 @@ fun FoxlinkGuidedStartCard(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = "Manual Entry Fallback",
+                    text = stringResource(R.string.manual_entry_fallback),
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -12867,7 +12872,7 @@ fun FoxlinkGuidedStartCard(
                         OutlinedTextField(
                             value = pairingPort,
                             onValueChange = { pairingPort = it },
-                            label = { Text("Port", maxLines = 1) },
+                            label = { Text(stringResource(R.string.port), maxLines = 1) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
@@ -12879,7 +12884,7 @@ fun FoxlinkGuidedStartCard(
                         OutlinedTextField(
                             value = pairingCode,
                             onValueChange = { pairingCode = it },
-                            label = { Text("Code", maxLines = 1) },
+                            label = { Text(stringResource(R.string.code), maxLines = 1) },
                             singleLine = true,
                             modifier = Modifier.weight(1.2f),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
@@ -12916,7 +12921,7 @@ fun FoxlinkGuidedStartCard(
                             colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(text = "Pair", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(text = stringResource(R.string.pair), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
 
@@ -12933,7 +12938,7 @@ fun FoxlinkGuidedStartCard(
                         OutlinedTextField(
                             value = connectPort,
                             onValueChange = { connectPort = it },
-                            label = { Text("Connect Port", maxLines = 1) },
+                            label = { Text(stringResource(R.string.connect_port), maxLines = 1) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
@@ -12954,7 +12959,7 @@ fun FoxlinkGuidedStartCard(
                             colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(text = "Start", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(text = stringResource(R.string.start), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
 
@@ -12968,7 +12973,7 @@ fun FoxlinkGuidedStartCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "3. Spirit Link updates automatically when Foxlink connects.",
+                text = stringResource(R.string.s_3_spirit_link_updates_automatically_when_foxli),
                 color = Color.Gray,
                 fontSize = 12.sp
             )
@@ -13061,14 +13066,14 @@ fun BreachWatchCard() {
     var failed by remember { mutableStateOf(false) }
     InfoCard("Breach Watch") {
         Text(
-            "Has a password you use already leaked in a data breach? Type it here and Sovereign checks it against the known breach records. If it shows up, that password is burned - change it everywhere you use it and turn on 2-step verification.",
+            stringResource(R.string.has_a_password_you_use_already_leaked_in_a_data),
             color = theme.mutedText, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            placeholder = { Text("A password you use", color = theme.mutedText, fontSize = 12.sp) },
+            placeholder = { Text(stringResource(R.string.a_password_you_use), color = theme.mutedText, fontSize = 12.sp) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -13100,34 +13105,34 @@ fun BreachWatchCard() {
         ) { Text(if (checking) "Checking..." else "Check this password") }
         if (failed) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Could not reach the breach records - check your connection and try again.", color = Color(0xFFEF5350), fontSize = 12.sp)
+            Text(stringResource(R.string.could_not_reach_the_breach_records_check_your_co), color = Color(0xFFEF5350), fontSize = 12.sp)
         }
         val count = resultCount
         if (count != null) {
             Spacer(modifier = Modifier.height(8.dp))
             if (count > 0) {
                 Text(
-                    "This password has appeared " + String.format("%,d", count) + " times in known breaches.",
+                    stringResource(R.string.this_password_has_appeared) + String.format("%,d", count) + " times in known breaches.",
                     color = Color(0xFFEF5350), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Anyone can download those breach lists, so treat this password as public. Change it on every account that uses it - and anywhere you reused it - and turn on 2-step verification there.",
+                    stringResource(R.string.anyone_can_download_those_breach_lists_so_treat),
                     color = theme.bodyText, fontSize = 12.sp
                 )
             } else {
                 Text(
-                    "Not found in the known breach records.",
+                    stringResource(R.string.not_found_in_the_known_breach_records),
                     color = Color(0xFF66BB6A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "That only means it is not in the public breach data this checks - not a promise it never leaked anywhere.",
+                    stringResource(R.string.that_only_means_it_is_not_in_the_public_breach_d),
                     color = theme.bodyText, fontSize = 12.sp
                 )
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "How it works: the password is hashed on this phone and only the first 5 characters of the hash are sent; the match happens here, and the field clears after each check. Nothing is stored. Checking an email address against the breach records needs the paid side of that service - that part is planned for later, and this card does not pretend to do it.",
+            stringResource(R.string.how_it_works_the_password_is_hashed_on_this_phon),
             color = theme.mutedText, fontSize = 11.sp
         )
     }
@@ -13144,7 +13149,7 @@ fun OpenDoorsCard() {
     val openCount = doors.count { it.warn }
     InfoCard("Open Doors") {
         Text(
-            "The five powers spyware and scam apps reach for first - who holds them on this phone right now. Read live from Android. Sovereign only reads; closing a door is your tap in that app's settings.",
+            stringResource(R.string.the_five_powers_spyware_and_scam_apps_reach_for),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -13155,7 +13160,7 @@ fun OpenDoorsCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Watch points", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.watch_points), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         doors.isEmpty() -> "Checking..."
@@ -13172,7 +13177,7 @@ fun OpenDoorsCard() {
                 Text(door.title, color = if (door.warn) sovereignAccent else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(door.detail, color = Color(0xFF9CA3AF), fontSize = 11.sp)
                 if (door.holders.isEmpty()) {
-                    Text("None", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                    Text(stringResource(R.string.none), color = Color(0xFF9CA3AF), fontSize = 12.sp)
                 } else {
                     for (h in door.holders) {
                         Text(h, color = Color.White, fontSize = 12.sp)
@@ -13225,7 +13230,7 @@ fun SideloadWatchCard() {
     val now = System.currentTimeMillis()
     InfoCard("Sideload Watch") {
         Text(
-            "Apps that did not come from the Play Store, and how stale they are. The Auditor shows what an app can do - this shows where it came from. Read-only.",
+            stringResource(R.string.apps_that_did_not_come_from_the_play_store_and_h),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -13236,7 +13241,7 @@ fun SideloadWatchCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Origins", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.origins), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !loaded -> "Checking..."
@@ -13257,7 +13262,7 @@ fun SideloadWatchCard() {
                         Text("Installed ${fmtDateShort(app.installed)} - Updated ${fmtDateShort(app.updated)}", color = Color(0xFF9CA3AF), fontSize = 11.sp)
                     }
                     if (staleDays >= 180) {
-                        Text("STALE", color = sovereignAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.stale), color = sovereignAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -13322,7 +13327,7 @@ fun StorageBreakdownCard() {
     val usedBytes = slices.filter { it.label != "Free" }.sumOf { it.bytes }
     InfoCard("Storage Breakdown") {
         Text(
-            "Where the whole storage goes, in one look - the totals behind Big Files. Read live from Android's storage stats.",
+            stringResource(R.string.where_the_whole_storage_goes_in_one_look_the_tot),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -13333,7 +13338,7 @@ fun StorageBreakdownCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Breakdown", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.breakdown), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = if (!loaded) "Checking..." else "${fmtBytes(usedBytes)} used of ${fmtBytes(totalBytes)}",
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13343,13 +13348,13 @@ fun StorageBreakdownCard() {
         if (expanded) {
             if (!granted) {
                 Text(
-                    "Sovereign needs Usage access to read per-app and media totals.",
+                    stringResource(R.string.sovereign_needs_usage_access_to_read_per_app_and),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Button(onClick = {
                     try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
-                }) { Text("Grant usage access") }
+                }) { Text(stringResource(R.string.grant_usage_access_2)) }
                 Spacer(modifier = Modifier.height(6.dp))
             }
             if (totalBytes > 0) {
@@ -13439,16 +13444,16 @@ fun ScreenTimeCard() {
     val totalMs = shown.sumOf { it.fgMs }
     InfoCard("Screen Time") {
         Text(
-            "How long each app has been on screen today, from Android's own usage stats. Read-only - Sovereign never changes another app's data.",
+            stringResource(R.string.how_long_each_app_has_been_on_screen_today_from),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!granted) {
-            Text("Needs Usage Access to read screen time.", color = Color.White, fontSize = 13.sp)
+            Text(stringResource(R.string.needs_usage_access_to_read_screen_time), color = Color.White, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Button(onClick = {
                 try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
-            }) { Text("Grant Usage Access") }
+            }) { Text(stringResource(R.string.grant_usage_access_3)) }
         } else {
             Row(
                 modifier = Modifier
@@ -13461,7 +13466,7 @@ fun ScreenTimeCard() {
                 Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text(text = "Today", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.today), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = when {
                             !loaded -> "Reading..."
@@ -13508,16 +13513,16 @@ fun AppTimelineCard() {
     val shown = apps.filter { it.lastUsed > 0 }.sortedByDescending { it.lastUsed }
     InfoCard("App Timeline") {
         Text(
-            "When each app was last opened today and how long it ran - the other half of the Permission Auditor's picture: what an app can do, next to how much it actually runs.",
+            stringResource(R.string.when_each_app_was_last_opened_today_and_how_long),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!granted) {
-            Text("Needs Usage Access to read the timeline.", color = Color.White, fontSize = 13.sp)
+            Text(stringResource(R.string.needs_usage_access_to_read_the_timeline), color = Color.White, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Button(onClick = {
                 try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { }
-            }) { Text("Grant Usage Access") }
+            }) { Text(stringResource(R.string.grant_usage_access_3)) }
         } else {
             Row(
                 modifier = Modifier
@@ -13530,7 +13535,7 @@ fun AppTimelineCard() {
                 Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text(text = "Recent apps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.recent_apps), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = when {
                             !loaded -> "Reading..."
@@ -13622,7 +13627,7 @@ fun BatteryHealthCard() {
     val i = info
     InfoCard("Battery Health") {
         Text(
-            "The battery facts Android buries: health, charge cycles and an estimated full capacity worked out from the charge counter. Estimates are labelled - nothing here is invented.",
+            stringResource(R.string.the_battery_facts_android_buries_health_charge_c),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -13637,7 +13642,7 @@ fun BatteryHealthCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Details", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.details), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = if (i == null) "Reading..." else "Health: ${i.health} - ${i.levelPct}% - ${i.chargeState}",
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -13653,7 +13658,7 @@ fun BatteryHealthCard() {
             StatusRow("Thermal status", i.thermal, i.thermal == "None" || i.thermal == "Light")
             StatusRow("Voltage", i.voltageV, true)
             Spacer(modifier = Modifier.height(6.dp))
-            Button(onClick = { info = readBatteryHealth(context) }) { Text("Refresh") }
+            Button(onClick = { info = readBatteryHealth(context) }) { Text(stringResource(R.string.refresh)) }
         }
     }
 }
@@ -13804,7 +13809,7 @@ fun BigFilesCard() {
     val reclaimable = dups.sumOf { it.size * (it.count - 1) }
     InfoCard("Big Files + Duplicates") {
         Text(
-            "The largest files in your storage index, plus true duplicates - same size and same content hash, not just the same name. Scanning reads only; deleting is always your tap in your file app.",
+            stringResource(R.string.the_largest_files_in_your_storage_index_plus_tru),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -13819,7 +13824,7 @@ fun BigFilesCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Scan results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.scan_results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         scanning -> "Scanning..."
@@ -13833,7 +13838,7 @@ fun BigFilesCard() {
         if (expanded) {
             if (!allFilesAccessGranted()) {
                 Text(
-                    "Without file access, Sovereign can only see its own files in the storage index. Grant All Files Access and the scan walks your whole storage - still read-only.",
+                    stringResource(R.string.without_file_access_sovereign_can_only_see_its_o),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -13848,7 +13853,7 @@ fun BigFilesCard() {
                     } catch (e: Exception) {
                         try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } catch (e2: Exception) { }
                     }
-                }) { Text("Grant file access") }
+                }) { Text(stringResource(R.string.grant_file_access)) }
                 Spacer(modifier = Modifier.height(6.dp))
             }
             Button(onClick = {
@@ -13861,7 +13866,7 @@ fun BigFilesCard() {
             }) { Text(if (indexed < 0) "Scan storage" else "Scan again") }
             if (big.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Largest files", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.largest_files), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 for (f in big.take(15)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -13984,7 +13989,7 @@ fun ConnectionDoctorCard() {
     LaunchedEffect(Unit) { run() }
     InfoCard("Connection Doctor") {
         Text(
-            "A real checkup, growing out of the Ping Daemon: what you are connected to, whether Android itself trusts the internet on it, DNS speed and latency - all measured live.",
+            stringResource(R.string.a_real_checkup_growing_out_of_the_ping_daemon_wh),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -13999,7 +14004,7 @@ fun ConnectionDoctorCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Checks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.checks), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         checking -> "Checking..."
@@ -14013,7 +14018,7 @@ fun ConnectionDoctorCard() {
         if (expanded) {
             for (r in rows) StatusRow(r.label, r.value, r.good)
             Spacer(modifier = Modifier.height(6.dp))
-            Button(onClick = { run() }) { Text("Run again") }
+            Button(onClick = { run() }) { Text(stringResource(R.string.run_again)) }
         }
     }
 }
@@ -14101,12 +14106,12 @@ fun NotificationHealthCard() {
     val atRisk = apps.filter { it.atRisk }
     InfoCard("Notification Health") {
         Text(
-            "Why did that notification never show up? The usual culprits: the app's notifications are off, or it has not been opened in ages and battery optimization is delaying what it does send. Read live - tap an app to open its system page and fix it there.",
+            stringResource(R.string.why_did_that_notification_never_show_up_the_usua),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!granted) {
-            Text("Sovereign needs Usage Access to read when each app was last opened.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            Text(stringResource(R.string.sovereign_needs_usage_access_to_read_when_each_a), color = Color(0xFF9CA3AF), fontSize = 12.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Button(
                 onClick = {
@@ -14114,7 +14119,7 @@ fun NotificationHealthCard() {
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Grant Usage Access", fontSize = 12.sp, color = Color.White) }
+            ) { Text(stringResource(R.string.grant_usage_access_3), fontSize = 12.sp, color = Color.White) }
         } else {
             Row(
                 modifier = Modifier
@@ -14127,7 +14132,7 @@ fun NotificationHealthCard() {
                 Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = when {
                             !loaded -> "Scanning..."
@@ -14140,7 +14145,7 @@ fun NotificationHealthCard() {
             }
             if (expanded && loaded) {
                 if (atRisk.isEmpty()) {
-                    Text("Every app you installed can notify you on time. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+                    Text(stringResource(R.string.every_app_you_installed_can_notify_you_on_time_c), color = Color(0xFF4ADE80), fontSize = 12.sp)
                 } else {
                     atRisk.forEach { app ->
                         Row(
@@ -14170,7 +14175,7 @@ fun NotificationHealthCard() {
                                     color = Color(0xFFF87171), fontSize = 11.sp
                                 )
                             }
-                            Text("Open >", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                            Text(stringResource(R.string.open_3), color = Color(0xFF9CA3AF), fontSize = 12.sp)
                         }
                     }
                 }
@@ -14179,7 +14184,7 @@ fun NotificationHealthCard() {
                     onClick = { refresh() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                     shape = RoundedCornerShape(8.dp)
-                ) { Text("Refresh", fontSize = 12.sp, color = Color.White) }
+                ) { Text(stringResource(R.string.refresh), fontSize = 12.sp, color = Color.White) }
             }
         }
     }
@@ -14234,7 +14239,7 @@ fun SmartFreezeCard() {
     val frozenCount = apps.count { it.frozen }
     InfoCard("Smart Freeze") {
         Text(
-            "Freeze apps you rarely use so they stop running, updating and phoning home - without uninstalling them. Freezing runs through Spirit Link (root, or the Foxlink shell lane on stock). A frozen app's icon disappears until you unfreeze it here.",
+            stringResource(R.string.freeze_apps_you_rarely_use_so_they_stop_running),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -14249,7 +14254,7 @@ fun SmartFreezeCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Apps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.apps), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !loaded -> "Scanning..."
@@ -14302,7 +14307,7 @@ fun SmartFreezeCard() {
                 onClick = { refresh() },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Refresh", fontSize = 12.sp, color = Color.White) }
+            ) { Text(stringResource(R.string.refresh), fontSize = 12.sp, color = Color.White) }
         }
     }
 
@@ -14347,7 +14352,7 @@ fun SmartFreezeCard() {
                 }) { Text(if (freeze) "Freeze" else "Unfreeze", color = sovereignAccent) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingAction = null }) { Text("Cancel", color = Color.Gray) }
+                TextButton(onClick = { pendingAction = null }) { Text(stringResource(R.string.cancel), color = Color.Gray) }
             }
         )
     }
@@ -14383,7 +14388,7 @@ fun AbandonedAppsCard() {
     }
     InfoCard("Abandoned Apps") {
         Text(
-            "Apps that have not been updated in six months or more. Abandoned apps stop getting security fixes - worth a second look, or the bin.",
+            stringResource(R.string.apps_that_have_not_been_updated_in_six_months_or),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -14398,7 +14403,7 @@ fun AbandonedAppsCard() {
             Text(text = if (expanded) "v" else ">", color = sovereignAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
                         !loaded -> "Scanning..."
@@ -14411,7 +14416,7 @@ fun AbandonedAppsCard() {
         }
         if (expanded && loaded) {
             if (apps.isEmpty()) {
-                Text("Nothing abandoned. Clean phone.", color = Color(0xFF4ADE80), fontSize = 12.sp)
+                Text(stringResource(R.string.nothing_abandoned_clean_phone), color = Color(0xFF4ADE80), fontSize = 12.sp)
             } else {
                 val fmt = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
                 apps.forEach { app ->
@@ -14456,7 +14461,7 @@ fun StorageForecastCard() {
     val freeNow = StorageForecast.freeBytesNow()
     InfoCard("Storage Forecast") {
         Text(
-            "Sovereign snapshots your free space once a day and projects the trend, so a filling phone warns you weeks ahead instead of the night before a trip.",
+            stringResource(R.string.sovereign_snapshots_your_free_space_once_a_day_a),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -14485,7 +14490,7 @@ fun StorageForecastCard() {
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
-        ) { Text("Snapshot now", fontSize = 12.sp, color = Color.White) }
+        ) { Text(stringResource(R.string.snapshot_now), fontSize = 12.sp, color = Color.White) }
     }
 }
 
@@ -14530,7 +14535,7 @@ fun SettingsBackupCard() {
     }
     InfoCard("Settings Backup") {
         Text(
-            "Save Sovereign's own setup - theme, style packs, toggles and card settings - to one file, and bring it back after a reinstall or a wipe. Sage API keys are not in this file: they travel inside the Vault's encrypted backup (Vault - Settings - Backup). Beta-period state is never included, and the Vault itself is separate and untouched.",
+            stringResource(R.string.save_sovereign_s_own_setup_theme_style_packs_tog),
             color = currentTheme().mutedText, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -14539,12 +14544,12 @@ fun SettingsBackupCard() {
                 onClick = { exportLauncher.launch("sovereign-settings-backup.json") },
                 colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Export settings", fontSize = 12.sp, color = currentTheme().buttonText) }
+            ) { Text(stringResource(R.string.export_settings), fontSize = 12.sp, color = currentTheme().buttonText) }
             Button(
                 onClick = { importLauncher.launch(arrayOf("application/json")) },
                 colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text("Import settings", fontSize = 12.sp, color = currentTheme().buttonText) }
+            ) { Text(stringResource(R.string.import_settings), fontSize = 12.sp, color = currentTheme().buttonText) }
         }
         message?.let {
             Spacer(modifier = Modifier.height(6.dp))
@@ -14777,7 +14782,7 @@ fun SovereignSpiritLink() {
             } else if (rootModeGood) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Core module daemon not reachable — is the Sovereign Core module enabled?",
+                    text = stringResource(R.string.core_module_daemon_not_reachable_is_the_sovereig),
                     color = Color.Gray,
                     fontSize = 12.sp
                 )
@@ -14862,15 +14867,15 @@ fun SovereignSpiritLink() {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = "Share Spirit Report", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.share_spirit_report), fontWeight = FontWeight.Bold)
             }
             Text(
-                "One tap makes a plain-text summary of this screen - Spirit Link state, daemon, Foxlink lane, app access counts - ready to paste into Discord or anywhere.",
+                stringResource(R.string.one_tap_makes_a_plain_text_summary_of_this_scree),
                 color = Color(0xFF9CA3AF), fontSize = 11.sp
             )
         }
         InfoCard("App Access") {
-            Text("Controls access to Sovereign's Spirit Link.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            Text(stringResource(R.string.controls_access_to_sovereign_s_spirit_link), color = Color(0xFF9CA3AF), fontSize = 12.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -14884,7 +14889,7 @@ fun SovereignSpiritLink() {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
-                    Text("Allow all", fontSize = 11.sp, color = Color(0xFF22C55E), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.allow_all), fontSize = 11.sp, color = Color(0xFF22C55E), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = { pendingBulkAction = BulkAction.DENY_ALL },
@@ -14894,7 +14899,7 @@ fun SovereignSpiritLink() {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
-                    Text("Deny all", fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.deny_all), fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = { pendingBulkAction = BulkAction.RESET_ALL },
@@ -14904,7 +14909,7 @@ fun SovereignSpiritLink() {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
-                    Text("Reset all", fontSize = 11.sp, color = sovereignAccent, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.reset_all), fontSize = 11.sp, color = sovereignAccent, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
 
@@ -14923,7 +14928,7 @@ fun SovereignSpiritLink() {
                 value = appSearchQuery,
                 onValueChange = { appSearchQuery = it },
                 singleLine = true,
-                placeholder = { Text("Search apps…", color = Color.Gray) },
+                placeholder = { Text(stringResource(R.string.search_apps_3), color = Color.Gray) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFFF97316),
@@ -14949,7 +14954,7 @@ fun SovereignSpiritLink() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "App List",
+                        text = stringResource(R.string.app_list),
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -14986,7 +14991,7 @@ fun SovereignSpiritLink() {
                             colors = CheckboxDefaults.colors(checkedColor = Color(0xFFF97316))
                         )
                         Text(
-                            text = "Show all",
+                            text = stringResource(R.string.show_all),
                             color = Color.Gray,
                             fontSize = 12.sp
                         )
@@ -15045,7 +15050,7 @@ fun SovereignSpiritLink() {
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
-                                        Text("Test request (simulated)", color = sovereignAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.test_request_simulated), color = sovereignAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                     if (testResultMap[app.packageName] != null) {
                                         Spacer(modifier = Modifier.height(2.dp))
@@ -15109,7 +15114,7 @@ fun SovereignSpiritLink() {
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Refresh Log", color = sovereignAccent, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.refresh_log), color = sovereignAccent, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -15130,7 +15135,7 @@ fun SovereignSpiritLink() {
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Text(
-                        text = "Notifications",
+                        text = stringResource(R.string.notifications),
                         color = Color.Gray,
                         fontSize = 14.sp,
                         softWrap = false,
@@ -15141,7 +15146,7 @@ fun SovereignSpiritLink() {
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "OFF",
+                    text = stringResource(R.string.off),
                     color = Color(0xFFF87171),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -15202,7 +15207,7 @@ fun SovereignSpiritLink() {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(text = "Cert Fingerprint: ${info.certFingerprint}", color = Color.Gray, fontSize = 11.sp)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Requested Scopes:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.requested_scopes), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     mappedScopes.forEach { scopeText ->
                         Text(text = "• $scopeText", color = sovereignAccent, fontSize = 12.sp)
                     }
@@ -15221,7 +15226,7 @@ fun SovereignSpiritLink() {
                             cont?.resume(GateDecision.ONCE, null)
                         }
                     ) {
-                        Text("Allow once", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(stringResource(R.string.allow_once), color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     TextButton(
                         onClick = {
@@ -15231,7 +15236,7 @@ fun SovereignSpiritLink() {
                             cont?.resume(GateDecision.ALWAYS, null)
                         }
                     ) {
-                        Text("Allow always", color = sovereignAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(stringResource(R.string.allow_always), color = sovereignAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             },
@@ -15244,7 +15249,7 @@ fun SovereignSpiritLink() {
                         cont?.resume(GateDecision.DENY, null)
                     }
                 ) {
-                    Text("Deny", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(stringResource(R.string.deny), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         )
@@ -15299,7 +15304,7 @@ fun SovereignSpiritLink() {
             },
             dismissButton = {
                 TextButton(onClick = { pendingBulkAction = null }) {
-                    Text("Cancel", color = Color.Gray)
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -15404,25 +15409,25 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "🛡️", fontSize = 24.sp)
+                        Text(text = stringResource(R.string.str_10), fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Root Check",
+                                text = stringResource(R.string.root_check),
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "What rules this phone \u2014 and how we know",
+                                text = stringResource(R.string.what_rules_this_phone_u2014_and_how_we_know),
                                 color = Color.Gray,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Text(
-                        text = "Open \u2192",
+                        text = stringResource(R.string.open_u2192),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -15441,12 +15446,12 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "🗺️", fontSize = 24.sp)
+                        Text(text = stringResource(R.string.str_11), fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "v2 Roadmap",
+                                    text = stringResource(R.string.v2_roadmap),
                                     color = Color.White,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold
@@ -15456,14 +15461,14 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "What's coming in the next version",
+                                text = stringResource(R.string.what_s_coming_in_the_next_version),
                                 color = Color.Gray,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Text(
-                        text = "View →",
+                        text = stringResource(R.string.view),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -15482,25 +15487,25 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "💾", fontSize = 24.sp)
+                        Text(text = stringResource(R.string.str_12), fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Backup",
+                                text = stringResource(R.string.backup),
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Save your apps and files, restore them on any ROM",
+                                text = stringResource(R.string.save_your_apps_and_files_restore_them_on_any_rom),
                                 color = Color.Gray,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Text(
-                        text = "Open \u2192",
+                        text = stringResource(R.string.open_u2192),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -15519,25 +15524,25 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "🎉", fontSize = 24.sp)
+                        Text(text = stringResource(R.string.str_13), fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Events",
+                                text = stringResource(R.string.events),
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Court Night, egg hunts, and the Winners hall",
+                                text = stringResource(R.string.court_night_egg_hunts_and_the_winners_hall),
                                 color = Color.Gray,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Text(
-                        text = "View →",
+                        text = stringResource(R.string.view),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -15556,24 +15561,24 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "🔐", fontSize = 24.sp)
+                        Text(text = stringResource(R.string.str_14), fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Password Vault",
+                                text = stringResource(R.string.password_vault_2),
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Local, encrypted, offline",
+                                text = stringResource(R.string.local_encrypted_offline),
                                 color = Color.Gray,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Text(
-                        text = "Open →",
+                        text = stringResource(R.string.open_2),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -15609,7 +15614,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.height(32.dp)
                             ) {
-                                Text(text = "Remove", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(text = stringResource(R.string.remove), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -15618,7 +15623,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow("Don't Touch", "Protected", false)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Only pre-approved safe apps are listed. System apps are never touched.",
+                    text = stringResource(R.string.only_pre_approved_safe_apps_are_listed_system_ap),
                     color = Color(0xFFF87171),
                     fontSize = 11.sp
                 )
@@ -15627,7 +15632,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow("Full Backup", "Not built yet", false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "A full device backup isn't built yet, so there is no last-backup date to show. What exists today: Sovereign's settings export in the Settings tab, and the Vault's own export.",
+                    stringResource(R.string.a_full_device_backup_isn_t_built_yet_so_there_is),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -15636,7 +15641,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow("Auto-Unroot on Error", "Not active", false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Rescue Mode arrives with the root modules. Nothing here is running yet, so this card says so.",
+                    stringResource(R.string.rescue_mode_arrives_with_the_root_modules_nothin),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -15689,14 +15694,14 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                                 }
                             }
                         ) {
-                            Text("Yes", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.yes), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
                         TextButton(
                             onClick = { showDialog = false }
                         ) {
-                            Text("Cancel", color = Color.Gray)
+                            Text(stringResource(R.string.cancel), color = Color.Gray)
                         }
                     }
                 )
@@ -15728,14 +15733,14 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                                 }
                             }
                         ) {
-                            Text("Confirm", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.confirm), color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
                         TextButton(
                             onClick = { showDebloatDialog = false }
                         ) {
-                            Text("Cancel", color = Color.Gray)
+                            Text(stringResource(R.string.cancel), color = Color.Gray)
                         }
                     }
                 )
@@ -15767,7 +15772,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow("Spy Catcher", "Arrives in v2", false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "VPN and Private DNS are read live from Android. The firewall and Spy Catcher are not running yet, so this card says so instead of inventing numbers.",
+                    stringResource(R.string.vpn_and_private_dns_are_read_live_from_android_t),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -15797,7 +15802,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(text = "Check LineageOS Updates", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                            Text(text = stringResource(R.string.check_lineageos_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                         }
                     }
                 } else {
@@ -15845,7 +15850,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = "Check for Updates", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.check_for_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -15854,7 +15859,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             if (android.os.Build.MANUFACTURER.contains("samsung", ignoreCase = true)) {
                 InfoCard("Samsung Firmware Hub") {
                     StatusRow("Device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", true)
-                    Text(text = "Firmware downloads aren't offered for Samsung yet — the ROM Hub catalog covers Pixel devices for now.", color = Color.Gray, fontSize = 13.sp)
+                    Text(text = stringResource(R.string.firmware_downloads_aren_t_offered_for_samsung_ye), color = Color.Gray, fontSize = 13.sp)
                 }
             }
         }
@@ -15871,7 +15876,7 @@ fun V2Pill(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "v2",
+            text = stringResource(R.string.v2),
             color = sovereignAccent,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
@@ -15889,7 +15894,7 @@ fun CommunityVotePill(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "🗳️ COMMUNITY VOTE",
+            text = stringResource(R.string.community_vote),
             color = Color(0xFF38BDF8),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
@@ -15981,7 +15986,7 @@ fun RoadmapItemCard(item: RoadmapItem) {
                     verticalAlignment = Alignment.Top
                 ) {
                     Text(
-                        text = "• ",
+                        text = stringResource(R.string.str_15),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -16007,7 +16012,7 @@ fun RoadmapItemCard(item: RoadmapItem) {
             } else {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Tap to read details →",
+                    text = stringResource(R.string.tap_to_read_details),
                     color = sovereignAccent.copy(alpha = 0.8f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
@@ -16035,7 +16040,7 @@ fun RoadmapScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "← Back to Tools",
+                text = stringResource(R.string.back_to_tools),
                 color = sovereignAccent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -16047,7 +16052,7 @@ fun RoadmapScreen(onBack: () -> Unit) {
         TabHeader("🗺️", "v2 Roadmap", "What's coming in the next version")
 
         Text(
-            text = "Everything on this page is planned for v2. None of it is active yet — the v2 badge means exactly that.",
+            text = stringResource(R.string.everything_on_this_page_is_planned_for_v2_none_o),
             color = Color.Gray,
             fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
@@ -16187,7 +16192,7 @@ fun EventItemCard(item: EventItem) {
                     verticalAlignment = Alignment.Top
                 ) {
                     Text(
-                        text = "• ",
+                        text = stringResource(R.string.str_15),
                         color = sovereignAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -16213,7 +16218,7 @@ fun EventItemCard(item: EventItem) {
             } else {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Tap to read details →",
+                    text = stringResource(R.string.tap_to_read_details),
                     color = sovereignAccent.copy(alpha = 0.8f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
@@ -16241,7 +16246,7 @@ fun EventsScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "← Back to Tools",
+                text = stringResource(R.string.back_to_tools),
                 color = sovereignAccent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -16253,7 +16258,7 @@ fun EventsScreen(onBack: () -> Unit) {
         TabHeader("🎉", "Events", "The Court's calendar — what happens, and when")
 
         Text(
-            text = "These are Sovereign's planned community events — the calendar the Court is building toward. When one opens, it opens here first.",
+            text = stringResource(R.string.these_are_sovereign_s_planned_community_events_t),
             color = Color.Gray,
             fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
@@ -16278,7 +16283,7 @@ fun EventsScreen(onBack: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "🏆 Egg Hunt Winners",
+                    text = stringResource(R.string.egg_hunt_winners),
                     color = sovereignAccent,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -16287,14 +16292,14 @@ fun EventsScreen(onBack: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "No eggs have fallen yet.",
+                    text = stringResource(R.string.no_eggs_have_fallen_yet),
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Egg #1 opens on the first Court Night after public launch. The first 3 verified finders of every egg are crowned here — automatically, under their Discord names — and they stay here. This hall only ever grows.",
+                    text = stringResource(R.string.egg_1_opens_on_the_first_court_night_after_publi),
                     color = Color(0xFFCBD5E1),
                     fontSize = 13.sp,
                     lineHeight = 18.sp
@@ -16429,14 +16434,14 @@ fun applyBackgroundAndAccent(
 
     if (doBackground) {
         prefs.edit().putString("app_bg_color_hex", colorHex).remove("custom_wallpaper_uri_$currentInterfaceStyle").apply()
-        Toast.makeText(context, "Background set", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.background_set), Toast.LENGTH_SHORT).show()
         onBackgroundChanged()
     }
 
     if (doAccent) {
         prefs.edit().putString("custom_accent_hex", colorHex).apply()
         sovereignAccent = selectedColor
-        Toast.makeText(context, "Accent saved", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.accent_saved), Toast.LENGTH_SHORT).show()
         onAccentChanged()
     }
 
@@ -16505,8 +16510,8 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
             Text(text = if (colorWheelExpanded) "v" else ">", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = "Color Wheel", color = currentTheme().bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(text = "Current pick: " + hexStr, color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(text = stringResource(R.string.color_wheel), color = currentTheme().bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.current_pick) + hexStr, color = currentTheme().mutedText, fontSize = 12.sp)
             }
             Spacer(modifier = Modifier.weight(1f))
             Box(
@@ -16537,7 +16542,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Brightness",
+                    text = stringResource(R.string.brightness),
                     color = Color.Gray,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -16599,7 +16604,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                         )
                     )
                     if (hexError) {
-                        Text("Invalid hex", color = Color.Red, fontSize = 10.sp)
+                        Text(stringResource(R.string.invalid_hex), color = Color.Red, fontSize = 10.sp)
                     }
                 }
             }
@@ -16611,7 +16616,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recent:", color = Color.Gray, fontSize = 12.sp)
+                    Text(stringResource(R.string.recent), color = Color.Gray, fontSize = 12.sp)
                     recentColors.forEach { cHex ->
                         val col = try { Color(android.graphics.Color.parseColor(cHex)) } catch (e: Exception) { Color.Gray }
                         Box(
@@ -16661,7 +16666,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Back", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
+                    Text(stringResource(R.string.back_2), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
                 }
                 Button(
                     onClick = {
@@ -16687,7 +16692,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Accent", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
+                    Text(stringResource(R.string.accent), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
                 }
                 Button(
                     onClick = {
@@ -16713,7 +16718,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Both", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
+                    Text(stringResource(R.string.both), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
                 }
             }
 
@@ -16722,12 +16727,12 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                 onClick = {
                     prefs.edit().remove("custom_accent_hex").remove("app_bg_color_hex").remove("custom_wallpaper_uri_$currentInterfaceStyle").apply()
                     sovereignAccent = Color(0xFFF97316)
-                    Toast.makeText(context, "Default look restored", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.default_look_restored), Toast.LENGTH_SHORT).show()
                     onWallpaperChanged()
                     onAccentChanged()
                 }
             ) {
-                Text("Default", color = sovereignAccent, fontSize = 12.sp)
+                Text(stringResource(R.string.str_default), color = sovereignAccent, fontSize = 12.sp)
             }
         }
         }
@@ -16897,7 +16902,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         RootingTutorialCard()
         InfoCard("Patch Boot Image") {
             Text(
-                "Build a rooted init_boot on this phone from your stock image — the " +
+                stringResource(R.string.build_a_rooted_init_boot_on_this_phone_from_your) +
                     "Sovereign way (systemless, init_boot only). Produces a file to flash; " +
                     "nothing is flashed from here.",
                 color = currentTheme().mutedText, fontSize = 13.sp
@@ -16911,11 +16916,12 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "🛠️ Open Patch Boot Image", color = currentTheme().bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(text = "Open →", color = currentTheme().accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.open_patch_boot_image), color = currentTheme().bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.open_2), color = currentTheme().accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
         SettingsBackupCard()
+        LanguageCard()
         InfoCard("Interface Style") {
             var stylesExpanded by remember { mutableStateOf(false) }
             var showCustomizeUi by remember { mutableStateOf(false) }
@@ -16950,8 +16956,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Text(text = if (stylesExpanded) "v" else ">", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text(text = "All Styles", color = currentTheme().bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(text = "Current: " + currentStyleName, color = currentTheme().mutedText, fontSize = 12.sp)
+                    Text(text = stringResource(R.string.all_styles), color = currentTheme().bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.current) + currentStyleName, color = currentTheme().mutedText, fontSize = 12.sp)
                 }
             }
             if (stylesExpanded) {
@@ -16999,10 +17005,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Customize Your Own UI", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.customize_your_own_ui), fontWeight = FontWeight.Bold)
             }
             Text(
-                text = "Build your own colors and layout, save it as a pack, and share packs with the community. A pack is a small text file - no code, nothing that can break your phone.",
+                text = stringResource(R.string.build_your_own_colors_and_layout_save_it_as_a_pa),
                 color = currentTheme().mutedText,
                 fontSize = 11.sp
             )
@@ -17030,7 +17036,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             var dropdownExpanded by remember { mutableStateOf(false) }
 
             Column {
-                Text("AI Provider Selector", color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(stringResource(R.string.ai_provider_selector), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
@@ -17046,7 +17052,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(text = selectedProvider, color = currentTheme().bodyText, fontSize = 13.sp)
-                        Text(text = "▼", color = currentTheme().accent, fontSize = 12.sp)
+                        Text(text = stringResource(R.string.str_16), color = currentTheme().accent, fontSize = 12.sp)
                     }
                     DropdownMenu(
                         expanded = dropdownExpanded,
@@ -17068,7 +17074,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text("Claude API Key", color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(stringResource(R.string.claude_api_key), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = claudeKey,
@@ -17076,7 +17082,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         claudeKey = newKey
                         SageKeyStore.put(context, SageKeyStore.CLAUDE_KEY, newKey)
                     },
-                    placeholder = { Text("sk-ant-...", color = currentTheme().mutedText, fontSize = 12.sp) },
+                    placeholder = { Text(stringResource(R.string.sk_ant), color = currentTheme().mutedText, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -17094,7 +17100,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 var claudeSpentMicro by remember { mutableStateOf(SageAI.claudeSpentMicro(context)) }
                 var topupInput by remember { mutableStateOf("") }
                 val claudeRemainingCents = ((claudeTopupCents * 10000L - claudeSpentMicro) / 10000L).toInt()
-                Text("Claude Credits (Sage's own count)", color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(stringResource(R.string.claude_credits_sage_s_own_count), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     if (claudeTopupCents <= 0) "Anthropic does not share your real balance with apps. Tell Sage when you top up and it will count every Claude reply's real token cost and warn you before the well runs dry."
@@ -17105,7 +17111,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 OutlinedTextField(
                     value = topupInput,
                     onValueChange = { topupInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    placeholder = { Text("Top-up amount in dollars, e.g. 5", color = currentTheme().mutedText, fontSize = 12.sp) },
+                    placeholder = { Text(stringResource(R.string.top_up_amount_in_dollars_e_g_5), color = currentTheme().mutedText, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -17125,13 +17131,13 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                                 claudeTopupCents = SageAI.claudeTopupCents(context)
                                 claudeSpentMicro = SageAI.claudeSpentMicro(context)
                                 topupInput = ""
-                                Toast.makeText(context, "Top-up recorded - Sage is counting", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.top_up_recorded_sage_is_counting), Toast.LENGTH_SHORT).show()
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("I Topped Up", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.i_topped_up), color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = {
@@ -17142,13 +17148,13 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Reset Count", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.reset_count), color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Groq API Key", color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(stringResource(R.string.groq_api_key), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = groqKey,
@@ -17156,7 +17162,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         groqKey = newKey
                         SageKeyStore.put(context, SageKeyStore.GROQ_KEY, newKey)
                     },
-                    placeholder = { Text("gsk_...", color = currentTheme().mutedText, fontSize = 12.sp) },
+                    placeholder = { Text(stringResource(R.string.gsk), color = currentTheme().mutedText, fontSize = 12.sp) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -17167,11 +17173,11 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         unfocusedTextColor = currentTheme().bodyText
                     )
                 )
-                Text("Free key at console.groq.com \u2014 no card needed. Fast, 1,000 chats a day.", color = currentTheme().mutedText, fontSize = 11.sp)
+                Text(stringResource(R.string.free_key_at_console_groq_com_u2014_no_card_neede), color = currentTheme().mutedText, fontSize = 11.sp)
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Local LLM URL", color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(stringResource(R.string.local_llm_url), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = localUrl,
@@ -17179,7 +17185,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         localUrl = newUrl
                         prefs.edit().putString("local_llm_url", newUrl).apply()
                     },
-                    placeholder = { Text("e.g. http://192.168.1.5:1234/v1/chat/completions", color = currentTheme().mutedText, fontSize = 12.sp) },
+                    placeholder = { Text(stringResource(R.string.e_g_http_192_168_1_5_1234_v1_chat_completions), color = currentTheme().mutedText, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -17192,7 +17198,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Local Model Name", color = currentTheme().mutedText, fontSize = 12.sp)
+                Text(stringResource(R.string.local_model_name), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = localModel,
@@ -17200,7 +17206,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         localModel = newModel
                         prefs.edit().putString("local_llm_model", newModel).apply()
                     },
-                    placeholder = { Text("qwen/qwen3.5-9b", color = currentTheme().mutedText, fontSize = 12.sp) },
+                    placeholder = { Text(stringResource(R.string.qwen_qwen3_5_9b), color = currentTheme().mutedText, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -17212,7 +17218,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "The exact model ID your local server reports (its /v1/models list). Leave blank for the generic default.",
+                    text = stringResource(R.string.the_exact_model_id_your_local_server_reports_its),
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
@@ -17236,14 +17242,14 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Test API Keys", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.test_api_keys), color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
                 }
                 if (sageTestResult.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(sageTestResult, color = Color(0xFF4ADE80), fontSize = 12.sp)
                 }
                 Text(
-                    text = "Tests each saved key with a tiny request, so you know it works before you chat.",
+                    text = stringResource(R.string.tests_each_saved_key_with_a_tiny_request_so_you),
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
@@ -17256,9 +17262,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Sage Alerts", color = currentTheme().bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.sage_alerts), color = currentTheme().bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Sage taps your shoulder when something needs you (low battery, low storage, a crash report waiting). At most one alert per issue per day.",
+                            stringResource(R.string.sage_taps_your_shoulder_when_something_needs_you),
                             color = Color.Gray,
                             fontSize = 11.sp
                         )
@@ -17282,16 +17288,16 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     onClick = {
                         if (SageAlerts.canPost(context)) {
                             SageAlerts.postTestAlert(context)
-                            Toast.makeText(context, "Test alert sent - check your notifications", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.test_alert_sent_check_your_notifications), Toast.LENGTH_SHORT).show()
                         } else {
                             SageAlerts.ensurePermission(context)
-                            Toast.makeText(context, "Allow notifications for Sovereign, then tap again", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.allow_notifications_for_sovereign_then_tap_again), Toast.LENGTH_LONG).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Send Test Alert", color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.send_test_alert), color = currentTheme().buttonText, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -17308,7 +17314,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 coroutineScope.launch {
                     val res = SovereignBridge.setSpiritEnabled(context, newState)
                     if (res.contains("unknown-command")) {
-                        Toast.makeText(context, "Daemon update required", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.daemon_update_required), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -17324,7 +17330,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     .padding(vertical = 4.dp)
             ) {
                 Text(
-                    text = "Fade after",
+                    text = stringResource(R.string.fade_after),
                     color = Color.Gray.copy(alpha = if (idleViewEnabled) 1f else 0.5f),
                     fontSize = 14.sp
                 )
@@ -17383,7 +17389,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text(text = "Choose", fontSize = 11.sp, color = Color(0xFFF97316), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text(text = stringResource(R.string.choose), fontSize = 11.sp, color = Color(0xFFF97316), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -17398,7 +17404,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text(text = "Clear", fontSize = 11.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text(text = stringResource(R.string.clear), fontSize = 11.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -17419,7 +17425,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Crash Reporting", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.crash_reporting), color = Color.Gray, fontSize = 14.sp)
                 Text(
                     text = crashLabel,
                     color = Color(0xFF4ADE80),
@@ -17442,9 +17448,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                             val success = CrashReporter.sendReport(jsonStr)
                             if (success) {
                                 testFile.delete()
-                                Toast.makeText(context, "Test report sent", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.test_report_sent), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Couldn't send — check connection", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.couldn_t_send_check_connection), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -17453,13 +17459,13 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Send a test crash report",
+                    text = stringResource(R.string.send_a_test_crash_report),
                     color = sovereignAccent,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Send →",
+                    text = stringResource(R.string.send_2),
                     color = Color.Gray,
                     fontSize = 12.sp
                 )
@@ -17500,7 +17506,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Foxgate is the fox button on Home. Turn effects off if you prefer it calm.",
+                text = stringResource(R.string.foxgate_is_the_fox_button_on_home_turn_effects_o),
                 color = Color.Gray,
                 fontSize = 11.sp
             )
@@ -17509,7 +17515,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             StatusRow("Applied", "None - needs root", false)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Planned tweaks: status bar clock position, battery icon style, quick-settings layout, nav bar style, double-tap to sleep. None of them are applied right now - they land with root.",
+                stringResource(R.string.planned_tweaks_status_bar_clock_position_battery),
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
         }
@@ -17520,7 +17526,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
 
             Spacer(modifier = Modifier.height(4.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(text = "Signer fingerprint (SHA-256)", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.signer_fingerprint_sha_256), color = Color.Gray, fontSize = 14.sp)
                 Text(
                     text = remember { appSignerFingerprint(context) },
                     color = Color(0xFF4ADE80),
@@ -17528,7 +17534,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Compare with the fingerprint published with each release — a copy that signs differently is not ours.",
+                    text = stringResource(R.string.compare_with_the_fingerprint_published_with_each),
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
@@ -17630,7 +17636,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     UpdateDownloadState.Failed -> {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "The update could not be downloaded -- check your connection and tap Retry Download.",
+                            text = stringResource(R.string.the_update_could_not_be_downloaded_check_your_co),
                             color = Color.Gray,
                             fontSize = 12.sp
                         )
@@ -17638,7 +17644,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     UpdateDownloadState.NeedsInstallPermission -> {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Android needs Sovereign allowed under \"Install unknown apps\". Allow it in the Settings screen that opened, then tap Download Update again -- the file is already downloaded.",
+                            text = stringResource(R.string.android_needs_sovereign_allowed_under_install_un),
                             color = Color.Gray,
                             fontSize = 12.sp
                         )
@@ -17649,7 +17655,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         }
         InfoCard("Support Bundle") {
             Text(
-                text = "Build one zip with the evidence a bug report needs: device facts, daemon status and log, your root verdict, and app logs — redacted, nothing from the Vault but counts.",
+                text = stringResource(R.string.build_one_zip_with_the_evidence_a_bug_report_nee),
                 color = Color.Gray,
                 fontSize = 12.sp
             )
@@ -17718,7 +17724,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text(text = "Share", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                        Text(text = stringResource(R.string.share), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -17742,7 +17748,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text(text = "Save to Downloads", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                        Text(text = stringResource(R.string.save_to_downloads), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -17779,7 +17785,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         } catch (e: Exception) {
                             Toast.makeText(
                                 context,
-                                "No mail app found — teamsovereignlabs@gmail.com",
+                                context.getString(R.string.no_mail_app_found_teamsovereignlabs_gmail_com),
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -17788,10 +17794,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Email", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.email), color = Color.Gray, fontSize = 14.sp)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "teamsovereignlabs@gmail.com",
+                    text = stringResource(R.string.teamsovereignlabs_gmail_com),
                     color = Color(0xFF4ADE80),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -17823,9 +17829,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Patreon", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.patreon), color = Color.Gray, fontSize = 14.sp)
                 Text(
-                    text = "→",
+                    text = stringResource(R.string.str_9),
                     color = Color(0xFF4ADE80),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -17846,9 +17852,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Discord", color = Color.Gray, fontSize = 14.sp)
+                Text(text = stringResource(R.string.discord), color = Color.Gray, fontSize = 14.sp)
                 Text(
-                    text = "→",
+                    text = stringResource(R.string.str_9),
                     color = Color(0xFF4ADE80),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -17865,7 +17871,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Wall of Sovereign",
+                        text = stringResource(R.string.wall_of_sovereign),
                         color = sovereignAccent,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -17970,9 +17976,9 @@ fun PolicyRow(name: String, stateText: String, stateColor: Color, locked: Boolea
             Text(name, color = Color(0xFFD1D5DB), fontSize = 14.sp)
             Text(stateText, color = stateColor, fontSize = 12.sp)
         }
-        TextButton(onClick = onAllow) { Text("Allow", color = Color(0xFF22C55E)) }
-        TextButton(onClick = onAsk, enabled = !locked) { Text("Ask", color = Color(0xFFF97316)) }
-        TextButton(onClick = onDeny, enabled = !locked) { Text("Deny", color = Color(0xFFEF4444)) }
+        TextButton(onClick = onAllow) { Text(stringResource(R.string.allow), color = Color(0xFF22C55E)) }
+        TextButton(onClick = onAsk, enabled = !locked) { Text(stringResource(R.string.ask), color = Color(0xFFF97316)) }
+        TextButton(onClick = onDeny, enabled = !locked) { Text(stringResource(R.string.deny), color = Color(0xFFEF4444)) }
     }
 }
 

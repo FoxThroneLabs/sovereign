@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -124,8 +125,8 @@ fun BetaEggOutcome(
     if (v == null) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("…") },
-            text = { Text("The fox weighs your knock…") },
+            title = { Text(stringResource(R.string.str_2)) },
+            text = { Text(stringResource(R.string.the_fox_weighs_your_knock)) },
             confirmButton = {}
         )
         return
@@ -133,18 +134,18 @@ fun BetaEggOutcome(
     if (v == BetaHuntRemote.Verdict.RATE_LIMITED) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Too many knocks") },
-            text = { Text("The fox has heard enough for now. Rest a moment, then try again.") },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Back to the hunt") } }
+            title = { Text(stringResource(R.string.too_many_knocks)) },
+            text = { Text(stringResource(R.string.the_fox_has_heard_enough_for_now_rest_a_moment_t)) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.back_to_the_hunt)) } }
         )
         return
     }
     if (v == BetaHuntRemote.Verdict.UNAVAILABLE) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("The fox is out of signal") },
-            text = { Text("Couldn't reach the hunt just now. Check your connection and try again.") },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Back to the hunt") } }
+            title = { Text(stringResource(R.string.the_fox_is_out_of_signal)) },
+            text = { Text(stringResource(R.string.couldn_t_reach_the_hunt_just_now_check_your_conn)) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.back_to_the_hunt)) } }
         )
         return
     }
@@ -195,10 +196,10 @@ fun BetaEggOutcome(
         )
         !fullScene -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Hollow door") },
+            title = { Text(stringResource(R.string.hollow_door_2)) },
             text = { Text(candidate.wrongLine) },
             confirmButton = {
-                TextButton(onClick = onDismiss) { Text("Back to the hunt") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.back_to_the_hunt)) }
             }
         )
         id == "margin-fox" -> MarginFoxEggScene(onDismiss)

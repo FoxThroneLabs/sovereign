@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -78,7 +79,7 @@ class PairingActivity : ComponentActivity() {
                         .padding(20.dp)
                 ) {
                     Text(
-                        text = "Enter pairing code",
+                        text = stringResource(R.string.enter_pairing_code),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -97,7 +98,7 @@ class PairingActivity : ComponentActivity() {
                     OutlinedTextField(
                         value = code,
                         onValueChange = { if (it.length <= 6) code = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Pairing code") },
+                        label = { Text(stringResource(R.string.pairing_code)) },
                         singleLine = true,
                         enabled = !busy && !done && port > 0,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -115,7 +116,7 @@ class PairingActivity : ComponentActivity() {
                     }
                     if (done) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = "Paired ✓", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(text = stringResource(R.string.paired), color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -124,7 +125,7 @@ class PairingActivity : ComponentActivity() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(onClick = { finish() }, enabled = !busy) {
-                            Text("Cancel", color = Color.Gray)
+                            Text(stringResource(R.string.cancel), color = Color.Gray)
                         }
                         Button(
                             onClick = {

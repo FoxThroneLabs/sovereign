@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -246,7 +247,7 @@ fun ChargeAlarmCard() {
 
     InfoCard("Charge Alarm") {
         Text(
-            "Sovereign watches while your phone charges and sounds off when it reaches your target - handy when the phone charges in another room. It re-arms every time you plug back in.",
+            stringResource(R.string.sovereign_watches_while_your_phone_charges_and_s),
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -257,7 +258,7 @@ fun ChargeAlarmCard() {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text("Alarm at", color = Color.Gray, fontSize = 14.sp)
+            Text(stringResource(R.string.alarm_at), color = Color.Gray, fontSize = 14.sp)
         }
         Spacer(modifier = Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -278,7 +279,7 @@ fun ChargeAlarmCard() {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text("Sound", color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.sound), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(
                 checked = sound,
                 onCheckedChange = { on ->
@@ -288,7 +289,7 @@ fun ChargeAlarmCard() {
             )
         }
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text("Charge Alarm", color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.charge_alarm), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(
                 checked = enabled,
                 onCheckedChange = { on ->

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,11 +60,11 @@ fun RomHubContent() {
     Column(modifier = Modifier.fillMaxWidth()) {
         when {
             loading -> {
-                Text("Loading catalog...", color = Color.Gray, fontSize = 14.sp)
+                Text(stringResource(R.string.loading_catalog), color = Color.Gray, fontSize = 14.sp)
             }
             loadFailed -> {
                 Text(
-                    "Couldn't load the catalog — check your connection and reopen this tab.",
+                    stringResource(R.string.couldn_t_load_the_catalog_check_your_connection),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // ─────────────────────────────────────────────────────────────────────────────
 // Bootloop recovery — the app side of the tiered guard.
 //
@@ -229,7 +230,7 @@ fun RescueRecoveryCard() {
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Reboot now", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+                Text(stringResource(R.string.reboot_now), fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
             }
         }
     }

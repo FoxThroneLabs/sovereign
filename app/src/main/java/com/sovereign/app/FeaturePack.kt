@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -68,13 +69,13 @@ private fun FeatureCard(title: String, blurb: String, content: @Composable () ->
             Text(blurb, color = theme.mutedText, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(6.dp))
             TextButton(onClick = { open = true }) {
-                Text("Open", color = theme.accent, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.open), color = theme.accent, fontWeight = FontWeight.Bold)
             }
         } else {
             content()
             Spacer(modifier = Modifier.height(6.dp))
             TextButton(onClick = { open = false }) {
-                Text("Close", color = theme.mutedText)
+                Text(stringResource(R.string.close), color = theme.mutedText)
             }
         }
     }
@@ -267,7 +268,7 @@ fun ModuleXRayCard() {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
                 ) {
-                    Text("Install this module", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.install_this_module), fontWeight = FontWeight.Bold)
                 }
                 if (installResult != null) {
                     Text(installResult!!, color = theme.bodyText, fontSize = 12.sp)
@@ -292,7 +293,7 @@ fun ModuleXRayCard() {
                         if (zip != null) doXRayInstall(zip)
                     }
                 ) {
-                    Text("Install anyway")
+                    Text(stringResource(R.string.install_anyway))
                 }
             },
             dismissButton = {
@@ -302,7 +303,7 @@ fun ModuleXRayCard() {
                         installResult = "Install cancelled."
                     }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -365,14 +366,14 @@ fun WakelockCard() {
         }
         if (heldNow != null) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Held right now", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.held_right_now), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             for (l in heldNow!!) {
                 Text(l, color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             }
         }
         if (history != null) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text("From battery stats", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.from_battery_stats), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(history!!, color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
     }
@@ -445,7 +446,7 @@ fun PermissionDriftCard() {
                 },
                 enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-            ) { Text("Take baseline", fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.take_baseline), fontWeight = FontWeight.Bold) }
             M3Button(
                 onClick = {
                     if (busy) return@M3Button
@@ -489,7 +490,7 @@ fun PermissionDriftCard() {
                 },
                 enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = theme.cardFill, contentColor = theme.bodyText)
-            ) { Text("Check drift", fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.check_drift), fontWeight = FontWeight.Bold) }
         }
         if (status != null) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -563,7 +564,7 @@ fun CorpseFinderCard() {
         if (corpses != null) {
             Spacer(modifier = Modifier.height(6.dp))
             if (corpses!!.isEmpty()) {
-                Text("No leftovers - every folder belongs to an installed app.", color = FP_GREEN, fontSize = 13.sp)
+                Text(stringResource(R.string.no_leftovers_every_folder_belongs_to_an_installe), color = FP_GREEN, fontSize = 13.sp)
             } else {
                 Text("${corpses!!.size} leftover folder(s):", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for ((path, size) in corpses!!) {
@@ -587,16 +588,16 @@ fun CorpseFinderCard() {
                                     }
                                     confirmPath = null
                                 }
-                            }) { Text("Confirm delete", color = FP_RED, fontWeight = FontWeight.Bold) }
+                            }) { Text(stringResource(R.string.confirm_delete), color = FP_RED, fontWeight = FontWeight.Bold) }
                         } else {
                             TextButton(onClick = { confirmPath = path }) {
-                                Text("Delete", color = FP_RED)
+                                Text(stringResource(R.string.delete), color = FP_RED)
                             }
                         }
                     }
                 }
                 Text(
-                    "Deleting is permanent and goes through the lane or root. Only folders of apps that are not installed are listed.",
+                    stringResource(R.string.deleting_is_permanent_and_goes_through_the_lane),
                     color = theme.mutedText, fontSize = 11.sp
                 )
             }
@@ -646,9 +647,9 @@ fun RootProfilesCard() {
         "Save the current root grant list as a named profile. Applying it later revokes every grant that isn't in the snapshot."
     ) {
         when (daemonUp) {
-            null -> Text("Checking the daemon…", color = theme.mutedText, fontSize = 13.sp)
+            null -> Text(stringResource(R.string.checking_the_daemon), color = theme.mutedText, fontSize = 13.sp)
             false -> Text(
-                "Needs root — no root backend is active on this phone.",
+                stringResource(R.string.needs_root_no_root_backend_is_active_on_this_pho),
                 color = theme.mutedText, fontSize = 13.sp
             )
             true -> {
@@ -684,14 +685,14 @@ fun RootProfilesCard() {
                     ) {
                         Text("Profile \"$name\"", color = theme.bodyText, fontSize = 13.sp)
                         TextButton(onClick = { pendingApply = name }) {
-                            Text("Apply", color = theme.accent, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.apply), color = theme.accent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 if (!confirmLockdown) {
                     TextButton(onClick = { confirmLockdown = true }) {
-                        Text("Lockdown: revoke ALL grants", color = FP_RED, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.lockdown_revoke_all_grants), color = FP_RED, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -705,9 +706,9 @@ fun RootProfilesCard() {
                                 refresh()
                                 status = "Lockdown done: revoked $n grant(s). Apps must ask again."
                             }
-                        }) { Text("Yes, revoke all", color = FP_RED, fontWeight = FontWeight.Bold) }
+                        }) { Text(stringResource(R.string.yes_revoke_all), color = FP_RED, fontWeight = FontWeight.Bold) }
                         TextButton(onClick = { confirmLockdown = false }) {
-                            Text("Cancel", color = theme.mutedText)
+                            Text(stringResource(R.string.cancel), color = theme.mutedText)
                         }
                     }
                 }
@@ -776,7 +777,7 @@ fun ShellConsoleCard() {
         OutlinedTextField(
             value = command,
             onValueChange = { command = it },
-            label = { Text("Command") },
+            label = { Text(stringResource(R.string.command)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -824,7 +825,7 @@ fun LogcatCard() {
         OutlinedTextField(
             value = filter,
             onValueChange = { filter = it },
-            label = { Text("Filter (optional)") },
+            label = { Text(stringResource(R.string.filter_optional)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -915,9 +916,9 @@ fun RootFileManagerCard() {
             TextButton(onClick = {
                 val parent = path.trimEnd('/').substringBeforeLast('/', "")
                 path = if (parent.isEmpty()) "/" else parent
-            }) { Text("Up", color = theme.accent, fontWeight = FontWeight.Bold) }
-            TextButton(onClick = { path = "/sdcard" }) { Text("/sdcard", color = theme.mutedText) }
-            TextButton(onClick = { path = "/" }) { Text("/", color = theme.mutedText) }
+            }) { Text(stringResource(R.string.up), color = theme.accent, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { path = "/sdcard" }) { Text(stringResource(R.string.sdcard), color = theme.mutedText) }
+            TextButton(onClick = { path = "/" }) { Text(stringResource(R.string.str_6), color = theme.mutedText) }
         }
         Text(path, color = theme.bodyText, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         if (pendingOp != null) {
@@ -944,8 +945,8 @@ fun RootFileManagerCard() {
                             error = "Paste failed: $res"
                         }
                     }
-                }) { Text("Paste here", color = theme.accent, fontWeight = FontWeight.Bold) }
-                TextButton(onClick = { pendingOp = null }) { Text("Cancel", color = theme.mutedText) }
+                }) { Text(stringResource(R.string.paste_here), color = theme.accent, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { pendingOp = null }) { Text(stringResource(R.string.cancel), color = theme.mutedText) }
             }
         }
         if (error != null) {
@@ -1006,25 +1007,25 @@ fun RootFileManagerCard() {
                                         }
                                     }
                                 }
-                            }) { Text("Save name", color = theme.accent, fontWeight = FontWeight.Bold) }
-                            TextButton(onClick = { renameTarget = null }) { Text("Cancel", color = theme.mutedText) }
+                            }) { Text(stringResource(R.string.save_name), color = theme.accent, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.cancel), color = theme.mutedText) }
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = {
                                 pendingOp = fullPath to "cp"
                                 actionFor = null
-                                Toast.makeText(context, "Open the destination folder, then tap Paste here", Toast.LENGTH_LONG).show()
-                            }) { Text("Copy", color = theme.accent) }
+                                Toast.makeText(context, context.getString(R.string.open_the_destination_folder_then_tap_paste_here), Toast.LENGTH_LONG).show()
+                            }) { Text(stringResource(R.string.copy), color = theme.accent) }
                             TextButton(onClick = {
                                 pendingOp = fullPath to "mv"
                                 actionFor = null
-                                Toast.makeText(context, "Open the destination folder, then tap Paste here", Toast.LENGTH_LONG).show()
-                            }) { Text("Move", color = theme.accent) }
+                                Toast.makeText(context, context.getString(R.string.open_the_destination_folder_then_tap_paste_here), Toast.LENGTH_LONG).show()
+                            }) { Text(stringResource(R.string.move), color = theme.accent) }
                             TextButton(onClick = {
                                 renameTarget = fullPath
                                 renameText = e.name
-                            }) { Text("Rename", color = theme.accent) }
+                            }) { Text(stringResource(R.string.rename), color = theme.accent) }
                             if (confirmDelete == fullPath) {
                                 TextButton(onClick = {
                                     scope.launch {
@@ -1038,10 +1039,10 @@ fun RootFileManagerCard() {
                                         confirmDelete = null
                                         actionFor = null
                                     }
-                                }) { Text("Confirm", color = FP_RED, fontWeight = FontWeight.Bold) }
+                                }) { Text(stringResource(R.string.confirm), color = FP_RED, fontWeight = FontWeight.Bold) }
                             } else {
                                 TextButton(onClick = { confirmDelete = fullPath }) {
-                                    Text("Delete", color = FP_RED)
+                                    Text(stringResource(R.string.delete), color = FP_RED)
                                 }
                             }
                         }
@@ -1052,7 +1053,7 @@ fun RootFileManagerCard() {
                 Text("Showing the first 80 of ${entries!!.size} entries.", color = theme.mutedText, fontSize = 11.sp)
             }
             Text(
-                "Tap a file's name for Copy, Move, Rename and Delete. Deletes are permanent.",
+                stringResource(R.string.tap_a_file_s_name_for_copy_move_rename_and_delet),
                 color = theme.mutedText, fontSize = 11.sp
             )
         }
@@ -1130,7 +1131,7 @@ fun SideloadTrackerCard() {
         "Apps that didn't come from the Play Store, and a flag when one's version changes."
     ) {
         if (!loaded) {
-            Text("Reading installed apps…", color = theme.mutedText, fontSize = 13.sp)
+            Text(stringResource(R.string.reading_installed_apps), color = theme.mutedText, fontSize = 13.sp)
         } else {
             Text("${rows.size} sideloaded app(s).", color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             for ((label, pkg, version) in rows.take(40)) {
@@ -1160,13 +1161,13 @@ fun SideloadTrackerCard() {
                             ledgerFile.writeText(obj.toString())
                         }
                         changed = emptyMap()
-                        Toast.makeText(context, "Ledger updated - these versions are the new baseline", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ledger_updated_these_versions_are_the_new_baseli), Toast.LENGTH_SHORT).show()
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-            ) { Text("Mark all as seen", fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.mark_all_as_seen), fontWeight = FontWeight.Bold) }
             Text(
-                "Android can't ask other stores for updates. This watches what's installed and flags when a version moves.",
+                stringResource(R.string.android_can_t_ask_other_stores_for_updates_this),
                 color = theme.mutedText, fontSize = 11.sp
             )
         }
@@ -1309,7 +1310,7 @@ fun WhenDoCard() {
         "Simple automation: when a trigger hits, Sovereign runs the action. Checked every ~15 minutes."
     ) {
         if (rules.isEmpty()) {
-            Text("No rules yet.", color = theme.mutedText, fontSize = 13.sp)
+            Text(stringResource(R.string.no_rules_yet), color = theme.mutedText, fontSize = 13.sp)
         }
         for ((idx, rule) in rules.withIndex()) {
             Row(
@@ -1321,7 +1322,7 @@ fun WhenDoCard() {
                     color = theme.bodyText, fontSize = 12.sp, modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { saveRules(rules.filterIndexed { i, _ -> i != idx }) }) {
-                    Text("Remove", color = FP_RED)
+                    Text(stringResource(R.string.remove), color = FP_RED)
                 }
             }
         }
@@ -1335,16 +1336,16 @@ fun WhenDoCard() {
         M3Button(
             onClick = {
                 saveRules(rules + (WHENDO_TRIGGERS[triggerIdx].first to WHENDO_ACTIONS[actionIdx].first))
-                Toast.makeText(context, "Rule added - checks run every ~15 minutes", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.rule_added_checks_run_every_15_minutes), Toast.LENGTH_SHORT).show()
             },
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-        ) { Text("Add rule", fontWeight = FontWeight.Bold) }
+        ) { Text(stringResource(R.string.add_rule), fontWeight = FontWeight.Bold) }
         if (lastRun != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text("Last check: $lastRun", color = theme.mutedText, fontSize = 11.sp)
         }
         Text(
-            "Actions run through the lane or root, so they need Foxlink connected or a rooted phone when they fire.",
+            stringResource(R.string.actions_run_through_the_lane_or_root_so_they_nee),
             color = theme.mutedText, fontSize = 11.sp
         )
     }

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
  *
  *   var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
  *   ...
- *   Button(onClick = { pending = { doTheRiskyThing() } }) { Text("Apply") }
+ *   Button(onClick = { pending = { doTheRiskyThing() } }) { Text(stringResource(R.string.apply)) }
  *   ...
  *   pending?.let { action ->
  *       ConfirmActionDialog(

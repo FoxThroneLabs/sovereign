@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -444,7 +445,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                     .border(1.5.dp, theme.accent, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "↑", color = theme.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.str_17), color = theme.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -484,7 +485,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                     UpdateDownloadState.Failed -> {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Download failed -- tap Retry",
+                            text = stringResource(R.string.download_failed_tap_retry),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )
@@ -492,7 +493,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                     UpdateDownloadState.NeedsInstallPermission -> {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Allow installs for Sovereign, then tap Update again -- the download is saved",
+                            text = stringResource(R.string.allow_installs_for_sovereign_then_tap_update_aga),
                             color = theme.mutedText,
                             fontSize = 12.sp,
                             maxLines = 3
@@ -523,7 +524,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
             }
             Spacer(modifier = Modifier.width(2.dp))
             Text(
-                text = "✕",
+                text = stringResource(R.string.str),
                 color = theme.mutedText,
                 fontSize = 13.sp,
                 modifier = Modifier

@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
@@ -250,13 +251,13 @@ fun SideloadUpdateWatchCard() {
 
     InfoCard("Sideload Update Watch") {
         Text(
-            text = "Apps installed outside the Play Store never announce their own updates. Link one to its GitHub repo and Sovereign checks the latest release against the version on this phone.",
+            text = stringResource(R.string.apps_installed_outside_the_play_store_never_anno),
             color = Color.Gray,
             fontSize = 14.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (rows.isEmpty()) {
-            Text("No apps linked yet.", color = Color.Gray, fontSize = 14.sp)
+            Text(stringResource(R.string.no_apps_linked_yet), color = Color.Gray, fontSize = 14.sp)
         }
         rows.forEach { row ->
             Spacer(modifier = Modifier.height(6.dp))
@@ -286,7 +287,7 @@ fun SideloadUpdateWatchCard() {
                             )
                         } catch (e: Exception) { }
                     }) {
-                        Text("Release page", color = sovereignAccent)
+                        Text(stringResource(R.string.release_page), color = sovereignAccent)
                     }
                 }
                 TextButton(onClick = {
@@ -294,7 +295,7 @@ fun SideloadUpdateWatchCard() {
                     saveSideloadLinks(context, links)
                     rebuildRows(links, keepResults = true)
                 }) {
-                    Text("Remove", color = sovereignAccent)
+                    Text(stringResource(R.string.remove), color = sovereignAccent)
                 }
             }
         }
@@ -302,14 +303,14 @@ fun SideloadUpdateWatchCard() {
         OutlinedTextField(
             value = pkgInput,
             onValueChange = { pkgInput = it },
-            label = { Text("App package name (e.g. com.example.app)") },
+            label = { Text(stringResource(R.string.app_package_name_e_g_com_example_app)) },
             singleLine = true
         )
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = repoInput,
             onValueChange = { repoInput = it },
-            label = { Text("GitHub repo (owner/repo or URL)") },
+            label = { Text(stringResource(R.string.github_repo_owner_repo_or_url)) },
             singleLine = true
         )
         formError?.let { error ->
@@ -340,7 +341,7 @@ fun SideloadUpdateWatchCard() {
                     }
                 }
             }) {
-                Text("Link app")
+                Text(stringResource(R.string.link_app))
             }
             TextButton(onClick = { refreshAll() }) {
                 Text(if (refreshing) "Refreshing…" else "Refresh", color = sovereignAccent)
@@ -480,7 +481,7 @@ fun NotificationJournalCard() {
     InfoCard("Notification Journal") {
         if (!accessGranted) {
             Text(
-                text = "Sovereign can keep a private, on-device journal of recent notifications — app, title, and time only, never the message body. Android needs your OK first: grant notification access and the journal starts keeping itself.",
+                text = stringResource(R.string.sovereign_can_keep_a_private_on_device_journal_o),
                 color = Color.Gray,
                 fontSize = 14.sp
             )
@@ -494,10 +495,10 @@ fun NotificationJournalCard() {
                         )
                     } catch (e: Exception) { }
                 }) {
-                    Text("Grant notification access")
+                    Text(stringResource(R.string.grant_notification_access_2))
                 }
                 TextButton(onClick = { reload() }) {
-                    Text("Recheck", color = sovereignAccent)
+                    Text(stringResource(R.string.recheck), color = sovereignAccent)
                 }
             }
         } else {
@@ -515,19 +516,19 @@ fun NotificationJournalCard() {
                     Text(if (expanded) "Hide" else "Show (${entries.size})", color = sovereignAccent)
                 }
                 TextButton(onClick = { reload() }) {
-                    Text("Refresh", color = sovereignAccent)
+                    Text(stringResource(R.string.refresh), color = sovereignAccent)
                 }
                 TextButton(onClick = {
                     NotificationJournalStore.clear(context)
                     entries = emptyList()
-                    Toast.makeText(context, "Journal cleared", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.journal_cleared), Toast.LENGTH_SHORT).show()
                 }) {
-                    Text("Clear", color = sovereignAccent)
+                    Text(stringResource(R.string.clear), color = sovereignAccent)
                 }
             }
             if (expanded) {
                 if (entries.isEmpty()) {
-                    Text("Nothing journaled yet.", color = Color.Gray, fontSize = 14.sp)
+                    Text(stringResource(R.string.nothing_journaled_yet), color = Color.Gray, fontSize = 14.sp)
                 }
                 entries.take(50).forEach { entry ->
                     Spacer(modifier = Modifier.height(6.dp))
@@ -795,7 +796,7 @@ fun PrivacyDiaryCard() {
 
     InfoCard("Privacy Diary") {
         Text(
-            text = "A timeline of app installs, updates, removals, and permission grants — checked quietly in the background, at most once an hour.",
+            text = stringResource(R.string.a_timeline_of_app_installs_updates_removals_and),
             color = Color.Gray,
             fontSize = 14.sp
         )
@@ -810,20 +811,20 @@ fun PrivacyDiaryCard() {
             TextButton(onClick = {
                 saveDiaryEntries(context, emptyList())
                 entries = emptyList()
-                Toast.makeText(context, "Diary history cleared", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.diary_history_cleared), Toast.LENGTH_SHORT).show()
             }) {
-                Text("Clear history", color = sovereignAccent)
+                Text(stringResource(R.string.clear_history), color = sovereignAccent)
             }
         }
         if (expanded) {
             when {
                 !baselineDone -> Text(
-                    "The diary's baseline is still being recorded — changes from here on will appear in this space.",
+                    stringResource(R.string.the_diary_s_baseline_is_still_being_recorded_cha),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
                 entries.isEmpty() -> Text(
-                    "No changes since the baseline was recorded. When an app is installed, updated, removed, or gains a permission, it lands here.",
+                    stringResource(R.string.no_changes_since_the_baseline_was_recorded_when),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -948,28 +949,28 @@ fun MicCameraLogCard() {
 
     InfoCard("Mic & Camera Log") {
         when (val current = state) {
-            SensorLogState.Loading -> Text("Reading sensor history…", color = Color.Gray, fontSize = 14.sp)
+            SensorLogState.Loading -> Text(stringResource(R.string.reading_sensor_history), color = Color.Gray, fontSize = 14.sp)
             SensorLogState.LaneUnavailable -> {
                 Text(
-                    text = "Needs the Sovereign shell lane. Android only hands sensor history to the shell, so connect sovereignd or the Foxlink lane and try again.",
+                    text = stringResource(R.string.needs_the_sovereign_shell_lane_android_only_hand),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = { load() }) { Text("Retry") }
+                Button(onClick = { load() }) { Text(stringResource(R.string.retry)) }
             }
             SensorLogState.NoData -> {
                 Text(
-                    text = "No recent camera or microphone use found in the shell's history.",
+                    text = stringResource(R.string.no_recent_camera_or_microphone_use_found_in_the),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = { load() }) { Text("Refresh") }
+                Button(onClick = { load() }) { Text(stringResource(R.string.refresh)) }
             }
             is SensorLogState.Rows -> {
                 Text(
-                    text = "Most recent use the shell reported, newest first where times are known.",
+                    text = stringResource(R.string.most_recent_use_the_shell_reported_newest_first),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
@@ -987,7 +988,7 @@ fun MicCameraLogCard() {
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = { load() }) { Text("Refresh") }
+                Button(onClick = { load() }) { Text(stringResource(R.string.refresh)) }
             }
         }
     }

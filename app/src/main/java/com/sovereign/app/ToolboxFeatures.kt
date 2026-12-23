@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // Toolbox (Dec 3, 2026, overnight build): seven app-layer tools in one hub.
 // Five ride pure Android APIs (no permissions beyond what each API needs);
 // two ride the existing graduated executor (RootShell: daemon when rooted,
@@ -306,9 +307,9 @@ private fun TbHealth() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val d = data
         if (d == null) {
-            Text("Reading device health...", fontSize = 12.sp, color = TB_GRAY)
+            Text(stringResource(R.string.reading_device_health), fontSize = 12.sp, color = TB_GRAY)
         } else {
-            Text("Battery", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            Text(stringResource(R.string.battery), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow("Level", if (d.batteryLevel >= 0) "${d.batteryLevel}%" else "-")
             TbRow("Status", d.batteryStatus)
             TbRow("Power source", d.batteryPlugged)
@@ -316,17 +317,17 @@ private fun TbHealth() {
             TbRow("Temperature", if (d.batteryTempC >= 0) String.format(Locale.US, "%.1f C", d.batteryTempC) else "-")
             TbRow("Voltage", if (d.batteryVoltageMv > 0) String.format(Locale.US, "%.2f V", d.batteryVoltageMv / 1000f) else "-")
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Storage (internal)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            Text(stringResource(R.string.storage_internal), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow("Total", formatBytes(d.storageTotal))
             TbRow("Free", formatBytes(d.storageFree))
             TbRow("Used", formatBytes(d.storageTotal - d.storageFree))
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Memory (RAM)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            Text(stringResource(R.string.memory_ram), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow("Total", formatBytes(d.ramTotal))
             TbRow("Available", formatBytes(d.ramAvail))
             TbRow("Low memory", if (d.lowMemory) "Yes" else "No", if (d.lowMemory) TB_RED else Color.White)
             Spacer(modifier = Modifier.height(12.dp))
-            Text("System", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            Text(stringResource(R.string.system), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow("Uptime", d.uptimeText)
             TbRow(
                 "Thermal status", d.thermalText,
@@ -404,7 +405,7 @@ private fun TbAppExplorer() {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search apps") },
+            label = { Text(stringResource(R.string.search_apps)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -423,7 +424,7 @@ private fun TbAppExplorer() {
         Spacer(modifier = Modifier.height(8.dp))
         val list = apps
         if (list == null) {
-            Text("Loading apps...", fontSize = 12.sp, color = TB_GRAY)
+            Text(stringResource(R.string.loading_apps), fontSize = 12.sp, color = TB_GRAY)
         } else {
             val filtered = list.filter {
                 query.isBlank() || it.label.contains(query, ignoreCase = true) ||
@@ -548,10 +549,10 @@ private fun TbSensors() {
             TbRow("Max range", sel.maximumRange.toString())
             TbRow("Accuracy (live)", if (accuracy < 0) "No report yet" else accuracy.toString())
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Live values", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+            Text(stringResource(R.string.live_values), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             Spacer(modifier = Modifier.height(4.dp))
             if (values.isEmpty()) {
-                Text("Waiting for the first reading...", fontSize = 12.sp, color = TB_GRAY)
+                Text(stringResource(R.string.waiting_for_the_first_reading), fontSize = 12.sp, color = TB_GRAY)
             } else {
                 values.forEachIndexed { i, v ->
                     Text(
@@ -561,7 +562,7 @@ private fun TbSensors() {
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text("The listener is registered only while this view is open.",
+            Text(stringResource(R.string.the_listener_is_registered_only_while_this_view),
                 fontSize = 11.sp, color = TB_GRAY)
         }
     }
@@ -720,23 +721,23 @@ private fun TbNetworkDoctor() {
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Active network", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.active_network), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(capsInfo, fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Wi-Fi", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.wi_fi), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(wifiInfo, fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
-        Text("DNS servers", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.dns_servers), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(if (dnsServers.isEmpty()) "None reported" else dnsServers.joinToString(", "),
             fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Interfaces", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.interfaces), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         if (interfaces.isEmpty()) {
-            Text("No interfaces found.", fontSize = 12.sp, color = TB_GRAY)
+            Text(stringResource(R.string.no_interfaces_found), fontSize = 12.sp, color = TB_GRAY)
         }
         interfaces.forEach { iface ->
             Text(
@@ -748,7 +749,7 @@ private fun TbNetworkDoctor() {
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Live checks", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+        Text(stringResource(R.string.live_checks), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         if (dnsResults.isEmpty()) {
             Text(if (checking) "Resolving..." else "Not run yet - tap Refresh checks.",
@@ -870,7 +871,7 @@ private fun TbMediaStats() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!hasAccess) {
             Text(
-                "Media Stats needs permission to read the media library so it can count photos, videos and audio. Nothing leaves the device - the numbers are computed right here.",
+                stringResource(R.string.media_stats_needs_permission_to_read_the_media_l),
                 fontSize = 12.sp, color = Color.White
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -880,9 +881,9 @@ private fun TbMediaStats() {
         } else {
             val s = stats
             if (loading || s == null) {
-                Text("Counting media...", fontSize = 12.sp, color = TB_GRAY)
+                Text(stringResource(R.string.counting_media), fontSize = 12.sp, color = TB_GRAY)
             } else {
-                Text("Library totals", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Text(stringResource(R.string.library_totals), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
                 TbRow("Images", "${s.images.count} files - ${formatBytes(s.images.bytes)}")
                 TbRow("Videos", "${s.videos.count} files - ${formatBytes(s.videos.bytes)}")
@@ -893,10 +894,10 @@ private fun TbMediaStats() {
                         formatBytes(s.images.bytes + s.videos.bytes + s.audio.bytes)
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                Text("10 largest media files", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                Text(stringResource(R.string.s_10_largest_media_files), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
                 if (s.largest.isEmpty()) {
-                    Text("No media files found.", fontSize = 12.sp, color = TB_GRAY)
+                    Text(stringResource(R.string.no_media_files_found), fontSize = 12.sp, color = TB_GRAY)
                 }
                 s.largest.forEach { entry ->
                     Row(
@@ -952,12 +953,12 @@ private fun TbLogViewer() {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            "Foxlink lane: " + laneStatusText(),
+            stringResource(R.string.foxlink_lane) + laneStatusText(),
             fontSize = 12.sp,
             color = if (FoxlinkLane.isConnected()) TB_GREEN else TB_AMBER
         )
         Text(
-            "Commands run through the graduated executor (daemon when rooted, lane as the adb shell user otherwise).",
+            stringResource(R.string.commands_run_through_the_graduated_executor_daem_2),
             fontSize = 11.sp, color = TB_GRAY
         )
         note?.let {
@@ -968,7 +969,7 @@ private fun TbLogViewer() {
         OutlinedTextField(
             value = filter,
             onValueChange = { filter = it },
-            label = { Text("Filter lines") },
+            label = { Text(stringResource(R.string.filter_lines)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1045,12 +1046,12 @@ private fun TbCapture() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            "Foxlink lane: " + laneStatusText(),
+            stringResource(R.string.foxlink_lane) + laneStatusText(),
             fontSize = 12.sp,
             color = if (FoxlinkLane.isConnected()) TB_GREEN else TB_AMBER
         )
         Text(
-            "Captures are taken by the shell through the graduated executor and land in Pictures/Sovereign on the device.",
+            stringResource(R.string.captures_are_taken_by_the_shell_through_the_grad),
             fontSize = 11.sp, color = TB_GRAY
         )
         Spacer(modifier = Modifier.height(12.dp))

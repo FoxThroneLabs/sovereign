@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.util.Base64
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -515,13 +516,13 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Read-only — nothing here can run or change anything.",
+                            text = stringResource(R.string.read_only_nothing_here_can_run_or_change_anythin),
                             color = theme.mutedText,
                             fontSize = 12.sp
                         )
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("CLOSE", color = theme.accent, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.close_2), color = theme.accent, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -529,19 +530,19 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                 val current = listing
                 when {
                     loadFailed -> Text(
-                        "Couldn't read this module's files.",
+                        stringResource(R.string.couldn_t_read_this_module_s_files),
                         color = theme.bodyText,
                         fontSize = 14.sp
                     )
                     current == null -> Text(
-                        "Reading module files...",
+                        stringResource(R.string.reading_module_files),
                         color = theme.mutedText,
                         fontSize = 14.sp
                     )
                     openEntry != null -> {
                         val entry = openEntry!!
                         TextButton(onClick = { openEntry = null }) {
-                            Text("← All files", color = theme.accent, fontSize = 13.sp)
+                            Text(stringResource(R.string.all_files), color = theme.accent, fontSize = 13.sp)
                         }
                         Text(
                             text = entry.path,
@@ -560,7 +561,7 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                         Spacer(modifier = Modifier.height(8.dp))
                         when (val c = content) {
                             null -> Text(
-                                "Loading...",
+                                stringResource(R.string.loading),
                                 color = theme.mutedText,
                                 fontSize = 13.sp
                             )
@@ -578,17 +579,17 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                                 }
                             }
                             ModuleCodeContent.Binary -> Text(
-                                "Binary file — shown by name, size and hash instead of content.",
+                                stringResource(R.string.binary_file_shown_by_name_size_and_hash_instead),
                                 color = theme.bodyText,
                                 fontSize = 13.sp
                             )
                             ModuleCodeContent.TooLarge -> Text(
-                                "This file is over the 1 MB display limit — its hash above still covers the exact bytes.",
+                                stringResource(R.string.this_file_is_over_the_1_mb_display_limit_its_has),
                                 color = theme.bodyText,
                                 fontSize = 13.sp
                             )
                             ModuleCodeContent.Failed -> Text(
-                                "Couldn't read this file.",
+                                stringResource(R.string.couldn_t_read_this_file),
                                 color = theme.bodyText,
                                 fontSize = 13.sp
                             )
@@ -610,7 +611,7 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                             )
                             if (current.verification == null) {
                                 Text(
-                                    text = "The catalog publishes no hash for this module, so this is the computed hash of the exact file you are reading — not a verification.",
+                                    text = stringResource(R.string.the_catalog_publishes_no_hash_for_this_module_so),
                                     color = theme.mutedText,
                                     fontSize = 11.sp
                                 )

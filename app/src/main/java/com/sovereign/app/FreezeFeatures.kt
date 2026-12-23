@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 // Smart Freeze (Dec 4, 2026): freeze and unfreeze user apps through the
 // existing graduated executor (RootShell: daemon when rooted, Foxlink lane
 // as the adb shell user otherwise) - the same lane Hail speaks through
@@ -184,10 +185,10 @@ fun FreezeScreen(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { confirmFreeze = null; runAction(app, true) }) { Text("Freeze") }
+                TextButton(onClick = { confirmFreeze = null; runAction(app, true) }) { Text(stringResource(R.string.freeze)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmFreeze = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmFreeze = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -198,28 +199,28 @@ fun FreezeScreen(onBack: () -> Unit) {
                 FzButton("Back") { onBack() }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text("Smart Freeze", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
+                    Text(stringResource(R.string.smart_freeze), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
                     Text(
-                        "Freeze apps through the lane - the Hail trick, no root needed",
+                        stringResource(R.string.freeze_apps_through_the_lane_the_hail_trick_no_r),
                         fontSize = 11.sp, color = FZ_GRAY
                     )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                "Foxlink lane: " + fzLaneText(),
+                stringResource(R.string.foxlink_lane) + fzLaneText(),
                 fontSize = 12.sp,
                 color = if (FoxlinkLane.isConnected()) FZ_GREEN else FZ_AMBER
             )
             Text(
-                "Commands run through the graduated executor (daemon when rooted, lane as the adb shell user otherwise). " +
+                stringResource(R.string.commands_run_through_the_graduated_executor_daem) +
                     "Frozen apps keep their data and come back with Unfreeze.",
                 fontSize = 11.sp, color = FZ_GRAY
             )
             if (laneDown) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    "The lane is down, so Freeze and Unfreeze are greyed out - connect the Foxlink lane first.",
+                    stringResource(R.string.the_lane_is_down_so_freeze_and_unfreeze_are_grey),
                     fontSize = 11.sp, color = FZ_AMBER
                 )
             }
@@ -231,14 +232,14 @@ fun FreezeScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search apps") },
+                label = { Text(stringResource(R.string.search_apps)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
             val list = apps
             if (list == null) {
-                Text("Loading apps...", fontSize = 12.sp, color = FZ_GRAY)
+                Text(stringResource(R.string.loading_apps), fontSize = 12.sp, color = FZ_GRAY)
             } else {
                 val filtered = list.filter {
                     query.isBlank() || it.label.contains(query, ignoreCase = true) ||
@@ -267,7 +268,7 @@ fun FreezeScreen(onBack: () -> Unit) {
                                 Text(app.packageName, fontSize = 10.sp, color = FZ_GRAY)
                                 if (app.frozen) {
                                     Text(
-                                        "FROZEN",
+                                        stringResource(R.string.frozen),
                                         fontSize = 9.sp, color = FZ_ICE, fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .background(FZ_PANEL, RoundedCornerShape(4.dp))

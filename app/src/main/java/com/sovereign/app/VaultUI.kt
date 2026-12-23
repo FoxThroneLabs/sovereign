@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -97,7 +98,7 @@ fun VaultLockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(text = "🔐", fontSize = 48.sp, modifier = Modifier.betaEggTaps("vault-knock"))
+        Text(text = stringResource(R.string.str_14), fontSize = 48.sp, modifier = Modifier.betaEggTaps("vault-knock"))
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = if (isNewVault) "Create Sovereign Vault" else "Unlock Sovereign Vault",
@@ -119,7 +120,7 @@ fun VaultLockScreen(
                 masterPassword = it
                 localError = null
             },
-            label = { Text("Master Password") },
+            label = { Text(stringResource(R.string.master_password)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -135,7 +136,7 @@ fun VaultLockScreen(
                     confirmPassword = it
                     localError = null
                 },
-                label = { Text("Confirm Master Password") },
+                label = { Text(stringResource(R.string.confirm_master_password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -178,38 +179,38 @@ fun VaultLockScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Unlock with biometrics", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.unlock_with_biometrics), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
 
         if (!isNewVault) {
             Spacer(modifier = Modifier.height(16.dp))
             TextButton(onClick = onForgotPassword) {
-                Text("Forgot password?", color = currentTheme().accent)
+                Text(stringResource(R.string.forgot_password), color = currentTheme().accent)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "If you forget your master password and have no recovery phrase, this vault can never be opened.",
+                text = stringResource(R.string.if_you_forget_your_master_password_and_have_no_r),
                 color = currentTheme().mutedText, fontSize = 11.sp, textAlign = TextAlign.Center
             )
             TextButton(onClick = { showResetDialog = true }) {
-                Text("Reset Vault", color = currentTheme().mutedText)
+                Text(stringResource(R.string.reset_vault), color = currentTheme().mutedText)
             }
 
             if (showResetDialog) {
                 AlertDialog(
                     onDismissRequest = { showResetDialog = false },
-                    title = { Text("Reset Vault?", color = currentTheme().headingText) },
-                    text = { Text("This permanently deletes EVERY entry in this vault. There is no recovery and no undo.", color = currentTheme().bodyText) },
+                    title = { Text(stringResource(R.string.reset_vault_2), color = currentTheme().headingText) },
+                    text = { Text(stringResource(R.string.this_permanently_deletes_every_entry_in_this_vau), color = currentTheme().bodyText) },
                     containerColor = currentTheme().opaqueCardFill(),
                     confirmButton = {
                         TextButton(onClick = {
                             showResetDialog = false
                             onResetVault()
-                        }) { Text("Permanently Delete", color = Color(0xFFF87171)) }
+                        }) { Text(stringResource(R.string.permanently_delete), color = Color(0xFFF87171)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showResetDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                        TextButton(onClick = { showResetDialog = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
                     }
                 )
             }
@@ -257,7 +258,7 @@ fun VaultListScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "🔐 Password Vault",
+                text = stringResource(R.string.password_vault),
                 color = currentTheme().headingText,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
@@ -274,7 +275,7 @@ fun VaultListScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Settings", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.settings), fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -286,7 +287,7 @@ fun VaultListScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Logout", fontSize = 12.sp, color = Color(0xFFF87171), maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.logout), fontSize = 12.sp, color = Color(0xFFF87171), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -296,7 +297,7 @@ fun VaultListScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Search entries...", color = currentTheme().mutedText, fontSize = 13.sp) },
+            placeholder = { Text(stringResource(R.string.search_entries), color = currentTheme().mutedText, fontSize = 13.sp) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             textStyle = androidx.compose.ui.text.TextStyle(color = currentTheme().bodyText),
@@ -316,7 +317,7 @@ fun VaultListScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("+ Add Entry", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.add_entry), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -332,7 +333,7 @@ fun VaultListScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("⬇ Import from CSV", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.import_from_csv), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -477,12 +478,12 @@ fun VaultListScreen(
                             Row {
                                 if (entry.username.isNotBlank()) {
                                     TextButton(onClick = { onCopyUsername(entry.username) }) {
-                                        Text("User", fontSize = 12.sp, color = currentTheme().accent)
+                                        Text(stringResource(R.string.user), fontSize = 12.sp, color = currentTheme().accent)
                                     }
                                 }
                                 if (entry.password.isNotBlank()) {
                                     TextButton(onClick = { onCopyPassword(entry.password) }) {
-                                        Text("Pass", fontSize = 12.sp, color = currentTheme().accent)
+                                        Text(stringResource(R.string.pass), fontSize = 12.sp, color = currentTheme().accent)
                                     }
                                 }
                             }
@@ -513,21 +514,21 @@ fun VaultPasskeysScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text(
-            "← Back",
+            stringResource(R.string.back),
             color = currentTheme().accent,
             fontSize = 14.sp,
             modifier = Modifier.clickable { onBack() }
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "🔑 Passkeys",
+            stringResource(R.string.passkeys),
             color = currentTheme().headingText,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Stored encrypted in your vault. The private key is never shown.",
+            stringResource(R.string.stored_encrypted_in_your_vault_the_private_key_i),
             color = currentTheme().mutedText,
             fontSize = 12.sp
         )
@@ -535,7 +536,7 @@ fun VaultPasskeysScreen(
 
         if (items.isEmpty()) {
             Text(
-                "No passkeys yet. Passkeys you create with Sovereign will appear here.",
+                stringResource(R.string.no_passkeys_yet_passkeys_you_create_with_soverei),
                 color = currentTheme().mutedText,
                 fontSize = 13.sp
             )
@@ -614,10 +615,10 @@ fun VaultPasskeysScreen(
                 TextButton(onClick = {
                     confirmDelete = pk
                     selected = null
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { selected = null }) { Text("Close", color = currentTheme().bodyText) }
+                TextButton(onClick = { selected = null }) { Text(stringResource(R.string.close), color = currentTheme().bodyText) }
             }
         )
     }
@@ -625,7 +626,7 @@ fun VaultPasskeysScreen(
     confirmDelete?.let { pk ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this passkey?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_passkey), color = currentTheme().headingText) },
             text = {
                 Text(
                     "You will no longer be able to sign in to ${pk.rpId} with this passkey. This cannot be undone.",
@@ -639,10 +640,10 @@ fun VaultPasskeysScreen(
                     onDelete(pk.id)
                     items = items.filterNot { it.id == pk.id }
                     confirmDelete = null
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -677,7 +678,7 @@ fun VaultEditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
                 text = if (entry.id.isBlank()) "New Entry" else "Edit Entry",
@@ -700,7 +701,7 @@ fun VaultEditorScreen(
                     }
                 }
             ) {
-                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.save), color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -709,7 +710,7 @@ fun VaultEditorScreen(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Title / Name") },
+            label = { Text(stringResource(R.string.title_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -720,7 +721,7 @@ fun VaultEditorScreen(
         OutlinedTextField(
             value = url,
             onValueChange = { url = it },
-            label = { Text("Website / URL") },
+            label = { Text(stringResource(R.string.website_url)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -731,7 +732,7 @@ fun VaultEditorScreen(
         OutlinedTextField(
             value = username,
             onValueChange = { username = it },
-            label = { Text("Username / Email") },
+            label = { Text(stringResource(R.string.username_email)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -742,7 +743,7 @@ fun VaultEditorScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
+            label = { Text(stringResource(R.string.password)) },
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             singleLine = true,
             trailingIcon = {
@@ -769,7 +770,7 @@ fun VaultEditorScreen(
         OutlinedTextField(
             value = notes,
             onValueChange = { notes = it },
-            label = { Text("Notes") },
+            label = { Text(stringResource(R.string.notes)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(120.dp),
@@ -787,7 +788,7 @@ fun VaultEditorScreen(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Delete Entry", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.delete_entry), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -844,11 +845,11 @@ fun VaultSettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Vault Settings",
+                text = stringResource(R.string.vault_settings),
                 color = currentTheme().headingText,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
@@ -862,7 +863,7 @@ fun VaultSettingsScreen(
             colors = CardDefaults.cardColors(containerColor = currentTheme().cardFill)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Vault Security", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.vault_security), color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (!isDecoySession) {
@@ -872,7 +873,7 @@ fun VaultSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Biometric unlock", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Text(stringResource(R.string.biometric_unlock), color = currentTheme().bodyText, fontSize = 16.sp)
                     Switch(
                         checked = hasBiometricsEnabled,
                         onCheckedChange = onToggleBiometrics,
@@ -891,7 +892,7 @@ fun VaultSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recovery phrase", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Text(stringResource(R.string.recovery_phrase), color = currentTheme().bodyText, fontSize = 16.sp)
                     Text(
                         text = if (hasRecoveryPhrase) "Set ✓" else "Not set",
                         color = if (hasRecoveryPhrase) Color(0xFF4ADE80) else currentTheme().mutedText,
@@ -912,22 +913,22 @@ fun VaultSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Backup", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Text(stringResource(R.string.backup), color = currentTheme().bodyText, fontSize = 16.sp)
                     Row {
                         Button(onClick = onExportBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
-                            Text("Export")
+                            Text(stringResource(R.string.export))
                         }
                         if (!isDecoySession) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(onClick = onRestoreBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
-                                Text("Restore")
+                                Text(stringResource(R.string.restore))
                             }
                         }
                     }
                 }
 
                 Text(
-                    text = "The backup file holds your entries, passkeys, 2FA codes and Sage API keys, all encrypted under a passphrase you choose at export. It does not have to match your vault password - and if you forget it, the file cannot be opened.",
+                    text = stringResource(R.string.the_backup_file_holds_your_entries_passkeys_2fa),
                     color = currentTheme().mutedText, fontSize = 12.sp
                 )
 
@@ -939,7 +940,7 @@ fun VaultSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Auto-backup status", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Text(stringResource(R.string.auto_backup_status), color = currentTheme().bodyText, fontSize = 16.sp)
                     Text(
                         text = autoBackupStatus,
                         color = currentTheme().mutedText,
@@ -964,7 +965,7 @@ fun VaultSettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = currentTheme().cardFill)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Security & Privacy", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.security_privacy), color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Auto-lock timer
@@ -977,9 +978,9 @@ fun VaultSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-lock", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(stringResource(R.string.auto_lock), color = currentTheme().bodyText, fontSize = 16.sp)
                             Text(
-                                "Locks after this long with no activity. Tap to change.",
+                                stringResource(R.string.locks_after_this_long_with_no_activity_tap_to_ch),
                                 color = currentTheme().mutedText, fontSize = 12.sp
                             )
                         }
@@ -1000,13 +1001,13 @@ fun VaultSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Fresh check for secrets", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(stringResource(R.string.fresh_check_for_secrets), color = currentTheme().bodyText, fontSize = 16.sp)
                             Text(
-                                "Revealing a password or exporting a backup asks for your fingerprint or password again — every time.",
+                                stringResource(R.string.revealing_a_password_or_exporting_a_backup_asks),
                                 color = currentTheme().mutedText, fontSize = 12.sp
                             )
                         }
-                        Text("On", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.on), color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1018,13 +1019,13 @@ fun VaultSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Screenshot shield", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(stringResource(R.string.screenshot_shield), color = currentTheme().bodyText, fontSize = 16.sp)
                             Text(
-                                "Vault screens can't be screenshotted or recorded, and show blank in the app switcher.",
+                                stringResource(R.string.vault_screens_can_t_be_screenshotted_or_recorded),
                                 color = currentTheme().mutedText, fontSize = 12.sp
                             )
                         }
-                        Text("On", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.on), color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1039,9 +1040,9 @@ fun VaultSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Automatic backup", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(stringResource(R.string.automatic_backup), color = currentTheme().bodyText, fontSize = 16.sp)
                             Text(
-                                "After every change, an encrypted backup of this vault is written to a folder you choose — no plaintext, ever.",
+                                stringResource(R.string.after_every_change_an_encrypted_backup_of_this_v),
                                 color = currentTheme().mutedText, fontSize = 12.sp
                             )
                         }
@@ -1059,9 +1060,9 @@ fun VaultSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Backup folder", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(stringResource(R.string.backup_folder), color = currentTheme().bodyText, fontSize = 16.sp)
                                 Text(
-                                    "If this folder syncs to a cloud account, this backup's safety is its passphrase.",
+                                    stringResource(R.string.if_this_folder_syncs_to_a_cloud_account_this_bac),
                                     color = currentTheme().mutedText, fontSize = 12.sp
                                 )
                             }
@@ -1078,9 +1079,9 @@ fun VaultSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Backup passphrase", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(stringResource(R.string.backup_passphrase_2), color = currentTheme().bodyText, fontSize = 16.sp)
                                 Text(
-                                    "Stored only inside this vault's encrypted data.",
+                                    stringResource(R.string.stored_only_inside_this_vault_s_encrypted_data),
                                     color = currentTheme().mutedText, fontSize = 12.sp
                                 )
                             }
@@ -1098,9 +1099,9 @@ fun VaultSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Backup file name", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(stringResource(R.string.backup_file_name_2), color = currentTheme().bodyText, fontSize = 16.sp)
                                 Text(
-                                    "New backups are named with this plus the date and time. Older backups under a previous name are left as they are.",
+                                    stringResource(R.string.new_backups_are_named_with_this_plus_the_date_an),
                                     color = currentTheme().mutedText, fontSize = 12.sp
                                 )
                             }
@@ -1131,9 +1132,9 @@ fun VaultSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Wipe after 10 wrong passwords", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(stringResource(R.string.wipe_after_10_wrong_passwords), color = currentTheme().bodyText, fontSize = 16.sp)
                             Text(
-                                "Ten wrong unlock tries in a row erase this vault for good.",
+                                stringResource(R.string.ten_wrong_unlock_tries_in_a_row_erase_this_vault),
                                 color = currentTheme().mutedText, fontSize = 12.sp
                             )
                         }
@@ -1157,27 +1158,27 @@ fun VaultSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Decoy PIN", color = currentTheme().bodyText, fontSize = 16.sp)
+                            Text(stringResource(R.string.decoy_pin), color = currentTheme().bodyText, fontSize = 16.sp)
                             Text(
-                                "Decoy PIN opens a separate vault.",
+                                stringResource(R.string.decoy_pin_opens_a_separate_vault),
                                 color = currentTheme().mutedText, fontSize = 12.sp
                             )
                         }
                         if (!decoySet) {
                             TextButton(onClick = onSetDecoy) {
-                                Text("Set", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.set), color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             }
                         } else {
-                            Text("Set ✓", color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.set_2), color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     if (decoySet) {
                         Row {
                             TextButton(onClick = onChangeDecoy) {
-                                Text("Change decoy PIN", color = currentTheme().accent, fontSize = 13.sp)
+                                Text(stringResource(R.string.change_decoy_pin_2), color = currentTheme().accent, fontSize = 13.sp)
                             }
                             TextButton(onClick = onRemoveDecoy) {
-                                Text("Remove", color = Color(0xFFF87171), fontSize = 13.sp)
+                                Text(stringResource(R.string.remove), color = Color(0xFFF87171), fontSize = 13.sp)
                             }
                         }
                     }
@@ -1191,14 +1192,14 @@ fun VaultSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Vault PIN", color = currentTheme().bodyText, fontSize = 16.sp)
+                                Text(stringResource(R.string.vault_pin), color = currentTheme().bodyText, fontSize = 16.sp)
                                 Text(
-                                    "Change the PIN that opens this vault.",
+                                    stringResource(R.string.change_the_pin_that_opens_this_vault),
                                     color = currentTheme().mutedText, fontSize = 12.sp
                                 )
                             }
                             TextButton(onClick = onChangeDecoy) {
-                                Text("Change", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.change), color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -1207,7 +1208,7 @@ fun VaultSettingsScreen(
 
                     // Offline proof line — a fact about this build, not a promise.
                     Text(
-                        text = "🔒 This vault never touches the network. Everything in it stays on this phone.",
+                        text = stringResource(R.string.this_vault_never_touches_the_network_everything),
                         color = currentTheme().mutedText, fontSize = 12.sp
                     )
 
@@ -1216,10 +1217,10 @@ fun VaultSettingsScreen(
                     // Danger zone — same card, per the founder's call:
                     // one card holds all of it. Deletes the vault you
                     // are in; the host confirms with its own password.
-                    Text("Danger zone", color = Color(0xFFF87171), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.danger_zone), color = Color(0xFFF87171), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Deleting the vault erases every login, passkey and 2FA code in it. There is no undo and no recovery.",
+                        stringResource(R.string.deleting_the_vault_erases_every_login_passkey_an),
                         color = currentTheme().mutedText, fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1228,7 +1229,7 @@ fun VaultSettingsScreen(
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
                     ) {
-                        Text("Delete Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.delete_vault), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1236,10 +1237,10 @@ fun VaultSettingsScreen(
             if (showWipeWarning) {
                 AlertDialog(
                     onDismissRequest = { showWipeWarning = false },
-                    title = { Text("Turn on wipe?", color = currentTheme().headingText) },
+                    title = { Text(stringResource(R.string.turn_on_wipe), color = currentTheme().headingText) },
                     text = {
                         Text(
-                            "If someone enters the wrong password 10 times in a row, this vault erases itself — every entry, passkey and code. The wipe is permanent and there is NO recovery. Keep an encrypted backup somewhere safe before you turn this on.",
+                            stringResource(R.string.if_someone_enters_the_wrong_password_10_times_in),
                             color = currentTheme().bodyText
                         )
                     },
@@ -1248,10 +1249,10 @@ fun VaultSettingsScreen(
                         TextButton(onClick = {
                             showWipeWarning = false
                             onToggleWipe(true)
-                        }) { Text("Turn On Wipe", color = Color(0xFFF87171)) }
+                        }) { Text(stringResource(R.string.turn_on_wipe_2), color = Color(0xFFF87171)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showWipeWarning = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                        TextButton(onClick = { showWipeWarning = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
                     }
                 )
             }
@@ -1261,7 +1262,7 @@ fun VaultSettingsScreen(
         // Passkey self-test (PasskeySelfTest.kt) — removable hook.
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "Passkey self-test",
+            text = stringResource(R.string.passkey_self_test),
             color = accent,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
@@ -1269,7 +1270,7 @@ fun VaultSettingsScreen(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Creates a throwaway passkey for a fake site, stores it in the Vault, signs with it, verifies the signature, then deletes it. Proves the passkey core without any website or system prompt.",
+            text = stringResource(R.string.creates_a_throwaway_passkey_for_a_fake_site_stor),
             color = currentTheme().bodyText,
             fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth()
@@ -1284,7 +1285,7 @@ fun VaultSettingsScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(text = "Run self-test", color = accent, fontWeight = FontWeight.Bold)
+            Text(text = stringResource(R.string.run_self_test), color = accent, fontWeight = FontWeight.Bold)
         }
         if (passkeySelfTestReport != null) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -1300,7 +1301,7 @@ fun VaultSettingsScreen(
         // System picker test (PasskeyPickerTest.kt) — removable hook.
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "System picker test",
+            text = stringResource(R.string.system_picker_test),
             color = accent,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
@@ -1308,7 +1309,7 @@ fun VaultSettingsScreen(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Asks Android Credential Manager itself for a passkey, so the system picker appears. What matters is whether Sovereign Vault is offered in that picker. Dummy site (example.com); if a test passkey gets created anywhere, delete it afterwards.",
+            text = stringResource(R.string.asks_android_credential_manager_itself_for_a_pas),
             color = currentTheme().bodyText,
             fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth()
@@ -1323,7 +1324,7 @@ fun VaultSettingsScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(text = "Run picker test", color = accent, fontWeight = FontWeight.Bold)
+            Text(text = stringResource(R.string.run_picker_test), color = accent, fontWeight = FontWeight.Bold)
         }
         if (pickerTestReport != null) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -1351,11 +1352,11 @@ fun RecoveryPhraseScreen(
             .padding(24.dp)
     ) {
         TextButton(onClick = onBack) {
-            Text("← Back", color = Color(0xFFF97316), fontSize = 16.sp)
+            Text(stringResource(R.string.back), color = Color(0xFFF97316), fontSize = 16.sp)
         }
 
         Text(
-            text = "Recovery Phrase",
+            text = stringResource(R.string.recovery_phrase_2),
             color = Color(0xFFF97316),
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold
@@ -1364,7 +1365,7 @@ fun RecoveryPhraseScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Write down these 24 words in exact order. Store them securely. " +
+            text = stringResource(R.string.write_down_these_24_words_in_exact_order_store_t) +
                     "This is the ONLY way to recover your vault if you forget your password.",
             color = Color(0xFFBDBDBD),
             fontSize = 14.sp
@@ -1405,7 +1406,7 @@ fun RecoveryPhraseScreen(
                 contentColor = Color.Black
             )
         ) {
-            Text("I have saved this phrase", fontSize = 16.sp)
+            Text(stringResource(R.string.i_have_saved_this_phrase), fontSize = 16.sp)
         }
     }
 }
@@ -1441,11 +1442,11 @@ fun VaultRecoverySetupScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = { step = 1 }) {
-                    Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                    Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Confirm Phrase",
+                    text = stringResource(R.string.confirm_phrase),
                     color = currentTheme().headingText,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
@@ -1454,7 +1455,7 @@ fun VaultRecoverySetupScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text("Confirm you saved the phrase by entering the following words:", color = currentTheme().mutedText)
+            Text(stringResource(R.string.confirm_you_saved_the_phrase_by_entering_the_fol), color = currentTheme().mutedText)
             Spacer(modifier = Modifier.height(16.dp))
 
             testIndices.forEach { index ->
@@ -1493,7 +1494,7 @@ fun VaultRecoverySetupScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText)
             ) {
-                Text("Confirm")
+                Text(stringResource(R.string.confirm))
             }
         }
     }
@@ -1527,11 +1528,11 @@ fun VaultRecoveryEntryScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Recover Vault",
+                text = stringResource(R.string.recover_vault),
                 color = currentTheme().headingText,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
@@ -1539,7 +1540,7 @@ fun VaultRecoveryEntryScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Enter your 24-word recovery phrase (separated by spaces) to set a new master password:", color = currentTheme().mutedText)
+        Text(stringResource(R.string.enter_your_24_word_recovery_phrase_separated_by), color = currentTheme().mutedText)
         Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedTextField(
@@ -1555,7 +1556,7 @@ fun VaultRecoveryEntryScreen(
         if (extraRequired) {
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "This vault's recovery also needs the 25th word set at enrollment:",
+                stringResource(R.string.this_vault_s_recovery_also_needs_the_25th_word_s),
                 color = currentTheme().mutedText
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -1565,7 +1566,7 @@ fun VaultRecoveryEntryScreen(
                     extraWord = it
                     localError = null
                 },
-                label = { Text("25th word") },
+                label = { Text(stringResource(R.string.s_25th_word)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -1580,7 +1581,7 @@ fun VaultRecoveryEntryScreen(
                 newPassword = it
                 localError = null
             },
-            label = { Text("New Master Password") },
+            label = { Text(stringResource(R.string.new_master_password)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -1594,7 +1595,7 @@ fun VaultRecoveryEntryScreen(
                 confirmPassword = it
                 localError = null
             },
-            label = { Text("Confirm New Password") },
+            label = { Text(stringResource(R.string.confirm_new_password)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -1629,7 +1630,7 @@ fun VaultRecoveryEntryScreen(
             if (backoffRemainingSeconds > 0) {
                 Text("Try again in ${backoffRemainingSeconds}s", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             } else {
-                Text("Recover Vault", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.recover_vault), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1688,21 +1689,21 @@ fun VaultCodesScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text(
-            "← Back",
+            stringResource(R.string.back),
             color = currentTheme().accent,
             fontSize = 14.sp,
             modifier = Modifier.clickable { onBack() }
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "🔢 2FA Codes",
+            stringResource(R.string.s_2fa_codes),
             color = currentTheme().headingText,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "One-time codes generated on this device. Setup keys stay encrypted in your vault — and your codes are included in your encrypted vault backup, so a restore brings them back too.",
+            stringResource(R.string.one_time_codes_generated_on_this_device_setup_ke),
             color = currentTheme().mutedText,
             fontSize = 12.sp
         )
@@ -1719,7 +1720,7 @@ fun VaultCodesScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("📷 Scan QR Code", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.scan_qr_code), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1735,7 +1736,7 @@ fun VaultCodesScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Import from photo", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.import_from_photo), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1751,14 +1752,14 @@ fun VaultCodesScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("Enter key manually (advanced)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.enter_key_manually_advanced), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         if (items.isEmpty()) {
             Text(
-                "No codes yet. Scan the QR code an account shows when you turn on two-factor, import a photo of one, or enter a setup key manually.",
+                stringResource(R.string.no_codes_yet_scan_the_qr_code_an_account_shows_w),
                 color = currentTheme().mutedText,
                 fontSize = 13.sp
             )
@@ -1813,7 +1814,7 @@ fun VaultCodesScreen(
                     )
                 } else {
                     Text(
-                        "Invalid setup key — edit this code and re-enter the key.",
+                        stringResource(R.string.invalid_setup_key_edit_this_code_and_re_enter_th),
                         color = Color(0xFFEF4444),
                         fontSize = 13.sp
                     )
@@ -1822,7 +1823,7 @@ fun VaultCodesScreen(
                 Row {
                     if (code != null) {
                         TextButton(onClick = { onCopyCode(code) }) {
-                            Text("Copy", fontSize = 12.sp, color = currentTheme().accent)
+                            Text(stringResource(R.string.copy), fontSize = 12.sp, color = currentTheme().accent)
                         }
                     }
                     if (tp.type == "HOTP" && code != null) {
@@ -1831,14 +1832,14 @@ fun VaultCodesScreen(
                             items = items.map { if (it.id == tp.id) advanced else it }
                             onAdvanceHotp(tp)
                         }) {
-                            Text("Use next", fontSize = 12.sp, color = currentTheme().accent)
+                            Text(stringResource(R.string.use_next), fontSize = 12.sp, color = currentTheme().accent)
                         }
                     }
                     TextButton(onClick = { onEditTotp(tp.id) }) {
-                        Text("Edit", fontSize = 12.sp, color = currentTheme().accent)
+                        Text(stringResource(R.string.edit), fontSize = 12.sp, color = currentTheme().accent)
                     }
                     TextButton(onClick = { confirmDelete = tp }) {
-                        Text("Delete", fontSize = 12.sp, color = Color(0xFFEF4444))
+                        Text(stringResource(R.string.delete), fontSize = 12.sp, color = Color(0xFFEF4444))
                     }
                 }
             }
@@ -1851,7 +1852,7 @@ fun VaultCodesScreen(
             .joinToString(" · ").ifBlank { "this code" }
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this code?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_code), color = currentTheme().headingText) },
             text = {
                 Text(
                     "The setup key for $label will be removed from your vault. If you have not saved it anywhere else, you will need to reset two-factor on that account to get a new key. This cannot be undone.",
@@ -1865,10 +1866,10 @@ fun VaultCodesScreen(
                     onDelete(tp.id)
                     items = items.filterNot { it.id == tp.id }
                     confirmDelete = null
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -1906,7 +1907,7 @@ fun VaultTotpEditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
                 text = if (existing == null || existing.id.isBlank()) "New Code" else "Edit Code",
@@ -1956,7 +1957,7 @@ fun VaultTotpEditorScreen(
                     }
                 }
             ) {
-                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.save), color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -1965,7 +1966,7 @@ fun VaultTotpEditorScreen(
         OutlinedTextField(
             value = issuer,
             onValueChange = { issuer = it },
-            label = { Text("Issuer (e.g. Google)") },
+            label = { Text(stringResource(R.string.issuer_e_g_google)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -1976,7 +1977,7 @@ fun VaultTotpEditorScreen(
         OutlinedTextField(
             value = accountName,
             onValueChange = { accountName = it },
-            label = { Text("Account name") },
+            label = { Text(stringResource(R.string.account_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -1987,7 +1988,7 @@ fun VaultTotpEditorScreen(
         OutlinedTextField(
             value = secret,
             onValueChange = { secret = it },
-            label = { Text("Setup key (Base32)") },
+            label = { Text(stringResource(R.string.setup_key_base32)) },
             visualTransformation = if (secretVisible) VisualTransformation.None else PasswordVisualTransformation(),
             singleLine = true,
             trailingIcon = {
@@ -2002,14 +2003,14 @@ fun VaultTotpEditorScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            "The setup key is the long string of letters and numbers a site shows under 'enter a setup key' — not the 6-digit code, which changes every 30 seconds.",
+            stringResource(R.string.the_setup_key_is_the_long_string_of_letters_and),
             color = currentTheme().mutedText,
             fontSize = 11.sp
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("Type", color = currentTheme().mutedText, fontSize = 12.sp)
+        Text(stringResource(R.string.type), color = currentTheme().mutedText, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(6.dp))
         Row {
             listOf("TOTP", "HOTP").forEach { t ->
@@ -2030,7 +2031,7 @@ fun VaultTotpEditorScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("Algorithm", color = currentTheme().mutedText, fontSize = 12.sp)
+        Text(stringResource(R.string.algorithm), color = currentTheme().mutedText, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(6.dp))
         Row {
             listOf("SHA1", "SHA256", "SHA512").forEach { a ->
@@ -2051,7 +2052,7 @@ fun VaultTotpEditorScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("Digits", color = currentTheme().mutedText, fontSize = 12.sp)
+        Text(stringResource(R.string.digits), color = currentTheme().mutedText, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(6.dp))
         Row {
             listOf(6, 7, 8).forEach { d ->
@@ -2076,7 +2077,7 @@ fun VaultTotpEditorScreen(
             OutlinedTextField(
                 value = periodText,
                 onValueChange = { periodText = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Period (seconds)") },
+                label = { Text(stringResource(R.string.period_seconds)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = vaultTextFieldColors()
@@ -2085,14 +2086,14 @@ fun VaultTotpEditorScreen(
             OutlinedTextField(
                 value = counterText,
                 onValueChange = { counterText = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Counter") },
+                label = { Text(stringResource(R.string.counter)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = vaultTextFieldColors()
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Counter-based codes advance every time you use one. Keep this counter in sync with the account, or the codes will stop matching.",
+                stringResource(R.string.counter_based_codes_advance_every_time_you_use_o),
                 color = currentTheme().mutedText,
                 fontSize = 11.sp
             )
@@ -2114,7 +2115,7 @@ fun VaultTotpEditorScreen(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Delete Code", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.delete_code), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -2143,21 +2144,21 @@ fun VaultCardsScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text(
-            "← Back",
+            stringResource(R.string.back),
             color = currentTheme().accent,
             fontSize = 14.sp,
             modifier = Modifier.clickable { onBack() }
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "💳 Cards",
+            stringResource(R.string.cards),
             color = currentTheme().headingText,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Your cards, stored encrypted in your vault for safekeeping and quick copy. This is storage, not a payment wallet — Sovereign can't charge these cards or tap to pay with them.",
+            stringResource(R.string.your_cards_stored_encrypted_in_your_vault_for_sa),
             color = currentTheme().mutedText,
             fontSize = 12.sp
         )
@@ -2174,14 +2175,14 @@ fun VaultCardsScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("+ Add Card", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.add_card), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         if (items.isEmpty()) {
             Text(
-                "No cards yet. Add one and its number stays encrypted in your vault, ready to copy when you need it.",
+                stringResource(R.string.no_cards_yet_add_one_and_its_number_stays_encryp),
                 color = currentTheme().mutedText,
                 fontSize = 13.sp
             )
@@ -2279,7 +2280,7 @@ fun VaultCardsScreen(
                                 revealed = true
                             }
                         }) {
-                            Text("Show number & CVV", color = currentTheme().accent, fontSize = 13.sp)
+                            Text(stringResource(R.string.show_number_cvv), color = currentTheme().accent, fontSize = 13.sp)
                         }
                     }
                 }
@@ -2289,18 +2290,18 @@ fun VaultCardsScreen(
                 TextButton(onClick = {
                     selected = null
                     onEditCard(card.id)
-                }) { Text("Edit", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.edit), color = currentTheme().accent) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = { onCopyNumber(card) }) {
-                        Text("Copy number", color = currentTheme().accent)
+                        Text(stringResource(R.string.copy_number), color = currentTheme().accent)
                     }
                     TextButton(onClick = {
                         confirmDelete = card
                         selected = null
-                    }) { Text("Delete", color = Color(0xFFEF4444)) }
-                    TextButton(onClick = { selected = null }) { Text("Close", color = currentTheme().bodyText) }
+                    }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
+                    TextButton(onClick = { selected = null }) { Text(stringResource(R.string.close), color = currentTheme().bodyText) }
                 }
             }
         )
@@ -2309,7 +2310,7 @@ fun VaultCardsScreen(
     confirmDelete?.let { card ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this card?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_card), color = currentTheme().headingText) },
             text = {
                 Text(
                     "${card.label.ifBlank { "This card" }} (${CardRules.masked(card.number)}) will be removed from your vault. This cannot be undone.",
@@ -2323,10 +2324,10 @@ fun VaultCardsScreen(
                     onDelete(card.id)
                     items = items.filterNot { it.id == card.id }
                     confirmDelete = null
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -2362,7 +2363,7 @@ fun VaultCardEditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
                 text = if (existing == null || existing.id.isBlank()) "New Card" else "Edit Card",
@@ -2412,7 +2413,7 @@ fun VaultCardEditorScreen(
                     }
                 }
             ) {
-                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.save), color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -2421,7 +2422,7 @@ fun VaultCardEditorScreen(
         OutlinedTextField(
             value = label,
             onValueChange = { label = it },
-            label = { Text("Label (e.g. Bank debit)") },
+            label = { Text(stringResource(R.string.label_e_g_bank_debit)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -2432,7 +2433,7 @@ fun VaultCardEditorScreen(
         OutlinedTextField(
             value = cardholderName,
             onValueChange = { cardholderName = it },
-            label = { Text("Name on card") },
+            label = { Text(stringResource(R.string.name_on_card)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -2443,7 +2444,7 @@ fun VaultCardEditorScreen(
         OutlinedTextField(
             value = number,
             onValueChange = { number = it.filter { ch -> ch.isDigit() || ch == ' ' }.take(23) },
-            label = { Text("Card number") },
+            label = { Text(stringResource(R.string.card_number)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -2464,7 +2465,7 @@ fun VaultCardEditorScreen(
             OutlinedTextField(
                 value = expiry,
                 onValueChange = { expiry = CardRules.formatExpiryInput(it) },
-                label = { Text("Expiry (MM/YY)") },
+                label = { Text(stringResource(R.string.expiry_mm_yy)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 colors = vaultTextFieldColors()
@@ -2473,7 +2474,7 @@ fun VaultCardEditorScreen(
             OutlinedTextField(
                 value = cvv,
                 onValueChange = { cvv = it.filter { ch -> ch.isDigit() }.take(4) },
-                label = { Text("CVV (optional)") },
+                label = { Text(stringResource(R.string.cvv_optional)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -2486,7 +2487,7 @@ fun VaultCardEditorScreen(
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("Note (optional)") },
+            label = { Text(stringResource(R.string.note_optional)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp),
@@ -2496,7 +2497,7 @@ fun VaultCardEditorScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            "Stored encrypted in your vault for safekeeping and quick copy. This is storage, not a payment wallet — the card can't be charged from here.",
+            stringResource(R.string.stored_encrypted_in_your_vault_for_safekeeping_a),
             color = currentTheme().mutedText,
             fontSize = 11.sp
         )
@@ -2517,7 +2518,7 @@ fun VaultCardEditorScreen(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Delete Card", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.delete_card), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -2525,7 +2526,7 @@ fun VaultCardEditorScreen(
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this card?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_card), color = currentTheme().headingText) },
             text = {
                 Text(
                     "${existing.label.ifBlank { "This card" }} (${CardRules.masked(existing.number)}) will be removed from your vault. This cannot be undone.",
@@ -2538,10 +2539,10 @@ fun VaultCardEditorScreen(
                 TextButton(onClick = {
                     confirmDelete = false
                     onDelete(existing.id)
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -2576,21 +2577,21 @@ fun VaultSecurityKeysScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text(
-            "← Back",
+            stringResource(R.string.back),
             color = currentTheme().accent,
             fontSize = 14.sp,
             modifier = Modifier.clickable { onBack() }
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "🔐 Security Keys",
+            stringResource(R.string.security_keys),
             color = currentTheme().headingText,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "A recovery record for your physical keys (YubiKey and the like). The secrets on a hardware key can't be copied off it, so this isn't a backup of the key itself — it's what gets you back in if the key is lost: the accounts it protects and each service's backup codes, kept encrypted in your vault.",
+            stringResource(R.string.a_recovery_record_for_your_physical_keys_yubikey),
             color = currentTheme().mutedText,
             fontSize = 12.sp
         )
@@ -2607,14 +2608,14 @@ fun VaultSecurityKeysScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("+ Add Security Key", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stringResource(R.string.add_security_key), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         if (items.isEmpty()) {
             Text(
-                "No security keys yet. Add one to record which accounts it protects and your backup codes, so losing the key isn't a lockout.",
+                stringResource(R.string.no_security_keys_yet_add_one_to_record_which_acc),
                 color = currentTheme().mutedText,
                 fontSize = 13.sp
             )
@@ -2668,7 +2669,7 @@ fun VaultSecurityKeysScreen(
                     }
                     if (key.accounts.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Accounts it protects:", color = currentTheme().mutedText, fontSize = 12.sp)
+                        Text(stringResource(R.string.accounts_it_protects), color = currentTheme().mutedText, fontSize = 12.sp)
                         Text(key.accounts, color = currentTheme().bodyText, fontSize = 13.sp)
                     }
                     if (key.note.isNotBlank()) {
@@ -2678,7 +2679,7 @@ fun VaultSecurityKeysScreen(
                     if (key.recoveryCodes.isNotBlank()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         if (revealed) {
-                            Text("Recovery / backup codes:", color = currentTheme().mutedText, fontSize = 12.sp)
+                            Text(stringResource(R.string.recovery_backup_codes), color = currentTheme().mutedText, fontSize = 12.sp)
                             Text(key.recoveryCodes, color = currentTheme().bodyText, fontSize = 13.sp)
                         } else {
                             TextButton(onClick = {
@@ -2690,7 +2691,7 @@ fun VaultSecurityKeysScreen(
                                     revealed = true
                                 }
                             }) {
-                                Text("Show recovery codes", color = currentTheme().accent, fontSize = 13.sp)
+                                Text(stringResource(R.string.show_recovery_codes), color = currentTheme().accent, fontSize = 13.sp)
                             }
                         }
                     }
@@ -2702,7 +2703,7 @@ fun VaultSecurityKeysScreen(
                     selected = null
                     revealed = false
                     onEditKey(key.id)
-                }) { Text("Edit", color = currentTheme().accent) }
+                }) { Text(stringResource(R.string.edit), color = currentTheme().accent) }
             },
             dismissButton = {
                 Row {
@@ -2710,9 +2711,9 @@ fun VaultSecurityKeysScreen(
                         confirmDelete = key
                         selected = null
                         revealed = false
-                    }) { Text("Delete", color = Color(0xFFEF4444)) }
+                    }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
                     TextButton(onClick = { selected = null; revealed = false }) {
-                        Text("Close", color = currentTheme().bodyText)
+                        Text(stringResource(R.string.close), color = currentTheme().bodyText)
                     }
                 }
             }
@@ -2722,7 +2723,7 @@ fun VaultSecurityKeysScreen(
     confirmDelete?.let { key ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this security key record?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_security_key_record), color = currentTheme().headingText) },
             text = {
                 Text(
                     "${key.label.ifBlank { "This record" }} will be removed from your vault, including its saved backup codes. This cannot be undone.",
@@ -2736,10 +2737,10 @@ fun VaultSecurityKeysScreen(
                     onDelete(key.id)
                     items = items.filterNot { it.id == key.id }
                     confirmDelete = null
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -2774,7 +2775,7 @@ fun VaultSecurityKeyEditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
                 text = if (existing == null || existing.id.isBlank()) "New Security Key" else "Edit Security Key",
@@ -2809,7 +2810,7 @@ fun VaultSecurityKeyEditorScreen(
                     }
                 }
             ) {
-                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.save), color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -2818,7 +2819,7 @@ fun VaultSecurityKeyEditorScreen(
         OutlinedTextField(
             value = label,
             onValueChange = { label = it },
-            label = { Text("Label (e.g. YubiKey 5C NFC — blue)") },
+            label = { Text(stringResource(R.string.label_e_g_yubikey_5c_nfc_blue)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -2829,7 +2830,7 @@ fun VaultSecurityKeyEditorScreen(
         OutlinedTextField(
             value = serial,
             onValueChange = { serial = it },
-            label = { Text("Serial (optional)") },
+            label = { Text(stringResource(R.string.serial_optional)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = vaultTextFieldColors()
@@ -2840,7 +2841,7 @@ fun VaultSecurityKeyEditorScreen(
         OutlinedTextField(
             value = accounts,
             onValueChange = { accounts = it },
-            label = { Text("Accounts this key protects (one per line)") },
+            label = { Text(stringResource(R.string.accounts_this_key_protects_one_per_line)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(100.dp),
@@ -2852,7 +2853,7 @@ fun VaultSecurityKeyEditorScreen(
         OutlinedTextField(
             value = recoveryCodes,
             onValueChange = { recoveryCodes = it },
-            label = { Text("Recovery / backup codes") },
+            label = { Text(stringResource(R.string.recovery_backup_codes_2)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(120.dp),
@@ -2860,7 +2861,7 @@ fun VaultSecurityKeyEditorScreen(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            "Paste the one-time backup codes each service gave you when you registered this key. Stored encrypted; hidden behind re-auth when you view it later.",
+            stringResource(R.string.paste_the_one_time_backup_codes_each_service_gav),
             color = currentTheme().mutedText,
             fontSize = 11.sp
         )
@@ -2870,7 +2871,7 @@ fun VaultSecurityKeyEditorScreen(
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("Note (optional)") },
+            label = { Text(stringResource(R.string.note_optional)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp),
@@ -2893,7 +2894,7 @@ fun VaultSecurityKeyEditorScreen(
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Delete Security Key", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.delete_security_key), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -2901,7 +2902,7 @@ fun VaultSecurityKeyEditorScreen(
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this security key record?", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.delete_this_security_key_record), color = currentTheme().headingText) },
             text = {
                 Text(
                     "${existing.label.ifBlank { "This record" }} will be removed from your vault, including its saved backup codes. This cannot be undone.",
@@ -2914,10 +2915,10 @@ fun VaultSecurityKeyEditorScreen(
                 TextButton(onClick = {
                     confirmDelete = false
                     onDelete(existing.id)
-                }) { Text("Delete", color = Color(0xFFEF4444)) }
+                }) { Text(stringResource(R.string.delete), color = Color(0xFFEF4444)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel), color = currentTheme().bodyText) }
             }
         )
     }
@@ -2981,11 +2982,11 @@ fun VaultRecoverySetupRoot(
                     .padding(24.dp)
             ) {
                 TextButton(onClick = onBack) {
-                    Text("← Back", color = Color(0xFFF97316), fontSize = 16.sp)
+                    Text(stringResource(R.string.back), color = Color(0xFFF97316), fontSize = 16.sp)
                 }
 
                 Text(
-                    text = "Recovery Phrase",
+                    text = stringResource(R.string.recovery_phrase_2),
                     color = Color(0xFFF97316),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
@@ -2994,7 +2995,7 @@ fun VaultRecoverySetupRoot(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "A recovery phrase is the ONLY way back into your vault if you forget your password. Choose how to make yours.",
+                    text = stringResource(R.string.a_recovery_phrase_is_the_only_way_back_into_your),
                     color = Color(0xFFBDBDBD),
                     fontSize = 14.sp
                 )
@@ -3009,10 +3010,10 @@ fun VaultRecoverySetupRoot(
                         contentColor = currentTheme().buttonText
                     )
                 ) {
-                    Text("Generate for me", fontSize = 16.sp)
+                    Text(stringResource(R.string.generate_for_me), fontSize = 16.sp)
                 }
                 Text(
-                    text = "Recommended — 24 random words. Random is the strongest protection there is.",
+                    text = stringResource(R.string.recommended_24_random_words_random_is_the_strong),
                     color = currentTheme().mutedText,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 6.dp)
@@ -3024,10 +3025,10 @@ fun VaultRecoverySetupRoot(
                     onClick = { showWarning = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Choose my own words", fontSize = 16.sp, color = accent)
+                    Text(stringResource(R.string.choose_my_own_words), fontSize = 16.sp, color = accent)
                 }
                 Text(
-                    text = "Pick from the word list, or type your own — 24 words, yours to choose.",
+                    text = stringResource(R.string.pick_from_the_word_list_or_type_your_own_24_word),
                     color = currentTheme().mutedText,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 6.dp)
@@ -3039,10 +3040,10 @@ fun VaultRecoverySetupRoot(
     if (showWarning) {
         AlertDialog(
             onDismissRequest = { showWarning = false },
-            title = { Text("Choose your own words", color = currentTheme().headingText) },
+            title = { Text(stringResource(R.string.choose_your_own_words), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "Words you pick are easier to guess than random ones. If someone guesses your phrase, they get your vault. Generate instead if you want the strongest protection.",
+                    stringResource(R.string.words_you_pick_are_easier_to_guess_than_random_o),
                     color = currentTheme().bodyText
                 )
             },
@@ -3051,13 +3052,13 @@ fun VaultRecoverySetupRoot(
                 TextButton(onClick = {
                     showWarning = false
                     path = 2
-                }) { Text("Choose my words", color = accent) }
+                }) { Text(stringResource(R.string.choose_my_words), color = accent) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showWarning = false
                     path = 1
-                }) { Text("Generate instead", color = currentTheme().bodyText) }
+                }) { Text(stringResource(R.string.generate_instead), color = currentTheme().bodyText) }
             }
         )
     }
@@ -3122,11 +3123,11 @@ fun VaultRecoveryExtraWordStep(
             .verticalScroll(rememberScrollState())
     ) {
         TextButton(onClick = onBack) {
-            Text("← Back", color = Color(0xFFF97316), fontSize = 16.sp)
+            Text(stringResource(R.string.back), color = Color(0xFFF97316), fontSize = 16.sp)
         }
 
         Text(
-            text = "Add a 25th word (optional)",
+            text = stringResource(R.string.add_a_25th_word_optional),
             color = Color(0xFFF97316),
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold
@@ -3135,7 +3136,7 @@ fun VaultRecoveryExtraWordStep(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "One extra word of your own, on top of the 24. Recovery will ask for it together with your phrase — someone holding only the written phrase still can't get in.",
+            text = stringResource(R.string.one_extra_word_of_your_own_on_top_of_the_24_reco),
             color = Color(0xFFBDBDBD),
             fontSize = 14.sp
         )
@@ -3143,7 +3144,7 @@ fun VaultRecoveryExtraWordStep(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Recovery will need this word as well as your phrase. If you forget it, the phrase alone won't recover your vault — there is no way around that.",
+            text = stringResource(R.string.recovery_will_need_this_word_as_well_as_your_phr),
             color = currentTheme().bodyText,
             fontSize = 14.sp
         )
@@ -3156,7 +3157,7 @@ fun VaultRecoveryExtraWordStep(
                 word = it
                 error = null
             },
-            label = { Text("25th word") },
+            label = { Text(stringResource(R.string.s_25th_word)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -3172,7 +3173,7 @@ fun VaultRecoveryExtraWordStep(
                 confirm = it
                 error = null
             },
-            label = { Text("Confirm 25th word") },
+            label = { Text(stringResource(R.string.confirm_25th_word)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -3203,7 +3204,7 @@ fun VaultRecoveryExtraWordStep(
                 contentColor = currentTheme().buttonText
             )
         ) {
-            Text("Set 25th word", fontSize = 16.sp)
+            Text(stringResource(R.string.set_25th_word), fontSize = 16.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -3212,7 +3213,7 @@ fun VaultRecoveryExtraWordStep(
             onClick = { onDone(null) },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Skip — no extra word", fontSize = 16.sp, color = accent)
+            Text(stringResource(R.string.skip_no_extra_word), fontSize = 16.sp, color = accent)
         }
     }
 }
@@ -3296,7 +3297,7 @@ fun VaultRecoveryChooseScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Back", color = accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back), color = accent, fontSize = 14.sp)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -3331,7 +3332,7 @@ fun VaultRecoveryChooseScreen(
                     contentColor = if (!typeMode) currentTheme().buttonText else currentTheme().bodyText
                 )
             ) {
-                Text("Pick from list", fontSize = 14.sp)
+                Text(stringResource(R.string.pick_from_list), fontSize = 14.sp)
             }
             Button(
                 onClick = { typeMode = true; typed = current[active] },
@@ -3341,7 +3342,7 @@ fun VaultRecoveryChooseScreen(
                     contentColor = if (typeMode) currentTheme().buttonText else currentTheme().bodyText
                 )
             ) {
-                Text("Type instead", fontSize = 14.sp)
+                Text(stringResource(R.string.type_instead), fontSize = 14.sp)
             }
         }
 
@@ -3400,7 +3401,7 @@ fun VaultRecoveryChooseScreen(
                         Text("Set word ${active + 1}", fontSize = 14.sp)
                     }
                     Text(
-                        text = "Word-list suggestions appear below as you type — tap one to use it, or set any word you like.",
+                        text = stringResource(R.string.word_list_suggestions_appear_below_as_you_type_t),
                         color = currentTheme().mutedText,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 6.dp)
@@ -3503,7 +3504,7 @@ fun VaultRecoveryChooseScreen(
                 },
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                Text("← Back to my words", color = accent, fontSize = 14.sp)
+                Text(stringResource(R.string.back_to_my_words), color = accent, fontSize = 14.sp)
             }
         }
     }

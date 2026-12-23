@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -130,7 +131,7 @@ fun WhatsNewCard() {
             prefs.edit().putString("whatsnew_dismissed_version", base).apply()
             dismissed = true
         }) {
-            Text("Got it", color = sovereignAccent)
+            Text(stringResource(R.string.got_it), color = sovereignAccent)
         }
     }
 }
@@ -203,7 +204,7 @@ fun DeviceReportCard() {
     var building by remember { mutableStateOf(false) }
     InfoCard("Device Report") {
         Text(
-            text = "A plain-text summary of this phone and app — handy to send along with feedback or a bug report.",
+            text = stringResource(R.string.a_plain_text_summary_of_this_phone_and_app_handy),
             color = Color.Gray,
             fontSize = 14.sp
         )
@@ -241,14 +242,14 @@ fun DeviceReportCard() {
                     }
                     context.startActivity(Intent.createChooser(send, "Share device report"))
                 }) {
-                    Text("Share", color = sovereignAccent)
+                    Text(stringResource(R.string.share), color = sovereignAccent)
                 }
                 TextButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     clipboard?.setPrimaryClip(ClipData.newPlainText("Sovereign device report", text))
-                    Toast.makeText(context, "Report copied", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.report_copied), Toast.LENGTH_SHORT).show()
                 }) {
-                    Text("Copy", color = sovereignAccent)
+                    Text(stringResource(R.string.copy), color = sovereignAccent)
                 }
             }
         }
