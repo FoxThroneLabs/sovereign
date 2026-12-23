@@ -166,6 +166,7 @@ val NewsprintTheme = SovereignThemeTokens("newsprint", Color(0xFFFBF9F4), false,
 
 val ClarityTheme = SovereignThemeTokens("clarity", Color(0xFF000000), false, emptyList(), Color(0xFF0A0A0A), Color(0xFFFFFFFF), 0.dp, Color(0xFFFFD600), Color(0xFFFFFFFF), null, Color.Black, Color(0xFFFFD600), Color.White, Color(0xFFD9D9D9), true, true, false, false, true)
 
+
 /**
  * This theme's card surface made fully opaque: translucent card fills
  * (Aurora and Prism sit near 5% alpha) are composited over the page
@@ -324,8 +325,53 @@ fun builtInStylePacks(): List<Pair<String, UiPack>> = listOf(
     "Prism" to PrismTheme,
     "Daylight" to DaylightTheme,
     "Newsprint" to NewsprintTheme,
-    "Clarity" to ClarityTheme
+    "Clarity" to ClarityTheme,
 ).map { (name, tokens) -> name to tokens.toUiPack(name) }
+
+/**
+ * A house Card with a tappable title bar that collapses and expands its
+ * body. Built on the shared house Card so every style keeps its own fill,
+ * border, and shape - Nightwire panels and Secure Code included.
+ */
+@Composable
+fun CollapsibleCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = true,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    val theme = currentTheme()
+    Card(modifier = modifier) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    title,
+                    color = theme.headingText,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(if (expanded) "\u25B4" else "\u25BE", color = theme.accent)
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn() + androidx.compose.animation.expandVertically(),
+                exit = fadeOut() + androidx.compose.animation.shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun Card(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = if (currentTheme().isCutCorner) CutCornerShape(currentTheme().cardRadius) else RoundedCornerShape(currentTheme().cardRadius), colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(containerColor = currentTheme().cardFill), elevation: androidx.compose.material3.CardElevation = CardDefaults.cardElevation(), border: androidx.compose.foundation.BorderStroke? = currentTheme().cardBorder?.let { androidx.compose.foundation.BorderStroke(if (currentTheme().bigType) 2.dp else 1.dp, it) }, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
@@ -3923,6 +3969,14 @@ fun HomePowerButton(
                         pendingRebootCommand = null
                         coroutineScope.launch {
                             RootShell.execute(cmd)
+                            // A real reboot kills this process before we get here,
+                            // so reaching this line means it did NOT reboot — the
+                            // only usual cause is Sovereign not holding root.
+                            val why = if (RootShell.isRooted())
+                                "Couldn't reboot — the device refused the command."
+                            else
+                                "Couldn't reboot — Sovereign has no root on this phone."
+                            Toast.makeText(context, why, Toast.LENGTH_LONG).show()
                         }
                     }
                 ) {
