@@ -1483,4 +1483,6 @@
     <string name="su_deny">Deny</string>
     <string name="su_granted_toast">Granted root to %1$s — reopen it</string>
     <string name="su_uid_fallback">UID %1$d</string>
+    <string name="magisk_env_ready_title">Root setup finished</string>
+    <string name="magisk_env_ready_text">Restart your phone once so other apps can find root.</string>
 </resources>

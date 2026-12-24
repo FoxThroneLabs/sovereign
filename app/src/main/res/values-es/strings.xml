@@ -1492,4 +1492,6 @@
     <string name="su_deny">Denegar</string>
     <string name="su_granted_toast">Root concedido a %1$s — vuelve a abrirla</string>
     <string name="su_uid_fallback">UID %1$d</string>
+    <string name="magisk_env_ready_title">Configuración de root terminada</string>
+    <string name="magisk_env_ready_text">Reinicia el teléfono una vez para que otras apps encuentren el root.</string>
 </resources>

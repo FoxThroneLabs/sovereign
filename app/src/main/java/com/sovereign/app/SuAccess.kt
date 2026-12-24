@@ -84,6 +84,10 @@ object SuAccess {
     suspend fun seedWatch(context: Context): Boolean {
         val app = context.applicationContext
         return if (GrantSource.backend() == GrantSource.Backend.MAGISK) {
+            // First make sure the engine's /data/adb/magisk environment exists:
+            // without it magiskd aborts post-fs-data and never puts `su` on PATH,
+            // so no other app could find root no matter what we grant.
+            MagiskEnv.ensure(app)
             MagiskGrants.enableWatch(userAppUids(app))
         } else {
             false
