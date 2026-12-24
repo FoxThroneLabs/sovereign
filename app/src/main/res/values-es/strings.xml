@@ -1528,6 +1528,12 @@
     <string name="slot_patch_reason_read">no se pudo leer la imagen de arranque de esa ranura</string>
     <string name="slot_patch_reason_patch">el parcheador no pudo parchear la imagen de arranque de esa ranura</string>
     <string name="slot_patch_reason_too_big">la imagen parcheada es más grande que la partición</string>
+    <string name="kernel_method_title">Parche del kernel (APatch)  ·  avanzado</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, incluido · parchea boot.img</string>
+    <string name="kernel_method_explain">Pone el root en el kernel en lugar del ramdisk. Elige tu boot.img original, no init_boot.img. Las apps que permitas en Throne obtienen root; las que no permitas ni siquiera ven su. El kernel parcheado confía en esta copia de Sovereign por su firma, así que actualizar Sovereign mantiene el root.</string>
+    <string name="kernel_method_needs_boot">El parche del kernel necesita boot.img, que contiene el kernel. Este archivo no tiene kernel; probablemente es init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Parchea el kernel dentro de boot.img con KernelPatch, en el teléfono. Solo crea un archivo nuevo. No se flashea nada.</string>
+    <string name="kernel_method_flash_steps">Flashea desde una PC con el bootloader desbloqueado:\n  fastboot flash boot kernel_patched_boot.img\n\nFlashea SOLO boot. Nunca flashees vbmeta ni desactives la verificación. Guarda tu boot.img original: es tu forma de volver con un solo comando. Cuando arranque, abre Sovereign una vez para que configure el root.</string>
     <string name="modules_full_magisk_support">Módulos de Magisk: compatibilidad total. Se instalan con el instalador propio de Magisk, incluidos los que traen customize.sh, sepolicy.rule o Zygisk. Reinicia después de instalar.</string>
     <string name="ui_error_prefixed">Error: %1$s</string>
     <string name="rc_not_in_use">No se usa</string>
@@ -1567,7 +1573,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (ya parcheada)</string>
     <string name="bp_stock_no_known_root">Original / sin root conocido</string>
     <string name="bp_magisk_recommended">Magisk  ·  recomendado</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, incluido · probado a fondo</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, incluido · probado a fondo</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  experimental</string>
     <string name="bp_our_own_in_house_patcher">Nuestro propio parcheador</string>
     <string name="bp_this_file_isn_t_a_valid">Este archivo no es una imagen de arranque de Android válida. Elige el init_boot.img (o boot.img) original de tu build.</string>
@@ -2177,7 +2183,7 @@
     <string name="rt_if_something_goes_wrong">Si algo sale mal</string>
     <string name="rt_you_are_not_stuck">No te has quedado atascado.</string>
     <string name="rt_sovereign_s_safety_net">La red de seguridad de Sovereign</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">Si hay un mal arranque, la protección de Sovereign actúa sola: tras unos cuantos arranques fallidos desactiva los módulos pero deja el teléfono usable, y si sigue fallando quita el root por completo para que el teléfono siempre vuelva.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">Si un arranque sale mal, la guardia actúa sola: tras unos cuantos arranques fallidos seguidos desactiva tus módulos para que el teléfono vuelva a arrancar, y Sovereign te avisa y puede volver a activarlos.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">Un arranque correcto restablece la protección, así que un módulo malo no te puede atrapar.</string>
     <string name="rt_when_in_doubt_don_t_flash">Ante la duda, no flashees más cosas para «arreglarlo». Vuelve primero al init_boot original y empieza de nuevo con calma.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">Una guía en palabras sencillas: qué es realmente el root, qué puede salir mal y cómo hacerlo al estilo Sovereign sin convertir tu teléfono en un pisapapeles.</string>
@@ -2777,4 +2783,25 @@
     <string name="unroot_fail_backup">No se pudo guardar una copia de la imagen con root, así que no se cambió nada.</string>
     <string name="unroot_fail_write_reverted">La escritura de %1$s no se pudo comprobar, así que se volvió a poner la imagen con root. No cambió nada; sigues con root.</string>
     <string name="unroot_fail_write_broken">La escritura de %1$s falló y no se pudo volver a poner la imagen anterior. No reinicies todavía: flashea primero una imagen de arranque desde un ordenador.</string>
+    <string name="lbl_1_select_stock_boot">1 · Elige el boot de fábrica</string>
+    <string name="bp_pick_the_stock_boot_img">Elige el boot.img de fábrica de tu compilación exacta (el método de kernel parchea boot, no init_boot). Sácalo de la imagen de fábrica o del zip de la ROM de tu compilación actual, nunca de un archivo cualquiera.</string>
+    <string name="choose_boot_img">Elegir boot.img</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (parche de kernel)</string>
+    <string name="rc_socket_not_needed_kernel_patch">el socket @sovereignd no respondió; este teléfono usa el parche de kernel de Sovereign, que no necesita el daemon</string>
+    <string name="rc_kernel_patch_answered">el kernel respondió a esta app: el parche de kernel propio de Sovereign confía en Sovereign como su gestor de root</string>
+    <string name="rc_third_party_root_access_kernel_patch">Acceso root de terceros: a través de Throne — una app obtiene root solo después de que la permitas allí. El parche de kernel no muestra ventana de solicitud de root, así que permite las apps en Throne primero.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign: modo seguro de Magisk</string>
+    <string name="bg_magisk_safe_mode_body">Tu teléfono no pudo arrancar dos veces seguidas, así que Magisk desactivó tus módulos y Zygisk. El root sigue activo — toca para revisar.</string>
+    <string name="bg_magisk_safe_mode_card">Tu teléfono no pudo arrancar dos veces seguidas, así que el modo seguro de Magisk desactivó tus módulos y Zygisk. El root sigue activo. Reactivar vuelve a encender los módulos (y Zygisk) que estaban activos antes — no los que tenías apagados a propósito.</string>
+    <string name="bg_modules_back_after_reboot">Tus módulos vuelven a estar activos. Reinicia para cargarlos.</string>
+    <string name="bg_couldnt_reenable_no_root">No se pudieron reactivar: Sovereign no tiene root ahora mismo.</string>
+    <string name="bg_guard_on_daemon">Activo · daemon de Sovereign</string>
+    <string name="bg_guard_on_magisk">Activo · el propio de Magisk</string>
+    <string name="bg_guard_on_script">Activo · guardia de arranque de Sovereign</string>
+    <string name="bg_guard_not_needed">No hace falta</string>
+    <string name="bg_explain_daemon">El daemon de Sovereign cuenta los arranques fallidos. Tras 3 seguidos desactiva tus módulos; tras 3 más también desactiva el root. Reactivar devuelve ambos.</string>
+    <string name="bg_explain_magisk">Magisk cuenta los arranques que nunca terminan. Tras 2 seguidos desactiva todos los módulos y Zygisk para que el teléfono arranque limpio. Sovereign te avisa cuando pasa y puede volver a encender exactamente lo que estaba activo.</string>
+    <string name="bg_explain_script">La guardia de arranque de Sovereign se ejecuta al principio de cada arranque. Tras %1$d arranques fallidos seguidos desactiva tus módulos (recuerda cuáles), para que el teléfono arranque limpio. Un arranque correcto reinicia la cuenta.</string>
+    <string name="bg_explain_kernel">El parche de kernel no tiene módulos, así que no hay nada que desactivar. Si un arranque sale mal, mantén pulsado Bajar volumen mientras arranca el teléfono (modo seguro de KernelPatch) o flashea tu boot.img original desde el recovery.</string>
+    <string name="bg_explain_none">La guardia de bucles de arranque necesita root. Cuando el teléfono tenga root se activa sola.</string>
 </resources>

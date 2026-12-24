@@ -90,13 +90,16 @@ fun RootCheckScreen(onBack: () -> Unit) {
             val rows = mutableListOf<RootFact>()
 
             val sovereign = det.provider == RootProvider.SOVEREIGN
+            // Sovereign's own kernel-patch method (KernelPatch trusting this app).
+            val kernelPatch = det.ownEngine && det.provider == RootProvider.APATCH
             rows.add(
                 if (det.ownEngine && !sovereign) RootFact(
                     tr(R.string.rc_daemon_socket),
                     tr(R.string.rc_not_in_use),
                     true,
                     "PROVEN",
-                    tr(R.string.rc_the_sovereignd_socket_did_not_answer)
+                    if (kernelPatch) tr(R.string.rc_socket_not_needed_kernel_patch)
+                    else tr(R.string.rc_the_sovereignd_socket_did_not_answer)
                 ) else RootFact(
                     tr(R.string.rc_daemon_socket),
                     if (sovereign) tr(R.string.rc_answered) else tr(R.string.rc_no_answer),
@@ -156,10 +159,11 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 RootTier.PROVEN -> rows.add(
                     RootFact(
                         tr(R.string.lbl_provider),
-                        det.provider.name,
+                        if (kernelPatch) tr(R.string.rp_sovereign_kernel_patch) else det.provider.name,
                         true,
                         "PROVEN",
-                        tr(R.string.rc_a_working_root_answered_attributed_by)
+                        if (kernelPatch) tr(R.string.rc_kernel_patch_answered)
+                        else tr(R.string.rc_a_working_root_answered_attributed_by)
                     )
                 )
                 RootTier.DETECTED -> rows.add(
@@ -252,7 +256,9 @@ fun RootCheckScreen(onBack: () -> Unit) {
                     RootProvider.SOVEREIGN ->
                         tr(R.string.rc_third_party_root_access_live_through)
                     RootProvider.MAGISK, RootProvider.KERNELSU, RootProvider.APATCH, RootProvider.UNKNOWN_SU ->
-                        if (det.ownEngine)
+                        if (det.ownEngine && det.provider == RootProvider.APATCH)
+                            tr(R.string.rc_third_party_root_access_kernel_patch)
+                        else if (det.ownEngine)
                             tr(R.string.rc_third_party_root_access_through_throne)
                         else
                             tr(R.string.rc_third_party_root_access_provided_by)

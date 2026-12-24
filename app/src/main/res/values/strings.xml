@@ -1519,6 +1519,12 @@
     <string name="slot_patch_reason_read">couldn\'t read that slot\'s boot image</string>
     <string name="slot_patch_reason_patch">the patcher couldn\'t patch that slot\'s boot image</string>
     <string name="slot_patch_reason_too_big">the patched image is larger than the partition</string>
+    <string name="kernel_method_title">Kernel patch (APatch)  ·  advanced</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, bundled · patches boot.img</string>
+    <string name="kernel_method_explain">Puts root in the kernel instead of the ramdisk. Pick your stock boot.img, not init_boot.img. Apps you allow in Throne get root; apps you don\'t allow can\'t even see su. The patched kernel trusts this copy of Sovereign by its signature, so updating Sovereign keeps root.</string>
+    <string name="kernel_method_needs_boot">The kernel patch needs boot.img, which contains the kernel. This file has no kernel; it\'s probably init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Patches the kernel inside boot.img with KernelPatch, on-device. Produces a new file only. Nothing is flashed.</string>
+    <string name="kernel_method_flash_steps">Flash from a PC with the bootloader unlocked:\n  fastboot flash boot kernel_patched_boot.img\n\nFlash boot ONLY. Never flash vbmeta, and never disable verification. Keep your stock boot.img: it\'s your one-command way back. After it boots, open Sovereign once so it can set up root.</string>
     <string name="modules_full_magisk_support">Magisk modules: full support. Modules are installed with Magisk\'s own installer, including ones with customize.sh, sepolicy.rule or Zygisk. Restart after installing.</string>
     <string name="ui_error_prefixed">Error: %1$s</string>
     <string name="rc_not_in_use">Not in use</string>
@@ -1558,7 +1564,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (already patched)</string>
     <string name="bp_stock_no_known_root">Stock / no known root</string>
     <string name="bp_magisk_recommended">Magisk  ·  recommended</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, bundled · battle-tested</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, bundled · battle-tested</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  experimental</string>
     <string name="bp_our_own_in_house_patcher">Our own in-house patcher</string>
     <string name="bp_this_file_isn_t_a_valid">This file isn\'t a valid Android boot image. Pick the raw init_boot.img (or boot.img) for your build.</string>
@@ -2168,7 +2174,7 @@
     <string name="rt_if_something_goes_wrong">If something goes wrong</string>
     <string name="rt_you_are_not_stuck">You are not stuck.</string>
     <string name="rt_sovereign_s_safety_net">Sovereign\'s safety net</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">If a bad boot happens, Sovereign\'s guard steps in on its own: after a few failed boots it turns modules off but keeps the phone usable, and if it still struggles it drops root entirely so the phone always comes back.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">If a bad boot happens, the guard steps in on its own: after a few failed boots in a row it turns your modules off so the phone comes back up, and Sovereign tells you and can turn them back on.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">A healthy boot resets the guard, so one bad module can\'t trap you.</string>
     <string name="rt_when_in_doubt_don_t_flash">When in doubt, don\'t flash more things to \"fix\" it. Go back to the stock init_boot first, then start over calmly.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">A plain-English walkthrough: what rooting actually is, what can go wrong, and how to do it the Sovereign way without turning your phone into a paperweight.</string>
@@ -2768,4 +2774,25 @@
     <string name="unroot_fail_backup">Couldn\'t save a copy of the rooted image, so nothing was changed.</string>
     <string name="unroot_fail_write_reverted">Writing %1$s didn\'t check out, so the rooted image was put back. Nothing changed; you\'re still rooted.</string>
     <string name="unroot_fail_write_broken">Writing %1$s failed and the old image couldn\'t be put back. Don\'t restart yet: flash a boot image from a computer first.</string>
+    <string name="lbl_1_select_stock_boot">1 · Select stock boot</string>
+    <string name="bp_pick_the_stock_boot_img">Pick the stock boot.img for your exact build (the kernel method patches boot, not init_boot). Get it from the factory image or ROM zip for your current build, never a random file.</string>
+    <string name="choose_boot_img">Choose boot.img</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (kernel patch)</string>
+    <string name="rc_socket_not_needed_kernel_patch">the @sovereignd socket did not answer; this phone runs Sovereign\'s kernel patch, which does not need the daemon</string>
+    <string name="rc_kernel_patch_answered">the kernel answered this app: Sovereign\'s own kernel patch trusts Sovereign as its root manager</string>
+    <string name="rc_third_party_root_access_kernel_patch">Third-party root access: through Throne — an app gets root only after you allow it there. The kernel patch shows no root-request pop-up, so allow apps in Throne first.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign: Magisk safe mode</string>
+    <string name="bg_magisk_safe_mode_body">Your phone failed to boot twice in a row, so Magisk turned off your modules and Zygisk. Root is still on — tap to review.</string>
+    <string name="bg_magisk_safe_mode_card">Your phone failed to boot twice in a row, so Magisk\'s safe mode turned off your modules and Zygisk. Root is still on. Re-enable turns back on the modules (and Zygisk) that were on before — not ones you had off on purpose.</string>
+    <string name="bg_modules_back_after_reboot">Your modules are back on. Reboot to load them.</string>
+    <string name="bg_couldnt_reenable_no_root">Couldn\'t turn them back on: Sovereign has no root right now.</string>
+    <string name="bg_guard_on_daemon">On · Sovereign daemon</string>
+    <string name="bg_guard_on_magisk">On · Magisk\'s own</string>
+    <string name="bg_guard_on_script">On · Sovereign boot guard</string>
+    <string name="bg_guard_not_needed">Not needed</string>
+    <string name="bg_explain_daemon">Sovereign\'s daemon counts failed boots. After 3 in a row it turns your modules off; after 3 more it turns root off too. Re-enable brings both back.</string>
+    <string name="bg_explain_magisk">Magisk counts boots that never finish. After 2 in a row it turns off every module and Zygisk so the phone boots clean. Sovereign tells you when that happens and can turn back on exactly what was on before.</string>
+    <string name="bg_explain_script">Sovereign\'s boot guard runs early in every boot. After %1$d failed boots in a row it turns your modules off (it remembers which), so the phone boots clean. A healthy boot resets the count.</string>
+    <string name="bg_explain_kernel">The kernel patch has no modules, so there is nothing to turn off. If a boot goes wrong, hold Volume Down while the phone starts (KernelPatch safe mode), or flash your stock boot.img from recovery.</string>
+    <string name="bg_explain_none">Bootloop Guard needs root. Once the phone is rooted it turns on by itself.</string>
 </resources>

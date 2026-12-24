@@ -1255,6 +1255,9 @@ class MainActivity : ComponentActivity() {
         // backend). Also re-armed at boot by SuAccessReceiver, so the user never
         // has to open a particular screen for apps to get the root prompt.
         SuAccess.ensureSetup(applicationContext)
+        // Bootloop Guard for whichever engine runs this phone: installs the boot
+        // script guard on KernelSU/APatch, refreshes the Magisk snapshot.
+        EngineBootGuard.refreshInBackground(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
         captureOtpAuthIntent(intent)
@@ -9777,7 +9780,7 @@ fun SovereignSuperuser() {
                         // On the Magisk engine, wire up auto-grant-by-notification:
                         // make the engine notify us when an app asks for root so we
                         // can offer a one-tap Grant (the engine has no live prompt).
-                        if (be == GrantSource.Backend.MAGISK) SuAccess.ensureSetup(context)
+                        if (be == GrantSource.Backend.MAGISK || be == GrantSource.Backend.KERNEL) SuAccess.ensureSetup(context)
                     }
                 }
             } catch (e: Exception) {
@@ -9878,7 +9881,7 @@ fun SovereignSuperuser() {
         // root on the Magisk backend — write an Allow policy and magiskd honors
         // it on that app's next request. Gated to the Magisk backend, which is
         // the one that supports writing policies here.
-        if (grantBackend == GrantSource.Backend.MAGISK) {
+        if (grantBackend == GrantSource.Backend.MAGISK || grantBackend == GrantSource.Backend.KERNEL) {
             InfoCard(stringResource(R.string.lbl_app_list)) {
                 Text(
                     stringResource(R.string.grant_or_deny_root_for_any_installed_app_a_chang),
@@ -9896,7 +9899,9 @@ fun SovereignSuperuser() {
             // DenyList: hide root from chosen apps (banking/payment apps that
             // refuse to run rooted). Root is visible to every app now that su
             // is on PATH, so this is the counterpart to the app list above.
-            InfoCard(stringResource(R.string.denylist_card_title)) {
+            // Magisk-engine only: on the kernel method an app that isn't allowed
+            // can't see su at all, so there is nothing to hide.
+            if (grantBackend == GrantSource.Backend.MAGISK) InfoCard(stringResource(R.string.denylist_card_title)) {
                 Text(stringResource(R.string.denylist_card_desc), color = Color.Gray, fontSize = 13.sp)
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
@@ -10543,7 +10548,7 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                     stringResource(R.string.root_on_this_app_is_allowed_off_no_grant_it_must),
                     color = Color.Gray, fontSize = 12.sp
                 )
-                Text(
+                if (backend == GrantSource.Backend.MAGISK) Text(
                     stringResource(R.string.grant_expiry_hint),
                     color = Color.Gray, fontSize = 12.sp
                 )
@@ -10604,8 +10609,10 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                                             )
                                         }
                                     }
-                                    TextButton(onClick = { expiryFor = entry }) {
-                                        Text("\u23F1", fontSize = 18.sp)
+                                    if (backend == GrantSource.Backend.MAGISK) {
+                                        TextButton(onClick = { expiryFor = entry }) {
+                                            Text("\u23F1", fontSize = 18.sp)
+                                        }
                                     }
                                     Switch(
                                         checked = granted,
@@ -16332,13 +16339,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 )
             }
             InfoCard(stringResource(R.string.lbl_rescue_mode)) {
-                StatusRow(stringResource(R.string.lbl_bootloop_guard), tr(R.string.sv_not_active), false)
-                StatusRow(stringResource(R.string.lbl_auto_unroot_on_error), tr(R.string.sv_not_active), false)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.rescue_mode_arrives_with_the_root_modules_nothin),
-                    color = Color(0xFF9CA3AF), fontSize = 12.sp
-                )
+                BootGuardStatus()
             }
             InfoCard(stringResource(R.string.lbl_power_menu)) {
                 val buttons = listOf(
