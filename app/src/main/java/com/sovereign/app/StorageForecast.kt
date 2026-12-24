@@ -82,13 +82,13 @@ object StorageForecast {
     fun projection(history: List<Pair<Long, Long>>): Projection {
         if (history.isEmpty()) {
             return Projection(
-                "No snapshots yet. Sovereign records your free space once a day; the first projection needs two days of samples.",
+                tr(R.string.sf2_no_snapshots_yet_sovereign_records_your),
                 true
             )
         }
         if (history.size < 2) {
             return Projection(
-                "One snapshot recorded. The first projection lands after tomorrow's sample.",
+                tr(R.string.sf2_one_snapshot_recorded_the_first_projection),
                 true
             )
         }
@@ -97,7 +97,7 @@ object StorageForecast {
         val spanMs = last.first - first.first
         if (spanMs < 20L * 60 * 60 * 1000) {
             return Projection(
-                "Samples are less than a day apart so far. Check back tomorrow for the first real pace.",
+                tr(R.string.sf2_samples_are_less_than_a_day),
                 true
             )
         }
@@ -105,8 +105,8 @@ object StorageForecast {
         val usedPerDay = (first.second - last.second) / days // bytes of free space lost per day
         if (usedPerDay <= 0) {
             return Projection(
-                "Free space is holding steady or growing over the last " +
-                    String.format("%.0f", days) + " days. No fill-up in sight.",
+                tr(R.string.sf2_free_space_is_holding_steady_or) +
+                    String.format("%.0f", days) + tr(R.string.sf2_days_no_fill_up_in_sight),
                 true
             )
         }
@@ -121,9 +121,9 @@ object StorageForecast {
             String.format(java.util.Locale.US, "%.2f", gbPerDay)
         }
         return Projection(
-            "At the recent pace (about " + pace + " GB a day), free space runs out in about " +
-                String.format("%.0f", daysLeft) + " days, around " + dateText +
-                ". A pace is not a promise - one big download changes it.",
+            tr(R.string.sf2_at_the_recent_pace_about) + pace + tr(R.string.sf2_gb_a_day_free_space_runs) +
+                String.format("%.0f", daysLeft) + tr(R.string.sf2_days_around) + dateText +
+                tr(R.string.sf2_a_pace_is_not_a_promise),
             daysLeft > 30
         )
     }

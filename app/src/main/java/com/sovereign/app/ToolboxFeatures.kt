@@ -106,14 +106,14 @@ private val TB_RED = Color(0xFFF87171)
 
 private data class TbTool(val name: String, val blurb: String)
 
-private val TB_TOOLS = listOf(
-    TbTool("Device Health", "Battery, storage, memory, uptime and thermal status at a glance"),
-    TbTool("App Explorer", "Browse installed apps: sizes, versions, install dates, quick actions"),
-    TbTool("Sensor Explorer", "Every sensor on the device, with live readings"),
-    TbTool("Network Doctor", "Interfaces, Wi-Fi, transport, DNS and gateway checks"),
-    TbTool("Media Stats", "How much media is on this device, and the biggest files"),
-    TbTool("Log Viewer", "Read the device log through the Foxlink lane"),
-    TbTool("Capture", "Screenshots and screen recordings through the Foxlink lane")
+private val TB_TOOLS get() = listOf(
+    TbTool(tr(R.string.tf2_device_health), tr(R.string.tf2_battery_storage_memory_uptime_and_thermal)),
+    TbTool(tr(R.string.tf2_app_explorer), tr(R.string.tf2_browse_installed_apps_sizes_versions_install)),
+    TbTool(tr(R.string.tf2_sensor_explorer), tr(R.string.tf2_every_sensor_on_the_device_with)),
+    TbTool(tr(R.string.tf2_network_doctor), tr(R.string.tf2_interfaces_wi_fi_transport_dns_and)),
+    TbTool(tr(R.string.tf2_media_stats), tr(R.string.tf2_how_much_media_is_on_this)),
+    TbTool(tr(R.string.tf2_log_viewer), tr(R.string.tf2_read_the_device_log_through_the)),
+    TbTool(tr(R.string.tf2_capture), tr(R.string.tf2_screenshots_and_screen_recordings_through_the))
 )
 
 @Composable
@@ -147,7 +147,7 @@ private fun formatBytes(bytes: Long): String {
 }
 
 private fun laneStatusText(): String = when {
-    FoxlinkLane.isConnected() -> "Connected"
+    FoxlinkLane.isConnected() -> tr(R.string.sv_connected)
     FoxlinkLane.hasEndpoint() -> tr(R.string.fz_endpoint_known_not_connected)
     else -> tr(R.string.fz_not_connected)
 }
@@ -229,28 +229,28 @@ private fun readHealth(context: Context): HealthData {
     val tempC = (intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1) / 10f
     val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
     val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)) {
-        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+        BatteryManager.BATTERY_HEALTH_GOOD -> tr(R.string.sv_good)
+        BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_cold)
+        BatteryManager.BATTERY_HEALTH_DEAD -> tr(R.string.sv_dead)
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(R.string.sv_overheat)
         BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
         BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.tf_unspecified_failure)
-        else -> "Unknown"
+        else -> tr(R.string.sv_unknown)
     }
     val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)) {
-        BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-        BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-        BatteryManager.BATTERY_STATUS_FULL -> "Full"
+        BatteryManager.BATTERY_STATUS_CHARGING -> tr(R.string.sai2_charging)
+        BatteryManager.BATTERY_STATUS_DISCHARGING -> tr(R.string.sai2_discharging)
+        BatteryManager.BATTERY_STATUS_FULL -> tr(R.string.sai2_full)
         BatteryManager.BATTERY_STATUS_NOT_CHARGING -> tr(R.string.tf_not_charging)
-        else -> "Unknown"
+        else -> tr(R.string.sv_unknown)
     }
     val plugged = when (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) {
         BatteryManager.BATTERY_PLUGGED_AC -> "AC"
         BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-        BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
+        BatteryManager.BATTERY_PLUGGED_WIRELESS -> tr(R.string.tf2_wireless)
+        BatteryManager.BATTERY_PLUGGED_DOCK -> tr(R.string.tf2_dock)
         0 -> tr(R.string.tf_on_battery)
-        else -> "Other"
+        else -> tr(R.string.sov2_other)
     }
     val stat = StatFs(Environment.getDataDirectory().absolutePath)
     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -267,14 +267,14 @@ private fun readHealth(context: Context): HealthData {
     val thermal = if (Build.VERSION.SDK_INT >= 29) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         when (pm.currentThermalStatus) {
-            PowerManager.THERMAL_STATUS_NONE -> "None"
-            PowerManager.THERMAL_STATUS_LIGHT -> "Light"
-            PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
+            PowerManager.THERMAL_STATUS_NONE -> tr(R.string.none)
+            PowerManager.THERMAL_STATUS_LIGHT -> tr(R.string.tf2_light)
+            PowerManager.THERMAL_STATUS_MODERATE -> tr(R.string.tf2_moderate)
             PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
             PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
             PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
             PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
-            else -> "Unknown"
+            else -> tr(R.string.sv_unknown)
         }
     } else tr(R.string.tf_unavailable_needs_android_10)
     return HealthData(
@@ -411,7 +411,7 @@ private fun TbAppExplorer() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(AppSort.NAME to "Name", AppSort.SIZE to "Size", AppSort.NEWEST to "Newest").forEach { (mode, label) ->
+            listOf(AppSort.NAME to tr(R.string.tf2_name), AppSort.SIZE to tr(R.string.tf_size), AppSort.NEWEST to tr(R.string.tf2_newest)).forEach { (mode, label) ->
                 Button(
                     onClick = { sort = mode },
                     colors = ButtonDefaults.buttonColors(
@@ -616,10 +616,10 @@ private fun TbNetworkDoctor() {
             } else {
                 val transports = listOf(
                     NetworkCapabilities.TRANSPORT_WIFI to "Wi-Fi",
-                    NetworkCapabilities.TRANSPORT_CELLULAR to "Cellular",
-                    NetworkCapabilities.TRANSPORT_ETHERNET to "Ethernet",
+                    NetworkCapabilities.TRANSPORT_CELLULAR to tr(R.string.tf2_cellular),
+                    NetworkCapabilities.TRANSPORT_ETHERNET to tr(R.string.tf2_ethernet),
                     NetworkCapabilities.TRANSPORT_VPN to "VPN",
-                    NetworkCapabilities.TRANSPORT_BLUETOOTH to "Bluetooth"
+                    NetworkCapabilities.TRANSPORT_BLUETOOTH to tr(R.string.tw_bluetooth)
                 ).filter { caps.hasTransport(it.first) }.map { it.second }
                 buildString {
                     append("Transport: ").append(if (transports.isEmpty()) "Unknown" else transports.joinToString(", "))

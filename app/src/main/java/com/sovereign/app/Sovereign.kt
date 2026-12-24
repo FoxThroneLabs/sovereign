@@ -5082,22 +5082,22 @@ fun SovereignAwakenedHome() {
     }
 
     val quests = listOf(
-                    AwakenedQuestDef("💤", "DOZE", tr(R.string.sv_sleep_state), "Doze"),
-                    AwakenedQuestDef("🚫", "AD-BLOCK", tr(R.string.sv_ice_shield), "Ad Block"),
-                    AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", "Perf Mode"),
-                    AwakenedQuestDef("❄️", "FREEZE", tr(R.string.sv_stasis_mode), "Freeze"),
-                    AwakenedQuestDef("👻", "SECURITY", tr(R.string.sv_invisible_layer), "Hide Root"),
-                    AwakenedQuestDef("📦", "SPACE", tr(R.string.sv_parallel_space), "Spaces"),
+                    AwakenedQuestDef("💤", "DOZE", tr(R.string.sv_sleep_state), tr(R.string.lbl_doze)),
+                    AwakenedQuestDef("🚫", "AD-BLOCK", tr(R.string.sv_ice_shield), tr(R.string.sov2_ad_block)),
+                    AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", tr(R.string.sov2_perf_mode)),
+                    AwakenedQuestDef("❄️", "FREEZE", tr(R.string.sv_stasis_mode), tr(R.string.freeze)),
+                    AwakenedQuestDef("👻", "SECURITY", tr(R.string.sv_invisible_layer), tr(R.string.tg_hide_root)),
+                    AwakenedQuestDef("📦", "SPACE", tr(R.string.sv_parallel_space), tr(R.string.tg_spaces)),
                     AwakenedQuestDef("🔓", "SELINUX", tr(R.string.sv_enforce_guard), "SELinux"),
-                    AwakenedQuestDef("📡", "CAM", tr(R.string.sv_spy_catcher), "Spy Catch"),
-                    AwakenedQuestDef("🌙", "NIGHT", tr(R.string.sv_dark_veil), "Night Mode"),
+                    AwakenedQuestDef("📡", "CAM", tr(R.string.sv_spy_catcher), tr(R.string.sov2_spy_catch)),
+                    AwakenedQuestDef("🌙", "NIGHT", tr(R.string.sv_dark_veil), tr(R.string.sov2_night_mode)),
                     AwakenedQuestDef("📶", "5G", tr(R.string.sv_swift_link), "5G"),
-                    AwakenedQuestDef("🔋", "SAVER", tr(R.string.sv_power_reserve), "Saver"),
-                    AwakenedQuestDef("🌡️", "COOL", tr(R.string.sv_frost_flow), "Cool Down"),
+                    AwakenedQuestDef("🔋", "SAVER", tr(R.string.sv_power_reserve), tr(R.string.tg_saver)),
+                    AwakenedQuestDef("🌡️", "COOL", tr(R.string.sv_frost_flow), tr(R.string.sov2_cool_down)),
                     AwakenedQuestDef("🔕", "DND", tr(R.string.sv_silence_field), "DND"),
-                    AwakenedQuestDef("🔄", "SYNC", tr(R.string.sv_link_sync), "Sync"),
-                    AwakenedQuestDef("📍", "GPS", tr(R.string.sv_world_sense), "Location"),
-                    AwakenedQuestDef("🔌", "CHARGE", tr(R.string.sv_mana_flow), "Charge")
+                    AwakenedQuestDef("🔄", "SYNC", tr(R.string.sv_link_sync), tr(R.string.tg_sync)),
+                    AwakenedQuestDef("📍", "GPS", tr(R.string.sv_world_sense), tr(R.string.tg_location)),
+                    AwakenedQuestDef("🔌", "CHARGE", tr(R.string.sv_mana_flow), tr(R.string.tg_charge))
                 )
 
     Column(
@@ -5473,15 +5473,15 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 StatusRow(stringResource(R.string.lbl_root_access), if (displayDetail.isNotEmpty()) "${locStatus(context, displayStatus)} · ${locStatus(context, displayDetail)}" else locStatus(context, displayStatus), rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
                 StatusRow(stringResource(R.string.lbl_foxlink), locStatus(context, when (wirelessStatus) {
                     WirelessStatus.Connected -> "Connected"
-                    WirelessStatus.Paired -> "Paired"
-                    WirelessStatus.Starting -> "Connecting"
-                    WirelessStatus.Pairing -> "Pairing"
-                    WirelessStatus.Searching -> "Searching"
-                    is WirelessStatus.FoundPairing -> "Found"
-                    is WirelessStatus.FoundConnect -> "Found"
-                    is WirelessStatus.Failed -> "Failed"
+                    WirelessStatus.Paired -> tr(R.string.sv_paired)
+                    WirelessStatus.Starting -> tr(R.string.sv_connecting)
+                    WirelessStatus.Pairing -> tr(R.string.sv_pairing)
+                    WirelessStatus.Searching -> tr(R.string.sv_searching)
+                    is WirelessStatus.FoundPairing -> tr(R.string.sv_found)
+                    is WirelessStatus.FoundConnect -> tr(R.string.sv_found)
+                    is WirelessStatus.Failed -> tr(R.string.sv_failed)
                     WirelessStatus.PairingLost -> "Pairing lost"
-                    WirelessStatus.Interrupted -> "Interrupted"
+                    WirelessStatus.Interrupted -> tr(R.string.sv_interrupted)
                     WirelessStatus.Idle -> "Not paired"
                 }), wirelessStatus == WirelessStatus.Connected || wirelessStatus == WirelessStatus.Paired)
                 StatusRow(stringResource(R.string.lbl_model), deviceModel, true)
@@ -8073,8 +8073,8 @@ fun BatteryGuardianCard() {
                 tr(R.string.sv_aggressive_timers),
                 when {
                     aggressive -> "On"
-                    hasOverride -> "Custom"
-                    else -> "Stock"
+                    hasOverride -> tr(R.string.sov2_custom)
+                    else -> tr(R.string.sov2_stock)
                 },
                 aggressive
             )
@@ -8395,8 +8395,8 @@ fun SovereignBoost() {
         }
         InfoCard(stringResource(R.string.lbl_gpu_tuning)) {
             val gpuFreqText = when {
-                maxGpuClkHz >= 1_000_000 -> "${maxGpuClkHz / 1_000_000} MHz"
-                maxGpuClkHz > 0 -> "$maxGpuClkHz Hz"
+                maxGpuClkHz >= 1_000_000 -> tr(R.string.sov2_mhz, maxGpuClkHz / 1_000_000)
+                maxGpuClkHz > 0 -> tr(R.string.sov2_hz, maxGpuClkHz)
                 else -> null
             }
             if (gpuFreqText != null) {
@@ -8544,7 +8544,7 @@ fun SovereignBoost() {
             }
             var isThinking by remember { mutableStateOf(false) }
             val selectedProvider = remember {
-                prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
+                prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: tr(R.string.sai_auto_claude_groq_local)
             }
 
             StatusRow(stringResource(R.string.lbl_provider), selectedProvider, true)
@@ -13131,17 +13131,17 @@ fun FoxlinkGuidedStartCard(
 
                 // Status display
                 val statusText = when (val s = wirelessStatus) {
-                    is WirelessStatus.Idle -> "Idle"
+                    is WirelessStatus.Idle -> tr(R.string.sov2_idle)
                     is WirelessStatus.Searching -> tr(R.string.sv_searching_for_wireless_debugging_service)
                     is WirelessStatus.FoundPairing -> tr(R.string.sv_found_pairing_service_on_enter_the, s.host, s.port)
                     is WirelessStatus.Pairing -> tr(R.string.sv_pairing_with_device)
-                    is WirelessStatus.Paired -> "Paired ✓"
+                    is WirelessStatus.Paired -> tr(R.string.paired)
                     is WirelessStatus.FoundConnect -> tr(R.string.sv_found_connect_service_on, s.host, s.port)
                     is WirelessStatus.Starting -> tr(R.string.sv_starting_foxlink)
-                    is WirelessStatus.Connected -> "Connected ✓"
+                    is WirelessStatus.Connected -> tr(R.string.sov2_connected)
                     is WirelessStatus.PairingLost -> "Pairing lost"
-                    is WirelessStatus.Interrupted -> "Interrupted"
-                    is WirelessStatus.Failed -> "Failed: ${s.reason}"
+                    is WirelessStatus.Interrupted -> tr(R.string.sv_interrupted)
+                    is WirelessStatus.Failed -> tr(R.string.sov2_failed, s.reason)
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -13182,7 +13182,7 @@ fun FoxlinkGuidedStartCard(
                                 val codeStr = pairingCode.trim()
                                 if (codeStr.isEmpty()) {
                                     WirelessDebuggingManager.setStatus(
-                                        WirelessStatus.Failed("Enter the 6-digit code first")
+                                        WirelessStatus.Failed(tr(R.string.pa_enter_the_6_digit_code_first))
                                     )
                                     return@Button
                                 }
@@ -13313,10 +13313,10 @@ fun FoxlinkGuidedStartCard(
                     is WirelessStatus.Searching -> tr(R.string.sv_searching_for_connect_service)
                     is WirelessStatus.FoundConnect -> tr(R.string.sv_discovered_connect_service_on, s.host, s.port)
                     is WirelessStatus.Starting -> tr(R.string.sv_connecting_foxlink)
-                    is WirelessStatus.Connected -> "Connected ✓"
+                    is WirelessStatus.Connected -> tr(R.string.sov2_connected)
                     is WirelessStatus.PairingLost -> tr(R.string.sv_pairing_lost_wireless_debugging_refused_foxlink)
                     is WirelessStatus.Interrupted -> tr(R.string.sv_interrupted_can_t_reach_wireless_debugging)
-                    is WirelessStatus.Failed -> "Failed: ${s.reason}"
+                    is WirelessStatus.Failed -> tr(R.string.sov2_failed, s.reason)
                     else -> tr(R.string.sv_ready_to_auto_connect)
                 }
                 Spacer(modifier = Modifier.height(2.dp))
@@ -13502,12 +13502,12 @@ fun scanOpenDoors(context: Context): List<DoorCheck> {
     val doors = ArrayList<DoorCheck>()
     val accRaw = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
     val accPkgs = accRaw.split(':').mapNotNull { it.substringBefore('/').takeIf { s -> s.isNotEmpty() } }.distinct()
-    doors.add(DoorCheck("Accessibility services", "Can read your screen and tap for you - the door spyware wants most.", accPkgs.map { label(it) }, accPkgs.any { !isSystem(it) }))
+    doors.add(DoorCheck(tr(R.string.sov2_accessibility_services), tr(R.string.sov2_can_read_your_screen_and_tap), accPkgs.map { label(it) }, accPkgs.any { !isSystem(it) }))
     val adminPkgs = try {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
         dpm.activeAdmins?.map { it.packageName }?.distinct() ?: emptyList()
     } catch (e: Exception) { emptyList() }
-    doors.add(DoorCheck("Device admins", "Can lock the phone, wipe it, and block their own uninstall.", adminPkgs.map { label(it) }, adminPkgs.any { !isSystem(it) }))
+    doors.add(DoorCheck(tr(R.string.sov2_device_admins), tr(R.string.sov2_can_lock_the_phone_wipe_it), adminPkgs.map { label(it) }, adminPkgs.any { !isSystem(it) }))
     val userPkgs = try {
         pm.getInstalledApplications(0).filter { (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 }.map { it.packageName }
     } catch (e: Exception) { emptyList() }
@@ -13523,11 +13523,11 @@ fun scanOpenDoors(context: Context): List<DoorCheck> {
             } catch (e: Exception) { }
         }
     } catch (e: Exception) { }
-    doors.add(DoorCheck("Draw over other apps", "Can float windows over anything - including fake login screens.", overlay.map { label(it) }, overlay.isNotEmpty()))
-    doors.add(DoorCheck("Install unknown apps", "Allowed to install apps that come from no store at all.", unknown.map { label(it) }, unknown.isNotEmpty()))
+    doors.add(DoorCheck(tr(R.string.sov2_draw_over_other_apps), tr(R.string.sov2_can_float_windows_over_anything_including), overlay.map { label(it) }, overlay.isNotEmpty()))
+    doors.add(DoorCheck(tr(R.string.sov2_install_unknown_apps), tr(R.string.sov2_allowed_to_install_apps_that_come), unknown.map { label(it) }, unknown.isNotEmpty()))
     val nlRaw = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: ""
     val nlPkgs = nlRaw.split(':').mapNotNull { it.substringBefore('/').takeIf { s -> s.isNotEmpty() } }.distinct()
-    doors.add(DoorCheck("Notification listeners", "Can read every notification you get - including sign-in codes.", nlPkgs.map { label(it) }, nlPkgs.any { !isSystem(it) }))
+    doors.add(DoorCheck(tr(R.string.sov2_notification_listeners), tr(R.string.sov2_can_read_every_notification_you_get), nlPkgs.map { label(it) }, nlPkgs.any { !isSystem(it) }))
     return doors
 }
 
@@ -13808,12 +13808,12 @@ fun scanStorageBreakdown(context: Context): List<StorageSlice> {
     }
     val other = (used - appsBytes - images - video - audio).coerceAtLeast(0)
     return listOf(
-        StorageSlice("Apps", appsBytes, Color(0xFF2DD4BF)),
-        StorageSlice("Photos & images", images, Color(0xFFFFB454)),
-        StorageSlice("Video", video, Color(0xFF82AAFF)),
-        StorageSlice("Audio", audio, Color(0xFFC792EA)),
-        StorageSlice("Everything else", other, Color(0xFF5C6773)),
-        StorageSlice("Free", free, Color(0xFF39424E))
+        StorageSlice(tr(R.string.apps), appsBytes, Color(0xFF2DD4BF)),
+        StorageSlice(tr(R.string.sov2_photos_images), images, Color(0xFFFFB454)),
+        StorageSlice(tr(R.string.sov2_video), video, Color(0xFF82AAFF)),
+        StorageSlice(tr(R.string.tf_audio), audio, Color(0xFFC792EA)),
+        StorageSlice(tr(R.string.sov2_everything_else), other, Color(0xFF5C6773)),
+        StorageSlice(tr(R.string.sov2_free), free, Color(0xFF39424E))
     )
 }
 
@@ -14087,10 +14087,10 @@ fun readBatteryHealth(context: Context): BatteryHealthInfo {
     val healthCode = sticky?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0) ?: 0
     val health = when (healthCode) {
         BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
-        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(R.string.sai2_overheating)
+        BatteryManager.BATTERY_HEALTH_DEAD -> tr(R.string.sv_dead)
         BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
-        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failing"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.sov2_failing)
         BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_too_cold)
         else -> "Unknown"
     }
@@ -14423,20 +14423,20 @@ fun runConnectionChecks(context: Context): List<DocRow> {
         caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
         caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
         caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-        else -> "Other"
+        else -> tr(R.string.sov2_other)
     }
     val validated = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-    rows.add(DocRow("Connection", transport, caps != null))
-    rows.add(DocRow("Internet confirmed by Android", if (validated) "Yes" else "Not yet", validated))
+    rows.add(DocRow(tr(R.string.sov2_connection), transport, caps != null))
+    rows.add(DocRow(tr(R.string.sov2_internet_confirmed_by_android), if (validated) tr(R.string.yes) else tr(R.string.sov2_not_yet), validated))
     if (transport == "Wi-Fi") {
         try {
             val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
             @Suppress("DEPRECATION")
             val wi = wifi.connectionInfo
             if (wi != null && wi.rssi > -127) {
-                rows.add(DocRow("Wi-Fi signal", "${wi.rssi} dBm", wi.rssi >= -75))
-                if (wi.linkSpeed > 0) rows.add(DocRow("Wi-Fi link speed", "${wi.linkSpeed} Mbps", wi.linkSpeed >= 25))
-                if (wi.frequency > 0) rows.add(DocRow("Wi-Fi band", if (wi.frequency >= 4900) "5 GHz" else "2.4 GHz", true))
+                rows.add(DocRow(tr(R.string.sov2_wi_fi_signal), "${wi.rssi} dBm", wi.rssi >= -75))
+                if (wi.linkSpeed > 0) rows.add(DocRow(tr(R.string.sov2_wi_fi_link_speed), tr(R.string.sov2_mbps, wi.linkSpeed), wi.linkSpeed >= 25))
+                if (wi.frequency > 0) rows.add(DocRow(tr(R.string.sov2_wi_fi_band), if (wi.frequency >= 4900) "5 GHz" else "2.4 GHz", true))
             }
         } catch (e: Exception) { }
     }
@@ -14446,7 +14446,7 @@ fun runConnectionChecks(context: Context): List<DocRow> {
         java.net.InetAddress.getByName("dns.google")
         dnsMs = (System.nanoTime() - t0) / 1_000_000
     } catch (e: Exception) { }
-    rows.add(DocRow("DNS lookup", if (dnsMs >= 0) "$dnsMs ms" else "Failed", dnsMs >= 0))
+    rows.add(DocRow(tr(R.string.sov2_dns_lookup), if (dnsMs >= 0) "$dnsMs ms" else tr(R.string.sv_failed), dnsMs >= 0))
     var pingAvg = -1.0
     try {
         val proc = Runtime.getRuntime().exec(arrayOf("/system/bin/ping", "-c", "3", "-W", "2", "1.1.1.1"))
@@ -14462,16 +14462,16 @@ fun runConnectionChecks(context: Context): List<DocRow> {
             pingAvg = ((System.nanoTime() - t0) / 1_000_000).toDouble()
         } catch (e: Exception) { }
     }
-    rows.add(DocRow("Latency to 1.1.1.1", if (pingAvg >= 0) "${pingAvg.toInt()} ms" else "Unreachable", pingAvg >= 0))
+    rows.add(DocRow(tr(R.string.sov2_latency_to_1_1_1_1), if (pingAvg >= 0) "${pingAvg.toInt()} ms" else tr(R.string.sov2_unreachable), pingAvg >= 0))
     try {
         val dnsMode = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode")
         val dnsHost = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_specifier")
         val dnsText = when (dnsMode) {
             "off" -> "Off"
             "hostname" -> "On - " + (dnsHost ?: "custom host")
-            else -> "Automatic"
+            else -> tr(R.string.sov2_automatic)
         }
-        rows.add(DocRow("Private DNS", dnsText, dnsMode != "off"))
+        rows.add(DocRow(tr(R.string.lbl_private_dns), dnsText, dnsMode != "off"))
     } catch (e: Exception) { }
     return rows
 }
@@ -14799,7 +14799,7 @@ fun SmartFreezeCard() {
                         Text(
                             text = when {
                                 busyPkg == app.packageName -> "Working..."
-                                app.frozen -> "Unfreeze"
+                                app.frozen -> tr(R.string.fz_unfreeze)
                                 else -> "Freeze"
                             },
                             fontSize = 12.sp, color = Color.White
@@ -16266,7 +16266,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             dnsState = when (mode) {
                                 "hostname" -> if (!host.isNullOrBlank()) "On - $host" else "On"
                                 "off" -> "Off"
-                                else -> "Automatic"
+                                else -> tr(R.string.sov2_automatic)
                             }
                         } catch (e: Exception) { dnsState = null }
                     }
@@ -16415,29 +16415,29 @@ data class RoadmapItem(
     val expandedText: String
 )
 
-val roadmapItems = listOf(
+val roadmapItems get() = listOf(
     RoadmapItem(
         id = "spy_catcher",
-        title = "Spy Catcher — Scam Shield",
+        title = tr(R.string.sov2_spy_catcher_scam_shield),
         badge = "v2",
         bulletPoints = listOf(
             "Blocks phishing and scam sites at the network layer.",
             "Malware phone-home domains — refused before they connect.",
             "Per-app network rules for banking sessions."
         ),
-        expandedText = "Spy Catcher is not active yet. It arrives in v2. When it lands it will work in three layers: a scam-domain shield at the DNS layer, a system hosts backstop, and per-app network rules. It covers network scams — phishing sites and malware domains. Scam calls and texts stay with your dialer's spam filter."
+        expandedText = tr(R.string.sov2_spy_catcher_is_not_active_yet)
     ),
     RoadmapItem(
         id = "face_unlock",
-        title = "Face Unlock for the Vault",
-        badge = "Community Vote",
+        title = tr(R.string.sov2_face_unlock_for_the_vault),
+        badge = tr(R.string.sov2_community_vote),
         bulletPoints = listOf(
             "Unlock the Sovereign Vault with your face, on phones whose face unlock Android rates as weak (most phones before the Pixel 8).",
             "Fingerprint unlock (strong biometrics) is already live in the Vault today.",
             "Honest label: weak face unlock is a convenience, not strong security — a similar face or photo may fool it.",
             "This one is built only if the community votes for it."
         ),
-        expandedText = "Face Unlock is not active and is not scheduled. It is listed here because some phones have no fingerprint reader, or offer face unlock only. If the community votes it up, it ships as a separate, clearly labeled convenience option next to the existing strong fingerprint unlock — the fingerprint path stays the recommended one, and the monthly password check-in still applies. Vote in the Sovereign Discord or on Patreon."
+        expandedText = tr(R.string.sov2_face_unlock_is_not_active_and)
     )
 )
 
@@ -16578,22 +16578,22 @@ data class EventItem(
     val expandedText: String
 )
 
-val eventItems = listOf(
+val eventItems get() = listOf(
     EventItem(
         id = "court_night",
-        title = "Court Night",
-        dateLabel = "Monthly · on update day",
+        title = tr(R.string.sov2_court_night),
+        dateLabel = tr(R.string.sov2_monthly_on_update_day),
         bulletPoints = listOf(
             "The monthly Sovereign update lands.",
             "A new egg hunt opens somewhere in the app.",
             "The Wall of Sovereign rotates: 20 patrons are crowned, and the outgoing class keeps a permanent alumni role in the Discord."
         ),
-        expandedText = "Court Night is the heartbeat of the Sovereign community — one night a month when the update, the hunt, and the Wall all turn over together. Everything on this page orbits it."
+        expandedText = tr(R.string.sov2_court_night_is_the_heartbeat_of)
     ),
     EventItem(
         id = "egg_hunt",
-        title = "The Monthly Egg Hunt",
-        dateLabel = "Monthly · opens on Court Night",
+        title = tr(R.string.sov2_the_monthly_egg_hunt),
+        dateLabel = tr(R.string.sov2_monthly_opens_on_court_night),
         bulletPoints = listOf(
             "One egg is hidden somewhere in the app every month — hard by design, in places nobody thinks to look.",
             "Decoys are planted too. The Court calls them False Thrones: they feel like a find, right up until they don't.",
@@ -16601,47 +16601,47 @@ val eventItems = listOf(
             "The first 3 verified finders of each egg are crowned in the Winners hall below, under their Discord names.",
             "The FIRST finder's own theme ships in the next update as an official community style, credited to their Discord name."
         ),
-        expandedText = "How it will work: when you trigger an egg, the app issues a claim code bound to that egg and your install. You claim with your Discord username and the Court's ledger verifies it — server time decides who was first, so screenshots win nothing. Winners are added automatically; nobody types them in by hand."
+        expandedText = tr(R.string.sov2_how_it_will_work_when_you)
     ),
     EventItem(
         id = "beta_round_one",
-        title = "Beta Round One",
-        dateLabel = "December 2026",
+        title = tr(R.string.sov2_beta_round_one),
+        dateLabel = tr(R.string.sov2_december_2026),
         bulletPoints = listOf(
             "The first outside testers get Sovereign, by invite through the Discord.",
             "Per-tester codes and a one-month testing window."
         ),
-        expandedText = "Beta Round One is capped and gated on purpose: a proven build first, a public date second. The exact day is announced in the Discord when the build has earned it — not before."
+        expandedText = tr(R.string.sov2_beta_round_one_is_capped_and)
     ),
     EventItem(
         id = "public_launch",
-        title = "Public Launch",
-        dateLabel = "Early 2027",
+        title = tr(R.string.sov2_public_launch),
+        dateLabel = tr(R.string.sov2_early_2027),
         bulletPoints = listOf(
             "Sovereign opens to everyone.",
             "The first public Court Night and Egg #1 follow the launch."
         ),
-        expandedText = "Launch follows Beta Round One if the gates hold. When it lands, this page becomes the community's calendar in earnest — hunts, coronations, and Court Nights, every month."
+        expandedText = tr(R.string.sov2_launch_follows_beta_round_one_if)
     ),
     EventItem(
         id = "spot_the_fake",
-        title = "Spot the Fake",
-        dateLabel = "Weekly · in the Discord",
+        title = tr(R.string.sov2_spot_the_fake),
+        dateLabel = tr(R.string.sov2_weekly_in_the_discord),
         bulletPoints = listOf(
             "Five claims about the app are posted. Four are true. One is theater.",
             "The community votes on which one is fake."
         ),
-        expandedText = "Sovereign's promise is that nothing in the app pretends to be what it isn't. Spot the Fake turns that promise into a game — and keeps the Court sharp at spotting theater everywhere else, too."
+        expandedText = tr(R.string.sov2_sovereign_s_promise_is_that_nothing)
     ),
     EventItem(
         id = "founding_day",
-        title = "Founding Day",
-        dateLabel = "October 19 · every year",
+        title = tr(R.string.sov2_founding_day),
+        dateLabel = tr(R.string.sov2_october_19_every_year),
         bulletPoints = listOf(
             "The anniversary of Sovereign's creation — October 19, 2026.",
             "A retrospective devlog, and a commemorative egg. It will be extra cruel."
         ),
-        expandedText = "Sovereign was created on October 19, 2026 by Nathanael Myers, with Anon (Muse) credited openly as co-founder — no hiding the AI help, ever. Founding Day is when the Court celebrates that, once a year."
+        expandedText = tr(R.string.sov2_sovereign_was_created_on_october_19)
     )
 )
 

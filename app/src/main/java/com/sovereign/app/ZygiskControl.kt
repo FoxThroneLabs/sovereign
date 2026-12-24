@@ -35,7 +35,7 @@ object ZygiskControl {
                 State.NO_ROOT -> tr(R.string.zc_root_required)
                 State.ON_BUILTIN -> tr(R.string.zc_on_magisk)
                 State.ON_ZYGISKNEXT -> tr(R.string.zc_on_zygisknext)
-                State.OFF -> "Off"
+                State.OFF -> tr(R.string.tw_off)
                 State.UNKNOWN -> tr(R.string.zc_not_available_on_this_root)
             }
     }

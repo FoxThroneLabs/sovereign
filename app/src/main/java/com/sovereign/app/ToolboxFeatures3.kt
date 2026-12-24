@@ -98,15 +98,15 @@ private val T3_RED = Color(0xFFF87171)
 
 private data class T3Tool(val name: String, val blurb: String)
 
-private val T3_TOOLS = listOf(
-    T3Tool("APK Vault", "Back up installed apps' APK files to a folder you choose"),
-    T3Tool("Cache Hunter", "Every app ranked by the cache it is hoarding"),
-    T3Tool("New & Changed", "What was installed or updated, and when"),
-    T3Tool("Battery Lab", "Battery panel plus a snapshot history that grows as you visit"),
-    T3Tool("Profiles", "Named bundles of brightness, screen timeout and Do Not Disturb"),
-    T3Tool("Notification Vault", "Searchable history of notifications, kept on this phone"),
-    T3Tool("Proving Ground", "Quick CPU and storage speed tests"),
-    T3Tool("Live Logcat", "The device log through the lane, refreshing every 2 seconds")
+private val T3_TOOLS get() = listOf(
+    T3Tool(tr(R.string.tf2_apk_vault), tr(R.string.tf2_back_up_installed_apps_apk_files)),
+    T3Tool(tr(R.string.tf2_cache_hunter), tr(R.string.tf2_every_app_ranked_by_the_cache)),
+    T3Tool(tr(R.string.tf2_new_changed), tr(R.string.tf2_what_was_installed_or_updated_and)),
+    T3Tool(tr(R.string.tf2_battery_lab), tr(R.string.tf2_battery_panel_plus_a_snapshot_history)),
+    T3Tool(tr(R.string.tf2_profiles), tr(R.string.tf2_named_bundles_of_brightness_screen_timeout)),
+    T3Tool(tr(R.string.tf2_notification_vault), tr(R.string.tf2_searchable_history_of_notifications_kept_on)),
+    T3Tool(tr(R.string.tf2_proving_ground), tr(R.string.tf2_quick_cpu_and_storage_speed_tests)),
+    T3Tool(tr(R.string.tf2_live_logcat), tr(R.string.tf2_the_device_log_through_the_lane))
 )
 
 @Composable
@@ -140,7 +140,7 @@ private fun t3FormatBytes(bytes: Long): String {
 }
 
 private fun t3LaneText(): String = when {
-    FoxlinkLane.isConnected() -> "Connected"
+    FoxlinkLane.isConnected() -> tr(R.string.sv_connected)
     FoxlinkLane.hasEndpoint() -> tr(R.string.fz_endpoint_known_not_connected)
     else -> tr(R.string.fz_not_connected)
 }
@@ -622,28 +622,28 @@ private fun t3ReadBattery(context: Context): T3Batt {
         context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     } catch (e: Exception) { null }
     val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)) {
-        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+        BatteryManager.BATTERY_HEALTH_GOOD -> tr(R.string.sv_good)
+        BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_cold)
+        BatteryManager.BATTERY_HEALTH_DEAD -> tr(R.string.sv_dead)
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(R.string.sv_overheat)
         BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
         BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.tf_unspecified_failure)
-        else -> "Unknown"
+        else -> tr(R.string.sv_unknown)
     }
     val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)) {
-        BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-        BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-        BatteryManager.BATTERY_STATUS_FULL -> "Full"
+        BatteryManager.BATTERY_STATUS_CHARGING -> tr(R.string.sai2_charging)
+        BatteryManager.BATTERY_STATUS_DISCHARGING -> tr(R.string.sai2_discharging)
+        BatteryManager.BATTERY_STATUS_FULL -> tr(R.string.sai2_full)
         BatteryManager.BATTERY_STATUS_NOT_CHARGING -> tr(R.string.tf_not_charging)
-        else -> "Unknown"
+        else -> tr(R.string.sv_unknown)
     }
     val plugged = when (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) {
         BatteryManager.BATTERY_PLUGGED_AC -> "AC"
         BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-        BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
+        BatteryManager.BATTERY_PLUGGED_WIRELESS -> tr(R.string.tf2_wireless)
+        BatteryManager.BATTERY_PLUGGED_DOCK -> tr(R.string.tf2_dock)
         0 -> tr(R.string.tf_on_battery)
-        else -> "Other"
+        else -> tr(R.string.sov2_other)
     }
     val chargeCounterUa = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
     val currentUa = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)

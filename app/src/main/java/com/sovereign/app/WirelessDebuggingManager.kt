@@ -171,14 +171,14 @@ object WirelessDebuggingManager {
                             FoxlinkLane.LaneFailureKind.TIMEOUT ->
                                 WirelessStatus.Interrupted
                             else -> WirelessStatus.Failed(
-                                FoxlinkLane.lastError ?: "Lane test failed"
+                                FoxlinkLane.lastError ?: tr(R.string.wdm2_lane_test_failed)
                             )
                         }
                     }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _status.value = WirelessStatus.Failed("Connection failed: ${e.message ?: e.javaClass.simpleName}")
+                    _status.value = WirelessStatus.Failed(tr(R.string.fl_connection_failed, e.message ?: e.javaClass.simpleName))
                 }
             } finally {
                 releaseMulticastLock()

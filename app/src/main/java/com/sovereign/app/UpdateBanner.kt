@@ -458,7 +458,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = info.notes.ifBlank { "Tap Update to get the latest version" },
+                    text = info.notes.ifBlank { tr(R.string.ub2_tap_update_to_get_the_latest) },
                     color = theme.mutedText,
                     fontSize = 12.sp,
                     maxLines = 2,
@@ -515,8 +515,8 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                 Text(
                     text = when (val s = action.state) {
                         is UpdateDownloadState.Downloading -> s.percent?.let { "$it%" } ?: "…"
-                        UpdateDownloadState.Failed -> "Retry"
-                        else -> "Update"
+                        UpdateDownloadState.Failed -> tr(R.string.retry)
+                        else -> tr(R.string.rasu2_update)
                     },
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp

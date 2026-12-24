@@ -44,7 +44,7 @@ class SovereignPairingReceiver : BroadcastReceiver() {
                         }
                     } catch (e: Exception) {
                         withContext(Dispatchers.Main) {
-                            WirelessDebuggingManager.setStatus(WirelessStatus.Failed("Pairing error: ${e.message}"))
+                            WirelessDebuggingManager.setStatus(WirelessStatus.Failed(tr(R.string.spr2_pairing_error, e.message)))
                         }
                     } finally {
                         pendingResult.finish()

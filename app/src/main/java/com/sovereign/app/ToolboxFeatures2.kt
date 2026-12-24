@@ -91,14 +91,14 @@ private val T2_RED = Color(0xFFF87171)
 
 private data class T2Tool(val name: String, val blurb: String)
 
-private val T2_TOOLS = listOf(
-    T2Tool("File Hasher", "Pick any file and get its MD5, SHA-1 and SHA-256 fingerprints"),
-    T2Tool("Duplicate Finder", "Photos and videos saved more than once - report only, nothing deleted"),
-    T2Tool("Data Usage", "Which apps used your mobile data and Wi-Fi in the last 30 days"),
-    T2Tool("Wi-Fi Analyzer", "SSID, channel, link speed, signal strength, gateway, DNS and estimated bandwidth"),
-    T2Tool("Clipboard Studio", "See what is on the clipboard, edit it, set it, clear it"),
-    T2Tool("Text Toolkit", "Base64 encode/decode, case tools, word counts, reverse"),
-    T2Tool("Screen Lab", "Brightness, screen timeout, and keep-this-screen-awake")
+private val T2_TOOLS get() = listOf(
+    T2Tool(tr(R.string.tf2_file_hasher), tr(R.string.tf2_pick_any_file_and_get_its)),
+    T2Tool(tr(R.string.tf2_duplicate_finder), tr(R.string.tf2_photos_and_videos_saved_more_than)),
+    T2Tool(tr(R.string.tf2_data_usage), tr(R.string.tf2_which_apps_used_your_mobile_data)),
+    T2Tool(tr(R.string.tf2_wi_fi_analyzer), tr(R.string.tf2_ssid_channel_link_speed_signal_strength)),
+    T2Tool(tr(R.string.tf2_clipboard_studio), tr(R.string.tf2_see_what_is_on_the_clipboard)),
+    T2Tool(tr(R.string.tf2_text_toolkit), tr(R.string.tf2_base64_encode_decode_case_tools_word)),
+    T2Tool(tr(R.string.tf2_screen_lab), tr(R.string.tf2_brightness_screen_timeout_and_keep_this))
 )
 
 @Composable
@@ -679,17 +679,17 @@ private fun wifiBand(freqMhz: Int): String = when {
 }
 
 private fun rssiLabel(rssi: Int): String = when {
-    rssi >= -50 -> "Excellent"
-    rssi >= -60 -> "Good"
-    rssi >= -70 -> "Fair"
-    rssi > -127 -> "Weak"
-    else -> "Unknown"
+    rssi >= -50 -> tr(R.string.tf2_excellent)
+    rssi >= -60 -> tr(R.string.sv_good)
+    rssi >= -70 -> tr(R.string.tf2_fair)
+    rssi > -127 -> tr(R.string.tf2_weak)
+    else -> tr(R.string.sv_unknown)
 }
 
 private fun t2FormatBandwidth(kbps: Int): String = when {
-    kbps <= 0 -> "Unavailable"
+    kbps <= 0 -> tr(R.string.rc_unavailable)
     kbps >= 1000 -> "%.1f Mbps".format(kbps / 1000.0)
-    else -> "$kbps Kbps"
+    else -> tr(R.string.tf2_kbps, kbps)
 }
 
 private fun t2IntToIpv4(value: Int): String =

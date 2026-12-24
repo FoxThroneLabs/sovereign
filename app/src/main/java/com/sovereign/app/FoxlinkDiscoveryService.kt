@@ -191,7 +191,7 @@ class FoxlinkDiscoveryService : Service() {
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 pairingActive = false
                 WirelessDebuggingManager.setStatus(
-                    WirelessStatus.Failed("Pairing mDNS discovery start failed: $errorCode")
+                    WirelessStatus.Failed(tr(R.string.fds2_pairing_mdns_discovery_start_failed, errorCode))
                 )
                 updateForegroundState()
             }
@@ -218,7 +218,7 @@ class FoxlinkDiscoveryService : Service() {
         } catch (e: Exception) {
             pairingActive = false
             WirelessDebuggingManager.setStatus(
-                WirelessStatus.Failed("mDNS error: ${e.message}")
+                WirelessStatus.Failed(tr(R.string.fds2_mdns_error, e.message))
             )
             updateForegroundState()
         }
@@ -267,7 +267,7 @@ class FoxlinkDiscoveryService : Service() {
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 connectActive = false
                 WirelessDebuggingManager.setStatus(
-                    WirelessStatus.Failed("Connect mDNS discovery start failed: $errorCode")
+                    WirelessStatus.Failed(tr(R.string.fds2_connect_mdns_discovery_start_failed, errorCode))
                 )
                 updateForegroundState()
             }
@@ -294,7 +294,7 @@ class FoxlinkDiscoveryService : Service() {
         } catch (e: Exception) {
             connectActive = false
             WirelessDebuggingManager.setStatus(
-                WirelessStatus.Failed("Connect mDNS error: ${e.message}")
+                WirelessStatus.Failed(tr(R.string.fds2_connect_mdns_error, e.message))
             )
             updateForegroundState()
         }

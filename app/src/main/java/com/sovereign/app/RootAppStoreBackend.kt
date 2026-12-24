@@ -296,13 +296,13 @@ object RootAppInstaller {
         if (app.paid) {
             return RootAppInstallResult(
                 false,
-                "${app.name} is a paid app — Sovereign links out to its official store page instead of supplying it."
+                tr(R.string.rasb2_is_a_paid_app_sovereign_links, app.name)
             )
         }
         if (!app.isVerified) {
             return RootAppInstallResult(
                 false,
-                "${app.name} has not finished verification yet, so it stays locked."
+                tr(R.string.rasb2_has_not_finished_verification_yet_so, app.name)
             )
         }
 
@@ -316,7 +316,7 @@ object RootAppInstaller {
         if (!download.success || download.file == null) {
             return RootAppInstallResult(
                 false,
-                "Download failed: " + (download.error ?: "unknown error")
+                tr(R.string.rasb2_download_failed) + (download.error ?: "unknown error")
             )
         }
         val apkFile = download.file
@@ -332,7 +332,7 @@ object RootAppInstaller {
             apkFile.delete()
             return RootAppInstallResult(
                 false,
-                "Hash mismatch — the downloaded file is not the verified ${app.name} release. Install stopped and the file was deleted."
+                tr(R.string.rasb2_hash_mismatch_the_downloaded_file_is, app.name)
             )
         }
 
@@ -345,14 +345,14 @@ object RootAppInstaller {
             apkFile.delete()
             return RootAppInstallResult(
                 false,
-                "Could not read the signing certificate of the downloaded ${app.name} APK. Install stopped and the file was deleted."
+                tr(R.string.rasb2_could_not_read_the_signing_certificate, app.name)
             )
         }
         if (!certHash.equals(app.certSha256, ignoreCase = true)) {
             apkFile.delete()
             return RootAppInstallResult(
                 false,
-                "Signing certificate mismatch — this APK was not signed by the verified ${app.name} developer key. Install stopped and the file was deleted."
+                tr(R.string.rasb2_signing_certificate_mismatch_this_apk_was, app.name)
             )
         }
 
@@ -505,11 +505,11 @@ object RootAppInstaller {
         if (!stagedOk) {
             return RootAppInstallResult(
                 false,
-                "Could not stage ${displayName} for install: " +
+                tr(R.string.rasb2_could_not_stage_for_install, displayName) +
                     (stageError?.lineSequence()?.firstOrNull()?.trim()
                         ?.takeIf { it.isNotEmpty() }
                         ?: "copy failed") +
-                    " Install stopped before pm ran."
+                    tr(R.string.rasb2_install_stopped_before_pm_ran)
             )
         }
         val output = RootShell.executeWithErr("pm install -r $stagedPath")
@@ -518,11 +518,11 @@ object RootAppInstaller {
         val confirmed = installedVersionName(context, packageName) != null
         return if (pmSaysSuccess && confirmed) {
             apkFile.delete()
-            RootAppInstallResult(true, "${displayName} installed and confirmed.")
+            RootAppInstallResult(true, tr(R.string.rasb2_installed_and_confirmed, displayName))
         } else {
             RootAppInstallResult(
                 false,
-                "Install did not confirm: " +
+                tr(R.string.rasb2_install_did_not_confirm) +
                     output.lineSequence().firstOrNull().orEmpty()
             )
         }
@@ -641,7 +641,7 @@ object RootAppInstaller {
                         (outcome.reason
                             ?.takeIf { it.isNotBlank() }
                             ?.let { ": $it" } ?: ".") +
-                        " The verified file is still in Downloads."
+                        tr(R.string.rasb2_the_verified_file_is_still_in)
                 )
         }
     }
@@ -806,7 +806,7 @@ object RootAppInstaller {
             finish(
                 SystemInstallOutcome.Failed(
                     e.message
-                        ?: "could not start the system installer"
+                        ?: tr(R.string.rasb2_could_not_start_the_system_installer)
                 )
             )
         }
@@ -837,7 +837,7 @@ object RootAppInstaller {
         if (!download.success || download.file == null) {
             return RootAppInstallResult(
                 false,
-                "Download failed: " + (download.error ?: "unknown error")
+                tr(R.string.rasb2_download_failed) + (download.error ?: "unknown error")
             )
         }
         val apkFile = download.file
@@ -849,7 +849,7 @@ object RootAppInstaller {
             apkFile.delete()
             return RootAppInstallResult(
                 false,
-                "Hash mismatch — the downloaded file does not match the ${request.repoDisplayName} index entry for ${request.appName}. Install stopped and the file was deleted."
+                tr(R.string.rasb2_hash_mismatch_the_downloaded_file_does, request.repoDisplayName, request.appName)
             )
         }
 
@@ -859,7 +859,7 @@ object RootAppInstaller {
             apkFile.delete()
             return RootAppInstallResult(
                 false,
-                "Could not read the signing certificate of the downloaded ${request.appName} APK. Install stopped and the file was deleted."
+                tr(R.string.rasb2_could_not_read_the_signing_certificate, request.appName)
             )
         }
 

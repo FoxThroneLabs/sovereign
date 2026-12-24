@@ -95,19 +95,19 @@ object SageAI {
             val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
             val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
             val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
-                BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-                BatteryManager.BATTERY_STATUS_FULL -> "Full"
-                BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+                BatteryManager.BATTERY_STATUS_CHARGING -> tr(R.string.sai2_charging)
+                BatteryManager.BATTERY_STATUS_FULL -> tr(R.string.sai2_full)
+                BatteryManager.BATTERY_STATUS_DISCHARGING -> tr(R.string.sai2_discharging)
                 BatteryManager.BATTERY_STATUS_NOT_CHARGING -> tr(R.string.sai_on_charger_not_charging)
-                else -> "Unknown"
+                else -> tr(R.string.sv_unknown)
             }
             val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
-                BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
-                BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+                BatteryManager.BATTERY_HEALTH_GOOD -> tr(R.string.sv_good)
+                BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(R.string.sai2_overheating)
+                BatteryManager.BATTERY_HEALTH_DEAD -> tr(R.string.sv_dead)
                 BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
-                BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-                else -> "Unknown"
+                BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_cold)
+                else -> tr(R.string.sv_unknown)
             }
             val tempRaw = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
             val temp = if (tempRaw >= 0) " - temp " + (tempRaw / 10.0) + "C" else ""

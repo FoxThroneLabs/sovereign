@@ -183,7 +183,7 @@ fun GrantPromptScreen(hintId: Long, onFinish: () -> Unit) {
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "UID ${target.uid}",
+                                text = tr(R.string.gpa2_uid, target.uid),
                                 color = theme.mutedText,
                                 fontSize = 12.sp,
                                 maxLines = 1

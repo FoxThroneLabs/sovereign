@@ -111,7 +111,7 @@ private enum class RootAppStoreFilter(
  * GitHub releases, hashed locally, signing certs extracted with
  * apksigner). At integration these are replaced by live catalog data.
  */
-val ROOT_APP_STORE_PREVIEW_ENTRIES = listOf(
+val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
     RootAppStoreEntryUi(
         name = "AdAway",
         packageName = "org.adaway",
@@ -125,7 +125,7 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES = listOf(
         certificateLabel = "d647fdac42961502ac78f99919b8e1901747e8da78fe13e1eaba688fecc4c99e"
     ),
     RootAppStoreEntryUi(
-        name = "App Manager",
+        name = tr(R.string.rasu2_app_manager),
         packageName = "io.github.muntashirakon.AppManager",
         developer = "Muntashir Akon",
         license = "GPL-3.0",
@@ -137,7 +137,7 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES = listOf(
         certificateLabel = "320c0c0fe8cef873f2b554cb88c837f1512589dcced50c5b25c43c04596760ab"
     ),
     RootAppStoreEntryUi(
-        name = "Neo Backup",
+        name = tr(R.string.rasu2_neo_backup),
         packageName = "com.machiav3lli.backup",
         developer = "NeoApplications",
         license = "GPL-3.0",
@@ -149,7 +149,7 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES = listOf(
         certificateLabel = "c94f10243c14d57dd69dede61c234bb5e8bb0704d61b45dafe496728ac32f378"
     ),
     RootAppStoreEntryUi(
-        name = "Hail",
+        name = tr(R.string.rasu2_hail),
         packageName = "com.aistra.hail",
         developer = "aistra",
         license = "GPL-3.0",
@@ -161,7 +161,7 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES = listOf(
         certificateLabel = "17c2463c1e002b99cb502cdcda067e8352c630ffc4d7af3fd442926e54dd3e78"
     ),
     RootAppStoreEntryUi(
-        name = "SD Maid SE",
+        name = tr(R.string.rasu2_sd_maid_se),
         packageName = "eu.darken.sdmse",
         developer = "d4rken",
         license = "GPL-3.0",
@@ -173,7 +173,7 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES = listOf(
         certificateLabel = "f490032be5383f55900495fa7fc207ece2e786a5c2c6cc52027b99548a9ce938"
     ),
     RootAppStoreEntryUi(
-        name = "Swift Backup",
+        name = tr(R.string.rasu2_swift_backup),
         packageName = "org.swiftapps.swiftbackup",
         developer = "SwiftApps",
         license = "Proprietary",
@@ -234,8 +234,8 @@ private fun RootAppStoreBadge(
 
 private fun RootAppStoreEntryUi.availabilityLabel(): String {
     return when (availability) {
-        RootAppStoreAvailability.VERIFIED_INSTALL -> "Verified"
-        RootAppStoreAvailability.VERIFICATION_PENDING -> "Verifying"
+        RootAppStoreAvailability.VERIFIED_INSTALL -> tr(R.string.rasu2_verified)
+        RootAppStoreAvailability.VERIFICATION_PENDING -> tr(R.string.rasu2_verifying)
         RootAppStoreAvailability.PLAY_LINK -> tr(R.string.rasu_play_link)
     }
 }
@@ -251,12 +251,12 @@ private fun RootAppStoreEntryUi.availabilityColor(): Color {
 private fun RootAppStoreEntryUi.actionLabel(): String {
     return when (availability) {
         RootAppStoreAvailability.PLAY_LINK -> tr(R.string.rasu_open_play)
-        RootAppStoreAvailability.VERIFICATION_PENDING -> "Verifying"
+        RootAppStoreAvailability.VERIFICATION_PENDING -> tr(R.string.rasu2_verifying)
         RootAppStoreAvailability.VERIFIED_INSTALL -> when (installState) {
-            RootAppInstallState.INSTALLED_CURRENT -> "Installed"
-            RootAppInstallState.UPDATE_AVAILABLE -> "Update"
+            RootAppInstallState.INSTALLED_CURRENT -> tr(R.string.sv_installed)
+            RootAppInstallState.UPDATE_AVAILABLE -> tr(R.string.rasu2_update)
             RootAppInstallState.NOT_INSTALLED,
-            RootAppInstallState.UNKNOWN -> "Install"
+            RootAppInstallState.UNKNOWN -> tr(R.string.ff_install)
         }
     }
 }

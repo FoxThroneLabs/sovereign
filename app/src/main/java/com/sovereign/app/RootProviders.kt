@@ -165,11 +165,11 @@ object RootProviders {
     }
 
     private fun displayName(provider: RootProvider): String = when (provider) {
-        RootProvider.MAGISK -> "Magisk"
+        RootProvider.MAGISK -> tr(R.string.lbl_magisk)
         RootProvider.KERNELSU -> "KernelSU"
         RootProvider.APATCH -> "APatch"
         RootProvider.UNKNOWN_SU -> tr(R.string.rp_unknown_provider)
-        RootProvider.SOVEREIGN -> "Sovereign"
+        RootProvider.SOVEREIGN -> tr(R.string.app_name)
         RootProvider.NONE -> ""
     }
 
@@ -201,12 +201,12 @@ object RootProviders {
             if (provider == RootProvider.MAGISK && manager == null && isOwnEngine(workingSu)) {
                 return@withContext RootDetection(
                     provider, RootTier.PROVEN, "SOVEREINED",
-                    "it's rooted \u00B7 Sovereign (Magisk engine)", ownEngine = true
+                    tr(R.string.rp2_it_s_rooted_u00b7_sovereign_magisk), ownEngine = true
                 )
             }
             return@withContext RootDetection(
                 provider, RootTier.PROVEN, "Ruled by Others",
-                "it's rooted \u00B7 " + displayName(provider)
+                tr(R.string.rp2_it_s_rooted_u00b7) + displayName(provider)
             )
         }
 
@@ -221,7 +221,7 @@ object RootProviders {
 
         // 4) Nothing found.
         RootDetection(
-            RootProvider.NONE, RootTier.NONE, "Ruled by Others", "not rooted"
+            RootProvider.NONE, RootTier.NONE, "Ruled by Others", tr(R.string.sv_not_rooted)
         )
     }
 }

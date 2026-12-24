@@ -70,17 +70,17 @@ private data class RebootOption(
 // rather than shown as dead buttons that look broken.
 private fun rebootOptions(): List<RebootOption> {
     val list = mutableListOf(
-        RebootOption("Reboot", "reboot", "\uD83D\uDD04", danger = false),
-        RebootOption("Reboot to Recovery", "reboot recovery", "\uD83D\uDEE0\uFE0F", danger = false),
-        RebootOption("Reboot to Bootloader", "reboot bootloader", "\u26A1", danger = false)
+        RebootOption(tr(R.string.reboot), "reboot", "\uD83D\uDD04", danger = false),
+        RebootOption(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "\uD83D\uDEE0\uFE0F", danger = false),
+        RebootOption(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "\u26A1", danger = false)
     )
     val mfr = Build.MANUFACTURER?.lowercase().orEmpty()
     val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER?.lowercase().orEmpty() else ""
     if (mfr.contains("samsung")) {
-        list.add(RebootOption("Reboot to Download", "reboot download", "\uD83D\uDCE5", danger = true))
+        list.add(RebootOption(tr(R.string.sv_reboot_to_download), "reboot download", "\uD83D\uDCE5", danger = true))
     }
     if (soc.contains("qualcomm") || soc.contains("qti")) {
-        list.add(RebootOption("Reboot to EDL", "reboot edl", "\uD83D\uDD12", danger = true))
+        list.add(RebootOption(tr(R.string.sv_reboot_to_edl), "reboot edl", "\uD83D\uDD12", danger = true))
     }
     return list
 }

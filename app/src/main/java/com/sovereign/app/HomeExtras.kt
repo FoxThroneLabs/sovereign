@@ -148,12 +148,12 @@ private suspend fun buildDeviceReport(context: Context): String {
         -1
     }
     val healthText = when (batIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1) {
-        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+        BatteryManager.BATTERY_HEALTH_GOOD -> tr(R.string.sv_good)
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(R.string.sv_overheat)
+        BatteryManager.BATTERY_HEALTH_DEAD -> tr(R.string.sv_dead)
         BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Voltage"
-        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
+        BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_cold)
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.sv_failure)
         else -> "unknown"
     }
     val tempTenths = batIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1

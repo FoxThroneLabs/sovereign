@@ -210,7 +210,7 @@ fun RescueRecoveryCard() {
             ) {
                 Text(
                     when {
-                        working -> "Working…"
+                        working -> tr(R.string.bg2_working)
                         hardOff -> tr(R.string.bg_re_enable_root)
                         else -> tr(R.string.bg_re_enable_modules)
                     },

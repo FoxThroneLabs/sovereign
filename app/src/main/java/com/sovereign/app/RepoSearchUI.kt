@@ -549,7 +549,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                             installedVersion == app.version.versionName ->
                                 "Installed"
                             installedVersion != null -> "Update"
-                            else -> "Install"
+                            else -> tr(R.string.ff_install)
                         },
                         fontSize = 13.sp
                     )
