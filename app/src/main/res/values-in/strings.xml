@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">Penjaga boot Sovereign berjalan di awal setiap boot. Setelah %1$d boot gagal berturut-turut ia mematikan modulmu (dan mengingat yang mana), agar ponsel menyala bersih. Boot yang sehat mengatur ulang hitungannya.</string>
     <string name="bg_explain_kernel">Patch kernel tidak punya modul, jadi tidak ada yang perlu dimatikan. Jika boot bermasalah, tahan Volume Turun saat ponsel menyala (mode aman KernelPatch) atau flash boot.img stok kamu dari recovery.</string>
     <string name="bg_explain_none">Penjaga bootloop butuh root. Begitu ponsel di-root, ia aktif sendiri.</string>
+    <string name="lbl_rom_based_on">Berbasis</string>
+    <string name="lbl_rom_version">Versi</string>
+    <string name="lbl_rom_maintainer">Pengelola</string>
+    <string name="open_rom_updater">Buka pembaru %1$s</string>
+    <string name="rom_hub_custom_rom_warning">Kamu memakai %1$s. Ini adalah build stok Google: memasangnya akan mengganti ROM-mu. Dapatkan pembaruan %1$s dari pembarunya sendiri di atas.</string>
+    <string name="rom_updater_not_found">Tidak bisa membuka pembaru %1$s. Cari pembaruan di Setelan → Sistem.</string>
 </resources>

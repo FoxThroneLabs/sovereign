@@ -866,21 +866,30 @@ suspend fun checkForUpdates(): String {
     return if (hasNewer) "Update available" else "Up to date"
 }
 
-suspend fun detectCustomRom(): String? = withContext(Dispatchers.IO) {
-    try {
-        val lineage = RootShell.execute("getprop ro.lineage.version")
-        if (lineage.isNotBlank() && !lineage.startsWith("Error")) return@withContext "LineageOS"
-
-        val evolution = RootShell.execute("getprop ro.evolution.version")
-        if (evolution.isNotBlank() && !evolution.startsWith("Error")) return@withContext "Evolution X"
-
-        val crdroid = RootShell.execute("getprop ro.cr.version")
-        if (crdroid.isNotBlank() && !crdroid.startsWith("Error")) return@withContext "crDroid"
-
-        null
-    } catch (e: Exception) {
-        null
+/**
+ * Opens the running ROM's own updater. Android's system-update action is
+ * what custom ROMs (LineageOS Updater and its forks) answer; the LineageOS
+ * Updater app is tried by package next, then the general Settings screen.
+ */
+fun openRomUpdater(context: Context, rom: RomDetect.Rom) {
+    val attempts = listOf(
+        { Intent("android.settings.SYSTEM_UPDATE_SETTINGS") },
+        { context.packageManager.getLaunchIntentForPackage("org.lineageos.updater") },
+        { Intent(android.provider.Settings.ACTION_SETTINGS) },
+    )
+    for (make in attempts) {
+        val intent = make() ?: continue
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: Exception) {
+        }
     }
+    android.widget.Toast.makeText(context, tr(R.string.rom_updater_not_found, rom.name), android.widget.Toast.LENGTH_LONG).show()
+}
+
+suspend fun detectCustomRom(): RomDetect.Rom? = withContext(Dispatchers.IO) {
+    RomDetect.detectRunning()
 }
 
 fun appSignerFingerprint(context: Context): String {
@@ -16062,7 +16071,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
         var showDialog by remember { mutableStateOf(false) }
         var selectedActionName by remember { mutableStateOf("") }
         var selectedCommand by remember { mutableStateOf("") }
-        var detectedRom by remember { mutableStateOf<String?>(null) }
+        var detectedRom by remember { mutableStateOf<RomDetect.Rom?>(null) }
         val uriHandler = LocalUriHandler.current
         val context = LocalContext.current
 
@@ -16483,23 +16492,24 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             }
             InfoCard(stringResource(R.string.lbl_ota_updates)) {
                 StatusRow(stringResource(R.string.lbl_rom_type), if (detectedRom != null) "Custom" else "Stock", true)
-                val romName = detectedRom
-                if (romName != null) {
-                    StatusRow(stringResource(R.string.lbl_rom), romName, true)
+                val rom = detectedRom
+                if (rom != null) {
+                    StatusRow(stringResource(R.string.lbl_rom), rom.name, true)
+                    rom.basedOn?.let { StatusRow(stringResource(R.string.lbl_rom_based_on), it, true) }
+                    if (rom.version.isNotBlank()) StatusRow(stringResource(R.string.lbl_rom_version), rom.version, true)
+                    rom.maintainer?.let { StatusRow(stringResource(R.string.lbl_rom_maintainer), it, true) }
                     StatusRow(stringResource(R.string.lbl_update_check), tr(R.string.sv_use_built_in_updater), true)
-                    if (romName == "LineageOS") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = { uriHandler.openUri("https://download.lineageos.org") },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2A2A35),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(text = stringResource(R.string.check_lineageos_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
-                        }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { openRomUpdater(context, rom) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2A2A35),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(text = stringResource(R.string.open_rom_updater, rom.name), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                     }
                 } else {
                     StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
@@ -16516,8 +16526,18 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow(stringResource(R.string.lbl_current_build), android.os.Build.DISPLAY, true)
                 StatusRow(stringResource(R.string.lbl_security_patch_2), android.os.Build.VERSION.SECURITY_PATCH, true)
                 StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_google_official), true)
+                val customRom = detectedRom
+                if (customRom != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.rom_hub_custom_rom_warning, customRom.name),
+                        color = Color(0xFFFBBF24), fontSize = 13.sp
+                    )
+                }
 
-                if (isChecking) {
+                if (customRom != null) {
+                    // Stock builds don't apply to a custom ROM: no comparison.
+                } else if (isChecking) {
                     StatusRow(stringResource(R.string.lbl_ota_status), "Checking...", true)
                 } else if (otaStatus != null) {
                     val status = otaStatus!!
@@ -16525,28 +16545,31 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     StatusRow(stringResource(R.string.lbl_ota_status), status, isUpToDate)
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        isChecking = true
-                        otaStatus = null
-                        coroutineScope.launch {
-                            val result = checkForUpdates()
-                            otaStatus = result
-                            isChecking = false
-                        }
-                    },
-                    enabled = !isChecking,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2A2A35),
-                        disabledContainerColor = Color(0xFF2A2A35),
-                        contentColor = Color.White,
-                        disabledContentColor = Color.Gray
-                    ),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(text = stringResource(R.string.check_for_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                if (customRom == null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            isChecking = true
+                            otaStatus = null
+                            coroutineScope.launch {
+                                val result = checkForUpdates()
+                                otaStatus = result
+                                isChecking = false
+                            }
+                        },
+                        enabled = !isChecking,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2A2A35),
+                            disabledContainerColor = Color(0xFF2A2A35),
+                            contentColor = Color.White,
+                            disabledContentColor = Color.Gray
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(text = stringResource(R.string.check_for_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    }
+
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

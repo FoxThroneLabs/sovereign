@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">Sovereign açılış koruması her açılışın başında çalışır. Arka arkaya %1$d başarısız açılıştan sonra telefon temiz açılsın diye modüllerini kapatır (hangileri olduğunu hatırlar). Sağlıklı bir açılış sayacı sıfırlar.</string>
     <string name="bg_explain_kernel">Çekirdek yamasının modülü yok, yani kapatılacak bir şey yok. Bir açılış ters giderse telefon açılırken Ses Kısma tuşunu basılı tut (KernelPatch güvenli modu) ya da stok boot.img dosyanı recovery\'den yükle.</string>
     <string name="bg_explain_none">Bootloop koruması root ister. Telefon root\'landığında kendiliğinden açılır.</string>
+    <string name="lbl_rom_based_on">Temel aldığı</string>
+    <string name="lbl_rom_version">Sürüm</string>
+    <string name="lbl_rom_maintainer">Geliştirici</string>
+    <string name="open_rom_updater">%1$s güncelleyicisini aç</string>
+    <string name="rom_hub_custom_rom_warning">%1$s kullanıyorsun. Bunlar Google\'ın stok sürümleri: birini yüklemek ROM\'unu değiştirir. %1$s güncellemelerini yukarıdaki kendi güncelleyicisinden al.</string>
+    <string name="rom_updater_not_found">%1$s güncelleyicisi açılamadı. Güncellemeleri Ayarlar → Sistem\'de ara.</string>
 </resources>

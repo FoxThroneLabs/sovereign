@@ -2804,4 +2804,10 @@
     <string name="bg_explain_script">La guardia de arranque de Sovereign se ejecuta al principio de cada arranque. Tras %1$d arranques fallidos seguidos desactiva tus módulos (recuerda cuáles), para que el teléfono arranque limpio. Un arranque correcto reinicia la cuenta.</string>
     <string name="bg_explain_kernel">El parche de kernel no tiene módulos, así que no hay nada que desactivar. Si un arranque sale mal, mantén pulsado Bajar volumen mientras arranca el teléfono (modo seguro de KernelPatch) o flashea tu boot.img original desde el recovery.</string>
     <string name="bg_explain_none">La guardia de bucles de arranque necesita root. Cuando el teléfono tenga root se activa sola.</string>
+    <string name="lbl_rom_based_on">Basado en</string>
+    <string name="lbl_rom_version">Versión</string>
+    <string name="lbl_rom_maintainer">Mantenedor</string>
+    <string name="open_rom_updater">Abrir actualizador de %1$s</string>
+    <string name="rom_hub_custom_rom_warning">Usas %1$s. Estas son compilaciones originales de Google: instalar una reemplaza tu ROM. Las actualizaciones de %1$s llegan por su propio actualizador, arriba.</string>
+    <string name="rom_updater_not_found">No se pudo abrir el actualizador de %1$s. Busca actualizaciones en Ajustes → Sistema.</string>
 </resources>

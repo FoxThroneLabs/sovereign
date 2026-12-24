@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">Страж загрузки Sovereign запускается в начале каждой загрузки. После %1$d неудачных загрузок подряд он выключает твои модули (и запоминает какие), чтобы телефон загрузился чисто. Удачная загрузка сбрасывает счётчик.</string>
     <string name="bg_explain_kernel">У патча ядра нет модулей, так что выключать нечего. Если загрузка пошла не так, держи «Громкость вниз» при включении (безопасный режим KernelPatch) или прошей стоковый boot.img из рекавери.</string>
     <string name="bg_explain_none">Стражу бутлупа нужен рут. Как только на телефоне появится рут, он включится сам.</string>
+    <string name="lbl_rom_based_on">Основана на</string>
+    <string name="lbl_rom_version">Версия</string>
+    <string name="lbl_rom_maintainer">Мейнтейнер</string>
+    <string name="open_rom_updater">Открыть обновления %1$s</string>
+    <string name="rom_hub_custom_rom_warning">У тебя %1$s. Это стоковые сборки Google: установка любой из них заменит твою прошивку. Обновления %1$s приходят через её собственный апдейтер выше.</string>
+    <string name="rom_updater_not_found">Не удалось открыть обновления %1$s. Поищи обновления в Настройки → Система.</string>
 </resources>

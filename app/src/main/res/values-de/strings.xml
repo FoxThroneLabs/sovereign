@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">Der Sovereign-Startwächter läuft früh in jedem Start. Nach %1$d fehlgeschlagenen Starts in Folge schaltet er deine Module aus (er merkt sich, welche), damit das Telefon sauber startet. Ein gesunder Start setzt die Zählung zurück.</string>
     <string name="bg_explain_kernel">Der Kernel-Patch hat keine Module, also gibt es nichts auszuschalten. Wenn ein Start schiefgeht, halte beim Einschalten Leiser gedrückt (KernelPatch-Sicherheitsmodus) oder flashe deine Original-boot.img aus dem Recovery.</string>
     <string name="bg_explain_none">Der Bootloop-Wächter braucht Root. Sobald das Telefon gerootet ist, schaltet er sich von selbst ein.</string>
+    <string name="lbl_rom_based_on">Basiert auf</string>
+    <string name="lbl_rom_version">Version</string>
+    <string name="lbl_rom_maintainer">Maintainer</string>
+    <string name="open_rom_updater">%1$s-Updater öffnen</string>
+    <string name="rom_hub_custom_rom_warning">Du nutzt %1$s. Das sind Googles Stock-Builds: Wenn du eins installierst, wird dein ROM ersetzt. Updates für %1$s bekommst du oben über den eigenen Updater.</string>
+    <string name="rom_updater_not_found">Der %1$s-Updater ließ sich nicht öffnen. Suche unter Einstellungen → System nach Updates.</string>
 </resources>

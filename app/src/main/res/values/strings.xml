@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">Sovereign\'s boot guard runs early in every boot. After %1$d failed boots in a row it turns your modules off (it remembers which), so the phone boots clean. A healthy boot resets the count.</string>
     <string name="bg_explain_kernel">The kernel patch has no modules, so there is nothing to turn off. If a boot goes wrong, hold Volume Down while the phone starts (KernelPatch safe mode), or flash your stock boot.img from recovery.</string>
     <string name="bg_explain_none">Bootloop Guard needs root. Once the phone is rooted it turns on by itself.</string>
+    <string name="lbl_rom_based_on">Based on</string>
+    <string name="lbl_rom_version">Version</string>
+    <string name="lbl_rom_maintainer">Maintainer</string>
+    <string name="open_rom_updater">Open %1$s updater</string>
+    <string name="rom_hub_custom_rom_warning">You\'re on %1$s. These are Google\'s stock builds: installing one replaces your ROM. Get %1$s updates from its own updater above.</string>
+    <string name="rom_updater_not_found">Couldn\'t open the %1$s updater. Look for updates in Settings → System.</string>
 </resources>

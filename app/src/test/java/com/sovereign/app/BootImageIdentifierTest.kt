@@ -54,6 +54,57 @@ class BootImageIdentifierTest {
         assertEquals("crDroid", name)
     }
 
+    // Props read from a Pixel 7 running AuroraOSP (built on LineageOS).
+    private val auroraProps = mapOf(
+        "ro.aurora.chipset" to "Tensor G2",
+        "ro.aurora.maintainer" to "Niv",
+        "ro.build.display.id" to "CP3A.261005.005",
+        "ro.lineage.build.version" to "1.1",
+        "ro.lineage.display.version" to "1-20261208-OFFICIAL-GMS-panther",
+        "ro.lineage.version" to "1.1-20261208-OFFICIAL-GMS-panther",
+    )
+
+    @Test fun detectRom_auroraIsNotLabelledLineage() {
+        val (name, version) = BootImageIdentifier.detectRom(auroraProps, fingerprint = "")
+        assertEquals("AuroraOSP", name)
+        assertEquals("1-20261208-OFFICIAL-GMS-panther", version)
+    }
+
+    @Test fun romDetect_auroraReportsBaseAndMaintainer() {
+        val rom = RomDetect.detect(auroraProps)!!
+        assertEquals("AuroraOSP", rom.name)
+        assertEquals("LineageOS", rom.basedOn)
+        assertEquals("Niv", rom.maintainer)
+    }
+
+    @Test fun romDetect_crdroidOnLineage() {
+        val rom = RomDetect.detect(mapOf(
+            "ro.lineage.version" to "22.1-20260101-UNOFFICIAL-panther",
+            "ro.crdroid.version" to "11.2",
+        ))!!
+        assertEquals("crDroid", rom.name)
+        assertEquals("11.2", rom.version)
+        assertEquals("LineageOS", rom.basedOn)
+    }
+
+    @Test fun romDetect_eosOnLineage() {
+        val rom = RomDetect.detect(mapOf(
+            "ro.lineage.version" to "21.0",
+            "ro.lineage.releasetype.eos" to "community",
+        ))!!
+        assertEquals("/e/OS", rom.name)
+    }
+
+    @Test fun romDetect_plainLineageHasNoBase() {
+        val rom = RomDetect.detect(mapOf("ro.lineage.version" to "22.1"))!!
+        assertEquals("LineageOS", rom.name)
+        assertEquals(null, rom.basedOn)
+    }
+
+    @Test fun romDetect_stockIsNull() {
+        assertEquals(null, RomDetect.detect(mapOf("ro.build.display.id" to "CP3A.261005.005")))
+    }
+
     @Test fun detectRom_googleStockByFingerprint() {
         val (name, version) = BootImageIdentifier.detectRom(
             mapOf("ro.build.display.id" to "UP1A.231005.007"),

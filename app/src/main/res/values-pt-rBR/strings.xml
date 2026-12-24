@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">A guarda de inicialização do Sovereign roda logo no começo de cada inicialização. Depois de %1$d falhas seguidas ela desliga seus módulos (e lembra quais), para o celular iniciar limpo. Uma inicialização normal zera a contagem.</string>
     <string name="bg_explain_kernel">O patch de kernel não tem módulos, então não há nada para desligar. Se uma inicialização der errado, segure Diminuir volume enquanto o celular liga (modo de segurança do KernelPatch) ou grave seu boot.img original pelo recovery.</string>
     <string name="bg_explain_none">A proteção contra bootloop precisa de root. Assim que o celular tiver root, ela liga sozinha.</string>
+    <string name="lbl_rom_based_on">Baseada em</string>
+    <string name="lbl_rom_version">Versão</string>
+    <string name="lbl_rom_maintainer">Mantenedor</string>
+    <string name="open_rom_updater">Abrir atualizador da %1$s</string>
+    <string name="rom_hub_custom_rom_warning">Você está na %1$s. Estas são builds originais do Google: instalar uma substitui sua ROM. As atualizações da %1$s vêm pelo próprio atualizador, acima.</string>
+    <string name="rom_updater_not_found">Não foi possível abrir o atualizador da %1$s. Procure atualizações em Configurações → Sistema.</string>
 </resources>

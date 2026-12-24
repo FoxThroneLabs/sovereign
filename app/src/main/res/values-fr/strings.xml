@@ -2795,4 +2795,10 @@
     <string name="bg_explain_script">La garde de démarrage Sovereign s\'exécute tôt à chaque démarrage. Après %1$d démarrages ratés de suite, elle désactive vos modules (elle retient lesquels) pour que le téléphone démarre proprement. Un démarrage réussi remet le compteur à zéro.</string>
     <string name="bg_explain_kernel">Le patch du noyau n\'a pas de modules, il n\'y a donc rien à désactiver. Si un démarrage tourne mal, maintenez Volume bas pendant le démarrage (mode sans échec de KernelPatch) ou flashez votre boot.img d\'origine depuis le recovery.</string>
     <string name="bg_explain_none">La garde anti-bootloop a besoin du root. Dès que le téléphone est rooté, elle s\'active toute seule.</string>
+    <string name="lbl_rom_based_on">Basé sur</string>
+    <string name="lbl_rom_version">Version</string>
+    <string name="lbl_rom_maintainer">Mainteneur</string>
+    <string name="open_rom_updater">Ouvrir les mises à jour %1$s</string>
+    <string name="rom_hub_custom_rom_warning">Vous utilisez %1$s. Ce sont les builds d\'origine de Google : en installer un remplace votre ROM. Les mises à jour de %1$s passent par son propre outil, ci-dessus.</string>
+    <string name="rom_updater_not_found">Impossible d\'ouvrir les mises à jour %1$s. Cherchez-les dans Paramètres → Système.</string>
 </resources>
