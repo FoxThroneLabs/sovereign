@@ -1506,5 +1506,19 @@
     <string name="adb_root_confirm_title">Give ADB root?</string>
     <string name="adb_root_confirm_msg">Anything run from a computer over ADB will be able to get full root on this phone. Only turn this on while you\'re using it.</string>
     <string name="adb_root_confirm_ok">Turn on</string>
+    <string name="slot_patch_confirm_title">Patch slot %1$s?</string>
+    <string name="slot_patch_confirm_msg">Sovereign will write its root into slot %1$s\'s boot image. That slot isn\'t running, so your current system isn\'t touched. Use this after a system update has installed to slot %1$s and before you restart, so you keep root after the update.</string>
+    <string name="slot_patch_confirm_ok">Patch</string>
+    <string name="slot_patch_busy">Patching slot %1$s…</string>
+    <string name="slot_patch_ready_hint">Use this after a system update has installed to the other slot, before you restart.</string>
+    <string name="slot_patch_done">Slot %1$s patched. It will have root when it boots.</string>
+    <string name="slot_patch_done_update_pending">Slot %1$s patched. Restart to finish the update with root kept.</string>
+    <string name="slot_patch_fail">Not patched: %1$s</string>
+    <string name="slot_patch_fail_write">Writing slot %1$s didn\'t verify. Don\'t switch to it. Run this again, or let the next update rewrite it.</string>
+    <string name="slot_patch_reason_running">that slot is the one running</string>
+    <string name="slot_patch_reason_no_partition">no boot partition found for that slot</string>
+    <string name="slot_patch_reason_read">couldn\'t read that slot\'s boot image</string>
+    <string name="slot_patch_reason_patch">the patcher couldn\'t patch that slot\'s boot image</string>
+    <string name="slot_patch_reason_too_big">the patched image is larger than the partition</string>
     <string name="modules_full_magisk_support">Magisk modules: full support. Modules are installed with Magisk\'s own installer, including ones with customize.sh, sepolicy.rule or Zygisk. Restart after installing.</string>
 </resources>

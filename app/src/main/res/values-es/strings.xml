@@ -1515,5 +1515,19 @@
     <string name="adb_root_confirm_title">¿Dar root a ADB?</string>
     <string name="adb_root_confirm_msg">Todo lo que se ejecute desde una computadora por ADB podrá obtener root completo en este teléfono. Actívalo solo mientras lo estés usando.</string>
     <string name="adb_root_confirm_ok">Activar</string>
+    <string name="slot_patch_confirm_title">¿Parchear la ranura %1$s?</string>
+    <string name="slot_patch_confirm_msg">Sovereign escribirá su root en la imagen de arranque de la ranura %1$s. Esa ranura no está en uso, así que tu sistema actual no se toca. Úsalo después de que una actualización del sistema se haya instalado en la ranura %1$s y antes de reiniciar, para conservar el root tras la actualización.</string>
+    <string name="slot_patch_confirm_ok">Parchear</string>
+    <string name="slot_patch_busy">Parcheando la ranura %1$s…</string>
+    <string name="slot_patch_ready_hint">Úsalo después de que una actualización del sistema se haya instalado en la otra ranura, antes de reiniciar.</string>
+    <string name="slot_patch_done">Ranura %1$s parcheada. Tendrá root cuando arranque.</string>
+    <string name="slot_patch_done_update_pending">Ranura %1$s parcheada. Reinicia para terminar la actualización conservando el root.</string>
+    <string name="slot_patch_fail">No se parcheó: %1$s</string>
+    <string name="slot_patch_fail_write">La escritura de la ranura %1$s no se pudo verificar. No cambies a ella. Vuelve a ejecutar esto, o deja que la próxima actualización la reescriba.</string>
+    <string name="slot_patch_reason_running">esa ranura es la que está en uso</string>
+    <string name="slot_patch_reason_no_partition">no se encontró una partición de arranque para esa ranura</string>
+    <string name="slot_patch_reason_read">no se pudo leer la imagen de arranque de esa ranura</string>
+    <string name="slot_patch_reason_patch">el parcheador no pudo parchear la imagen de arranque de esa ranura</string>
+    <string name="slot_patch_reason_too_big">la imagen parcheada es más grande que la partición</string>
     <string name="modules_full_magisk_support">Módulos de Magisk: compatibilidad total. Se instalan con el instalador propio de Magisk, incluidos los que traen customize.sh, sepolicy.rule o Zygisk. Reinicia después de instalar.</string>
 </resources>

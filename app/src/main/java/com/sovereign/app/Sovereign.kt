@@ -9978,6 +9978,10 @@ fun SovereignSuperuser() {
         var slotSwitchNote by remember { mutableStateOf<String?>(null) }
         var slotSwitchGood by remember { mutableStateOf(false) }
         var showSlotSwitchDialog by remember { mutableStateOf(false) }
+        var showSlotPatchDialog by remember { mutableStateOf(false) }
+        var slotPatchBusy by remember { mutableStateOf(false) }
+        var slotPatchNote by remember { mutableStateOf<String?>(null) }
+        var slotPatchGood by remember { mutableStateOf(false) }
         val throneWirelessStatus by WirelessDebuggingManager.status.collectAsState()
         LaunchedEffect(Unit) {
             val idRes = withContext(Dispatchers.IO) { SovereignSu.execShell("id") }
@@ -10059,7 +10063,7 @@ fun SovereignSuperuser() {
                 Button(
                     onClick = {
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) { SovereignSu.execShell("reboot") }
+                            slotRootExec(throneDaemonRoot, "reboot")
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -10101,25 +10105,52 @@ fun SovereignSuperuser() {
                 fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
+            val patchTarget = if (throneSlot == "A") "B" else "A"
             Button(
-                onClick = {},
-                enabled = false,
+                onClick = { showSlotPatchDialog = true },
+                enabled = throneRooted && throneSlot != null && !slotPatchBusy,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF2A2A35),
                     disabledContainerColor = Color(0xFF2A2A35),
-                    contentColor = Color.White,
+                    contentColor = Color(0xFFF97316),
                     disabledContentColor = Color.Gray
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = stringResource(R.string.patch_inactive_slot_root_only), fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (slotPatchBusy) stringResource(R.string.slot_patch_busy, patchTarget)
+                    else stringResource(R.string.patch_inactive_slot_root_only),
+                    fontWeight = FontWeight.Bold
+                )
             }
             Spacer(modifier = Modifier.height(4.dp))
+            val note = slotPatchNote
             Text(
-                text = if (throneRooted) "The patch action itself ships after it is proven end-to-end on a rooted test device - this screen never guesses with your boot image." else "On a stock phone there is no root to protect yet, so the assistant waits. It wakes up when Sovereign runs with root.",
-                color = Color.Gray,
+                text = note ?: if (throneRooted) stringResource(R.string.slot_patch_ready_hint) else "On a stock phone there is no root to protect yet, so the assistant waits. It wakes up when Sovereign runs with root.",
+                color = if (note == null) Color.Gray else if (slotPatchGood) Color(0xFF4ADE80) else Color(0xFFF87171),
                 fontSize = 12.sp
+            )
+        }
+        if (showSlotPatchDialog && throneSlot != null) {
+            val patchTarget = if (throneSlot == "A") "B" else "A"
+            ConfirmActionDialog(
+                title = stringResource(R.string.slot_patch_confirm_title, patchTarget),
+                message = stringResource(R.string.slot_patch_confirm_msg, patchTarget),
+                confirmText = stringResource(R.string.slot_patch_confirm_ok),
+                dismissText = stringResource(R.string.cancel),
+                onConfirm = {
+                    showSlotPatchDialog = false
+                    slotPatchBusy = true
+                    slotPatchNote = null
+                    coroutineScope.launch {
+                        val (ok, msg) = patchInactiveSlot(context, throneDaemonRoot, patchTarget)
+                        slotPatchGood = ok
+                        slotPatchNote = msg
+                        slotPatchBusy = false
+                    }
+                },
+                onDismiss = { showSlotPatchDialog = false }
             )
         }
         if (showSlotSwitchDialog && throneSlot != null) {
@@ -10144,16 +10175,7 @@ fun SovereignSuperuser() {
                             coroutineScope.launch {
                                 val targetIdx = if (otherSlot == "A") 0 else 1
                                 // bootctl through whichever root rules: (reached, exit, output).
-                                suspend fun bootctl(args: String): Triple<Boolean, Int, String> =
-                                    withContext(Dispatchers.IO) {
-                                        if (throneDaemonRoot) {
-                                            val r = SovereignSu.execShell("bootctl $args")
-                                            Triple(r.daemonError == null, r.exitCode ?: -1, r.stdoutText + r.stderrText)
-                                        } else {
-                                            val r = ForeignRoot.execute("bootctl $args")
-                                            if (r == null) Triple(false, -1, "") else Triple(true, r.exitCode, r.output)
-                                        }
-                                    }
+                                suspend fun bootctl(args: String) = slotRootExec(throneDaemonRoot, "bootctl $args")
                                 // Never point the bootloader at a slot it won't call bootable.
                                 val bootable = bootctl("is-slot-bootable $targetIdx")
                                 if (!bootable.first) {
@@ -10161,7 +10183,7 @@ fun SovereignSuperuser() {
                                     slotSwitchGood = false
                                     return@launch
                                 }
-                                if (bootable.second != 0) {
+                                if (!bootctlSaysBootable(bootable)) {
                                     slotSwitchNote = "Not switched - slot $otherSlot isn't marked bootable"
                                     slotSwitchGood = false
                                     return@launch
@@ -10675,6 +10697,108 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
             }
         )
     }
+}
+
+/** Run [cmd] as root through whichever root rules this phone: the daemon when it
+ *  answered (daemon=true), otherwise the Magisk/foreign su. (reached, exit, output). */
+private suspend fun slotRootExec(daemon: Boolean, cmd: String): Triple<Boolean, Int, String> =
+    withContext(Dispatchers.IO) {
+        if (daemon) {
+            val r = SovereignSu.execShell(cmd)
+            Triple(r.daemonError == null, r.exitCode ?: -1, r.stdoutText + r.stderrText)
+        } else {
+            val r = ForeignRoot.execute(cmd)
+            if (r == null) Triple(false, -1, "") else Triple(true, r.exitCode, r.output)
+        }
+    }
+
+/** `bootctl is-slot-bootable N`: the current bootctl prints 1/0 and ALWAYS exits 0
+ *  (proven on the Android 17 VM); older ones print nothing and use the exit code. */
+private fun bootctlSaysBootable(r: Triple<Boolean, Int, String>): Boolean {
+    val digit = r.third.lineSequence().map { it.trim() }.firstOrNull { it == "0" || it == "1" }
+    return if (digit != null) digit == "1" else r.second == 0
+}
+
+/**
+ * Patch the INACTIVE slot's boot image with Sovereign's bundled Magisk engine, so
+ * root survives a system update (the update installs to the inactive slot; patch
+ * it before restarting). Never writes the running slot. Rehearsed on the A/B
+ * Android 17 VM 2026-12-24: dump -> patch -> size check -> write -> read-back match,
+ * running slot untouched. Returns (ok, message for the user).
+ */
+private suspend fun patchInactiveSlot(
+    context: Context,
+    daemon: Boolean,
+    targetSlot: String
+): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+    val t = targetSlot.lowercase()
+    fun fail(reason: Int) = false to context.getString(R.string.slot_patch_fail, context.getString(reason))
+
+    val cur = slotRootExec(daemon, "getprop ro.boot.slot_suffix").third.trim()
+    if (t != "a" && t != "b") return@withContext fail(R.string.slot_patch_reason_no_partition)
+    if (cur.isEmpty() || cur == "_$t") return@withContext fail(R.string.slot_patch_reason_running)
+
+    val part = slotRootExec(
+        daemon,
+        "for p in /dev/block/by-name/init_boot_$t /dev/block/by-name/boot_$t; do [ -e \$p ] && { echo \$p; break; }; done"
+    ).third.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("/dev/block/by-name/") }
+        ?: return@withContext fail(R.string.slot_patch_reason_no_partition)
+    val partSize = slotRootExec(daemon, "blockdev --getsize64 $part").third
+        .lineSequence().map { it.trim() }.firstNotNullOfOrNull { it.toLongOrNull() }
+        ?: return@withContext fail(R.string.slot_patch_reason_read)
+
+    // Root dumps the slot into our cache, then hands the file to this app's uid and
+    // the cache dir's SELinux context so the patcher (running as the app) can read it.
+    val img = java.io.File(context.cacheDir, "inactive_slot_$t.img").apply { delete() }
+    val uid = android.os.Process.myUid()
+    val dump = slotRootExec(
+        daemon,
+        "dd if=$part of='${img.absolutePath}' bs=4M 2>/dev/null && chown $uid:$uid '${img.absolutePath}' " +
+            "&& chmod 0600 '${img.absolutePath}' && chcon \"\$(stat -c %C '${context.cacheDir.absolutePath}')\" " +
+            "'${img.absolutePath}' && echo SOV_DUMP_OK"
+    )
+    if (!dump.third.contains("SOV_DUMP_OK") || !img.isFile) {
+        img.delete()
+        return@withContext fail(R.string.slot_patch_reason_read)
+    }
+
+    val res = MagiskPatcher.patch(context, img)
+    img.delete()
+    val out = res.outputFile
+    if (!res.success || out == null) {
+        android.util.Log.w("SlotPatch", res.log)
+        return@withContext fail(R.string.slot_patch_reason_patch)
+    }
+    if (out.length() > partSize) {
+        out.delete()
+        return@withContext fail(R.string.slot_patch_reason_too_big)
+    }
+    val sha = java.security.MessageDigest.getInstance("SHA-256").let { md ->
+        out.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) { val n = input.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
+        }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }
+    val size = out.length()
+    val write = slotRootExec(
+        daemon,
+        "dd if='${out.absolutePath}' of=$part bs=4M conv=fsync 2>/dev/null && sync && head -c $size $part | sha256sum"
+    )
+    out.delete()
+    val back = write.third.lineSequence().map { it.trim() }
+        .firstOrNull { it.length >= 64 }?.substring(0, 64)
+    if (back != sha) {
+        android.util.Log.w("SlotPatch", "read-back mismatch on $part: $back vs $sha")
+        return@withContext false to context.getString(R.string.slot_patch_fail_write, targetSlot)
+    }
+    android.util.Log.i("SlotPatch", "patched $part ($size bytes), read-back verified")
+    val active = slotRootExec(daemon, "bootctl get-active-boot-slot").third
+        .lineSequence().map { it.trim() }.firstNotNullOfOrNull { it.toIntOrNull() }
+    val pending = active == (if (t == "a") 0 else 1)
+    true to context.getString(
+        if (pending) R.string.slot_patch_done_update_pending else R.string.slot_patch_done, targetSlot
+    )
 }
 
 /** "2h 13m" style time left until [untilSec] (epoch seconds). */
