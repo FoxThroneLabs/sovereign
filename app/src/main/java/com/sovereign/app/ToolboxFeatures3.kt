@@ -775,11 +775,11 @@ private data class T3Profile(
 private const val T3_PROFILES_PREFS = "toolbox3_profiles"
 private const val T3_PROFILES_KEY = "list"
 
-private val T3_DND_LABELS = listOf(
-    "all" to "Off (everything rings)",
-    "priority" to "Priority only",
-    "alarms" to "Alarms only",
-    "none" to "Total silence"
+private val T3_DND_LABELS get() = listOf(
+    "all" to tr(R.string.tf4_off_everything_rings),
+    "priority" to tr(R.string.tf4_priority_only),
+    "alarms" to tr(R.string.tf4_alarms_only),
+    "none" to tr(R.string.tf4_total_silence)
 )
 
 private fun t3DndToFilter(dnd: String): Int = when (dnd) {

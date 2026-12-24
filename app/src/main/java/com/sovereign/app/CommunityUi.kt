@@ -147,10 +147,10 @@ data class UiPack(
 }
 
 /** Home cards a layout pack can hide (main Home layout, SovereignHomeContent). */
-val HOME_CARD_OPTIONS: List<Pair<String, String>> = listOf(
-    "system_status" to "System Status",
-    "alpha_core" to "Alpha Core",
-    "spirit_link" to "Spirit Link",
+val HOME_CARD_OPTIONS: List<Pair<String, String>> get() = listOf(
+    "system_status" to tr(R.string.lbl_system_status),
+    "alpha_core" to tr(R.string.lbl_alpha_core),
+    "spirit_link" to tr(R.string.lbl_spirit_link),
     "battery" to "Battery",
     "community" to "Community"
 )

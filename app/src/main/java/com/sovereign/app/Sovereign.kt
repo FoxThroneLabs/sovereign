@@ -15664,16 +15664,16 @@ fun SovereignSpiritLink() {
     if (promptInfo != null) {
         val info = promptInfo!!
         val scopeNameMap = mapOf(
-            "stats.read" to "Read device stats",
-            "device.info" to "Read device info",
-            "modules.list" to "List modules",
-            "apps.freeze" to "Freeze apps",
-            "apps.debloat" to "Remove apps",
-            "settings.write" to "Change system settings",
-            "modules.toggle" to "Enable/disable modules",
-            "shell.exec" to "Run shell commands",
-            "modules.install" to "Install modules",
-            "power.control" to "Reboot / power control"
+            "stats.read" to tr(R.string.sov4_read_device_stats),
+            "device.info" to tr(R.string.sov4_read_device_info),
+            "modules.list" to tr(R.string.sov4_list_modules),
+            "apps.freeze" to tr(R.string.sov4_freeze_apps),
+            "apps.debloat" to tr(R.string.sov4_remove_apps),
+            "settings.write" to tr(R.string.sov4_change_system_settings),
+            "modules.toggle" to tr(R.string.sov4_enable_disable_modules),
+            "shell.exec" to tr(R.string.sov4_run_shell_commands),
+            "modules.install" to tr(R.string.sov4_install_modules),
+            "power.control" to tr(R.string.sov4_reboot_power_control)
         )
         val mappedScopes = info.scopes.map { scopeNameMap[it] ?: it }
 
@@ -16421,9 +16421,9 @@ val roadmapItems get() = listOf(
         title = tr(R.string.sov2_spy_catcher_scam_shield),
         badge = "v2",
         bulletPoints = listOf(
-            "Blocks phishing and scam sites at the network layer.",
-            "Malware phone-home domains — refused before they connect.",
-            "Per-app network rules for banking sessions."
+            tr(R.string.sov4_blocks_phishing_and_scam_sites_at),
+            tr(R.string.sov4_malware_phone_home_domains_refused_before),
+            tr(R.string.sov4_per_app_network_rules_for_banking)
         ),
         expandedText = tr(R.string.sov2_spy_catcher_is_not_active_yet)
     ),
@@ -16432,10 +16432,10 @@ val roadmapItems get() = listOf(
         title = tr(R.string.sov2_face_unlock_for_the_vault),
         badge = tr(R.string.sov2_community_vote),
         bulletPoints = listOf(
-            "Unlock the Sovereign Vault with your face, on phones whose face unlock Android rates as weak (most phones before the Pixel 8).",
-            "Fingerprint unlock (strong biometrics) is already live in the Vault today.",
-            "Honest label: weak face unlock is a convenience, not strong security — a similar face or photo may fool it.",
-            "This one is built only if the community votes for it."
+            tr(R.string.sov4_unlock_the_sovereign_vault_with_your),
+            tr(R.string.sov4_fingerprint_unlock_strong_biometrics_is_already),
+            tr(R.string.sov4_honest_label_weak_face_unlock_is),
+            tr(R.string.sov4_this_one_is_built_only_if)
         ),
         expandedText = tr(R.string.sov2_face_unlock_is_not_active_and)
     )
@@ -16584,9 +16584,9 @@ val eventItems get() = listOf(
         title = tr(R.string.sov2_court_night),
         dateLabel = tr(R.string.sov2_monthly_on_update_day),
         bulletPoints = listOf(
-            "The monthly Sovereign update lands.",
-            "A new egg hunt opens somewhere in the app.",
-            "The Wall of Sovereign rotates: 20 patrons are crowned, and the outgoing class keeps a permanent alumni role in the Discord."
+            tr(R.string.sov4_the_monthly_sovereign_update_lands),
+            tr(R.string.sov4_a_new_egg_hunt_opens_somewhere),
+            tr(R.string.sov4_the_wall_of_sovereign_rotates_20)
         ),
         expandedText = tr(R.string.sov2_court_night_is_the_heartbeat_of)
     ),
@@ -16595,11 +16595,11 @@ val eventItems get() = listOf(
         title = tr(R.string.sov2_the_monthly_egg_hunt),
         dateLabel = tr(R.string.sov2_monthly_opens_on_court_night),
         bulletPoints = listOf(
-            "One egg is hidden somewhere in the app every month — hard by design, in places nobody thinks to look.",
-            "Decoys are planted too. The Court calls them False Thrones: they feel like a find, right up until they don't.",
-            "Sage trades in riddles: one hint a day if you ask her, plainer as the month ages. She never confirms a guess, and she never says real or decoy.",
-            "The first 3 verified finders of each egg are crowned in the Winners hall below, under their Discord names.",
-            "The FIRST finder's own theme ships in the next update as an official community style, credited to their Discord name."
+            tr(R.string.sov4_one_egg_is_hidden_somewhere_in),
+            tr(R.string.sov4_decoys_are_planted_too_the_court),
+            tr(R.string.sov4_sage_trades_in_riddles_one_hint),
+            tr(R.string.sov4_the_first_3_verified_finders_of),
+            tr(R.string.sov4_the_first_finder_s_own_theme)
         ),
         expandedText = tr(R.string.sov2_how_it_will_work_when_you)
     ),
@@ -16608,8 +16608,8 @@ val eventItems get() = listOf(
         title = tr(R.string.sov2_beta_round_one),
         dateLabel = tr(R.string.sov2_december_2026),
         bulletPoints = listOf(
-            "The first outside testers get Sovereign, by invite through the Discord.",
-            "Per-tester codes and a one-month testing window."
+            tr(R.string.sov4_the_first_outside_testers_get_sovereign),
+            tr(R.string.sov4_per_tester_codes_and_a_one)
         ),
         expandedText = tr(R.string.sov2_beta_round_one_is_capped_and)
     ),
@@ -16618,8 +16618,8 @@ val eventItems get() = listOf(
         title = tr(R.string.sov2_public_launch),
         dateLabel = tr(R.string.sov2_early_2027),
         bulletPoints = listOf(
-            "Sovereign opens to everyone.",
-            "The first public Court Night and Egg #1 follow the launch."
+            tr(R.string.sov4_sovereign_opens_to_everyone),
+            tr(R.string.sov4_the_first_public_court_night_and)
         ),
         expandedText = tr(R.string.sov2_launch_follows_beta_round_one_if)
     ),
@@ -16628,8 +16628,8 @@ val eventItems get() = listOf(
         title = tr(R.string.sov2_spot_the_fake),
         dateLabel = tr(R.string.sov2_weekly_in_the_discord),
         bulletPoints = listOf(
-            "Five claims about the app are posted. Four are true. One is theater.",
-            "The community votes on which one is fake."
+            tr(R.string.sov4_five_claims_about_the_app_are),
+            tr(R.string.sov4_the_community_votes_on_which_one)
         ),
         expandedText = tr(R.string.sov2_sovereign_s_promise_is_that_nothing)
     ),
@@ -16638,8 +16638,8 @@ val eventItems get() = listOf(
         title = tr(R.string.sov2_founding_day),
         dateLabel = tr(R.string.sov2_october_19_every_year),
         bulletPoints = listOf(
-            "The anniversary of Sovereign's creation — October 19, 2026.",
-            "A retrospective devlog, and a commemorative egg. It will be extra cruel."
+            tr(R.string.sov4_the_anniversary_of_sovereign_s_creation),
+            tr(R.string.sov4_a_retrospective_devlog_and_a_commemorative)
         ),
         expandedText = tr(R.string.sov2_sovereign_was_created_on_october_19)
     )
@@ -17429,22 +17429,22 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             var stylesExpanded by remember { mutableStateOf(false) }
             var showCustomizeUi by remember { mutableStateOf(false) }
             val styles = listOf(
-                InterfaceStyle.CLASSIC to ("Classic" to "The original Sovereign look."),
-                InterfaceStyle.AURORA to ("Aurora" to "Glass and indigo, light on dark."),
-                InterfaceStyle.CITADEL to ("Citadel" to "Bronze command deck."),
-                InterfaceStyle.CITADEL_SECURE_CODE to ("Citadel Secure Code" to "Crimson secure core."),
-                InterfaceStyle.AWAKENED to ("Awakened" to "A hunter's System window."),
-                InterfaceStyle.CREST to ("Crest" to "Gold crest, cyan fire."),
-                InterfaceStyle.TACTICAL to ("Tactical" to "Red tactical HUD."),
-                InterfaceStyle.NETRUNNER to ("Netrunner" to "Yellow wire, cyan edge."),
-                InterfaceStyle.SUNSET to ("Sunset" to "Dusk gradient deck."),
-                InterfaceStyle.PRISM to ("Prism" to "Glass gauges, violet light."),
-                InterfaceStyle.DAYLIGHT to ("Daylight" to "The first light look. Warm paper, white cards, dark ink."),
-                InterfaceStyle.NEWSPRINT to ("Newsprint" to "Editorial ink-and-paper. Flat, sharp corners, hairline rules, press red."),
-                InterfaceStyle.CLARITY to ("Clarity" to "Built to be read. High contrast black and white, yellow accent, bigger type, no decoration."),
-                InterfaceStyle.CUSTOM to ("Custom" to "Your own UI - build it with the Customize button below, or wear a community pack."),
-                InterfaceStyle.STANDARD to ("Standard" to "Calm Material surfaces, zero ornament."),
-                InterfaceStyle.NIGHTWIRE to ("Nightwire" to "High-contrast cybernetics."),
+                InterfaceStyle.CLASSIC to ("Classic" to tr(R.string.sov4_the_original_sovereign_look)),
+                InterfaceStyle.AURORA to ("Aurora" to tr(R.string.sov4_glass_and_indigo_light_on_dark)),
+                InterfaceStyle.CITADEL to ("Citadel" to tr(R.string.sov4_bronze_command_deck)),
+                InterfaceStyle.CITADEL_SECURE_CODE to ("Citadel Secure Code" to tr(R.string.sov4_crimson_secure_core)),
+                InterfaceStyle.AWAKENED to ("Awakened" to tr(R.string.sov4_a_hunter_s_system_window)),
+                InterfaceStyle.CREST to ("Crest" to tr(R.string.sov4_gold_crest_cyan_fire)),
+                InterfaceStyle.TACTICAL to ("Tactical" to tr(R.string.sov4_red_tactical_hud)),
+                InterfaceStyle.NETRUNNER to ("Netrunner" to tr(R.string.sov4_yellow_wire_cyan_edge)),
+                InterfaceStyle.SUNSET to ("Sunset" to tr(R.string.sov4_dusk_gradient_deck)),
+                InterfaceStyle.PRISM to ("Prism" to tr(R.string.sov4_glass_gauges_violet_light)),
+                InterfaceStyle.DAYLIGHT to ("Daylight" to tr(R.string.sov4_the_first_light_look_warm_paper)),
+                InterfaceStyle.NEWSPRINT to ("Newsprint" to tr(R.string.sov4_editorial_ink_and_paper_flat_sharp)),
+                InterfaceStyle.CLARITY to ("Clarity" to tr(R.string.sov4_built_to_be_read_high_contrast)),
+                InterfaceStyle.CUSTOM to ("Custom" to tr(R.string.sov4_your_own_ui_build_it_with)),
+                InterfaceStyle.STANDARD to ("Standard" to tr(R.string.sov4_calm_material_surfaces_zero_ornament)),
+                InterfaceStyle.NIGHTWIRE to ("Nightwire" to tr(R.string.sov4_high_contrast_cybernetics)),
                 InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
             )
             val currentStyleName = styles.firstOrNull { it.first.id == currentInterfaceStyle }?.second?.first ?: currentInterfaceStyle

@@ -1182,23 +1182,23 @@ fun SideloadTrackerCard() {
 // RootShell. Each rule fires once per state change, never in a loop.
 // ---------------------------------------------------------------------
 
-private val WHENDO_TRIGGERS = listOf(
+private val WHENDO_TRIGGERS get() = listOf(
     "battery<=20" to "Battery at or below 20%",
     "battery<=30" to "Battery at or below 30%",
     "battery<=50" to "Battery at or below 50%",
-    "charging" to "Charging starts",
-    "not_charging" to "Charging stops"
+    "charging" to tr(R.string.fp_trig_charging),
+    "not_charging" to tr(R.string.fp_trig_not_charging)
 )
 
-private val WHENDO_ACTIONS = listOf(
-    "dnd_on" to "Turn Do Not Disturb on",
-    "dnd_off" to "Turn Do Not Disturb off",
-    "saver_on" to "Turn Battery Saver on",
-    "saver_off" to "Turn Battery Saver off",
-    "night_on" to "Turn Night Light on",
-    "night_off" to "Turn Night Light off",
-    "sync_on" to "Turn auto-sync on",
-    "sync_off" to "Turn auto-sync off"
+private val WHENDO_ACTIONS get() = listOf(
+    "dnd_on" to tr(R.string.fp_act_dnd_on),
+    "dnd_off" to tr(R.string.fp_act_dnd_off),
+    "saver_on" to tr(R.string.fp_act_saver_on),
+    "saver_off" to tr(R.string.fp_act_saver_off),
+    "night_on" to tr(R.string.fp_act_night_on),
+    "night_off" to tr(R.string.fp_act_night_off),
+    "sync_on" to tr(R.string.fp_act_sync_on),
+    "sync_off" to tr(R.string.fp_act_sync_off)
 )
 
 private fun whenDoActionCommand(action: String): String = when (action) {
