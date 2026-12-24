@@ -2168,7 +2168,7 @@
     <string name="rt_if_something_goes_wrong">Bir şeyler ters giderse</string>
     <string name="rt_you_are_not_stuck">Çıkışsız değilsin.</string>
     <string name="rt_sovereign_s_safety_net">Sovereign\'ın güvenlik ağı</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">Kötü bir açılış olursa Sovereign\'ın koruması kendiliğinden devreye girer: birkaç başarısız açılıştan sonra modülleri kapatır ama telefonu kullanılabilir tutar; sorun sürerse root\'u tamamen kaldırır, böylece telefon her zaman geri gelir.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">Bir açılış ters giderse koruma kendiliğinden devreye girer: arka arkaya birkaç başarısız açılıştan sonra telefon tekrar açılsın diye modüllerini kapatır, Sovereign de sana haber verir ve onları geri açabilir.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">Sağlıklı bir açılış korumayı sıfırlar, yani kötü bir modül seni tuzağa düşüremez.</string>
     <string name="rt_when_in_doubt_don_t_flash">Emin değilsen “düzeltmek” için daha fazla şey yükleme. Önce stok init_boot\'a dön, sonra sakince yeniden başla.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">Sade bir dille rehber: root aslında ne, neler ters gidebilir ve telefonunu bir kâğıt ağırlığına çevirmeden bunu Sovereign yöntemiyle nasıl yaparsın.</string>
@@ -2781,4 +2781,18 @@
     <string name="kernel_method_needs_boot">Çekirdek yaması, çekirdeği içeren boot.img dosyasına ihtiyaç duyar. Bu dosyada çekirdek yok; büyük ihtimalle init_boot.img.</string>
     <string name="kernel_method_patch_explain">boot.img içindeki çekirdeği KernelPatch ile cihazda yamalar. Yalnızca yeni bir dosya oluşturur. Hiçbir şey yüklenmez.</string>
     <string name="kernel_method_flash_steps">Bootloader kilidi açıkken bir bilgisayardan yükle:\n  fastboot flash boot kernel_patched_boot.img\n\nYALNIZCA boot yükle. Asla vbmeta yükleme ve doğrulamayı asla kapatma. Stok boot.img dosyanı sakla: tek komutla geri dönüş yolun o. Açıldıktan sonra Sovereign\'i bir kez aç ki root\'u kursun.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign: Magisk güvenli modu</string>
+    <string name="bg_magisk_safe_mode_body">Telefonun arka arkaya iki kez açılamadı, bu yüzden Magisk modüllerini ve Zygisk\'i kapattı. Root hâlâ açık — incelemek için dokun.</string>
+    <string name="bg_magisk_safe_mode_card">Telefonun arka arkaya iki kez açılamadı, bu yüzden Magisk\'in güvenli modu modüllerini ve Zygisk\'i kapattı. Root hâlâ açık. Yeniden etkinleştir, önceden açık olan modülleri (ve Zygisk\'i) geri açar — bilerek kapattıklarını değil.</string>
+    <string name="bg_modules_back_after_reboot">Modüllerin yeniden açık. Yüklenmeleri için yeniden başlat.</string>
+    <string name="bg_couldnt_reenable_no_root">Geri açılamadı: Sovereign\'in şu anda root\'u yok.</string>
+    <string name="bg_guard_on_daemon">Açık · Sovereign daemon</string>
+    <string name="bg_guard_on_magisk">Açık · Magisk\'in kendi koruması</string>
+    <string name="bg_guard_on_script">Açık · Sovereign açılış koruması</string>
+    <string name="bg_guard_not_needed">Gerekmiyor</string>
+    <string name="bg_explain_daemon">Sovereign daemon\'u başarısız açılışları sayar. Arka arkaya 3 olunca modüllerini kapatır; 3 tane daha olursa root\'u da kapatır. Yeniden etkinleştir ikisini de geri getirir.</string>
+    <string name="bg_explain_magisk">Magisk hiç tamamlanmayan açılışları sayar. Arka arkaya 2 olunca telefon temiz açılsın diye tüm modülleri ve Zygisk\'i kapatır. Sovereign bu olduğunda sana haber verir ve önceden açık olanları tam olarak geri açabilir.</string>
+    <string name="bg_explain_script">Sovereign açılış koruması her açılışın başında çalışır. Arka arkaya %1$d başarısız açılıştan sonra telefon temiz açılsın diye modüllerini kapatır (hangileri olduğunu hatırlar). Sağlıklı bir açılış sayacı sıfırlar.</string>
+    <string name="bg_explain_kernel">Çekirdek yamasının modülü yok, yani kapatılacak bir şey yok. Bir açılış ters giderse telefon açılırken Ses Kısma tuşunu basılı tut (KernelPatch güvenli modu) ya da stok boot.img dosyanı recovery\'den yükle.</string>
+    <string name="bg_explain_none">Bootloop koruması root ister. Telefon root\'landığında kendiliğinden açılır.</string>
 </resources>

@@ -79,22 +79,53 @@ object BootloopGuard {
      */
     fun clearRescue(): String? = SovereignSu.daemonCommand("rescue-clear all")
 
-    /** Query the daemon and, if it is latched, post the matching notification. */
+    /** Which guard latched: Sovereign's daemon, Magisk's own safe mode, or
+     *  Sovereign's boot-script guard (KernelSU / APatch). See EngineBootGuard. */
+    enum class Source { DAEMON, MAGISK, SCRIPT }
+
+    /** A latched guard. [mode] is "degraded" (modules off) or "rescue-only" (root off, daemon only). */
+    data class Latch(val mode: String, val source: Source)
+
+    /** The latched guard right now, or null when nothing is latched. Blocking-safe on IO. */
+    suspend fun currentLatch(context: Context, atBoot: Boolean = false): Latch? {
+        when (val m = queryMode()) {
+            "degraded", "rescue-only" -> return Latch(m, Source.DAEMON)
+            null -> {}               // no daemon: ask the engine guard
+            else -> return null      // daemon answers "full"
+        }
+        val st = EngineBootGuard.refresh(context, atBoot)
+        if (!st.tripped) return null
+        return Latch("degraded", if (st.engine == EngineBootGuard.Engine.MAGISK) Source.MAGISK else Source.SCRIPT)
+    }
+
+    /** Turn back on what the latched guard turned off. True on success. */
+    suspend fun recover(context: Context, latch: Latch): Boolean = when (latch.source) {
+        Source.DAEMON -> withContext(Dispatchers.IO) { clearRescue() }?.startsWith("ok") == true
+        else -> EngineBootGuard.reEnable(context)
+    }
+
+    /** At boot: check every guard and, if one is latched, post the matching notification. */
     fun maybeNotify(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         ensureChannel(nm)
-        when (queryMode()) {
-            "rescue-only" -> post(
+        val latch = kotlinx.coroutines.runBlocking { currentLatch(context, atBoot = true) }
+        when {
+            latch == null -> nm.cancel(NOTIF_ID)
+            latch.mode == "rescue-only" -> post(
                 context, nm,
                 tr(R.string.bg_sovereign_temporarily_unrooted),
                 tr(R.string.bg_your_phone_failed_to_boot_3_2)
             )
-            "degraded" -> post(
+            latch.source == Source.MAGISK -> post(
+                context, nm,
+                tr(R.string.bg_magisk_safe_mode_title),
+                tr(R.string.bg_magisk_safe_mode_body)
+            )
+            else -> post(
                 context, nm,
                 tr(R.string.bg_sovereign_modules_disabled),
                 tr(R.string.bg_your_phone_failed_to_boot_3)
             )
-            else -> nm.cancel(NOTIF_ID) // full, or daemon unreachable: nothing to show
         }
     }
 
@@ -161,24 +192,25 @@ class BootloopGuardReceiver : BroadcastReceiver() {
 fun RescueRecoveryCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf<String?>("loading") }
+    var latch by remember { mutableStateOf<BootloopGuard.Latch?>(null) }
     var working by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        mode = withContext(Dispatchers.IO) { BootloopGuard.queryMode() }
+        latch = withContext(Dispatchers.IO) { BootloopGuard.currentLatch(context) }
     }
 
     // Only surface when latched; stay invisible in normal operation.
-    if (!done && mode != "degraded" && mode != "rescue-only") return
-
-    val hardOff = mode == "rescue-only"
+    val l = latch ?: return
+    val hardOff = l.mode == "rescue-only"
     InfoCard(if (hardOff) tr(R.string.bg_recover_root) else tr(R.string.bg_modules_disabled)) {
         Text(
             when {
+                done && l.source != BootloopGuard.Source.DAEMON -> tr(R.string.bg_modules_back_after_reboot)
                 done -> tr(R.string.bg_root_and_your_modules_are_back)
                 hardOff -> tr(R.string.bg_your_phone_failed_to_boot_repeatedly_2)
+                l.source == BootloopGuard.Source.MAGISK -> tr(R.string.bg_magisk_safe_mode_card)
                 else -> tr(R.string.bg_your_phone_failed_to_boot_repeatedly)
             },
             color = currentTheme().bodyText,
@@ -193,13 +225,15 @@ fun RescueRecoveryCard() {
                     working = true
                     error = null
                     scope.launch {
-                        val resp = withContext(Dispatchers.IO) { BootloopGuard.clearRescue() }
+                        val ok = BootloopGuard.recover(context, l)
                         working = false
-                        if (resp != null && resp.startsWith("ok")) {
+                        if (ok) {
                             BootloopGuard.cancel(context)
                             done = true
                         } else {
-                            error = resp ?: tr(R.string.bg_couldn_t_reach_the_sovereign_daemon)
+                            error = if (l.source == BootloopGuard.Source.DAEMON)
+                                tr(R.string.bg_couldn_t_reach_the_sovereign_daemon)
+                            else tr(R.string.bg_couldnt_reenable_no_root)
                         }
                     }
                 },
@@ -224,7 +258,7 @@ fun RescueRecoveryCard() {
         } else {
             Button(
                 onClick = {
-                    scope.launch { withContext(Dispatchers.IO) { SovereignSu.execShell("reboot") } }
+                    scope.launch { withContext(Dispatchers.IO) { RootShell.execute("reboot") } }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
@@ -235,4 +269,44 @@ fun RescueRecoveryCard() {
         }
     }
     Spacer(Modifier.height(8.dp))
+}
+
+/**
+ * Rescue Mode rows on the Tools screen: which Bootloop Guard protects this phone
+ * (Sovereign's daemon, Magisk's own, Sovereign's boot script, or none needed),
+ * and a one-paragraph explanation of what it does.
+ */
+@Composable
+fun BootGuardStatus() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var engine by remember { mutableStateOf<EngineBootGuard.Engine?>(null) }
+    LaunchedEffect(Unit) { engine = EngineBootGuard.engine(context) }
+
+    val e = engine
+    val (guard, guardOn) = when (e) {
+        null -> "\u2026" to false
+        EngineBootGuard.Engine.DAEMON -> tr(R.string.bg_guard_on_daemon) to true
+        EngineBootGuard.Engine.MAGISK -> tr(R.string.bg_guard_on_magisk) to true
+        EngineBootGuard.Engine.KERNELSU, EngineBootGuard.Engine.APATCH -> tr(R.string.bg_guard_on_script) to true
+        EngineBootGuard.Engine.KERNEL_PATCH -> tr(R.string.bg_guard_not_needed) to true
+        EngineBootGuard.Engine.NONE -> tr(R.string.sv_not_active) to false
+    }
+    StatusRow(stringResource(R.string.lbl_bootloop_guard), guard, guardOn)
+    val daemon = e == EngineBootGuard.Engine.DAEMON
+    StatusRow(
+        stringResource(R.string.lbl_auto_unroot_on_error),
+        if (daemon) tr(R.string.bg_guard_on_daemon) else tr(R.string.sv_not_active),
+        daemon
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    val explain = when (e) {
+        null -> ""
+        EngineBootGuard.Engine.DAEMON -> tr(R.string.bg_explain_daemon)
+        EngineBootGuard.Engine.MAGISK -> tr(R.string.bg_explain_magisk)
+        EngineBootGuard.Engine.KERNELSU, EngineBootGuard.Engine.APATCH ->
+            tr(R.string.bg_explain_script, EngineBootGuard.SCRIPT_FAILED_BOOTS)
+        EngineBootGuard.Engine.KERNEL_PATCH -> tr(R.string.bg_explain_kernel)
+        EngineBootGuard.Engine.NONE -> tr(R.string.bg_explain_none)
+    }
+    if (explain.isNotEmpty()) Text(explain, color = Color(0xFF9CA3AF), fontSize = 12.sp)
 }

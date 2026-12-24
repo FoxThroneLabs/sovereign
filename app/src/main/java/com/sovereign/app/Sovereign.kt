@@ -1255,6 +1255,9 @@ class MainActivity : ComponentActivity() {
         // backend). Also re-armed at boot by SuAccessReceiver, so the user never
         // has to open a particular screen for apps to get the root prompt.
         SuAccess.ensureSetup(applicationContext)
+        // Bootloop Guard for whichever engine runs this phone: installs the boot
+        // script guard on KernelSU/APatch, refreshes the Magisk snapshot.
+        EngineBootGuard.refreshInBackground(applicationContext)
         isOledProtect = prefs.getBoolean("oled_protect", false)
         enableEdgeToEdge()
         captureOtpAuthIntent(intent)
@@ -16336,13 +16339,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 )
             }
             InfoCard(stringResource(R.string.lbl_rescue_mode)) {
-                StatusRow(stringResource(R.string.lbl_bootloop_guard), tr(R.string.sv_not_active), false)
-                StatusRow(stringResource(R.string.lbl_auto_unroot_on_error), tr(R.string.sv_not_active), false)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.rescue_mode_arrives_with_the_root_modules_nothin),
-                    color = Color(0xFF9CA3AF), fontSize = 12.sp
-                )
+                BootGuardStatus()
             }
             InfoCard(stringResource(R.string.lbl_power_menu)) {
                 val buttons = listOf(

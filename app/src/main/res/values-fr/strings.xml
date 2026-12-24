@@ -2168,7 +2168,7 @@
     <string name="rt_if_something_goes_wrong">Si quelque chose tourne mal</string>
     <string name="rt_you_are_not_stuck">Vous n\'êtes pas coincé.</string>
     <string name="rt_sovereign_s_safety_net">Le filet de sécurité de Sovereign</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">En cas de mauvais démarrage, la protection de Sovereign intervient toute seule : après quelques démarrages ratés, elle désactive les modules tout en gardant le téléphone utilisable, et si ça coince encore, elle retire complètement le root pour que le téléphone revienne toujours.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">Si un démarrage tourne mal, la garde intervient d\'elle-même : après quelques démarrages ratés de suite, elle désactive vos modules pour que le téléphone redémarre, et Sovereign vous prévient et peut les réactiver.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">Un démarrage sain réinitialise la protection, donc un mauvais module ne peut pas vous piéger.</string>
     <string name="rt_when_in_doubt_don_t_flash">Dans le doute, ne flashez pas d\'autres choses pour « réparer ». Revenez d\'abord à l\'init_boot d\'origine, puis recommencez au calme.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">Un guide en mots simples : ce qu\'est vraiment le root, ce qui peut mal tourner, et comment le faire à la manière de Sovereign sans transformer votre téléphone en presse-papier.</string>
@@ -2781,4 +2781,18 @@
     <string name="kernel_method_needs_boot">Le patch du noyau a besoin de boot.img, qui contient le noyau. Ce fichier n\'a pas de noyau ; c\'est probablement init_boot.img.</string>
     <string name="kernel_method_patch_explain">Patche le noyau dans boot.img avec KernelPatch, sur l\'appareil. Crée seulement un nouveau fichier. Rien n\'est flashé.</string>
     <string name="kernel_method_flash_steps">Flashez depuis un PC avec le bootloader déverrouillé :\n  fastboot flash boot kernel_patched_boot.img\n\nFlashez UNIQUEMENT boot. Ne flashez jamais vbmeta et ne désactivez jamais la vérification. Gardez votre boot.img d\'origine : c\'est votre retour en une seule commande. Après le démarrage, ouvrez Sovereign une fois pour qu\'il configure le root.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign : mode sans échec de Magisk</string>
+    <string name="bg_magisk_safe_mode_body">Votre téléphone n\'a pas démarré deux fois de suite, alors Magisk a désactivé vos modules et Zygisk. Le root est toujours actif — touchez pour vérifier.</string>
+    <string name="bg_magisk_safe_mode_card">Votre téléphone n\'a pas démarré deux fois de suite, alors le mode sans échec de Magisk a désactivé vos modules et Zygisk. Le root est toujours actif. Réactiver rallume les modules (et Zygisk) qui étaient actifs avant — pas ceux que vous aviez désactivés exprès.</string>
+    <string name="bg_modules_back_after_reboot">Vos modules sont réactivés. Redémarrez pour les charger.</string>
+    <string name="bg_couldnt_reenable_no_root">Impossible de les réactiver : Sovereign n\'a pas le root pour l\'instant.</string>
+    <string name="bg_guard_on_daemon">Actif · daemon Sovereign</string>
+    <string name="bg_guard_on_magisk">Actif · celui de Magisk</string>
+    <string name="bg_guard_on_script">Actif · garde de démarrage Sovereign</string>
+    <string name="bg_guard_not_needed">Pas nécessaire</string>
+    <string name="bg_explain_daemon">Le daemon Sovereign compte les démarrages ratés. Après 3 de suite, il désactive vos modules ; après 3 de plus, il désactive aussi le root. Réactiver rétablit les deux.</string>
+    <string name="bg_explain_magisk">Magisk compte les démarrages qui ne se terminent jamais. Après 2 de suite, il désactive tous les modules et Zygisk pour que le téléphone démarre proprement. Sovereign vous prévient et peut rallumer exactement ce qui était actif avant.</string>
+    <string name="bg_explain_script">La garde de démarrage Sovereign s\'exécute tôt à chaque démarrage. Après %1$d démarrages ratés de suite, elle désactive vos modules (elle retient lesquels) pour que le téléphone démarre proprement. Un démarrage réussi remet le compteur à zéro.</string>
+    <string name="bg_explain_kernel">Le patch du noyau n\'a pas de modules, il n\'y a donc rien à désactiver. Si un démarrage tourne mal, maintenez Volume bas pendant le démarrage (mode sans échec de KernelPatch) ou flashez votre boot.img d\'origine depuis le recovery.</string>
+    <string name="bg_explain_none">La garde anti-bootloop a besoin du root. Dès que le téléphone est rooté, elle s\'active toute seule.</string>
 </resources>

@@ -2168,7 +2168,7 @@
     <string name="rt_if_something_goes_wrong">Wenn etwas schiefgeht</string>
     <string name="rt_you_are_not_stuck">Du steckst nicht fest.</string>
     <string name="rt_sovereign_s_safety_net">Sovereigns Sicherheitsnetz</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">Bei einem fehlerhaften Start greift Sovereigns Schutz von selbst ein: Nach ein paar fehlgeschlagenen Starts schaltet er die Module ab, lässt das Telefon aber nutzbar, und wenn es weiter hakt, entfernt er Root ganz, damit das Telefon immer zurückkommt.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">Wenn ein Start schiefgeht, greift der Wächter von selbst ein: Nach ein paar fehlgeschlagenen Starts in Folge schaltet er deine Module aus, damit das Telefon wieder hochfährt, und Sovereign sagt dir Bescheid und kann sie wieder einschalten.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">Ein gesunder Start setzt den Schutz zurück, ein schlechtes Modul kann dich also nicht festhalten.</string>
     <string name="rt_when_in_doubt_don_t_flash">Im Zweifel nicht noch mehr flashen, um es zu „reparieren“. Geh zuerst zurück zum originalen init_boot und fang dann in Ruhe neu an.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">Eine Anleitung in einfachen Worten: was Rooten wirklich ist, was schiefgehen kann und wie du es auf die Sovereign-Art machst, ohne dein Telefon in einen Briefbeschwerer zu verwandeln.</string>
@@ -2781,4 +2781,18 @@
     <string name="kernel_method_needs_boot">Der Kernel-Patch braucht boot.img, das den Kernel enthält. Diese Datei hat keinen Kernel; es ist wahrscheinlich init_boot.img.</string>
     <string name="kernel_method_patch_explain">Patcht den Kernel in boot.img mit KernelPatch, direkt auf dem Gerät. Erstellt nur eine neue Datei. Es wird nichts geflasht.</string>
     <string name="kernel_method_flash_steps">Von einem PC mit entsperrtem Bootloader flashen:\n  fastboot flash boot kernel_patched_boot.img\n\nFlashe NUR boot. Flashe niemals vbmeta und deaktiviere niemals die Verifizierung. Behalte deine Original-boot.img: Sie ist dein Weg zurück mit einem einzigen Befehl. Öffne Sovereign nach dem Start einmal, damit Root eingerichtet wird.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign: Magisk-Sicherheitsmodus</string>
+    <string name="bg_magisk_safe_mode_body">Dein Telefon ist zweimal hintereinander nicht hochgefahren, also hat Magisk deine Module und Zygisk ausgeschaltet. Root ist noch an — tippe zum Prüfen.</string>
+    <string name="bg_magisk_safe_mode_card">Dein Telefon ist zweimal hintereinander nicht hochgefahren, also hat der Magisk-Sicherheitsmodus deine Module und Zygisk ausgeschaltet. Root ist noch an. Wieder aktivieren schaltet die Module (und Zygisk) wieder ein, die vorher an waren — nicht die, die du absichtlich aus hattest.</string>
+    <string name="bg_modules_back_after_reboot">Deine Module sind wieder an. Starte neu, um sie zu laden.</string>
+    <string name="bg_couldnt_reenable_no_root">Konnte sie nicht wieder einschalten: Sovereign hat gerade kein Root.</string>
+    <string name="bg_guard_on_daemon">An · Sovereign-Daemon</string>
+    <string name="bg_guard_on_magisk">An · Magisk-eigener</string>
+    <string name="bg_guard_on_script">An · Sovereign-Startwächter</string>
+    <string name="bg_guard_not_needed">Nicht nötig</string>
+    <string name="bg_explain_daemon">Der Sovereign-Daemon zählt fehlgeschlagene Starts. Nach 3 in Folge schaltet er deine Module aus; nach 3 weiteren auch Root. Wieder aktivieren bringt beides zurück.</string>
+    <string name="bg_explain_magisk">Magisk zählt Starts, die nie fertig werden. Nach 2 in Folge schaltet es alle Module und Zygisk aus, damit das Telefon sauber startet. Sovereign sagt dir Bescheid und kann genau das wieder einschalten, was vorher an war.</string>
+    <string name="bg_explain_script">Der Sovereign-Startwächter läuft früh in jedem Start. Nach %1$d fehlgeschlagenen Starts in Folge schaltet er deine Module aus (er merkt sich, welche), damit das Telefon sauber startet. Ein gesunder Start setzt die Zählung zurück.</string>
+    <string name="bg_explain_kernel">Der Kernel-Patch hat keine Module, also gibt es nichts auszuschalten. Wenn ein Start schiefgeht, halte beim Einschalten Leiser gedrückt (KernelPatch-Sicherheitsmodus) oder flashe deine Original-boot.img aus dem Recovery.</string>
+    <string name="bg_explain_none">Der Bootloop-Wächter braucht Root. Sobald das Telefon gerootet ist, schaltet er sich von selbst ein.</string>
 </resources>

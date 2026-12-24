@@ -2168,7 +2168,7 @@
     <string name="rt_if_something_goes_wrong">Jika ada yang salah</string>
     <string name="rt_you_are_not_stuck">Kamu tidak terjebak.</string>
     <string name="rt_sovereign_s_safety_net">Jaring pengaman Sovereign</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">Jika terjadi boot yang buruk, pelindung Sovereign bekerja sendiri: setelah beberapa kali gagal boot, ia menonaktifkan modul tetapi menjaga ponsel tetap bisa dipakai; jika masalah berlanjut, ia melepas root sepenuhnya, jadi ponsel selalu kembali.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">Jika boot bermasalah, penjaga bertindak sendiri: setelah beberapa boot gagal berturut-turut ia mematikan modulmu agar ponsel menyala lagi, dan Sovereign memberi tahu kamu serta bisa menyalakannya kembali.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">Boot yang sehat menyetel ulang pelindung, jadi modul yang buruk tidak bisa menjebakmu.</string>
     <string name="rt_when_in_doubt_don_t_flash">Kalau ragu, jangan flash lebih banyak hal untuk “memperbaiki”. Kembali ke init_boot stok dulu, lalu mulai lagi dengan tenang.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">Panduan bahasa sederhana: apa sebenarnya rooting itu, apa yang bisa salah, dan cara melakukannya dengan cara Sovereign tanpa mengubah ponselmu jadi pemberat kertas.</string>
@@ -2781,4 +2781,18 @@
     <string name="kernel_method_needs_boot">Patch kernel butuh boot.img, yang berisi kernel. File ini tidak punya kernel; kemungkinan ini init_boot.img.</string>
     <string name="kernel_method_patch_explain">Mem-patch kernel di dalam boot.img dengan KernelPatch, langsung di perangkat. Hanya membuat file baru. Tidak ada yang di-flash.</string>
     <string name="kernel_method_flash_steps">Flash dari komputer dengan bootloader terbuka:\n  fastboot flash boot kernel_patched_boot.img\n\nHANYA flash boot. Jangan pernah flash vbmeta dan jangan pernah matikan verifikasi. Simpan boot.img stok kamu: itu jalan pulang kamu dengan satu perintah. Setelah menyala, buka Sovereign sekali agar root disiapkan.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign: mode aman Magisk</string>
+    <string name="bg_magisk_safe_mode_body">Ponselmu gagal menyala dua kali berturut-turut, jadi Magisk mematikan modul dan Zygisk kamu. Root masih aktif — ketuk untuk meninjau.</string>
+    <string name="bg_magisk_safe_mode_card">Ponselmu gagal menyala dua kali berturut-turut, jadi mode aman Magisk mematikan modul dan Zygisk kamu. Root masih aktif. Aktifkan lagi akan menyalakan kembali modul (dan Zygisk) yang sebelumnya aktif — bukan yang sengaja kamu matikan.</string>
+    <string name="bg_modules_back_after_reboot">Modulmu aktif lagi. Mulai ulang untuk memuatnya.</string>
+    <string name="bg_couldnt_reenable_no_root">Tidak bisa mengaktifkannya lagi: Sovereign sedang tidak punya root.</string>
+    <string name="bg_guard_on_daemon">Aktif · daemon Sovereign</string>
+    <string name="bg_guard_on_magisk">Aktif · bawaan Magisk</string>
+    <string name="bg_guard_on_script">Aktif · penjaga boot Sovereign</string>
+    <string name="bg_guard_not_needed">Tidak perlu</string>
+    <string name="bg_explain_daemon">Daemon Sovereign menghitung boot yang gagal. Setelah 3 kali berturut-turut ia mematikan modulmu; setelah 3 kali lagi root juga dimatikan. Aktifkan lagi mengembalikan keduanya.</string>
+    <string name="bg_explain_magisk">Magisk menghitung boot yang tidak pernah selesai. Setelah 2 kali berturut-turut ia mematikan semua modul dan Zygisk agar ponsel menyala bersih. Sovereign memberi tahu kamu saat itu terjadi dan bisa menyalakan kembali persis yang tadinya aktif.</string>
+    <string name="bg_explain_script">Penjaga boot Sovereign berjalan di awal setiap boot. Setelah %1$d boot gagal berturut-turut ia mematikan modulmu (dan mengingat yang mana), agar ponsel menyala bersih. Boot yang sehat mengatur ulang hitungannya.</string>
+    <string name="bg_explain_kernel">Patch kernel tidak punya modul, jadi tidak ada yang perlu dimatikan. Jika boot bermasalah, tahan Volume Turun saat ponsel menyala (mode aman KernelPatch) atau flash boot.img stok kamu dari recovery.</string>
+    <string name="bg_explain_none">Penjaga bootloop butuh root. Begitu ponsel di-root, ia aktif sendiri.</string>
 </resources>

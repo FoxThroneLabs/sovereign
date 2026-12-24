@@ -2168,7 +2168,7 @@
     <string name="rt_if_something_goes_wrong">Если что-то пошло не так</string>
     <string name="rt_you_are_not_stuck">Ты не в тупике.</string>
     <string name="rt_sovereign_s_safety_net">Страховочная сеть Sovereign</string>
-    <string name="rt_if_a_bad_boot_happens_sovereign">Если загрузка пошла плохо, защита Sovereign вступает в дело сама: после нескольких неудачных загрузок она отключает модули, но оставляет телефон рабочим, а если проблемы продолжаются, полностью снимает рут, чтобы телефон всегда возвращался.</string>
+    <string name="rt_if_a_bad_boot_happens_sovereign">Если загрузка пошла не так, страж сработает сам: после нескольких неудачных загрузок подряд он выключит твои модули, чтобы телефон снова загрузился, а Sovereign сообщит тебе и сможет включить их обратно.</string>
     <string name="rt_a_healthy_boot_resets_the_guard">Нормальная загрузка сбрасывает защиту, поэтому один плохой модуль не загонит тебя в ловушку.</string>
     <string name="rt_when_in_doubt_don_t_flash">Если сомневаешься, не прошивай ничего ещё, чтобы «починить». Сначала вернись к стоковому init_boot, а потом спокойно начни заново.</string>
     <string name="rtm_a_plain_english_walkthrough_what_rooting">Простое руководство: что такое рут на самом деле, что может пойти не так и как сделать всё в стиле Sovereign, не превратив телефон в пресс-папье.</string>
@@ -2781,4 +2781,18 @@
     <string name="kernel_method_needs_boot">Патчу ядра нужен boot.img, в котором есть ядро. В этом файле ядра нет; скорее всего, это init_boot.img.</string>
     <string name="kernel_method_patch_explain">Патчит ядро внутри boot.img с помощью KernelPatch, прямо на телефоне. Только создаёт новый файл. Ничего не прошивается.</string>
     <string name="kernel_method_flash_steps">Прошей с компьютера при разблокированном загрузчике:\n  fastboot flash boot kernel_patched_boot.img\n\nПрошивай ТОЛЬКО boot. Никогда не прошивай vbmeta и никогда не отключай проверку. Сохрани стоковый boot.img: это твой путь назад одной командой. После загрузки открой Sovereign один раз, чтобы он настроил рут.</string>
+    <string name="bg_magisk_safe_mode_title">Sovereign: безопасный режим Magisk</string>
+    <string name="bg_magisk_safe_mode_body">Телефон дважды подряд не загрузился, поэтому Magisk выключил твои модули и Zygisk. Рут всё ещё включён — нажми, чтобы посмотреть.</string>
+    <string name="bg_magisk_safe_mode_card">Телефон дважды подряд не загрузился, поэтому безопасный режим Magisk выключил твои модули и Zygisk. Рут всё ещё включён. «Включить снова» вернёт модули (и Zygisk), которые были включены раньше, — но не те, что ты выключил сам.</string>
+    <string name="bg_modules_back_after_reboot">Модули снова включены. Перезагрузись, чтобы они загрузились.</string>
+    <string name="bg_couldnt_reenable_no_root">Не удалось включить их снова: у Sovereign сейчас нет рута.</string>
+    <string name="bg_guard_on_daemon">Вкл · демон Sovereign</string>
+    <string name="bg_guard_on_magisk">Вкл · встроенный в Magisk</string>
+    <string name="bg_guard_on_script">Вкл · страж загрузки Sovereign</string>
+    <string name="bg_guard_not_needed">Не нужен</string>
+    <string name="bg_explain_daemon">Демон Sovereign считает неудачные загрузки. После 3 подряд он выключает модули; ещё после 3 — выключает и рут. «Включить снова» возвращает и то, и другое.</string>
+    <string name="bg_explain_magisk">Magisk считает загрузки, которые не доходят до конца. После 2 подряд он выключает все модули и Zygisk, чтобы телефон загрузился чисто. Sovereign сообщит тебе об этом и может включить ровно то, что было включено раньше.</string>
+    <string name="bg_explain_script">Страж загрузки Sovereign запускается в начале каждой загрузки. После %1$d неудачных загрузок подряд он выключает твои модули (и запоминает какие), чтобы телефон загрузился чисто. Удачная загрузка сбрасывает счётчик.</string>
+    <string name="bg_explain_kernel">У патча ядра нет модулей, так что выключать нечего. Если загрузка пошла не так, держи «Громкость вниз» при включении (безопасный режим KernelPatch) или прошей стоковый boot.img из рекавери.</string>
+    <string name="bg_explain_none">Стражу бутлупа нужен рут. Как только на телефоне появится рут, он включится сам.</string>
 </resources>
