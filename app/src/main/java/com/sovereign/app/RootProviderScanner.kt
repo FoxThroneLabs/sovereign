@@ -151,7 +151,12 @@ object RootProviderScanner {
 
         anyContains("KernelSU")?.let { out += Detection(Provider.KERNELSU, Confidence.DEFINITE, listOf("'$it' string in kernel")) }
         anyContains("KernelPatch", "APatch", "kpatch", "kpimg")?.let {
-            out += Detection(Provider.APATCH, Confidence.DEFINITE, listOf("'$it' string in kernel"))
+            // Sovereign's kernel-patch method writes this app into KernelPatch's
+            // trusted-manager table (ApatchPatcher.trustThisApp): that is our root.
+            out += if (anyContains(BuildConfig.APPLICATION_ID + "\u0000") != null)
+                Detection(Provider.SOVEREIGN, Confidence.DEFINITE, listOf("KernelPatch trusting ${BuildConfig.APPLICATION_ID}"))
+            else
+                Detection(Provider.APATCH, Confidence.DEFINITE, listOf("'$it' string in kernel"))
         }
         return out
     }

@@ -12,19 +12,21 @@ import kotlinx.coroutines.withContext
  *
  * The kernel-patch method (ApatchPatcher) patches boot.img with KernelPatch and
  * this install's SuperKey. KernelPatch then carries its own su in the kernel, so no
- * daemon is needed: Sovereign drives it with KernelPatch's official userspace tool,
- * `kpatch` (bundled unmodified as libkpatch.so), authenticated by that SuperKey —
- * the same role APatch's own manager app plays. CLI contract, from KernelPatch
- * 0.14.0 user_deprecated/{main.c,su.c,android/sumgr.c}:
+ * daemon is needed.
  *
- *   kpatch <KEY> hello                 -> prints "hello1158" when the patch is live
- *   kpatch <KEY> su -M -c <CMD>        -> runs CMD as root, global mount namespace;
- *                                         no -Z, so SELinux checks are bypassed
- *   kpatch <KEY> sumgr grant <UID>     -> that uid gets root by exec'ing the su path
- *   kpatch <KEY> sumgr revoke <UID>
- *   kpatch <KEY> sumgr list            -> one granted uid per line
- *   kpatch <KEY> sumgr path            -> current su path (default /system/bin/kp)
- *   kpatch <KEY> sumgr reset <PATH>
+ * Who may talk to the kernel: KernelPatch answers a supercall only from root, from
+ * uids on its su allowlist, or from its TRUSTED MANAGER (package name + v2 signing
+ * cert compiled into kpimg). ApatchPatcher writes Sovereign's own package and cert
+ * into that table at patch time, so on a kernel Sovereign patched, Sovereign is the
+ * manager from the first boot, with no bootstrap step.
+ *
+ * Two tools, both authenticated by the SuperKey:
+ *   libsovkp.so (ours, native/sovkp) - hello / list / path / reset / grant / revoke.
+ *     The key goes on stdin, never argv. Needed because kpatch 0.14.0's
+ *     `sumgr grant` passes the uid where the kernel expects a su_profile pointer, so
+ *     every grant fails (-EFAULT).
+ *   libkpatch.so (KernelPatch's own, unmodified) - only `su -M -c <CMD>`: runs CMD
+ *     as root in the global mount namespace (that path works).
  *
  * The allowlist and su path live in kernel memory and are LOST AT EVERY REBOOT, so
  * Sovereign keeps the granted uids in its prefs and re-applies them (reapply())
@@ -56,26 +58,39 @@ object KernelRoot {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(SUPERKEY_PREF, null)?.takeIf { it.isNotEmpty() }
 
-    private fun tool(context: Context) =
-        File(context.applicationInfo.nativeLibraryDir, "libkpatch.so")
+    private fun lib(context: Context, name: String) =
+        File(context.applicationInfo.nativeLibraryDir, name)
 
-    /** Run kpatch with this install's SuperKey. Null when there is no key or tool. */
-    private fun run(context: Context, timeoutSec: Long, vararg args: String): FoxlinkLane.LaneResult? {
-        val key = superKey(context) ?: return null
-        val bin = tool(context)
-        if (!bin.canExecute()) return null
+    /** Manager calls through libsovkp.so; the SuperKey goes on stdin. */
+    private fun run(context: Context, timeoutSec: Long, vararg args: String): FoxlinkLane.LaneResult? =
+        launch(context, "libsovkp.so", keyOnStdin = true, timeoutSec = timeoutSec, args = args.toList())
+
+    /** Root commands through KernelPatch's own kpatch (`su -M -c`). */
+    private fun kpatchSu(context: Context, timeoutSec: Long, command: String): FoxlinkLane.LaneResult? =
+        launch(context, "libkpatch.so", keyOnStdin = false, timeoutSec = timeoutSec,
+            args = listOf("su", "-M", "-c", command))
+
+    private fun launch(
+        context: Context, tool: String, keyOnStdin: Boolean, timeoutSec: Long, args: List<String>,
+    ): FoxlinkLane.LaneResult? {
+        val key = superKey(context) ?: return null.also { Log.w(TAG, "no SuperKey in prefs") }
+        val bin = lib(context, tool)
+        if (!bin.canExecute()) return null.also { Log.w(TAG, "$tool not executable") }
         return try {
-            val p = ProcessBuilder(listOf(bin.absolutePath, key) + args)
-                .redirectErrorStream(true)
-                .start()
-            p.outputStream.close()
+            val cmd = if (keyOnStdin) listOf(bin.absolutePath) + args
+                      else listOf(bin.absolutePath, key) + args
+            val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            p.outputStream.use { if (keyOnStdin) it.write((key + "\n").toByteArray()) }
             val out = p.inputStream.bufferedReader().readText()
             if (!p.waitFor(timeoutSec, TimeUnit.SECONDS)) {
                 p.destroyForcibly()
                 return null
             }
-            FoxlinkLane.LaneResult(out.replace(key, "<superkey>"), p.exitValue())
+            val clean = out.replace(key, "<superkey>")
+            if (args.firstOrNull() == "hello") Log.i(TAG, "hello: exit=${p.exitValue()} out=${clean.trim().take(200)}")
+            FoxlinkLane.LaneResult(clean, p.exitValue())
         } catch (e: Exception) {
+            Log.w(TAG, "$tool run failed: ${e.javaClass.simpleName}: ${e.message?.replace(key, "<superkey>")}")
             null
         }
     }
@@ -91,7 +106,7 @@ object KernelRoot {
     /** Run [command] as root through the kernel patch. Null when not available. */
     fun exec(context: Context, command: String, timeoutSec: Long = 120): FoxlinkLane.LaneResult? {
         if (!isActive(context)) return null
-        return run(context, timeoutSec, "su", "-M", "-c", command)
+        return kpatchSu(context, timeoutSec, command)
     }
 
     private fun savedGrants(context: Context): Set<Int> =
@@ -107,29 +122,29 @@ object KernelRoot {
 
     /** uids the kernel currently allows. */
     suspend fun grantedUids(context: Context): Set<Int> = withContext(Dispatchers.IO) {
-        run(context, 10, "sumgr", "list")?.output.orEmpty()
+        run(context, 10, "list")?.output.orEmpty()
             .lineSequence().mapNotNull { it.trim().toIntOrNull() }.toSet()
     }
 
     suspend fun grant(context: Context, uid: Int): Boolean = withContext(Dispatchers.IO) {
         if (uid < 0) return@withContext false
         ensureSuPath(context)
-        val ok = run(context, 10, "sumgr", "grant", uid.toString())?.exitCode == 0
+        val ok = run(context, 10, "grant", uid.toString())?.exitCode == 0
         if (ok) saveGrants(context, savedGrants(context) + uid)
         ok
     }
 
     suspend fun revoke(context: Context, uid: Int): Boolean = withContext(Dispatchers.IO) {
         if (uid < 0) return@withContext false
-        val r = run(context, 10, "sumgr", "revoke", uid.toString())
+        val r = run(context, 10, "revoke", uid.toString())
         // Drop it from our list even if the kernel had already forgotten it.
         saveGrants(context, savedGrants(context) - uid)
         r != null
     }
 
     private fun ensureSuPath(context: Context) {
-        val cur = run(context, 10, "sumgr", "path")?.output?.trim()?.lineSequence()?.firstOrNull()?.trim()
-        if (cur != SU_PATH) run(context, 10, "sumgr", "reset", SU_PATH)
+        val cur = run(context, 10, "path")?.output?.trim()?.lineSequence()?.firstOrNull()?.trim()
+        if (cur != SU_PATH) run(context, 10, "reset", SU_PATH)
     }
 
     /** Re-apply the su path and every saved grant (they don't survive a reboot). */
@@ -139,7 +154,7 @@ object KernelRoot {
         val live = grantedUids(context)
         var ok = true
         for (uid in savedGrants(context) - live) {
-            if (run(context, 10, "sumgr", "grant", uid.toString())?.exitCode != 0) ok = false
+            if (run(context, 10, "grant", uid.toString())?.exitCode != 0) ok = false
         }
         Log.i(TAG, "re-applied kernel su path + ${savedGrants(context).size} grant(s), ok=$ok")
         ok

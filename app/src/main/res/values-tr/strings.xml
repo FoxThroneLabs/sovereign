@@ -2771,4 +2771,5 @@
     <string name="lbl_1_select_stock_boot">1 · Stok boot seç</string>
     <string name="bp_pick_the_stock_boot_img">Tam olarak kendi sürümün için stok boot.img dosyasını seç (çekirdek yöntemi init_boot\'u değil boot\'u yamalar). Onu mevcut sürümünün fabrika görüntüsünden veya ROM zip\'inden al, rastgele bir dosyadan değil.</string>
     <string name="choose_boot_img">boot.img seç</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (çekirdek yaması)</string>
 </resources>

@@ -2771,4 +2771,5 @@
     <string name="lbl_1_select_stock_boot">1 · Choisir le boot d\'origine</string>
     <string name="bp_pick_the_stock_boot_img">Choisissez le boot.img d\'origine de votre build exact (la méthode noyau patche boot, pas init_boot). Prenez-le dans l\'image d\'usine ou le zip de la ROM de votre build actuel, jamais un fichier au hasard.</string>
     <string name="choose_boot_img">Choisir boot.img</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (patch du noyau)</string>
 </resources>

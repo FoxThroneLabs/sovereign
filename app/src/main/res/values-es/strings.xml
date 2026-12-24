@@ -2786,4 +2786,5 @@
     <string name="lbl_1_select_stock_boot">1 · Elige el boot de fábrica</string>
     <string name="bp_pick_the_stock_boot_img">Elige el boot.img de fábrica de tu compilación exacta (el método de kernel parchea boot, no init_boot). Sácalo de la imagen de fábrica o del zip de la ROM de tu compilación actual, nunca de un archivo cualquiera.</string>
     <string name="choose_boot_img">Elegir boot.img</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (parche de kernel)</string>
 </resources>

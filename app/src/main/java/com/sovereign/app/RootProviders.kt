@@ -182,6 +182,18 @@ object RootProviders {
             )
         }
 
+        // 1b) Sovereign's own kernel-patch method: KernelPatch in the kernel, which
+        //     answers this install (its trusted manager / SuperKey). Checked BEFORE the
+        //     su scan: that kernel also serves Sovereign a working su, which step 2
+        //     would otherwise report as someone else's root ("Ruled by Others").
+        KernelRoot.register(context)
+        if (KernelRoot.isActive(context)) {
+            return@withContext RootDetection(
+                RootProvider.APATCH, RootTier.PROVEN, "SOVEREINED",
+                tr(R.string.rp2_it_s_rooted_u00b7) + tr(R.string.rp_sovereign_kernel_patch), ownEngine = true
+            )
+        }
+
         // 2) A PATH su answers uid=0: some foreign provider is proven.
         //    Attribute it by its manager app when one is installed.
         val manager = installedManager(context)
@@ -207,17 +219,6 @@ object RootProviders {
             return@withContext RootDetection(
                 provider, RootTier.PROVEN, "Ruled by Others",
                 tr(R.string.rp2_it_s_rooted_u00b7) + displayName(provider)
-            )
-        }
-
-        // 2b) Sovereign's own kernel-patch method: KernelPatch in the kernel, driven
-        //     with this install's SuperKey. There is no su binary for us to find,
-        //     so ask the kernel directly. Sovereign is the ruler here too.
-        KernelRoot.register(context)
-        if (KernelRoot.isActive(context)) {
-            return@withContext RootDetection(
-                RootProvider.APATCH, RootTier.PROVEN, "SOVEREINED",
-                "it's rooted \u00B7 Sovereign (kernel patch)", ownEngine = true
             )
         }
 

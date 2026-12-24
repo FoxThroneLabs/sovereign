@@ -2771,4 +2771,5 @@
     <string name="lbl_1_select_stock_boot">1 · Выбери стоковый boot</string>
     <string name="bp_pick_the_stock_boot_img">Выбери стоковый boot.img точно для твоей сборки (метод ядра патчит boot, а не init_boot). Возьми его из заводского образа или zip-архива ROM твоей текущей сборки, а не случайный файл.</string>
     <string name="choose_boot_img">Выбрать boot.img</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (патч ядра)</string>
 </resources>

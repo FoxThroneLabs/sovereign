@@ -2771,4 +2771,5 @@
     <string name="lbl_1_select_stock_boot">1 · Original-boot auswählen</string>
     <string name="bp_pick_the_stock_boot_img">Wähle die originale boot.img für genau deinen Build (die Kernel-Methode patcht boot, nicht init_boot). Hol sie aus dem Factory-Image oder ROM-Zip deines aktuellen Builds, nie eine beliebige Datei.</string>
     <string name="choose_boot_img">boot.img auswählen</string>
+    <string name="rp_sovereign_kernel_patch">Sovereign (Kernel-Patch)</string>
 </resources>
