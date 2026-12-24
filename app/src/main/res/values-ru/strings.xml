@@ -1521,4 +1521,5 @@
     <string name="slot_patch_reason_patch">не удалось пропатчить образ загрузки этого слота</string>
     <string name="slot_patch_reason_too_big">пропатченный образ больше раздела</string>
     <string name="modules_full_magisk_support">Модули Magisk: полная поддержка. Модули устанавливаются собственным установщиком Magisk, включая модули с customize.sh, sepolicy.rule или Zygisk. После установки перезагрузите телефон.</string>
+    <string name="ui_error_prefixed">Ошибка: %1$s</string>
 </resources>

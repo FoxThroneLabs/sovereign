@@ -75,9 +75,9 @@ private data class FzApp(
 )
 
 private fun fzLaneText(): String = when {
-    FoxlinkLane.isConnected() -> "Connected"
-    FoxlinkLane.hasEndpoint() -> "Endpoint known, not connected"
-    else -> "Not connected"
+    FoxlinkLane.isConnected() -> tr(R.string.sv_connected)
+    FoxlinkLane.hasEndpoint() -> tr(R.string.fz_endpoint_known_not_connected)
+    else -> tr(R.string.fz_not_connected)
 }
 
 private fun fzLaneDown(): Boolean = !FoxlinkLane.isConnected() && !FoxlinkLane.hasEndpoint()
@@ -152,7 +152,7 @@ fun FreezeScreen(onBack: () -> Unit) {
 
     fun runAction(app: FzApp, freeze: Boolean) {
         if (!pkgPattern.matches(app.packageName)) {
-            note = "Refused: unexpected package name ${app.packageName}"
+            note = tr(R.string.fz_refused_unexpected_package_name, app.packageName)
             noteIsError = true
             return
         }
@@ -162,7 +162,7 @@ fun FreezeScreen(onBack: () -> Unit) {
             val cmd = if (freeze) "pm disable-user --user 0 ${app.packageName}" else "pm enable ${app.packageName}"
             val out = try { RootShell.executeWithErr(cmd) } catch (e: Exception) { "Error: ${e.message}" }
             if (out.startsWith("Error")) {
-                note = "${if (freeze) "Freeze" else "Unfreeze"} failed for ${app.label}: $out"
+                note = tr(if (freeze) R.string.fz_freeze_failed else R.string.fz_unfreeze_failed, app.label, out)
                 noteIsError = true
             } else {
                 note = "${app.label} ${if (freeze) "frozen" else "unfrozen"}."
@@ -194,7 +194,7 @@ fun FreezeScreen(onBack: () -> Unit) {
     Surface(color = FZ_BG, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FzButton("Back") { onBack() }
+                FzButton(tr(R.string.back_2)) { onBack() }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(stringResource(R.string.smart_freeze), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
@@ -211,8 +211,7 @@ fun FreezeScreen(onBack: () -> Unit) {
                 color = if (FoxlinkLane.isConnected()) FZ_GREEN else FZ_AMBER
             )
             Text(
-                stringResource(R.string.commands_run_through_the_graduated_executor_daem) +
-                    "Frozen apps keep their data and come back with Unfreeze.",
+                tr(R.string.frm_commands_run_through_the_graduated_executor),
                 fontSize = 11.sp, color = FZ_GRAY
             )
             if (laneDown) {
@@ -278,8 +277,8 @@ fun FreezeScreen(onBack: () -> Unit) {
                             FzButton(
                                 text = when {
                                     busy -> "Working..."
-                                    app.frozen -> "Unfreeze"
-                                    else -> "Freeze"
+                                    app.frozen -> tr(R.string.fz_unfreeze)
+                                    else -> tr(R.string.freeze)
                                 },
                                 enabled = !laneDown && busyPkg == null
                             ) {
@@ -291,7 +290,7 @@ fun FreezeScreen(onBack: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FzButton("Refresh list") { reload() }
+                FzButton(tr(R.string.fz_refresh_list)) { reload() }
             }
         }
     }

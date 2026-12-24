@@ -32,7 +32,12 @@ import android.os.Bundle
  */
 class SovereignMagiskProvider : ContentProvider() {
 
-    override fun onCreate(): Boolean = true
+    override fun onCreate(): Boolean {
+        // Runs at process start, before any other component: give tr() a context
+        // for receivers and background work (MainActivity later refines it).
+        context?.let { L10n.init(it) }
+        return true
+    }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context ?: return Bundle.EMPTY

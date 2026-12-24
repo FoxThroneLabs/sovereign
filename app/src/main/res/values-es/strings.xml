@@ -1530,4 +1530,5 @@
     <string name="slot_patch_reason_patch">el parcheador no pudo parchear la imagen de arranque de esa ranura</string>
     <string name="slot_patch_reason_too_big">la imagen parcheada es más grande que la partición</string>
     <string name="modules_full_magisk_support">Módulos de Magisk: compatibilidad total. Se instalan con el instalador propio de Magisk, incluidos los que traen customize.sh, sepolicy.rule o Zygisk. Reinicia después de instalar.</string>
+    <string name="ui_error_prefixed">Error: %1$s</string>
 </resources>

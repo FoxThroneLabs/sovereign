@@ -101,14 +101,14 @@ fun VaultLockScreen(
         Text(text = stringResource(R.string.str_14), fontSize = 48.sp, modifier = Modifier.betaEggTaps("vault-knock"))
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = if (isNewVault) "Create Sovereign Vault" else "Unlock Sovereign Vault",
+            text = if (isNewVault) tr(R.string.vu_create_sovereign_vault) else tr(R.string.vu_unlock_sovereign_vault),
             color = currentTheme().headingText,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (isNewVault) "Set a master password of at least ${PassphrasePolicy.MIN_LENGTH} characters. It encrypts your vault, and nothing can open the vault without it." else "Enter your master password to unlock.",
+            text = if (isNewVault) tr(R.string.vu_set_a_master_password_of_at, PassphrasePolicy.MIN_LENGTH) else tr(R.string.vu_enter_your_master_password_to_unlock),
             color = currentTheme().mutedText,
             fontSize = 14.sp
         )
@@ -160,7 +160,7 @@ fun VaultLockScreen(
                     else if (masterPassword != confirmPassword) localError = "Passwords do not match."
                     else onUnlock(masterPassword)
                 } else {
-                    if (masterPassword.isEmpty()) localError = "Password cannot be empty."
+                    if (masterPassword.isEmpty()) localError = tr(R.string.vu_password_cannot_be_empty)
                     else onUnlock(masterPassword)
                 }
             },
@@ -168,7 +168,7 @@ fun VaultLockScreen(
             colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text(text = if (isNewVault) "Create Vault" else "Unlock Vault", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(text = if (isNewVault) tr(R.string.vu_create_vault) else tr(R.string.vu_unlock_vault), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
 
         if (!isNewVault && showBiometricOption) {
@@ -370,7 +370,7 @@ fun VaultListScreen(
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(
-                text = if (totpCount > 0) "🔢 2FA Codes ($totpCount)" else "🔢 2FA Codes",
+                text = if (totpCount > 0) tr(R.string.vu_2fa_codes, totpCount) else tr(R.string.s_2fa_codes),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -410,7 +410,7 @@ fun VaultListScreen(
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(
-                text = if (securityKeyCount > 0) "🔐 Security Keys ($securityKeyCount)" else "🔐 Security Keys",
+                text = if (securityKeyCount > 0) tr(R.string.vu_security_keys, securityKeyCount) else tr(R.string.security_keys),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -426,7 +426,7 @@ fun VaultListScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (searchQuery.isBlank()) "No entries in vault yet." else "No matching entries.",
+                    text = if (searchQuery.isBlank()) tr(R.string.vu_no_entries_in_vault_yet) else tr(R.string.vu_no_matching_entries),
                     color = currentTheme().mutedText,
                     fontSize = 14.sp
                 )
@@ -681,7 +681,7 @@ fun VaultEditorScreen(
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
-                text = if (entry.id.isBlank()) "New Entry" else "Edit Entry",
+                text = if (entry.id.isBlank()) tr(R.string.vu_new_entry) else tr(R.string.vu_edit_entry),
                 color = currentTheme().headingText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
@@ -758,7 +758,7 @@ fun VaultEditorScreen(
                         passwordVisible = true
                     }
                 }) {
-                    Text(if (passwordVisible) "Hide" else "Show", color = currentTheme().accent, fontSize = 12.sp)
+                    Text(if (passwordVisible) tr(R.string.vu_hide) else tr(R.string.vu_show), color = currentTheme().accent, fontSize = 12.sp)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -894,7 +894,7 @@ fun VaultSettingsScreen(
                 ) {
                     Text(stringResource(R.string.recovery_phrase), color = currentTheme().bodyText, fontSize = 16.sp)
                     Text(
-                        text = if (hasRecoveryPhrase) "Set ✓" else "Not set",
+                        text = if (hasRecoveryPhrase) tr(R.string.set_2) else tr(R.string.vu_not_set),
                         color = if (hasRecoveryPhrase) Color(0xFF4ADE80) else currentTheme().mutedText,
                         fontSize = 14.sp,
                         modifier = Modifier.weight(1f),
@@ -1067,7 +1067,7 @@ fun VaultSettingsScreen(
                                 )
                             }
                             Text(
-                                text = autoBackupFolderName ?: "Not chosen",
+                                text = autoBackupFolderName ?: tr(R.string.vu_not_chosen),
                                 color = if (autoBackupFolderName != null) currentTheme().accent else Color(0xFFF87171),
                                 fontSize = 14.sp, fontWeight = FontWeight.Medium
                             )
@@ -1087,7 +1087,7 @@ fun VaultSettingsScreen(
                             }
                             TextButton(onClick = onSetAutoBackupPassphrase) {
                                 Text(
-                                    if (autoBackupPassphraseSet) "Change" else "Set",
+                                    if (autoBackupPassphraseSet) tr(R.string.change) else tr(R.string.set),
                                     color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Medium
                                 )
                             }
@@ -1365,8 +1365,7 @@ fun RecoveryPhraseScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = stringResource(R.string.write_down_these_24_words_in_exact_order_store_t) +
-                    "This is the ONLY way to recover your vault if you forget your password.",
+            text = tr(R.string.vam_write_down_these_24_words_in),
             color = Color(0xFFBDBDBD),
             fontSize = 14.sp
         )
@@ -1488,7 +1487,7 @@ fun VaultRecoverySetupScreen(
                     if (allMatch) {
                         onConfirmComplete()
                     } else {
-                        error = "One or more words are incorrect."
+                        error = tr(R.string.vu_one_or_more_words_are_incorrect)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -1612,13 +1611,13 @@ fun VaultRecoveryEntryScreen(
             onClick = {
                 val words = phraseInput.trim().split("\\s+".toRegex())
                 if (words.size != 24) {
-                    localError = "Please enter exactly 24 words."
+                    localError = tr(R.string.vu_please_enter_exactly_24_words)
                 } else if (extraRequired && extraWord.isBlank()) {
-                    localError = "Enter your 25th word."
+                    localError = tr(R.string.vu_enter_your_25th_word)
                 } else if (PassphrasePolicy.problem(newPassword) != null) {
                     localError = PassphrasePolicy.problem(newPassword)
                 } else if (newPassword != confirmPassword) {
-                    localError = "Passwords do not match."
+                    localError = tr(R.string.vu_passwords_do_not_match)
                 } else {
                     onRestore(words, newPassword, if (extraRequired) extraWord else null)
                 }
@@ -1767,7 +1766,7 @@ fun VaultCodesScreen(
 
         items.forEach { tp ->
             val label = listOf(tp.issuer, tp.accountName).filter { it.isNotBlank() }
-                .joinToString(" · ").ifBlank { "Unnamed code" }
+                .joinToString(" · ").ifBlank { tr(R.string.vu_unnamed_code) }
             val secretBytes = Base32.decode(tp.secret)
             val code: String? = if (secretBytes == null) {
                 null
@@ -1849,7 +1848,7 @@ fun VaultCodesScreen(
 
     confirmDelete?.let { tp ->
         val label = listOf(tp.issuer, tp.accountName).filter { it.isNotBlank() }
-            .joinToString(" · ").ifBlank { "this code" }
+            .joinToString(" · ").ifBlank { tr(R.string.vu_this_code) }
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text(stringResource(R.string.delete_this_code), color = currentTheme().headingText) },
@@ -1921,8 +1920,8 @@ fun VaultTotpEditorScreen(
                     val period = periodText.toIntOrNull() ?: -1
                     val counter = counterText.toLongOrNull() ?: -1L
                     localError = when {
-                        accountName.isBlank() -> "Account name is required."
-                        secret.isBlank() -> "Setup key is required."
+                        accountName.isBlank() -> tr(R.string.vu_account_name_is_required)
+                        secret.isBlank() -> tr(R.string.vu_setup_key_is_required)
                         decoded == null || decoded.isEmpty() -> "That setup key is not valid Base32."
                         type == "TOTP" && (period < 5 || period > 300) -> "Period must be between 5 and 300 seconds."
                         type == "HOTP" && counter < 0L -> "Counter must be 0 or higher."
@@ -1993,7 +1992,7 @@ fun VaultTotpEditorScreen(
             singleLine = true,
             trailingIcon = {
                 TextButton(onClick = { secretVisible = !secretVisible }) {
-                    Text(if (secretVisible) "Hide" else "Show", color = currentTheme().accent, fontSize = 12.sp)
+                    Text(if (secretVisible) tr(R.string.vu_hide) else tr(R.string.vu_show), color = currentTheme().accent, fontSize = 12.sp)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -2313,7 +2312,7 @@ fun VaultCardsScreen(
             title = { Text(stringResource(R.string.delete_this_card), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "${card.label.ifBlank { "This card" }} (${CardRules.masked(card.number)}) will be removed from your vault. This cannot be undone.",
+                    tr(R.string.vu_card_removed, card.label.ifBlank { tr(R.string.vu_this_card) }, CardRules.masked(card.number)),
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )
@@ -2376,7 +2375,7 @@ fun VaultCardEditorScreen(
                     val cal = java.util.Calendar.getInstance()
                     val digits = CardRules.digitsOnly(number)
                     localError = when {
-                        label.isBlank() -> "Give the card a label."
+                        label.isBlank() -> tr(R.string.vu_give_the_card_a_label)
                         else -> CardRules.numberProblem(number)
                             ?: CardRules.expiryProblem(
                                 expiry,
@@ -2384,7 +2383,7 @@ fun VaultCardEditorScreen(
                                 cal.get(java.util.Calendar.MONTH) + 1
                             )
                             ?: if (cvv.isNotBlank() && (cvv.length < 3 || cvv.length > 4)) {
-                                "CVV is 3 or 4 digits."
+                                tr(R.string.vu_cvv_is_3_or_4_digits)
                             } else null
                     }
                     if (localError == null) {
@@ -2453,7 +2452,7 @@ fun VaultCardEditorScreen(
         if (number.isNotBlank()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Detected: ${CardRules.brandOf(number).label}",
+                tr(R.string.vu_detected, CardRules.brandOf(number).label),
                 color = currentTheme().mutedText,
                 fontSize = 11.sp
             )
@@ -2529,7 +2528,7 @@ fun VaultCardEditorScreen(
             title = { Text(stringResource(R.string.delete_this_card), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "${existing.label.ifBlank { "This card" }} (${CardRules.masked(existing.number)}) will be removed from your vault. This cannot be undone.",
+                    tr(R.string.vu_card_removed, existing.label.ifBlank { tr(R.string.vu_this_card) }, CardRules.masked(existing.number)),
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )
@@ -2631,7 +2630,7 @@ fun VaultSecurityKeysScreen(
                     .padding(14.dp)
             ) {
                 Text(
-                    key.label.ifBlank { "Security key" },
+                    key.label.ifBlank { tr(R.string.vu_security_key) },
                     color = currentTheme().headingText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -2661,7 +2660,7 @@ fun VaultSecurityKeysScreen(
         var revealed by remember(key.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { selected = null; revealed = false },
-            title = { Text(key.label.ifBlank { "Security key" }, color = currentTheme().headingText) },
+            title = { Text(key.label.ifBlank { tr(R.string.vu_security_key) }, color = currentTheme().headingText) },
             text = {
                 Column {
                     if (key.serial.isNotBlank()) {
@@ -2726,7 +2725,7 @@ fun VaultSecurityKeysScreen(
             title = { Text(stringResource(R.string.delete_this_security_key_record), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "${key.label.ifBlank { "This record" }} will be removed from your vault, including its saved backup codes. This cannot be undone.",
+                    tr(R.string.vu_record_removed, key.label.ifBlank { tr(R.string.vu_this_record) }),
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )
@@ -2785,7 +2784,7 @@ fun VaultSecurityKeyEditorScreen(
             )
             TextButton(
                 onClick = {
-                    localError = if (label.isBlank()) "Give the key a label." else null
+                    localError = if (label.isBlank()) tr(R.string.vu_give_the_key_a_label) else null
                     if (localError == null) {
                         val base = existing
                         val toSave = if (base != null && base.id.isNotBlank()) {
@@ -2905,7 +2904,7 @@ fun VaultSecurityKeyEditorScreen(
             title = { Text(stringResource(R.string.delete_this_security_key_record), color = currentTheme().headingText) },
             text = {
                 Text(
-                    "${existing.label.ifBlank { "This record" }} will be removed from your vault, including its saved backup codes. This cannot be undone.",
+                    tr(R.string.vu_record_removed, existing.label.ifBlank { tr(R.string.vu_this_record) }),
                     color = currentTheme().bodyText,
                     fontSize = 13.sp
                 )
@@ -3192,9 +3191,9 @@ fun VaultRecoveryExtraWordStep(
             onClick = {
                 when {
                     !RecoveryPhraseRules.hasExtra(word) ->
-                        error = "Type the word first — or skip this step below."
+                        error = tr(R.string.vu_type_the_word_first_or_skip)
                     word.trim() != confirm.trim() ->
-                        error = "The two don't match. Type the same word in both fields."
+                        error = tr(R.string.vu_the_two_don_t_match_type)
                     else -> onDone(word)
                 }
             },
@@ -3310,9 +3309,9 @@ fun VaultRecoveryChooseScreen(
 
         Text(
             text = if (phase == 1) {
-                "Fill all 24 slots in order. Tap a slot to change its word."
+                tr(R.string.vu_fill_all_24_slots_in_order)
             } else {
-                "Enter the same 24 words again, in order, to prove you have them."
+                tr(R.string.vu_enter_the_same_24_words_again)
             },
             color = currentTheme().mutedText,
             fontSize = 13.sp
@@ -3418,11 +3417,11 @@ fun VaultRecoveryChooseScreen(
                     )
                     Text(
                         text = if (active == 23 && finalOptions.isNotEmpty()) {
-                            "The last word completes the phrase's checksum, so only words that can finish this phrase are listed."
+                            tr(R.string.vu_the_last_word_completes_the_phrase)
                         } else if (active == 23) {
-                            "Fill the other words first — the words that can finish this phrase depend on them."
+                            tr(R.string.vu_fill_the_other_words_first_the)
                         } else {
-                            "Tap a word below to put it in slot ${active + 1}."
+                            tr(R.string.vu_tap_a_word_below_to_put, active + 1)
                         },
                         color = currentTheme().mutedText,
                         fontSize = 12.sp,
@@ -3479,7 +3478,7 @@ fun VaultRecoveryChooseScreen(
                     when {
                         second.size != 24 -> error = "Enter all 24 words."
                         first == second -> onComplete(first, chosenKind)
-                        else -> error = "Those don't match the words you entered first. Tap a slot to fix a word, or go back and check your first entry."
+                        else -> error = tr(R.string.vu_those_don_t_match_the_words)
                     }
                 }
             },

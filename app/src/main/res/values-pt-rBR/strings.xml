@@ -1521,4 +1521,5 @@
     <string name="slot_patch_reason_patch">não foi possível aplicar o patch na imagem de boot desse slot</string>
     <string name="slot_patch_reason_too_big">a imagem com patch é maior que a partição</string>
     <string name="modules_full_magisk_support">Módulos Magisk: suporte completo. Os módulos são instalados com o próprio instalador do Magisk, incluindo os que têm customize.sh, sepolicy.rule ou Zygisk. Reinicie depois de instalar.</string>
+    <string name="ui_error_prefixed">Erro: %1$s</string>
 </resources>

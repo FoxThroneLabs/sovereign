@@ -92,17 +92,17 @@ fun RootCheckScreen(onBack: () -> Unit) {
             val sovereign = det.provider == RootProvider.SOVEREIGN
             rows.add(
                 if (det.ownEngine && !sovereign) RootFact(
-                    "Daemon socket",
-                    "Not in use",
+                    tr(R.string.rc_daemon_socket),
+                    tr(R.string.rc_not_in_use),
                     true,
                     "PROVEN",
-                    "the @sovereignd socket did not answer; this phone runs Sovereign's Magisk engine, which does not need the daemon"
+                    tr(R.string.rc_the_sovereignd_socket_did_not_answer)
                 ) else RootFact(
-                    "Daemon socket",
-                    if (sovereign) "Answered" else "No answer",
+                    tr(R.string.rc_daemon_socket),
+                    if (sovereign) tr(R.string.rc_answered) else tr(R.string.rc_no_answer),
                     sovereign,
                     "PROVEN",
-                    "the @sovereignd abstract socket accepted a connection just now"
+                    tr(R.string.rc_the_sovereignd_abstract_socket_accepted_a)
                 )
             )
 
@@ -121,33 +121,33 @@ fun RootCheckScreen(onBack: () -> Unit) {
             if (daemonRoot && idLine != null) {
                 rows.add(
                     RootFact(
-                        "Root exec",
+                        tr(R.string.rc_root_exec),
                         idLine,
                         true,
                         "PROVEN",
-                        "sovereignd ran `id` for this screen and this is its verbatim output",
+                        tr(R.string.rc_sovereignd_ran_id_for_this_screen),
                         wide = true
                     )
                 )
             } else if (engineId != null) {
                 rows.add(
                     RootFact(
-                        "Root exec",
+                        tr(R.string.rc_root_exec),
                         engineId,
                         true,
                         "PROVEN",
-                        "the root engine's su ran `id` for this screen and this is its verbatim output",
+                        tr(R.string.rc_the_root_engine_s_su_ran),
                         wide = true
                     )
                 )
             } else {
                 rows.add(
                     RootFact(
-                        "Root exec",
-                        "Unavailable",
+                        tr(R.string.rc_root_exec),
+                        tr(R.string.rc_unavailable),
                         false,
                         "PROVEN",
-                        "sovereignd did not produce a uid=0 answer (error: ${idRes.daemonError ?: "exit ${idRes.exitCode}"})"
+                        tr(R.string.rc_daemon_no_uid0, idRes.daemonError ?: tr(R.string.rc_exit_code, "${idRes.exitCode}"))
                     )
                 )
             }
@@ -155,29 +155,29 @@ fun RootCheckScreen(onBack: () -> Unit) {
             when (det.tier) {
                 RootTier.PROVEN -> rows.add(
                     RootFact(
-                        "Provider",
+                        tr(R.string.lbl_provider),
                         det.provider.name,
                         true,
                         "PROVEN",
-                        "a working root answered, attributed by its manager app"
+                        tr(R.string.rc_a_working_root_answered_attributed_by)
                     )
                 )
                 RootTier.DETECTED -> rows.add(
                     RootFact(
-                        "Provider",
+                        tr(R.string.lbl_provider),
                         det.provider.name,
                         false,
                         "INFERRED",
-                        "a root manager package is installed, but no su answered this app"
+                        tr(R.string.rc_a_root_manager_package_is_installed)
                     )
                 )
                 RootTier.NONE -> rows.add(
                     RootFact(
-                        "Provider",
-                        "None found",
+                        tr(R.string.lbl_provider),
+                        tr(R.string.rc_none_found),
                         false,
                         "INFERRED",
-                        "no su answered and no known manager package is installed"
+                        tr(R.string.rc_no_su_answered_and_no_known)
                     )
                 )
             }
@@ -196,17 +196,16 @@ fun RootCheckScreen(onBack: () -> Unit) {
             rows.add(
                 RootFact(
                     "SELinux",
-                    enforce ?: "Unknown",
+                    enforce ?: tr(R.string.sv_unknown),
                     enforce == "Enforcing",
                     if (daemonEnforce != null) "PROVEN" else "INFERRED",
                     if (daemonEnforce != null) {
-                        "sovereignd ran `getenforce` for this screen and this is its verbatim answer; the app-side reader is refused this status by the kernel"
+                        tr(R.string.rc_sovereignd_ran_getenforce_for_this_screen)
                     } else if (localEnforce != null) {
-                        "as reported by the app-side reader; system props can be spoofed"
+                        tr(R.string.rc_as_reported_by_the_app_side)
                     } else {
-                        "the app-side reader could not read the status" +
-                            (if (enforceRaw != null) " (reader said: $enforceRaw)" else "") +
-                            "; the mode is proven separately by the root receipt, not by this row"
+                        if (enforceRaw != null) tr(R.string.rc_reader_failed_said, enforceRaw)
+                        else tr(R.string.rc_reader_failed)
                     },
                     wide = true
                 )
@@ -233,7 +232,7 @@ fun RootCheckScreen(onBack: () -> Unit) {
             Text(text = stringResource(R.string.back_to_tools), color = Color(0xFFF97316), fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        TabHeader("🛡️", "ROOT CHECK", "What rules this phone — and how we know.")
+        TabHeader("🛡️", tr(R.string.rc_root_check), tr(R.string.rc_what_rules_this_phone_and_how))
         InfoCard(stringResource(R.string.lbl_verdict)) {
             val det = detection
             if (checking || det == null) {
@@ -251,14 +250,14 @@ fun RootCheckScreen(onBack: () -> Unit) {
                 Spacer(modifier = Modifier.height(6.dp))
                 val line = when (det.provider) {
                     RootProvider.SOVEREIGN ->
-                        "Third-party root access: live through the Grants door — no app gets root without your verdict, and silence is a denial."
+                        tr(R.string.rc_third_party_root_access_live_through)
                     RootProvider.MAGISK, RootProvider.KERNELSU, RootProvider.APATCH, RootProvider.UNKNOWN_SU ->
                         if (det.ownEngine)
-                            "Third-party root access: through Throne — an app gets root only after you allow it there, or tap Grant on its root-request notification."
+                            tr(R.string.rc_third_party_root_access_through_throne)
                         else
-                            "Third-party root access: provided by the foreign root above — apps go through that provider's own grant prompts, not Sovereign's."
+                            tr(R.string.rc_third_party_root_access_provided_by)
                     RootProvider.NONE ->
-                        "Third-party root access: none — no root provider is active for any app."
+                        tr(R.string.rc_third_party_root_access_none_no)
                 }
                 Text(text = line, color = Color.Gray, fontSize = 12.sp)
             }
@@ -280,7 +279,12 @@ fun RootCheckScreen(onBack: () -> Unit) {
                         StatusRow(fact.label, fact.value, fact.good)
                     }
                     Text(
-                        text = "${fact.tier} — ${fact.basis}",
+                        // tier stays the internal PROVEN/INFERRED token; localized for display only
+                        text = "${when (fact.tier) {
+                            "PROVEN" -> tr(R.string.rc_tier_proven)
+                            "INFERRED" -> tr(R.string.rc_tier_inferred)
+                            else -> fact.tier
+                        }} — ${fact.basis}",
                         color = Color.Gray,
                         fontSize = 10.sp
                     )
@@ -294,7 +298,7 @@ fun RootCheckScreen(onBack: () -> Unit) {
             enabled = !checking,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = if (checking) "Checking…" else "Run again", fontWeight = FontWeight.Bold)
+            Text(text = if (checking) tr(R.string.checking) else tr(R.string.run_again), fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -71,6 +71,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var resultLog by remember { mutableStateOf("") }
     var patchedFile by remember { mutableStateOf<File?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
+    // Success flag for the export row colour (the message itself is translated).
+    var exportOk by remember { mutableStateOf(false) }
     var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
     var imageId by remember { mutableStateOf<BootImageIdentifier.Identity?>(null) }
     var mismatch by remember { mutableStateOf<String?>(null) }
@@ -127,16 +129,17 @@ fun BootPatchScreen(onBack: () -> Unit) {
         val src = patchedFile
         if (dest != null && src != null) {
             scope.launch {
-                exportMsg = withContext(Dispatchers.IO) {
+                val (ok, msg) = withContext(Dispatchers.IO) {
                     try {
                         context.contentResolver.openOutputStream(dest)?.use { out ->
                             src.inputStream().use { it.copyTo(out) }
                         }
-                        "Saved. Flash ONLY init_boot with this file from a PC."
+                        true to tr(R.string.bp_saved_flash_only_init_boot)
                     } catch (e: Exception) {
-                        "Export failed: ${e.message}"
+                        false to tr(R.string.fmt_export_failed, e.message)
                     }
                 }
+                exportOk = ok; exportMsg = msg
             }
         }
     }
@@ -155,12 +158,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.back), color = PATCH_ORANGE, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
 
-        TabHeader("🛠️", "Patch Boot Image", "Build a rooted init_boot on-device")
+        TabHeader("🛠️", tr(R.string.lbl_patch_boot_image), tr(R.string.bp_build_a_rooted_init_boot_on))
 
         InfoCard(stringResource(R.string.lbl_1_select_stock_init_boot)) {
             Text(
-                stringResource(R.string.pick_the_stock_init_boot_img_for_your_exact_buil) +
-                    "factory image for your current build — never a random file.",
+                tr(R.string.bp_pick_the_stock_init_boot_img),
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
             Spacer(Modifier.height(10.dp))
@@ -184,18 +186,17 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 StatusRow(stringResource(R.string.lbl_kernel_size), "${info.kernelSize} bytes", true)
                 StatusRow(stringResource(R.string.lbl_ramdisk_size), "${info.ramdiskSize} bytes", info.ramdiskSize > 0)
                 if (info.osVersion.isNotBlank()) StatusRow(stringResource(R.string.lbl_android_version), info.osVersion, true)
-                if (!info.isValid) StatusRow(stringResource(R.string.lbl_warning), "Not a recognized boot image", false)
+                if (!info.isValid) StatusRow(stringResource(R.string.lbl_warning), tr(R.string.bp_not_a_recognized_boot_image), false)
             }
         }
 
         imageId?.let { id ->
             InfoCard(stringResource(R.string.lbl_what_this_image_is)) {
                 if (!id.ok) {
-                    StatusRow(stringResource(R.string.lbl_readable), "No — ${id.error}", false)
+                    StatusRow(stringResource(R.string.lbl_readable), tr(R.string.bp_no, id.error), false)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        stringResource(R.string.this_file_doesn_t_parse_as_an_android_boot_image) +
-                            "the raw init_boot.img (or boot.img), not a zip or a factory archive.",
+                        tr(R.string.bp_this_file_doesn_t_parse_as),
                         color = Color(0xFFB8B6B3), fontSize = 12.sp
                     )
                 } else {
@@ -207,9 +208,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     val rom = if (id.romVersion.isNotBlank()) "${id.romName} ${id.romVersion}" else id.romName
                     StatusRow(stringResource(R.string.lbl_rom), rom, id.romName != "Unknown")
                     val conf = when (id.confidence) {
-                        BootImageIdentifier.Confidence.HIGH -> "High"
-                        BootImageIdentifier.Confidence.MEDIUM -> "Medium"
-                        BootImageIdentifier.Confidence.LOW -> "Low — header only"
+                        BootImageIdentifier.Confidence.HIGH -> tr(R.string.bp_high)
+                        BootImageIdentifier.Confidence.MEDIUM -> tr(R.string.bp_medium)
+                        BootImageIdentifier.Confidence.LOW -> tr(R.string.bp_low_header_only)
                     }
                     StatusRow(stringResource(R.string.lbl_confidence), conf, id.confidence != BootImageIdentifier.Confidence.LOW)
 
@@ -254,51 +255,44 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         StatusRow(stringResource(R.string.lbl_detected), names, false)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            stringResource(R.string.heads_up_this_image_is_already_rooted_by_another) +
-                                "($names). Stacking Sovereign on top of another root can " +
-                                "conflict or bootloop — patch a clean STOCK init_boot instead.",
+                            tr(R.string.bp_heads_up_this_image_is_already, names),
                             color = PATCH_ORANGE, fontSize = 12.sp
                         )
                     }
                     scan.sovereignPresent -> {
-                        StatusRow(stringResource(R.string.lbl_detected), "Sovereign (already patched)", true)
+                        StatusRow(stringResource(R.string.lbl_detected), tr(R.string.bp_sovereign_already_patched), true)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            stringResource(R.string.this_image_is_already_sovereign_patched_you_norm) +
-                                "clean STOCK init_boot here, not an already-patched one.",
+                            tr(R.string.bp_this_image_is_already_sovereign_patched),
                             color = Color(0xFFB8B6B3), fontSize = 12.sp
                         )
                     }
-                    else -> StatusRow(stringResource(R.string.lbl_detected), "Stock / no known root", true)
+                    else -> StatusRow(stringResource(R.string.lbl_detected), tr(R.string.bp_stock_no_known_root), true)
                 }
             }
         }
 
         InfoCard(stringResource(R.string.lbl_2_choose_root_engine)) {
             Text(
-                stringResource(R.string.magisk_is_the_proven_recommended_engine_sovereig) +
-                    "init_boot with Magisk's own tool on-device, so the result is " +
-                    "identical to Magisk — no separate Magisk app needed. The Sovereign " +
-                    "engine is our own in-house patcher (experimental).",
+                tr(R.string.bp_magisk_is_the_proven_recommended_engine),
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
             Spacer(Modifier.height(10.dp))
             EngineOption(
-                "Magisk  ·  recommended",
-                "Magisk v${MagiskPatcher.MAGISK_VERSION}, bundled · battle-tested",
+                tr(R.string.bp_magisk_recommended),
+                tr(R.string.bp_magisk_v_bundled_battle_tested, MagiskPatcher.MAGISK_VERSION),
                 useMagiskEngine, !patching
             ) { useMagiskEngine = true }
             Spacer(Modifier.height(8.dp))
             EngineOption(
-                "Sovereign  ·  experimental",
-                "Our own in-house patcher",
+                tr(R.string.bp_sovereign_experimental),
+                tr(R.string.bp_our_own_in_house_patcher),
                 !useMagiskEngine, !patching
             ) { useMagiskEngine = false }
             if (useMagiskEngine) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    stringResource(R.string.based_on_magisk_gpl_3_0_by_topjohnwu_modified_by) +
-                        "See NOTICE.txt + sovereign-fork.patch bundled in the app.",
+                    tr(R.string.bp_based_on_magisk_gpl_3_0),
                     color = Color(0xFF6E6E6E), fontSize = 11.sp
                 )
             }
@@ -312,11 +306,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
             // normal flow still works. A conscious override stays available.
             val blockReason: String? = when {
                 imageId?.ok == false ->
-                    "This file isn't a valid Android boot image. Pick the raw init_boot.img (or boot.img) for your build."
+                    tr(R.string.bp_this_file_isn_t_a_valid)
                 mismatch != null ->
-                    "This image is built for a DIFFERENT device than this phone. Patching and flashing it can hard-brick your phone."
+                    tr(R.string.bp_this_image_is_built_for_a)
                 providerScan?.conflict == true ->
-                    "This image is already rooted by another provider. Stacking Sovereign on top can conflict or bootloop — start from a clean stock image."
+                    tr(R.string.bp_this_image_is_already_rooted_by)
                 else -> null
             }
             val blocked = blockReason != null
@@ -324,12 +318,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
             Text(
                 if (useMagiskEngine)
-                    "Runs Magisk's own engine on-device to patch the ramdisk. Produces a " +
-                        "new file only — nothing is flashed. The output is identical to a " +
-                        "Magisk patch of the same image."
+                    tr(R.string.bp_runs_magisk_s_own_engine_on)
                 else
-                    "Injects Sovereign's payload into the ramdisk (stock /init is kept as " +
-                        "/init.real). Produces a new file only — nothing is flashed.",
+                    tr(R.string.bp_injects_sovereign_s_payload_into_the),
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
 
@@ -349,7 +340,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     disabledContentColor = Color.Gray
                 ),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(if (patching) "Patching…" else "Patch image", fontWeight = FontWeight.Bold) }
+            ) { Text(if (patching) tr(R.string.bp_patching) else tr(R.string.bp_patch_image), fontWeight = FontWeight.Bold) }
 
             if (blocked && blockReason != null) {
                 Spacer(Modifier.height(8.dp))
@@ -361,10 +352,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
             if (pendingPatch) {
                 ConfirmActionDialog(
-                    title = "Patch boot image?",
-                    message = "This builds a rooted boot image on-device — it doesn't flash anything. " +
-                        "You flash it yourself from a PC, and flashing the wrong file (or one for a different phone or build) can brick your device. Continue?",
-                    confirmText = "Patch",
+                    title = tr(R.string.bp_patch_boot_image),
+                    message = tr(R.string.bp_this_builds_a_rooted_boot_image),
+                    confirmText = tr(R.string.slot_patch_confirm_ok),
                     onConfirm = {
                         pendingPatch = false
                         val uri = selectedUri ?: return@ConfirmActionDialog
@@ -406,15 +396,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.save_patched_image), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
                 if (exportMsg != null) {
                     Spacer(Modifier.height(8.dp))
-                    StatusRow(stringResource(R.string.lbl_export), exportMsg!!, exportMsg!!.startsWith("Saved"))
+                    StatusRow(stringResource(R.string.lbl_export), exportMsg!!, exportOk)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    stringResource(R.string.flash_from_a_pc_with_the_bootloader_unlocked) +
-                        "  fastboot flash init_boot sovereign_patched_init_boot.img\n\n" +
-                        "Flash init_boot ONLY. Never flash vbmeta, and never disable " +
-                        "verification — on a Pixel that can lock you out of your data. " +
-                        "Keep your stock init_boot: it's your one-command way back.",
+                    tr(R.string.bp_flash_from_a_pc_with_the),
                     color = Color(0xFFB8B6B3), fontSize = 12.sp
                 )
             }
@@ -428,7 +414,7 @@ private fun runPatch(context: android.content.Context, uri: Uri): Triple<Boolean
         val stock = File(context.cacheDir, "stock_init_boot.img")
         context.contentResolver.openInputStream(uri)?.use { input ->
             stock.outputStream().use { input.copyTo(it) }
-        } ?: return Triple(false, "Could not read the selected file.", null)
+        } ?: return Triple(false, tr(R.string.bp_could_not_read_the_selected_file), null)
 
         val initBytes = context.assets.open(SOVEREIGN_INIT_ASSET).use { it.readBytes() }
         val out = File(context.cacheDir, "sovereign_patched_init_boot.img")
@@ -442,7 +428,7 @@ private fun runPatch(context: android.content.Context, uri: Uri): Triple<Boolean
         stock.delete()
         Triple(result.success, result.log, if (result.success) result.outputFile else null)
     } catch (e: Throwable) {
-        Triple(false, "Patch error: ${e.message}", null)
+        Triple(false, tr(R.string.bp_patch_error, e.message), null)
     }
 }
 
@@ -452,13 +438,13 @@ private fun runMagiskPatch(context: android.content.Context, uri: Uri): Triple<B
         val stock = File(context.cacheDir, "stock_init_boot.img")
         context.contentResolver.openInputStream(uri)?.use { input ->
             stock.outputStream().use { input.copyTo(it) }
-        } ?: return Triple(false, "Could not read the selected file.", null)
+        } ?: return Triple(false, tr(R.string.bp_could_not_read_the_selected_file), null)
 
         val r = MagiskPatcher.patch(context, stock)
         stock.delete()
         Triple(r.success, r.log, r.outputFile)
     } catch (e: Throwable) {
-        Triple(false, "Magisk patch error: ${e.message}", null)
+        Triple(false, tr(R.string.bp_magisk_patch_error, e.message), null)
     }
 }
 

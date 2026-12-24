@@ -110,7 +110,7 @@ fun VaultPasskey.toUi(): VaultPasskeyUi {
     val lastUsed = if (lastUsedAt > 0L) {
         SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(lastUsedAt))
     } else {
-        "Never"
+        tr(R.string.vh_never)
     }
     return VaultPasskeyUi(
         id = id,
@@ -173,8 +173,8 @@ fun showBiometricPrompt(
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
-            .setTitle("Unlock Sovereign Vault")
-            .setNegativeButton("Cancel", context.mainExecutor, { _, _ -> })
+            .setTitle(tr(R.string.vu_unlock_sovereign_vault))
+            .setNegativeButton(tr(R.string.cancel), context.mainExecutor, { _, _ -> })
             .build()
 
         prompt.authenticate(
@@ -187,17 +187,17 @@ fun showBiometricPrompt(
                     if (authCipher != null) {
                         onSuccess(authCipher)
                     } else {
-                        onError("Biometric error: cipher is null")
+                        onError(tr(R.string.vh_biometric_error_cipher_is_null))
                     }
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    onError(errString?.toString() ?: "Authentication error")
+                    onError(errString?.toString() ?: tr(R.string.vh_authentication_error))
                 }
             }
         )
     } else {
-        onError("Biometrics not supported on this device")
+        onError(tr(R.string.vh_biometrics_not_supported_on_this_device))
     }
 }
 
@@ -296,9 +296,9 @@ fun VaultHost(
                 val bm = context.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
                 if (bm != null && bm.canAuthenticate() == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
                     val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
-                        .setTitle("Confirm it's you")
-                        .setDescription("This action needs a fresh check before it runs.")
-                        .setNegativeButton("Use password", context.mainExecutor) { _, _ ->
+                        .setTitle(tr(R.string.confirm_it_s_you))
+                        .setDescription(tr(R.string.vh_this_action_needs_a_fresh_check))
+                        .setNegativeButton(tr(R.string.vh_use_password), context.mainExecutor) { _, _ ->
                             showReauthPassword = true
                         }
                         .build()
@@ -325,7 +325,7 @@ fun VaultHost(
                                     }
                                     else -> {
                                         pendingReauth = null
-                                        Toast.makeText(context, errString ?: "Check failed", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, errString ?: tr(R.string.vh_check_failed), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -472,7 +472,7 @@ fun VaultHost(
                         }
                     } catch (e: Exception) { null }
                     if (text == null) {
-                        VaultCsvImport.Result(emptyList(), error = "Couldn't read that file.")
+                        VaultCsvImport.Result(emptyList(), error = tr(R.string.vh_couldn_t_read_that_file))
                     } else {
                         VaultCsvImport.parse(text)
                     }
@@ -504,20 +504,19 @@ fun VaultHost(
                         res.error!!
                     } else {
                         buildString {
-                            append("Imported ").append(csvAdded)
-                                .append(if (csvAdded == 1) " login" else " logins")
+                            append(tr(if (csvAdded == 1) R.string.vh_csv_imported_one else R.string.vh_csv_imported_many, csvAdded))
                             if (res.detected.isNotBlank() && res.detected != "CSV") {
-                                append(" from ").append(res.detected)
+                                append(tr(R.string.vh_csv_from, res.detected))
                             }
                             append(".")
                             val dupes = res.entries.size - csvAdded
                             if (dupes > 0) {
-                                append(" Skipped ").append(dupes).append(" already in your vault.")
+                                append(tr(R.string.vh_csv_skipped_dupes, dupes))
                             }
                             if (res.skippedBlank > 0) {
-                                append(" Skipped ").append(res.skippedBlank).append(" row(s) with no password.")
+                                append(tr(R.string.vh_csv_skipped_blank, res.skippedBlank))
                             }
-                            append("\n\n⚠ That CSV is an unencrypted copy of every password in it. Delete it now that your logins are in the vault.")
+                            append(tr(R.string.vh_csv_delete_warn))
                         }
                     },
                     color = currentTheme().mutedText,
@@ -639,7 +638,7 @@ fun VaultHost(
                             } else if (res == UnlockResult.REQUIRES_PASSWORD) {
                                 Toast.makeText(context, context.getString(R.string.monthly_password_check_in_enter_your_vault_passw), Toast.LENGTH_LONG).show()
                             } else {
-                                lockError = "Biometric unlock failed."
+                                lockError = tr(R.string.vh_biometric_unlock_failed)
                             }
                         },
                         onError = { err ->
@@ -647,7 +646,7 @@ fun VaultHost(
                         }
                     )
                 } else {
-                    lockError = "Biometric configuration missing. Please use password."
+                    lockError = tr(R.string.vh_biometric_configuration_missing_please_use_password)
                 }
             }
             
@@ -697,11 +696,10 @@ fun VaultHost(
                                     ).show()
                                 }
                                 VaultSecurity.wipeEnabled(context) -> {
-                                    lockError = "Invalid master password. " +
-                                        "${VaultSecurity.WIPE_THRESHOLD - attempts} tries left before the vault wipes."
+                                    lockError = tr(R.string.vam_invalid_master_password_tries_left_before, VaultSecurity.WIPE_THRESHOLD - attempts)
                                 }
                                 else -> {
-                                    lockError = "Invalid master password."
+                                    lockError = tr(R.string.vh_invalid_master_password)
                                 }
                             }
                         }
@@ -766,10 +764,10 @@ fun VaultHost(
                     currentScreen = VaultScreenState.Editor(entryUi)
                 },
                 onCopyUsername = { username ->
-                    copyToClipboard(context, "Username", username)
+                    copyToClipboard(context, tr(R.string.vh_username), username)
                 },
                 onCopyPassword = { password ->
-                    requestReauth { copyToClipboard(context, "Password", password) }
+                    requestReauth { copyToClipboard(context, tr(R.string.password), password) }
                 }
             )
         }
@@ -811,7 +809,7 @@ fun VaultHost(
                     currentScreen = VaultScreenState.TotpEditor(id)
                 },
                 onCopyCode = { code ->
-                    copyToClipboard(context, "2FA code", code)
+                    copyToClipboard(context, tr(R.string.vh_2fa_code), code)
                 },
                 onDelete = { id ->
                     SovereignVault.deleteTotp(context, id)
@@ -835,7 +833,7 @@ fun VaultHost(
                     currentScreen = VaultScreenState.CardEditor(id)
                 },
                 onCopyNumber = { card ->
-                    requestReauth { copyToClipboard(context, "Card number", card.number) }
+                    requestReauth { copyToClipboard(context, tr(R.string.card_number), card.number) }
                 },
                 onDelete = { id ->
                     SovereignVault.deleteCard(context, id)
@@ -980,7 +978,7 @@ fun VaultHost(
                     try {
                         val docId = android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(uriStr))
                         docId.substringAfterLast('/').substringAfterLast(':').ifBlank { "Chosen folder" }
-                    } catch (e: Exception) { "Chosen folder" }
+                    } catch (e: Exception) { tr(R.string.vh_chosen_folder) }
                 }
             }
             val abPassphraseSet = remember(settingsTick, vaultUiTick) { SovereignVault.backupPassphrase() != null }
@@ -991,7 +989,7 @@ fun VaultHost(
             }
             val abError = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupLastError(context, decoyMode) }
             val abStatus = when {
-                !abEnabled -> "Off"
+                !abEnabled -> tr(R.string.tw_off)
                 abTreeUri == null || !abPassphraseSet -> "Not set up"
                 abLastText != null -> "On - last $abLastText"
                 else -> "On"
@@ -1029,7 +1027,7 @@ fun VaultHost(
                 passkeySelfTestReport = selfTestReport,
                 onRunPickerTest = {
                     pickerTestScope.launch {
-                        pickerTestReport = "Picker opened — watch what the system offers, then complete or cancel it."
+                        pickerTestReport = tr(R.string.vh_picker_opened_watch_what_the_system)
                         pickerTestReport = PasskeyPickerTest.run(context)
                     }
                 },
@@ -1140,7 +1138,7 @@ fun VaultHost(
                     } else {
                         recoveryAttempts++
                         recoveryBackoffRemaining = minOf(60, 1 shl (recoveryAttempts - 1))
-                        recoveryError = "That phrase doesn't open this vault."
+                        recoveryError = tr(R.string.vh_that_phrase_doesn_t_open_this)
                     }
                 },
                 onBack = {
@@ -1258,7 +1256,7 @@ fun VaultHost(
                     try {
                         SovereignVault.setBackupPassphrase(context, abPwd)
                     } catch (e: Exception) {
-                        abPwdError = e.message ?: "Could not save the passphrase."
+                        abPwdError = e.message ?: tr(R.string.vh_could_not_save_the_passphrase)
                         return@TextButton
                     }
                     showAutoBackupPassphraseDialog = false
@@ -1365,8 +1363,8 @@ fun VaultHost(
         )
     }
     pendingRestore?.let { contents ->
-        val now = "${SovereignVault.entries().size} logins, ${SovereignVault.passkeys().size} passkeys, ${SovereignVault.totps().size} 2FA codes, ${SovereignVault.cards().size} cards"
-        val incoming = "${contents.entries.size} logins, ${contents.passkeys.size} passkeys, ${contents.totps.size} 2FA codes, ${contents.cards.size} cards"
+        val now = tr(R.string.vh_logins_passkeys_2fa_codes_cards, SovereignVault.entries().size, SovereignVault.passkeys().size, SovereignVault.totps().size, SovereignVault.cards().size)
+        val incoming = tr(R.string.vh_logins_passkeys_2fa_codes_cards, contents.entries.size, contents.passkeys.size, contents.totps.size, contents.cards.size)
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
             title = { Text(stringResource(R.string.replace_vault_contents), color = currentTheme().headingText) },
@@ -1439,7 +1437,7 @@ fun VaultHost(
                         Toast.makeText(context, context.getString(R.string.vault_deleted), Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Lock
                     } else {
-                        deleteError = "That password doesn't match this vault."
+                        deleteError = tr(R.string.vh_that_password_doesn_t_match_this)
                     }
                 }) { Text(stringResource(R.string.delete_vault), color = Color(0xFFF87171)) }
             },
@@ -1489,7 +1487,7 @@ fun VaultHost(
                         Toast.makeText(context, context.getString(R.string.vault_deleted), Toast.LENGTH_SHORT).show()
                         currentScreen = VaultScreenState.Lock
                     } else {
-                        deleteError = "That PIN doesn't match this vault."
+                        deleteError = tr(R.string.vh_that_pin_doesn_t_match_this)
                     }
                 }) { Text(stringResource(R.string.delete_vault), color = Color(0xFFF87171)) }
             },
@@ -1536,7 +1534,7 @@ fun VaultHost(
                     if (SovereignVault.verifyPassword(pwd)) {
                         runPendingReauth()
                     } else {
-                        reauthError = "That's not the vault password."
+                        reauthError = tr(R.string.vh_that_s_not_the_vault_password)
                     }
                 }) { Text(stringResource(R.string.confirm), color = currentTheme().accent) }
             },
@@ -1591,10 +1589,10 @@ fun VaultHost(
             confirmButton = {
                 TextButton(onClick = {
                     when {
-                        pin.isEmpty() -> decoyError = "Decoy PIN cannot be empty."
+                        pin.isEmpty() -> decoyError = tr(R.string.vh_decoy_pin_cannot_be_empty)
                         pin != confirm -> decoyError = "Decoy PINs do not match."
                         SovereignVault.verifyPassword(pin) ->
-                            decoyError = "Decoy PIN must be different from your master password."
+                            decoyError = tr(R.string.vh_decoy_pin_must_be_different_from)
                         else -> {
                             SovereignVault.createDecoy(context, pin)
                             showDecoySet = false
@@ -1657,17 +1655,17 @@ fun VaultHost(
             confirmButton = {
                 TextButton(onClick = {
                     when {
-                        newPin.isEmpty() -> decoyError = "New decoy PIN cannot be empty."
+                        newPin.isEmpty() -> decoyError = tr(R.string.vh_new_decoy_pin_cannot_be_empty)
                         newPin != confirm -> decoyError = "New decoy PINs do not match."
                         newPin == oldPin -> decoyError = "New decoy PIN must differ from the current one."
                         SovereignVault.verifyPassword(newPin) ->
-                            decoyError = "Decoy PIN must be different from your master password."
+                            decoyError = tr(R.string.vh_decoy_pin_must_be_different_from)
                         SovereignVault.changeDecoyPin(context, oldPin, newPin) -> {
                             showDecoyChange = false
                             vaultUiTick++
                             Toast.makeText(context, context.getString(R.string.decoy_pin_changed), Toast.LENGTH_SHORT).show()
                         }
-                        else -> decoyError = "Current decoy PIN is wrong."
+                        else -> decoyError = tr(R.string.vh_current_decoy_pin_is_wrong)
                     }
                 }) { Text(stringResource(R.string.change_pin), color = currentTheme().accent) }
             },

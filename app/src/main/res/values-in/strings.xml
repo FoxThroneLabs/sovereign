@@ -1521,4 +1521,5 @@
     <string name="slot_patch_reason_patch">image boot slot itu tidak bisa di-patch</string>
     <string name="slot_patch_reason_too_big">image hasil patch lebih besar dari partisi</string>
     <string name="modules_full_magisk_support">Modul Magisk: dukungan penuh. Modul dipasang dengan penginstal milik Magisk sendiri, termasuk yang memakai customize.sh, sepolicy.rule, atau Zygisk. Mulai ulang setelah memasang.</string>
+    <string name="ui_error_prefixed">Kesalahan: %1$s</string>
 </resources>

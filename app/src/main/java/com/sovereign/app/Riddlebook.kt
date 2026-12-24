@@ -62,10 +62,13 @@ import java.net.URL
  * Modules tab. Nothing here touches the root module engine.
  */
 
-enum class HintTier(val label: String) {
-    WHISPER("Whisper"),
-    RIDDLE("Riddle"),
-    NUDGE("Nudge")
+enum class HintTier(private val labelRes: Int) {
+    WHISPER(R.string.rb_tier_whisper),
+    RIDDLE(R.string.rb_tier_riddle),
+    NUDGE(R.string.rb_tier_nudge);
+
+    /** Display name in the current app language. */
+    val label: String get() = tr(labelRes)
 }
 
 data class RiddleEntry(
@@ -191,8 +194,8 @@ object RiddlebookRules {
 
     fun lockedReason(tier: HintTier): String = when (tier) {
         HintTier.WHISPER -> ""
-        HintTier.RIDDLE -> "Open the Whisper first."
-        HintTier.NUDGE -> "Open the Riddle first."
+        HintTier.RIDDLE -> tr(R.string.rb_open_the_whisper_first)
+        HintTier.NUDGE -> tr(R.string.rb_open_the_riddle_first)
     }
 }
 
@@ -361,10 +364,7 @@ fun RiddlebookSection() {
         currentPack == null -> {
             InfoCard(stringResource(R.string.lbl_the_riddlebook)) {
                 Text(
-                    stringResource(R.string.this_set_s_pages_are_still_being_written_the_egg) +
-                        "house have changed, and the book carries no pages for " +
-                        "them yet — it never prints riddles for a set that's gone. " +
-                        "New pages arrive with the next pack.",
+                    tr(R.string.rim_this_set_s_pages_are_still),
                     color = Color.Gray, fontSize = 13.sp
                 )
             }
@@ -433,9 +433,7 @@ private fun RiddlebookPage(pack: RiddlePack, onClose: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            stringResource(R.string.hints_open_in_order_whisper_then_riddle_then_nud) +
-                "Even the Nudge won't hand you the answer; the finding is yours. " +
-                "Found $foundCount of ${pack.entries.size} — the book takes your word for it.",
+            tr(R.string.rim_hints_open_in_order_whisper_then, foundCount, pack.entries.size),
             color = Color.Gray, fontSize = 13.sp
         )
         Spacer(modifier = Modifier.height(12.dp))

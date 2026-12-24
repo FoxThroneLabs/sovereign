@@ -1181,7 +1181,9 @@ object CrashReporter {
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.wrap(newBase))
+        val wrapped = LocaleHelper.wrap(newBase)
+        L10n.set(wrapped)   // tr() follows the in-app language choice
+        super.attachBaseContext(wrapped)
     }
 
     var uiVisible by mutableStateOf(true)

@@ -1521,4 +1521,5 @@
     <string name="slot_patch_reason_patch">o yuvanın boot imajı yamalanamadı</string>
     <string name="slot_patch_reason_too_big">yamalı imaj bölümden daha büyük</string>
     <string name="modules_full_magisk_support">Magisk modülleri: tam destek. Modüller, customize.sh, sepolicy.rule veya Zygisk içerenler dahil, Magisk\'in kendi yükleyicisiyle yüklenir. Yükledikten sonra yeniden başlat.</string>
+    <string name="ui_error_prefixed">Hata: %1$s</string>
 </resources>

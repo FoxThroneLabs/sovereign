@@ -68,20 +68,20 @@ fun ModuleStoreContent() {
     fun installLocalZip(picked: File) {
         scope.launch {
             if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
-                status = "Installing via the Module Engine..."
+                status = tr(R.string.ms_installing_via_the_module_engine_2)
                 val installRes = ModuleEngine.installZip(context, picked)
                 status = if (installRes.startsWith("Error")) {
                     installRes
                 } else {
-                    "Module $installRes installed — reboot to activate!"
+                    tr(R.string.ms_module_installed_reboot_to_activate, installRes)
                 }
             } else {
-                status = "Installing via the Magisk module engine..."
+                status = tr(R.string.ms_installing_via_the_magisk_module_engine_2)
                 val installRes = MagiskModuleEngine.installZip(context, picked)
                 status = if (installRes.startsWith("Error")) {
                     installRes
                 } else {
-                    "Module $installRes installed — reboot to activate!"
+                    tr(R.string.ms_module_installed_reboot_to_activate, installRes)
                 }
             }
         }
@@ -99,12 +99,12 @@ fun ModuleStoreContent() {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                status = "Reading module zip..."
+                status = tr(R.string.ms_reading_module_zip)
                 val picked = withContext(Dispatchers.IO) {
                     ModuleEngine.copyPickedZip(context, uri)
                 }
                 if (picked == null) {
-                    status = "Error: could not read the picked file"
+                    status = tr(R.string.ms_error_could_not_read_the_picked)
                 } else {
                     val decision = withContext(Dispatchers.IO) {
                         val prop = ModuleInstallGate.readModuleProp(picked)
@@ -163,10 +163,7 @@ fun ModuleStoreContent() {
         LaunchedEffect(Unit) { fullMagisk = MagiskEnv.isComplete() }
         Text(
             if (fullMagisk) stringResource(R.string.modules_full_magisk_support)
-            else stringResource(R.string.magisk_format_modules_partial_compatibility_sove) +
-                "core format (module.prop, system/ overlay, system.prop, post-fs-data.sh, " +
-                "service.sh). Not supported yet: customize.sh, sepolicy.rule, " +
-                "boot-completed.sh, .replace files, Zygisk modules.",
+            else tr(R.string.mom_magisk_format_modules_partial_compatibility_sovereign),
             color = Color.Gray,
             fontSize = 11.sp
         )
@@ -198,7 +195,7 @@ fun ModuleStoreContent() {
                             scope.launch {
                                 viewingId = module.id
                                 progress = 0
-                                status = "Downloading ${module.name} to inspect — viewing never installs..."
+                                status = tr(R.string.ms_downloading_to_inspect_viewing_never_installs, module.name)
                                 val result = RomDownloader.download(
                                     url = module.zipUrl,
                                     fileName = module.id + ".zip",
@@ -207,7 +204,7 @@ fun ModuleStoreContent() {
                                     }
                                 )
                                 if (result.success && result.file != null) {
-                                    status = "Viewing ${module.name} — read-only, nothing installed."
+                                    status = tr(R.string.ms_viewing_read_only_nothing_installed, module.name)
                                     codeSource = ModuleCodeSource.Package(
                                         zipFile = result.file,
                                         downloadSha256 = result.sha256,
@@ -215,8 +212,7 @@ fun ModuleStoreContent() {
                                         signature = module.signature
                                     )
                                 } else {
-                                    status = "Couldn't download ${module.name} to inspect: " +
-                                        (result.error ?: "unknown error")
+                                    status = tr(R.string.ms_couldnt_download_inspect, module.name, result.error ?: tr(R.string.ms_unknown_error))
                                 }
                                 viewingId = null
                             }
@@ -227,13 +223,13 @@ fun ModuleStoreContent() {
                             // kill-list does not install, full stop.
                             val rev = revocationStatus.revocationFor(module.id, module.versionCode)
                             if (!ModuleRevocation.installAllowed(rev)) {
-                                status = "Revoked by Sovereign — ${module.name} can't be installed." +
-                                    if (rev?.reason?.isNotBlank() == true) " ${rev.reason}" else ""
+                                status = if (rev?.reason?.isNotBlank() == true) tr(R.string.ms_revoked_reason, module.name, rev.reason)
+                                    else tr(R.string.ms_revoked, module.name)
                             } else {
                             scope.launch {
                                 installingId = module.id
                                 progress = 0
-                                status = "Downloading ${module.name}..."
+                                status = tr(R.string.ms_downloading, module.name)
                                 val result = RomDownloader.download(
                                     url = module.zipUrl,
                                     fileName = module.id + ".zip",
@@ -270,24 +266,24 @@ fun ModuleStoreContent() {
                                     if (gate is ModuleInstallGate.Decision.Block) {
                                         status = gate.reason
                                     } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
-                                        status = "Installing ${module.name} via the Module Engine..."
+                                        status = tr(R.string.ms_installing_via_the_module_engine, module.name)
                                         val installRes = ModuleEngine.installZip(context, result.file)
                                         status = if (installRes == module.id) {
-                                            "${module.name} installed — reboot to activate!"
+                                            tr(R.string.ms_installed_reboot_to_activate, module.name)
                                         } else {
                                             installRes
                                         }
                                     } else {
-                                        status = "Installing ${module.name} via the Magisk module engine..."
+                                        status = tr(R.string.ms_installing_via_the_magisk_module_engine, module.name)
                                         val installRes = MagiskModuleEngine.installZip(context, result.file)
                                         status = if (installRes.startsWith("Error")) {
                                             installRes
                                         } else {
-                                            "${module.name} installed — reboot to activate!"
+                                            tr(R.string.ms_installed_reboot_to_activate, module.name)
                                         }
                                     }
                                 } else {
-                                    status = "Download failed: " + (result.error ?: "unknown error")
+                                    status = tr(R.string.ms_download_failed, result.error ?: tr(R.string.ms_unknown_error))
                                 }
                                 installingId = null
                             }
@@ -326,7 +322,7 @@ fun ModuleStoreContent() {
         AlertDialog(
             onDismissRequest = {
                 pendingLocalFile = null
-                status = "Install cancelled."
+                status = tr(R.string.fp_install_cancelled)
             },
             title = { Text(ModuleInstallGate.CONFIRM_TITLE) },
             text = { Text(ModuleInstallGate.CONFIRM_BODY) },
@@ -344,7 +340,7 @@ fun ModuleStoreContent() {
                 TextButton(
                     onClick = {
                         pendingLocalFile = null
-                        status = "Install cancelled."
+                        status = tr(R.string.fp_install_cancelled)
                     }
                 ) {
                     Text(stringResource(R.string.cancel))
@@ -466,7 +462,7 @@ private fun ModuleStoreRow(
                 enabled = installEnabled
             ) {
                 Text(
-                    if (isViewing) "..." else "View code",
+                    if (isViewing) "..." else tr(R.string.ms_view_code),
                     color = Color(0xFFF97316),
                     fontSize = 13.sp
                 )

@@ -106,7 +106,7 @@ fun SovereignTweaks() {
             if (ok) {
                 Toast.makeText(context, context.getString(R.string.fmt_label_updated, label), Toast.LENGTH_SHORT).show()
             } else {
-                note = "$label didn't take on this device."
+                note = tr(R.string.tw_didn_t_take_on_this_device, label)
             }
         }
     }
@@ -119,7 +119,7 @@ fun SovereignTweaks() {
             "settings put secure icon_blacklist ${next.joinToString(",")}"
         }
         apply(
-            if (hide) "Hide $item icon" else "Show $item icon",
+            if (hide) tr(R.string.tw_hide_icon, item) else tr(R.string.tw_show_icon, item),
             listOf(cmd),
             "settings get secure icon_blacklist"
         ) { back -> parseCsvSet(back).contains(item) == hide }
@@ -127,7 +127,7 @@ fun SovereignTweaks() {
 
     fun setAnimScale(scale: String) {
         apply(
-            "Animation speed",
+            tr(R.string.animation_speed),
             listOf(
                 "settings put global window_animation_scale $scale",
                 "settings put global transition_animation_scale $scale",
@@ -143,14 +143,14 @@ fun SovereignTweaks() {
         } else {
             "settings delete global policy_control"
         }
-        apply("Immersive status bar", listOf(cmd), "settings get global policy_control") { back ->
+        apply(tr(R.string.tw_immersive_status_bar), listOf(cmd), "settings get global policy_control") { back ->
             (back.contains("immersive.status=*") || back.contains("immersive.full=*")) == on
         }
     }
 
     fun setDt2w(on: Boolean) {
         apply(
-            "Double-tap to wake",
+            tr(R.string.tw_double_tap_to_wake),
             listOf("settings put secure double_tap_to_wake ${if (on) "1" else "0"}"),
             "settings get secure double_tap_to_wake"
         ) { back -> back == if (on) "1" else "0" }
@@ -162,7 +162,7 @@ fun SovereignTweaks() {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TabHeader("🔧", "ROM Tweaks", "Every write is read back and proven.")
+        TabHeader("🔧", tr(R.string.lbl_rom_tweaks), tr(R.string.tw_every_write_is_read_back_and))
 
         when (probe) {
             null -> Text(stringResource(R.string.reading_your_settings), color = theme.mutedText, fontSize = 14.sp)
@@ -176,12 +176,12 @@ fun SovereignTweaks() {
             true -> {
                 InfoCard(stringResource(R.string.lbl_status_bar)) {
                     TweakSwitchRow(
-                        label = "Hide clock",
+                        label = tr(R.string.tw_hide_clock),
                         checked = blacklist.contains("clock"),
                         enabled = !busy
                     ) { toggleBlacklist("clock", it) }
                     TweakSwitchRow(
-                        label = "Hide battery icon",
+                        label = tr(R.string.tw_hide_battery_icon),
                         checked = blacklist.contains("battery"),
                         enabled = !busy
                     ) { toggleBlacklist("battery", it) }
@@ -202,7 +202,7 @@ fun SovereignTweaks() {
                         else -> null
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((label, value) in listOf("Off" to "0.0", "0.5x" to "0.5", "1x" to "1.0")) {
+                        for ((label, value) in listOf(tr(R.string.tw_off) to "0.0", "0.5x" to "0.5", "1x" to "1.0")) {
                             val selected = current == value
                             M3Button(
                                 onClick = { setAnimScale(value) },
@@ -225,12 +225,12 @@ fun SovereignTweaks() {
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     TweakSwitchRow(
-                        label = "Immersive status bar",
+                        label = tr(R.string.tw_immersive_status_bar),
                         checked = immersive,
                         enabled = !busy
                     ) { setImmersive(it) }
                     TweakSwitchRow(
-                        label = "Double-tap to wake",
+                        label = tr(R.string.tw_double_tap_to_wake),
                         checked = dt2w == true,
                         enabled = !busy
                     ) { setDt2w(it) }
@@ -280,8 +280,8 @@ fun SovereignTweaks() {
                 }
 
                 InfoCard(stringResource(R.string.lbl_root_only_tweaks)) {
-                    StatusRow(stringResource(R.string.lbl_clock_position), "Needs root", false)
-                    StatusRow(stringResource(R.string.lbl_battery_icon_style), "Needs root", false)
+                    StatusRow(stringResource(R.string.lbl_clock_position), tr(R.string.tw_needs_root), false)
+                    StatusRow(stringResource(R.string.lbl_battery_icon_style), tr(R.string.tw_needs_root), false)
                     Text(
                         stringResource(R.string.these_live_in_systemui_overlays_they_unlock_when),
                         color = theme.mutedText,
@@ -298,41 +298,41 @@ fun SovereignTweaks() {
     }
 }
 
-private val QS_TILE_LABELS = mapOf(
+private val QS_TILE_LABELS: Map<String, String> get() = mapOf(
     "wifi" to "Wi-Fi",
-    "cell" to "Mobile data",
-    "bt" to "Bluetooth",
-    "dnd" to "Do Not Disturb",
-    "flashlight" to "Flashlight",
-    "airplane" to "Airplane mode",
-    "hotspot" to "Hotspot",
-    "wallet" to "Wallet",
+    "cell" to tr(R.string.tw_mobile_data),
+    "bt" to tr(R.string.tw_bluetooth),
+    "dnd" to tr(R.string.tw_do_not_disturb),
+    "flashlight" to tr(R.string.tw_flashlight),
+    "airplane" to tr(R.string.tw_airplane_mode),
+    "hotspot" to tr(R.string.tw_hotspot),
+    "wallet" to tr(R.string.tw_wallet),
     "rotation" to "Auto-rotate",
-    "controls" to "Device controls",
-    "qr_code_scanner" to "Scan QR code",
-    "alarm" to "Alarm",
-    "battery" to "Battery Saver",
-    "night" to "Night Light",
-    "cast" to "Cast",
-    "screenrecord" to "Screen record",
-    "mictoggle" to "Microphone access",
-    "cameratoggle" to "Camera access",
-    "reverse" to "Color inversion",
-    "inversion" to "Color inversion",
-    "dark" to "Dark theme",
-    "reduce_brightness" to "Extra dim",
-    "location" to "Location",
+    "controls" to tr(R.string.tw_device_controls),
+    "qr_code_scanner" to tr(R.string.tw_scan_qr_code),
+    "alarm" to tr(R.string.tw_alarm),
+    "battery" to tr(R.string.tw_battery_saver),
+    "night" to tr(R.string.tw_night_light),
+    "cast" to tr(R.string.tw_cast),
+    "screenrecord" to tr(R.string.tw_screen_record),
+    "mictoggle" to tr(R.string.tw_microphone_access),
+    "cameratoggle" to tr(R.string.tw_camera_access),
+    "reverse" to tr(R.string.tw_color_inversion),
+    "inversion" to tr(R.string.tw_color_inversion),
+    "dark" to tr(R.string.tw_dark_theme),
+    "reduce_brightness" to tr(R.string.tw_extra_dim),
+    "location" to tr(R.string.tg_location),
     "nfc" to "NFC",
-    "data" to "Data Saver",
-    "saver" to "Data Saver",
-    "sync" to "Sync",
-    "vibrate" to "Vibrate",
-    "work" to "Work profile",
-    "screenshot" to "Screenshot",
-    "onehanded" to "One-handed mode",
-    "font_scaling" to "Font size",
-    "color_correction" to "Color correction",
-    "screen_timeout" to "Screen timeout"
+    "data" to tr(R.string.tg_data_saver),
+    "saver" to tr(R.string.tg_data_saver),
+    "sync" to tr(R.string.tg_sync),
+    "vibrate" to tr(R.string.tw_vibrate),
+    "work" to tr(R.string.tw_work_profile),
+    "screenshot" to tr(R.string.tw_screenshot),
+    "onehanded" to tr(R.string.tw_one_handed_mode),
+    "font_scaling" to tr(R.string.tw_font_size),
+    "color_correction" to tr(R.string.tw_color_correction),
+    "screen_timeout" to tr(R.string.tw_screen_timeout)
 )
 
 /**
