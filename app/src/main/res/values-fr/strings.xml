@@ -1205,7 +1205,7 @@
     <string name="fmt_remove_q">Supprimer %1$s ?</string>
     <string name="fmt_remove_factory_reset">Supprimer %1$s ? Une réinitialisation d\'usine permet d\'annuler.</string>
     <string name="fmt_passkey_delete_warn">Vous ne pourrez plus vous connecter à %1$s avec cette clé d\'accès. Cette action est irréversible.</string>
-    <string name="fmt_totp_delete_warn">La clé de configuration de %1$s sera retirée de votre coffre. Si vous ne l\'avez enregistrée nulle part ailleurs, vous devrez réinitialiser la double authentification de ce compte pour obtenir une nouvelle clé. Cette action est irréversible.</string>
+    <string name="fmt_totp_delete_warn">La clé de configuration de %1$s sera retirée de votre Vault. Si vous ne l\'avez enregistrée nulle part ailleurs, vous devrez réinitialiser la double authentification de ce compte pour obtenir une nouvelle clé. Cette action est irréversible.</string>
     <string name="fmt_updated_label">Mis à jour : %1$s</string>
     <string name="fmt_site_label">Site : %1$s</string>
     <string name="fmt_account_label">Compte : %1$s</string>
@@ -1231,11 +1231,11 @@
     <string name="fmt_failed_to_enroll">Échec de l\'enregistrement : %1$s</string>
     <string name="fmt_export_failed">Échec de l\'export : %1$s</string>
     <string name="fmt_restore_failed">Échec de la restauration : %1$s</string>
-    <string name="fmt_passphrase_warn_export">Toute personne disposant du fichier et de cette phrase secrète peut ouvrir tout votre coffre. Utilisez au moins %1$d caractères et gardez-la en lieu sûr : sans elle, le fichier ne peut pas être ouvert.</string>
-    <string name="fmt_passphrase_warn_backup">Les sauvegardes automatiques de ce coffre sont chiffrées avec cette phrase secrète, qui n\'est stockée que dans les données chiffrées de ce coffre. Utilisez au moins %1$d caractères – sans elle, un fichier de sauvegarde ne peut pas être ouvert.</string>
-    <string name="fmt_restore_vault_1">Votre coffre contient maintenant %1$s.\n\nLa sauvegarde contient %2$s. La restauration remplace tout le contenu du coffre par la sauvegarde ; ce qui n\'est pas dans la sauvegarde est perdu.</string>
+    <string name="fmt_passphrase_warn_export">Toute personne disposant du fichier et de cette phrase secrète peut ouvrir tout votre Vault. Utilisez au moins %1$d caractères et gardez-la en lieu sûr : sans elle, le fichier ne peut pas être ouvert.</string>
+    <string name="fmt_passphrase_warn_backup">Les sauvegardes automatiques de ce Vault sont chiffrées avec cette phrase secrète, qui n\'est stockée que dans les données chiffrées de ce Vault. Utilisez au moins %1$d caractères – sans elle, un fichier de sauvegarde ne peut pas être ouvert.</string>
+    <string name="fmt_restore_vault_1">Votre Vault contient maintenant %1$s.\n\nLa sauvegarde contient %2$s. La restauration remplace tout le contenu du Vault par la sauvegarde ; ce qui n\'est pas dans la sauvegarde est perdu.</string>
     <string name="fmt_restore_vault_sage">\n\nLes clés API Sage de la sauvegarde remplacent celles de ce téléphone.</string>
-    <string name="fmt_restore_vault_2">\n\nLe mot de passe du coffre, le déverrouillage par empreinte et la phrase de récupération restent les mêmes.</string>
+    <string name="fmt_restore_vault_2">\n\nLe mot de passe du Vault, le déverrouillage par empreinte et la phrase de récupération restent les mêmes.</string>
     <string name="fmt_ondevice_only">Sur l\'appareil uniquement. Titres, apps et heures – jamais le contenu des messages. Conserve les %1$s plus récentes.</string>
     <string name="fmt_and_n_more_journal">…et %1$d de plus dans le journal.</string>
     <string name="fmt_and_n_older_entries">…et %1$d entrées plus anciennes.</string>
@@ -2543,4 +2543,5 @@
     <string name="tf4_priority_only">Prioritaires uniquement</string>
     <string name="tf4_alarms_only">Alarmes uniquement</string>
     <string name="tf4_total_silence">Silence total</string>
+    <string name="lang_system_default">Valeur par défaut du système</string>
 </resources>

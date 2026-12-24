@@ -1205,7 +1205,7 @@
     <string name="fmt_remove_q">%1$s entfernen?</string>
     <string name="fmt_remove_factory_reset">%1$s entfernen? Das lässt sich mit einem Zurücksetzen auf Werkseinstellungen rückgängig machen.</string>
     <string name="fmt_passkey_delete_warn">Du kannst dich mit diesem Passkey nicht mehr bei %1$s anmelden. Das kann nicht rückgängig gemacht werden.</string>
-    <string name="fmt_totp_delete_warn">Der Einrichtungsschlüssel für %1$s wird aus deinem Tresor entfernt. Wenn du ihn nirgends sonst gespeichert hast, musst du die Zwei-Faktor-Anmeldung für dieses Konto zurücksetzen, um einen neuen Schlüssel zu bekommen. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="fmt_totp_delete_warn">Der Einrichtungsschlüssel für %1$s wird aus deinem Vault entfernt. Wenn du ihn nirgends sonst gespeichert hast, musst du die Zwei-Faktor-Anmeldung für dieses Konto zurücksetzen, um einen neuen Schlüssel zu bekommen. Das kann nicht rückgängig gemacht werden.</string>
     <string name="fmt_updated_label">Aktualisiert: %1$s</string>
     <string name="fmt_site_label">Website: %1$s</string>
     <string name="fmt_account_label">Konto: %1$s</string>
@@ -1231,11 +1231,11 @@
     <string name="fmt_failed_to_enroll">Registrierung fehlgeschlagen: %1$s</string>
     <string name="fmt_export_failed">Export fehlgeschlagen: %1$s</string>
     <string name="fmt_restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
-    <string name="fmt_passphrase_warn_export">Wer die Datei und diese Passphrase hat, kann alles in deinem Tresor öffnen. Verwende mindestens %1$d Zeichen und bewahre sie sicher auf: Ohne sie lässt sich die Datei nicht öffnen.</string>
-    <string name="fmt_passphrase_warn_backup">Automatische Backups dieses Tresors werden mit dieser Passphrase verschlüsselt, und sie wird nur in den verschlüsselten Daten dieses Tresors gespeichert. Verwende mindestens %1$d Zeichen – ohne sie lässt sich eine Backup-Datei nicht öffnen.</string>
-    <string name="fmt_restore_vault_1">Dein Tresor enthält jetzt %1$s.\n\nDas Backup enthält %2$s. Beim Wiederherstellen wird alles im Tresor durch das Backup ersetzt; was nicht im Backup ist, geht verloren.</string>
+    <string name="fmt_passphrase_warn_export">Wer die Datei und diese Passphrase hat, kann alles in deinem Vault öffnen. Verwende mindestens %1$d Zeichen und bewahre sie sicher auf: Ohne sie lässt sich die Datei nicht öffnen.</string>
+    <string name="fmt_passphrase_warn_backup">Automatische Backups dieses Vaults werden mit dieser Passphrase verschlüsselt, und sie wird nur in den verschlüsselten Daten dieses Vaults gespeichert. Verwende mindestens %1$d Zeichen – ohne sie lässt sich eine Backup-Datei nicht öffnen.</string>
+    <string name="fmt_restore_vault_1">Dein Vault enthält jetzt %1$s.\n\nDas Backup enthält %2$s. Beim Wiederherstellen wird alles im Vault durch das Backup ersetzt; was nicht im Backup ist, geht verloren.</string>
     <string name="fmt_restore_vault_sage">\n\nDie Sage-API-Schlüssel aus dem Backup ersetzen die auf diesem Telefon.</string>
-    <string name="fmt_restore_vault_2">\n\nDein Tresor-Passwort, die Fingerabdruck-Entsperrung und die Wiederherstellungsphrase bleiben gleich.</string>
+    <string name="fmt_restore_vault_2">\n\nDein Vault-Passwort, die Fingerabdruck-Entsperrung und die Wiederherstellungsphrase bleiben gleich.</string>
     <string name="fmt_ondevice_only">Nur auf dem Gerät. Titel, Apps und Zeiten – nie Nachrichteninhalte. Behält die neuesten %1$s.</string>
     <string name="fmt_and_n_more_journal">…und %1$d weitere im Journal.</string>
     <string name="fmt_and_n_older_entries">…und %1$d ältere Einträge.</string>
@@ -2543,4 +2543,5 @@
     <string name="tf4_priority_only">Nur Priorität</string>
     <string name="tf4_alarms_only">Nur Wecker</string>
     <string name="tf4_total_silence">Lautlos</string>
+    <string name="lang_system_default">Systemvorgabe</string>
 </resources>

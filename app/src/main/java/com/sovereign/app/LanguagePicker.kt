@@ -66,7 +66,7 @@ fun LanguageCard() {
                     fontSize = 15.sp
                 )
                 Text(
-                    text = name,
+                    text = if (tag.isEmpty()) stringResource(R.string.lang_system_default) else name,
                     color = currentTheme().bodyText,
                     fontSize = 15.sp
                 )
