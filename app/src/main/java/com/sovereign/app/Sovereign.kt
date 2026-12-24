@@ -2772,7 +2772,8 @@ fun StandardHomeContent(
             val uriHandler = LocalUriHandler.current
             val links = listOf(
                 "Patreon" to "https://www.patreon.com/c/Sovereign541",
-                "Discord" to "https://discord.gg/DfdvATRmjc"
+                "Discord" to "https://discord.gg/DfdvATRmjc",
+                "Reddit" to "https://www.reddit.com/r/FoxThroneLabs/"
             )
             links.forEach { (name, url) ->
                 Row(
@@ -18353,6 +18354,29 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(text = stringResource(R.string.discord), color = Color.Gray, fontSize = 14.sp)
+                Text(
+                    text = stringResource(R.string.str_9),
+                    color = Color(0xFF4ADE80),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        try {
+                            uriHandler.openUri("https://www.reddit.com/r/FoxThroneLabs/")
+                        } catch (e: Exception) {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.reddit.com/r/FoxThroneLabs/"))
+                            context.startActivity(intent)
+                        }
+                    }
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Reddit", color = Color.Gray, fontSize = 14.sp)
                 Text(
                     text = stringResource(R.string.str_9),
                     color = Color(0xFF4ADE80),
