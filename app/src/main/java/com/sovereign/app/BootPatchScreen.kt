@@ -101,14 +101,16 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 val analysis: Pair<RootProviderScanner.ScanResult?, BootImageIdentifier.Identity?>? =
                     withContext(Dispatchers.IO) {
                         try {
-                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                                ?: return@withContext null
+                            // One exact-size read: readBytes() grows a buffer and copies it,
+                            // needing ~2x the file, which a 64 MB boot.img can't afford.
+                            val bytes = readWholeImage(context, uri) ?: return@withContext null
                             // Pass the bytes as both surfaces so the ramdisk (Sovereign/Magisk)
                             // and the kernel (KernelSU/APatch) are both scanned, whatever was picked.
                             val scan = try { RootProviderScanner.scan(bytes, bytes) } catch (e: Exception) { null }
                             val id = BootImageIdentifier.identify(bytes)
                             scan to id
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
+                            // Informational only: out of memory or a bad read skips the check.
                             null
                         }
                     }
@@ -406,6 +408,15 @@ fun BootPatchScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** Read a picked image into one array of its exact size (null if the size is unknown or over 128 MB). */
+private fun readWholeImage(context: android.content.Context, uri: Uri): ByteArray? {
+    val size = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: return null
+    if (size <= 0 || size > 128L * 1024 * 1024) return null
+    val bytes = ByteArray(size.toInt())
+    context.contentResolver.openInputStream(uri)?.use { java.io.DataInputStream(it).readFully(bytes) } ?: return null
+    return bytes
 }
 
 /** Runs the real patch off the main thread. Returns (success, log, outputFile?). */
