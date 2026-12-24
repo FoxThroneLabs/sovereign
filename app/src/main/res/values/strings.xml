@@ -1564,7 +1564,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (already patched)</string>
     <string name="bp_stock_no_known_root">Stock / no known root</string>
     <string name="bp_magisk_recommended">Magisk  ·  recommended</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, bundled · battle-tested</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, bundled · battle-tested</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  experimental</string>
     <string name="bp_our_own_in_house_patcher">Our own in-house patcher</string>
     <string name="bp_this_file_isn_t_a_valid">This file isn\'t a valid Android boot image. Pick the raw init_boot.img (or boot.img) for your build.</string>
@@ -2774,4 +2774,7 @@
     <string name="unroot_fail_backup">Couldn\'t save a copy of the rooted image, so nothing was changed.</string>
     <string name="unroot_fail_write_reverted">Writing %1$s didn\'t check out, so the rooted image was put back. Nothing changed; you\'re still rooted.</string>
     <string name="unroot_fail_write_broken">Writing %1$s failed and the old image couldn\'t be put back. Don\'t restart yet: flash a boot image from a computer first.</string>
+    <string name="lbl_1_select_stock_boot">1 · Select stock boot</string>
+    <string name="bp_pick_the_stock_boot_img">Pick the stock boot.img for your exact build (the kernel method patches boot, not init_boot). Get it from the factory image or ROM zip for your current build, never a random file.</string>
+    <string name="choose_boot_img">Choose boot.img</string>
 </resources>

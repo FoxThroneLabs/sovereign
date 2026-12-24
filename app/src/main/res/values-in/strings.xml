@@ -1558,7 +1558,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (sudah di-patch)</string>
     <string name="bp_stock_no_known_root">Stok / tanpa root dikenal</string>
     <string name="bp_magisk_recommended">Magisk  ·  disarankan</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, bawaan · teruji dan tepercaya</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, bawaan · teruji dan tepercaya</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  eksperimental</string>
     <string name="bp_our_own_in_house_patcher">Patcher buatan kami sendiri</string>
     <string name="bp_this_file_isn_t_a_valid">File ini bukan image boot Android yang valid. Pilih init_boot.img (atau boot.img) mentah untuk build kamu.</string>
@@ -2768,4 +2768,7 @@
     <string name="unroot_fail_backup">Tidak bisa menyimpan salinan image yang di-root, jadi tidak ada yang diubah.</string>
     <string name="unroot_fail_write_reverted">Penulisan %1$s tidak lolos pengecekan, jadi image yang di-root dikembalikan. Tidak ada yang berubah; root-mu masih ada.</string>
     <string name="unroot_fail_write_broken">Penulisan %1$s gagal dan image lama tidak bisa dikembalikan. Jangan mulai ulang dulu: flash image boot dari komputer terlebih dahulu.</string>
+    <string name="lbl_1_select_stock_boot">1 · Pilih boot stok</string>
+    <string name="bp_pick_the_stock_boot_img">Pilih boot.img stok untuk build-mu yang persis (metode kernel mem-patch boot, bukan init_boot). Ambil dari factory image atau zip ROM build-mu saat ini, jangan dari file sembarangan.</string>
+    <string name="choose_boot_img">Pilih boot.img</string>
 </resources>

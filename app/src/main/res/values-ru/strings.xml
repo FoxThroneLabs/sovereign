@@ -1558,7 +1558,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (уже пропатчен)</string>
     <string name="bp_stock_no_known_root">Стоковый / известного рута нет</string>
     <string name="bp_magisk_recommended">Magisk  ·  рекомендуется</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, встроенный · проверен временем</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, встроенный · проверен временем</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  экспериментальный</string>
     <string name="bp_our_own_in_house_patcher">Наш собственный патчер</string>
     <string name="bp_this_file_isn_t_a_valid">Этот файл не является корректным образом загрузки Android. Выбери исходный init_boot.img (или boot.img) для твоей сборки.</string>
@@ -2768,4 +2768,7 @@
     <string name="unroot_fail_backup">Не удалось сохранить копию образа с рутом, поэтому ничего не изменено.</string>
     <string name="unroot_fail_write_reverted">Запись %1$s не прошла проверку, поэтому образ с рутом записан обратно. Ничего не изменилось; рут у тебя остался.</string>
     <string name="unroot_fail_write_broken">Запись %1$s не удалась, и старый образ не удалось вернуть. Пока не перезагружайся: сначала прошей загрузочный образ с компьютера.</string>
+    <string name="lbl_1_select_stock_boot">1 · Выбери стоковый boot</string>
+    <string name="bp_pick_the_stock_boot_img">Выбери стоковый boot.img точно для твоей сборки (метод ядра патчит boot, а не init_boot). Возьми его из заводского образа или zip-архива ROM твоей текущей сборки, а не случайный файл.</string>
+    <string name="choose_boot_img">Выбрать boot.img</string>
 </resources>

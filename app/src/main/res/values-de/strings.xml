@@ -1558,7 +1558,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (bereits gepatcht)</string>
     <string name="bp_stock_no_known_root">Original / kein bekanntes Root</string>
     <string name="bp_magisk_recommended">Magisk  ·  empfohlen</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, mitgeliefert · bewährt</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, mitgeliefert · bewährt</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  experimentell</string>
     <string name="bp_our_own_in_house_patcher">Unser eigener Patcher</string>
     <string name="bp_this_file_isn_t_a_valid">Diese Datei ist kein gültiges Android-Boot-Image. Wähle die rohe init_boot.img (oder boot.img) für deinen Build.</string>
@@ -2768,4 +2768,7 @@
     <string name="unroot_fail_backup">Es konnte keine Kopie des gerooteten Images gespeichert werden, daher wurde nichts geändert.</string>
     <string name="unroot_fail_write_reverted">Das Schreiben von %1$s ließ sich nicht bestätigen, daher wurde das gerootete Image zurückgeschrieben. Nichts hat sich geändert; du hast weiter Root.</string>
     <string name="unroot_fail_write_broken">Das Schreiben von %1$s ist fehlgeschlagen und das alte Image ließ sich nicht zurückschreiben. Starte noch nicht neu: Flashe zuerst ein Boot-Image von einem Computer aus.</string>
+    <string name="lbl_1_select_stock_boot">1 · Original-boot auswählen</string>
+    <string name="bp_pick_the_stock_boot_img">Wähle die originale boot.img für genau deinen Build (die Kernel-Methode patcht boot, nicht init_boot). Hol sie aus dem Factory-Image oder ROM-Zip deines aktuellen Builds, nie eine beliebige Datei.</string>
+    <string name="choose_boot_img">boot.img auswählen</string>
 </resources>

@@ -1558,7 +1558,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (já com patch)</string>
     <string name="bp_stock_no_known_root">De fábrica / sem root conhecido</string>
     <string name="bp_magisk_recommended">Magisk  ·  recomendado</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, incluído · testado e aprovado</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, incluído · testado e aprovado</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  experimental</string>
     <string name="bp_our_own_in_house_patcher">Nosso próprio aplicador de patch</string>
     <string name="bp_this_file_isn_t_a_valid">Este arquivo não é uma imagem de boot Android válida. Escolha o init_boot.img (ou boot.img) bruto da sua build.</string>
@@ -2768,4 +2768,7 @@
     <string name="unroot_fail_backup">Não foi possível salvar uma cópia da imagem com root, então nada foi alterado.</string>
     <string name="unroot_fail_write_reverted">A gravação de %1$s não pôde ser conferida, então a imagem com root foi colocada de volta. Nada mudou; você continua com root.</string>
     <string name="unroot_fail_write_broken">A gravação de %1$s falhou e a imagem antiga não pôde ser colocada de volta. Não reinicie ainda: grave uma imagem de boot a partir de um computador primeiro.</string>
+    <string name="lbl_1_select_stock_boot">1 · Selecione o boot original</string>
+    <string name="bp_pick_the_stock_boot_img">Escolha o boot.img original da sua build exata (o método de kernel modifica o boot, não o init_boot). Pegue da imagem de fábrica ou do zip da ROM da sua build atual, nunca de um arquivo qualquer.</string>
+    <string name="choose_boot_img">Escolher boot.img</string>
 </resources>

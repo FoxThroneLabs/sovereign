@@ -1558,7 +1558,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (zaten yamalı)</string>
     <string name="bp_stock_no_known_root">Stok / bilinen root yok</string>
     <string name="bp_magisk_recommended">Magisk  ·  önerilen</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, dahili · denenmiş ve güvenilir</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, dahili · denenmiş ve güvenilir</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  deneysel</string>
     <string name="bp_our_own_in_house_patcher">Kendi yamalayıcımız</string>
     <string name="bp_this_file_isn_t_a_valid">Bu dosya geçerli bir Android boot imajı değil. Derlemen için ham init_boot.img (ya da boot.img) dosyasını seç.</string>
@@ -2768,4 +2768,7 @@
     <string name="unroot_fail_backup">Root\'lu görüntünün bir kopyası kaydedilemedi, bu yüzden hiçbir şey değiştirilmedi.</string>
     <string name="unroot_fail_write_reverted">%1$s yazımı doğrulanamadı, bu yüzden root\'lu görüntü geri yazıldı. Hiçbir şey değişmedi; root hâlâ sende.</string>
     <string name="unroot_fail_write_broken">%1$s yazımı başarısız oldu ve eski görüntü geri yazılamadı. Henüz yeniden başlatma: önce bir bilgisayardan önyükleme görüntüsü yükle.</string>
+    <string name="lbl_1_select_stock_boot">1 · Stok boot seç</string>
+    <string name="bp_pick_the_stock_boot_img">Tam olarak kendi sürümün için stok boot.img dosyasını seç (çekirdek yöntemi init_boot\'u değil boot\'u yamalar). Onu mevcut sürümünün fabrika görüntüsünden veya ROM zip\'inden al, rastgele bir dosyadan değil.</string>
+    <string name="choose_boot_img">boot.img seç</string>
 </resources>

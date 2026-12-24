@@ -1573,7 +1573,7 @@
     <string name="bp_sovereign_already_patched">Sovereign (ya parcheada)</string>
     <string name="bp_stock_no_known_root">Original / sin root conocido</string>
     <string name="bp_magisk_recommended">Magisk  ·  recomendado</string>
-    <string name="bp_magisk_v_bundled_battle_tested">Magisk v%1$s, incluido · probado a fondo</string>
+    <string name="bp_magisk_v_bundled_battle_tested">Magisk %1$s, incluido · probado a fondo</string>
     <string name="bp_sovereign_experimental">Sovereign  ·  experimental</string>
     <string name="bp_our_own_in_house_patcher">Nuestro propio parcheador</string>
     <string name="bp_this_file_isn_t_a_valid">Este archivo no es una imagen de arranque de Android válida. Elige el init_boot.img (o boot.img) original de tu build.</string>
@@ -2783,4 +2783,7 @@
     <string name="unroot_fail_backup">No se pudo guardar una copia de la imagen con root, así que no se cambió nada.</string>
     <string name="unroot_fail_write_reverted">La escritura de %1$s no se pudo comprobar, así que se volvió a poner la imagen con root. No cambió nada; sigues con root.</string>
     <string name="unroot_fail_write_broken">La escritura de %1$s falló y no se pudo volver a poner la imagen anterior. No reinicies todavía: flashea primero una imagen de arranque desde un ordenador.</string>
+    <string name="lbl_1_select_stock_boot">1 · Elige el boot de fábrica</string>
+    <string name="bp_pick_the_stock_boot_img">Elige el boot.img de fábrica de tu compilación exacta (el método de kernel parchea boot, no init_boot). Sácalo de la imagen de fábrica o del zip de la ROM de tu compilación actual, nunca de un archivo cualquiera.</string>
+    <string name="choose_boot_img">Elegir boot.img</string>
 </resources>

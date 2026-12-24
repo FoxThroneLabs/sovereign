@@ -165,9 +165,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
 
         TabHeader("🛠️", tr(R.string.lbl_patch_boot_image), tr(R.string.bp_build_a_rooted_init_boot_on))
 
-        InfoCard(stringResource(R.string.lbl_1_select_stock_init_boot)) {
+        InfoCard(stringResource(if (useKernelMethod) R.string.lbl_1_select_stock_boot else R.string.lbl_1_select_stock_init_boot)) {
             Text(
-                tr(R.string.bp_pick_the_stock_init_boot_img),
+                if (useKernelMethod) tr(R.string.bp_pick_the_stock_boot_img) else tr(R.string.bp_pick_the_stock_init_boot_img),
                 color = Color(0xFFB8B6B3), fontSize = 13.sp
             )
             Spacer(Modifier.height(10.dp))
@@ -177,7 +177,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(stringResource(R.string.choose_init_boot_img), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(if (useKernelMethod) R.string.choose_boot_img else R.string.choose_init_boot_img), color = PATCH_ORANGE, fontWeight = FontWeight.Bold) }
             if (selectedName != null) {
                 Spacer(Modifier.height(8.dp))
                 StatusRow(stringResource(R.string.lbl_selected), selectedName!!, true)
