@@ -97,6 +97,9 @@ object ForeignRoot {
      */
     private fun firstWorkingSu(): String? {
         workingSu?.let { return it }
+        // On a kernel-patch-only phone there is no su for us at all; don't re-probe
+        // every candidate before every command. Re-check after a minute.
+        if (System.currentTimeMillis() < noSuUntil) return null
         for (su in suCandidates()) {
             val r = run(listOf(su, "-c", "id"), 6L)
             if (r != null && r.exitCode == 0 && r.output.contains("uid=0")) {
@@ -104,7 +107,16 @@ object ForeignRoot {
                 return su
             }
         }
+        noSuUntil = System.currentTimeMillis() + 60_000L
         return null
+    }
+
+    @Volatile private var noSuUntil = 0L
+
+    /** Kernel-patch root (KernelPatch + this install's SuperKey), when no su answers. */
+    private fun kernelLane(command: String): FoxlinkLane.LaneResult? {
+        val ctx = KernelRoot.context() ?: return null
+        return KernelRoot.exec(ctx, command, TIMEOUT_SECONDS)
     }
 
     /**
@@ -113,7 +125,7 @@ object ForeignRoot {
      */
     suspend fun execute(command: String): FoxlinkLane.LaneResult? =
         withContext(Dispatchers.IO) {
-            val su = firstWorkingSu() ?: return@withContext null
+            val su = firstWorkingSu() ?: return@withContext kernelLane(command)
             // Put the engine's own bin dir (where this `su` lives, alongside the
             // `magisk` applet, busybox, resetprop, …) on PATH. The forked engine
             // does not always export it into the shell `su -c` spawns, so a bare
@@ -127,6 +139,6 @@ object ForeignRoot {
 
     /** True when a foreign su proves root right now (`<su> -c id` => uid=0). */
     suspend fun isRooted(): Boolean = withContext(Dispatchers.IO) {
-        firstWorkingSu() != null
+        firstWorkingSu() != null || KernelRoot.context()?.let { KernelRoot.isActive(it) } == true
     }
 }

@@ -230,13 +230,18 @@ object MagiskGrants {
  * single screen never mixes the two.
  */
 object GrantSource {
-    enum class Backend { NONE, DAEMON, MAGISK }
+    /** KERNEL = Sovereign's kernel-patch method: grants are KernelPatch's in-kernel
+     *  su allowlist (KernelRoot), not a policy db. No expiry, no DenyList there. */
+    enum class Backend { NONE, DAEMON, MAGISK, KERNEL }
+
+    private fun kernelCtx(): Context? = KernelRoot.context()?.takeIf { KernelRoot.isActive(it) }
 
     suspend fun backend(): Backend = withContext(Dispatchers.IO) {
         val ping = SovereignSu.ping()
         when {
             ping != null && !ping.startsWith("err ") -> Backend.DAEMON
             MagiskGrants.isAvailable() -> Backend.MAGISK
+            kernelCtx() != null -> Backend.KERNEL
             else -> Backend.NONE
         }
     }
@@ -245,6 +250,12 @@ object GrantSource {
         when (backend) {
             Backend.DAEMON -> withContext(Dispatchers.IO) { SovereignSu.listGrants() }
             Backend.MAGISK -> MagiskGrants.listGrants(context)
+            Backend.KERNEL -> KernelRoot.grantedUids(context).map { uid ->
+                val pkgs = try {
+                    context.packageManager.getPackagesForUid(uid)?.toList() ?: emptyList()
+                } catch (e: Exception) { emptyList() }
+                SovereignSu.Grant(uid = uid, packages = pkgs, grantedAt = 0L, lastUsed = 0L, uses = 0)
+            }
             Backend.NONE -> emptyList()
         }
 
@@ -258,6 +269,7 @@ object GrantSource {
         when (backend) {
             Backend.DAEMON -> withContext(Dispatchers.IO) { SovereignSu.revokeGrant(uid) }
             Backend.MAGISK -> MagiskGrants.revokeGrant(uid)
+            Backend.KERNEL -> withContext(Dispatchers.IO) { kernelCtx() }?.let { KernelRoot.revoke(it, uid) } ?: false
             Backend.NONE -> false
         }
 
@@ -270,13 +282,22 @@ object GrantSource {
     suspend fun allPolicies(backend: Backend): Map<Int, Int> =
         when (backend) {
             Backend.MAGISK -> MagiskGrants.allPolicies()
+            Backend.KERNEL -> withContext(Dispatchers.IO) { kernelCtx() }?.let { ctx ->
+                KernelRoot.grantedUids(ctx).associateWith { MagiskGrants.ALLOW }
+            } ?: emptyMap()
             else -> emptyMap()
         }
 
-    /** [untilSec]: expiry in epoch seconds, 0 = forever (the default). */
+    /** [untilSec]: expiry in epoch seconds, 0 = forever (the default). Expiry is a
+     *  Magisk-engine feature; the kernel allowlist has none (forever or off). */
     suspend fun setPolicy(uid: Int, policy: Int, backend: Backend, untilSec: Long = 0L): Boolean =
         when (backend) {
             Backend.MAGISK -> MagiskGrants.setPolicy(uid, policy, untilSec)
+            Backend.KERNEL -> withContext(Dispatchers.IO) { kernelCtx() }?.let { ctx ->
+                if (untilSec != 0L) false
+                else if (policy == MagiskGrants.ALLOW) KernelRoot.grant(ctx, uid)
+                else KernelRoot.revoke(ctx, uid)
+            } ?: false
             else -> false
         }
 
