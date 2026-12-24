@@ -2778,4 +2778,7 @@
     <string name="bp_pick_the_stock_boot_img">Pick the stock boot.img for your exact build (the kernel method patches boot, not init_boot). Get it from the factory image or ROM zip for your current build, never a random file.</string>
     <string name="choose_boot_img">Choose boot.img</string>
     <string name="rp_sovereign_kernel_patch">Sovereign (kernel patch)</string>
+    <string name="rc_socket_not_needed_kernel_patch">the @sovereignd socket did not answer; this phone runs Sovereign\'s kernel patch, which does not need the daemon</string>
+    <string name="rc_kernel_patch_answered">the kernel answered this app: Sovereign\'s own kernel patch trusts Sovereign as its root manager</string>
+    <string name="rc_third_party_root_access_kernel_patch">Third-party root access: through Throne — an app gets root only after you allow it there. The kernel patch shows no root-request pop-up, so allow apps in Throne first.</string>
 </resources>

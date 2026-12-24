@@ -2772,4 +2772,7 @@
     <string name="bp_pick_the_stock_boot_img">Pilih boot.img stok untuk build-mu yang persis (metode kernel mem-patch boot, bukan init_boot). Ambil dari factory image atau zip ROM build-mu saat ini, jangan dari file sembarangan.</string>
     <string name="choose_boot_img">Pilih boot.img</string>
     <string name="rp_sovereign_kernel_patch">Sovereign (patch kernel)</string>
+    <string name="rc_socket_not_needed_kernel_patch">socket @sovereignd tidak menjawab; ponsel ini memakai patch kernel Sovereign, yang tidak butuh daemon</string>
+    <string name="rc_kernel_patch_answered">kernel menjawab aplikasi ini: patch kernel milik Sovereign memercayai Sovereign sebagai pengelola root</string>
+    <string name="rc_third_party_root_access_kernel_patch">Akses root pihak ketiga: lewat Throne — aplikasi baru dapat root setelah kamu izinkan di sana. Patch kernel tidak menampilkan permintaan root, jadi izinkan aplikasi di Throne dulu.</string>
 </resources>

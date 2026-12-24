@@ -2772,4 +2772,7 @@
     <string name="bp_pick_the_stock_boot_img">Выбери стоковый boot.img точно для твоей сборки (метод ядра патчит boot, а не init_boot). Возьми его из заводского образа или zip-архива ROM твоей текущей сборки, а не случайный файл.</string>
     <string name="choose_boot_img">Выбрать boot.img</string>
     <string name="rp_sovereign_kernel_patch">Sovereign (патч ядра)</string>
+    <string name="rc_socket_not_needed_kernel_patch">сокет @sovereignd не ответил; на этом телефоне патч ядра Sovereign, которому демон не нужен</string>
+    <string name="rc_kernel_patch_answered">ядро ответило этому приложению: собственный патч ядра Sovereign доверяет Sovereign как менеджеру рута</string>
+    <string name="rc_third_party_root_access_kernel_patch">Рут для сторонних приложений: через Throne — приложение получает рут только после того, как ты разрешишь его там. Патч ядра не показывает запрос рута, поэтому сначала разреши приложения в Throne.</string>
 </resources>

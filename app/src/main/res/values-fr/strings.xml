@@ -2772,4 +2772,7 @@
     <string name="bp_pick_the_stock_boot_img">Choisissez le boot.img d\'origine de votre build exact (la méthode noyau patche boot, pas init_boot). Prenez-le dans l\'image d\'usine ou le zip de la ROM de votre build actuel, jamais un fichier au hasard.</string>
     <string name="choose_boot_img">Choisir boot.img</string>
     <string name="rp_sovereign_kernel_patch">Sovereign (patch du noyau)</string>
+    <string name="rc_socket_not_needed_kernel_patch">le socket @sovereignd n\'a pas répondu ; ce téléphone utilise le patch du noyau de Sovereign, qui n\'a pas besoin du daemon</string>
+    <string name="rc_kernel_patch_answered">le noyau a répondu à cette app : le patch du noyau de Sovereign fait confiance à Sovereign comme gestionnaire root</string>
+    <string name="rc_third_party_root_access_kernel_patch">Accès root tiers : via Throne — une app n\'obtient le root qu\'après que tu l\'as autorisée là. Le patch du noyau n\'affiche aucune demande de root, alors autorise d\'abord les apps dans Throne.</string>
 </resources>

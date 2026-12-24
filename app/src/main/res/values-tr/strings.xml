@@ -2772,4 +2772,7 @@
     <string name="bp_pick_the_stock_boot_img">Tam olarak kendi sürümün için stok boot.img dosyasını seç (çekirdek yöntemi init_boot\'u değil boot\'u yamalar). Onu mevcut sürümünün fabrika görüntüsünden veya ROM zip\'inden al, rastgele bir dosyadan değil.</string>
     <string name="choose_boot_img">boot.img seç</string>
     <string name="rp_sovereign_kernel_patch">Sovereign (çekirdek yaması)</string>
+    <string name="rc_socket_not_needed_kernel_patch">@sovereignd soketi yanıt vermedi; bu telefon Sovereign\'in çekirdek yamasını kullanıyor, daemon gerekmiyor</string>
+    <string name="rc_kernel_patch_answered">çekirdek bu uygulamaya yanıt verdi: Sovereign\'in kendi çekirdek yaması Sovereign\'i root yöneticisi olarak tanıyor</string>
+    <string name="rc_third_party_root_access_kernel_patch">Üçüncü taraf root erişimi: Throne üzerinden — bir uygulama root\'u ancak orada izin verdikten sonra alır. Çekirdek yaması root isteği penceresi göstermez, bu yüzden uygulamalara önce Throne\'da izin ver.</string>
 </resources>

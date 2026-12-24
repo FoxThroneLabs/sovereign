@@ -2787,4 +2787,7 @@
     <string name="bp_pick_the_stock_boot_img">Elige el boot.img de fábrica de tu compilación exacta (el método de kernel parchea boot, no init_boot). Sácalo de la imagen de fábrica o del zip de la ROM de tu compilación actual, nunca de un archivo cualquiera.</string>
     <string name="choose_boot_img">Elegir boot.img</string>
     <string name="rp_sovereign_kernel_patch">Sovereign (parche de kernel)</string>
+    <string name="rc_socket_not_needed_kernel_patch">el socket @sovereignd no respondió; este teléfono usa el parche de kernel de Sovereign, que no necesita el daemon</string>
+    <string name="rc_kernel_patch_answered">el kernel respondió a esta app: el parche de kernel propio de Sovereign confía en Sovereign como su gestor de root</string>
+    <string name="rc_third_party_root_access_kernel_patch">Acceso root de terceros: a través de Throne — una app obtiene root solo después de que la permitas allí. El parche de kernel no muestra ventana de solicitud de root, así que permite las apps en Throne primero.</string>
 </resources>
