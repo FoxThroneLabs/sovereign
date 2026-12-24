@@ -35,16 +35,20 @@ object RomFeed {
     private const val UPDATER_PKG = "org.lineageos.updater"
     private const val TIMEOUT_MS = 20_000
 
+    /**
+     * Feed addresses of known ROMs, used when the updater app can't be read
+     * (some ROMs hide it from other apps). Same placeholders as the updater.
+     */
+    private val KNOWN_FEEDS = mapOf(
+        "AuroraOSP" to "https://raw.githubusercontent.com/auroraOSP/android_vendor_official_devices/refs/heads/main/OTA/device/{packagetype}/{device}.json",
+    )
+
     /** The feed address for this phone, or null when the ROM has none we can read. */
     fun feedUrl(context: Context, props: Map<String, String>): String? {
         val template = props["lineage.updater.uri"]?.trim()?.takeIf { it.isNotEmpty() }
-            ?: try {
-                val res = context.packageManager.getResourcesForApplication(UPDATER_PKG)
-                val id = res.getIdentifier("updater_server_url", "string", UPDATER_PKG)
-                if (id != 0) res.getString(id).trim() else null
-            } catch (_: Exception) {
-                null
-            }
+            ?: updaterTemplate(context)
+            ?: RomDetect.detect(props)?.name?.let { KNOWN_FEEDS[it] }
+        android.util.Log.i("SovOta", "feed template: $template")
         if (template.isNullOrEmpty() || !template.startsWith("https://")) return null
         val device = props["ro.lineage.device"]?.takeIf { it.isNotBlank() }
             ?: props["ro.product.device"].orEmpty()
@@ -53,7 +57,18 @@ object RomFeed {
             .replace("{type}", props["ro.lineage.releasetype"].orEmpty().lowercase())
             .replace("{incr}", props["ro.build.version.incremental"].orEmpty())
             .replace("{packagetype}", props["ro.lineage.packagetype"].orEmpty())
+        android.util.Log.i("SovOta", "feed url: $url")
         return url.takeIf { '{' !in it }
+    }
+
+    /** The updater app's configured feed address (with the ROM's overlays applied). */
+    private fun updaterTemplate(context: Context): String? = try {
+        val res = context.packageManager.getResourcesForApplication(UPDATER_PKG)
+        val id = res.getIdentifier("updater_server_url", "string", UPDATER_PKG)
+        if (id != 0) res.getString(id).trim() else null
+    } catch (e: Exception) {
+        android.util.Log.w("SovOta", "can't read $UPDATER_PKG resources: $e")
+        null
     }
 
     /** Downloads and parses the feed. Throws on network or format errors. */

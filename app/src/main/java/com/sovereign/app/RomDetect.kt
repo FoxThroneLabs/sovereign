@@ -92,20 +92,36 @@ object RomDetect {
         return null
     }
 
-    /** All system props of the running phone (no root needed). */
-    fun runningProps(): Map<String, String> {
+    private val PROP_LINE = Regex("""^\[([^\]]+)]: \[(.*)]$""")
+
+    internal fun parseGetprop(text: String): Map<String, String> {
         val out = HashMap<String, String>()
-        try {
-            val p = ProcessBuilder("getprop").redirectErrorStream(true).start()
-            val line = Regex("""^\[([^\]]+)]: \[(.*)]$""")
-            p.inputStream.bufferedReader().useLines { lines ->
-                for (l in lines) line.find(l.trim())?.let { m -> out[m.groupValues[1]] = m.groupValues[2] }
-            }
-            p.waitFor()
-        } catch (_: Exception) {
-        }
+        for (l in text.lineSequence()) PROP_LINE.find(l.trim())?.let { m -> out[m.groupValues[1]] = m.groupValues[2] }
         return out
     }
 
-    fun detectRunning(): Rom? = detect(runningProps())
+    /**
+     * All system props of the running phone. Read as root first: since
+     * Android 14 apps can't read props labelled default_prop or a ROM's own
+     * labels (AuroraOSP's ro.aurora.* and ro.lineage.* among them), and the
+     * read fails silently, so an app-only read sees a custom ROM as stock.
+     * Falls back to the app's own read when there is no root.
+     */
+    suspend fun runningProps(): Map<String, String> {
+        val viaRoot = try { parseGetprop(RootShell.execute("getprop")) } catch (_: Exception) { emptyMap() }
+        val own = appProps()
+        return if (viaRoot.size > own.size) viaRoot else own
+    }
+
+    /** The props this app may read itself (no root). */
+    private fun appProps(): Map<String, String> = try {
+        val p = ProcessBuilder("getprop").redirectErrorStream(true).start()
+        val text = p.inputStream.bufferedReader().use { it.readText() }
+        p.waitFor()
+        parseGetprop(text)
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
+    suspend fun detectRunning(): Rom? = detect(runningProps())
 }
