@@ -15,7 +15,7 @@ set -euo pipefail
 EXPECTED_CERT="acc0c407c9565dc09bbef23dd90211a78ac8953e03474d8642ce88977acd32f6"
 RELEASES_REPO="FoxThroneLabs/sovereign-releases"
 RELEASES_DIR="$HOME/sovereign-releases-repo"
-JAVA_HOME_PATH="/home/USERNAME/.local/share/flatpak/app/com.google.AndroidStudio/current/active/files/extra/jbr"
+JAVA_HOME_PATH="${JAVA_HOME_PATH:-$HOME/.local/share/flatpak/app/com.google.AndroidStudio/current/active/files/extra/jbr}"
 
 VERSION_NAME="${1:-}"
 NOTES="${2:-}"
