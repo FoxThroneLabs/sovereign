@@ -1521,7 +1521,7 @@
     <string name="slot_patch_reason_too_big">the patched image is larger than the partition</string>
     <string name="kernel_method_title">Kernel patch (APatch)  ·  advanced</string>
     <string name="kernel_method_subtitle">KernelPatch %1$s, bundled · patches boot.img</string>
-    <string name="kernel_method_explain">Puts root in the kernel instead of the ramdisk. Pick your stock boot.img, not init_boot.img. Apps you allow in Throne get root; apps you don\'t allow can\'t even see su. Sovereign manages it with a key it keeps for you, so reinstalling Sovereign means patching again.</string>
+    <string name="kernel_method_explain">Puts root in the kernel instead of the ramdisk. Pick your stock boot.img, not init_boot.img. Apps you allow in Throne get root; apps you don\'t allow can\'t even see su. The patched kernel trusts this copy of Sovereign by its signature, so updating Sovereign keeps root.</string>
     <string name="kernel_method_needs_boot">The kernel patch needs boot.img, which contains the kernel. This file has no kernel; it\'s probably init_boot.img.</string>
     <string name="kernel_method_patch_explain">Patches the kernel inside boot.img with KernelPatch, on-device. Produces a new file only. Nothing is flashed.</string>
     <string name="kernel_method_flash_steps">Flash from a PC with the bootloader unlocked:\n  fastboot flash boot kernel_patched_boot.img\n\nFlash boot ONLY. Never flash vbmeta, and never disable verification. Keep your stock boot.img: it\'s your one-command way back. After it boots, open Sovereign once so it can set up root.</string>

@@ -2775,4 +2775,10 @@
     <string name="rc_socket_not_needed_kernel_patch">сокет @sovereignd не ответил; на этом телефоне патч ядра Sovereign, которому демон не нужен</string>
     <string name="rc_kernel_patch_answered">ядро ответило этому приложению: собственный патч ядра Sovereign доверяет Sovereign как менеджеру рута</string>
     <string name="rc_third_party_root_access_kernel_patch">Рут для сторонних приложений: через Throne — приложение получает рут только после того, как ты разрешишь его там. Патч ядра не показывает запрос рута, поэтому сначала разреши приложения в Throne.</string>
+    <string name="kernel_method_title">Патч ядра (APatch)  ·  для опытных</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, встроенный · патчит boot.img</string>
+    <string name="kernel_method_explain">Помещает рут в ядро вместо ramdisk. Выбери стоковый boot.img, а не init_boot.img. Приложения, которым ты разрешишь в Throne, получают рут; остальные даже не видят su. Пропатченное ядро доверяет этой копии Sovereign по её подписи, поэтому после обновления Sovereign рут сохраняется.</string>
+    <string name="kernel_method_needs_boot">Патчу ядра нужен boot.img, в котором есть ядро. В этом файле ядра нет; скорее всего, это init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Патчит ядро внутри boot.img с помощью KernelPatch, прямо на телефоне. Только создаёт новый файл. Ничего не прошивается.</string>
+    <string name="kernel_method_flash_steps">Прошей с компьютера при разблокированном загрузчике:\n  fastboot flash boot kernel_patched_boot.img\n\nПрошивай ТОЛЬКО boot. Никогда не прошивай vbmeta и никогда не отключай проверку. Сохрани стоковый boot.img: это твой путь назад одной командой. После загрузки открой Sovereign один раз, чтобы он настроил рут.</string>
 </resources>

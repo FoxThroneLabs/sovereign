@@ -2775,4 +2775,10 @@
     <string name="rc_socket_not_needed_kernel_patch">le socket @sovereignd n\'a pas répondu ; ce téléphone utilise le patch du noyau de Sovereign, qui n\'a pas besoin du daemon</string>
     <string name="rc_kernel_patch_answered">le noyau a répondu à cette app : le patch du noyau de Sovereign fait confiance à Sovereign comme gestionnaire root</string>
     <string name="rc_third_party_root_access_kernel_patch">Accès root tiers : via Throne — une app n\'obtient le root qu\'après que tu l\'as autorisée là. Le patch du noyau n\'affiche aucune demande de root, alors autorise d\'abord les apps dans Throne.</string>
+    <string name="kernel_method_title">Patch du noyau (APatch)  ·  avancé</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, inclus · patche boot.img</string>
+    <string name="kernel_method_explain">Place le root dans le noyau au lieu du ramdisk. Choisissez votre boot.img d\'origine, pas init_boot.img. Les apps que vous autorisez dans Throne obtiennent le root ; celles que vous n\'autorisez pas ne voient même pas su. Le noyau patché fait confiance à cette copie de Sovereign grâce à sa signature : mettre à jour Sovereign conserve le root.</string>
+    <string name="kernel_method_needs_boot">Le patch du noyau a besoin de boot.img, qui contient le noyau. Ce fichier n\'a pas de noyau ; c\'est probablement init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Patche le noyau dans boot.img avec KernelPatch, sur l\'appareil. Crée seulement un nouveau fichier. Rien n\'est flashé.</string>
+    <string name="kernel_method_flash_steps">Flashez depuis un PC avec le bootloader déverrouillé :\n  fastboot flash boot kernel_patched_boot.img\n\nFlashez UNIQUEMENT boot. Ne flashez jamais vbmeta et ne désactivez jamais la vérification. Gardez votre boot.img d\'origine : c\'est votre retour en une seule commande. Après le démarrage, ouvrez Sovereign une fois pour qu\'il configure le root.</string>
 </resources>

@@ -2775,4 +2775,10 @@
     <string name="rc_socket_not_needed_kernel_patch">socket @sovereignd tidak menjawab; ponsel ini memakai patch kernel Sovereign, yang tidak butuh daemon</string>
     <string name="rc_kernel_patch_answered">kernel menjawab aplikasi ini: patch kernel milik Sovereign memercayai Sovereign sebagai pengelola root</string>
     <string name="rc_third_party_root_access_kernel_patch">Akses root pihak ketiga: lewat Throne — aplikasi baru dapat root setelah kamu izinkan di sana. Patch kernel tidak menampilkan permintaan root, jadi izinkan aplikasi di Throne dulu.</string>
+    <string name="kernel_method_title">Patch kernel (APatch)  ·  lanjutan</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, bawaan · mem-patch boot.img</string>
+    <string name="kernel_method_explain">Menaruh root di kernel, bukan di ramdisk. Pilih boot.img stok kamu, bukan init_boot.img. Aplikasi yang kamu izinkan di Throne mendapat root; yang tidak kamu izinkan bahkan tidak bisa melihat su. Kernel yang di-patch memercayai salinan Sovereign ini lewat tanda tangannya, jadi memperbarui Sovereign tetap menjaga root.</string>
+    <string name="kernel_method_needs_boot">Patch kernel butuh boot.img, yang berisi kernel. File ini tidak punya kernel; kemungkinan ini init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Mem-patch kernel di dalam boot.img dengan KernelPatch, langsung di perangkat. Hanya membuat file baru. Tidak ada yang di-flash.</string>
+    <string name="kernel_method_flash_steps">Flash dari komputer dengan bootloader terbuka:\n  fastboot flash boot kernel_patched_boot.img\n\nHANYA flash boot. Jangan pernah flash vbmeta dan jangan pernah matikan verifikasi. Simpan boot.img stok kamu: itu jalan pulang kamu dengan satu perintah. Setelah menyala, buka Sovereign sekali agar root disiapkan.</string>
 </resources>

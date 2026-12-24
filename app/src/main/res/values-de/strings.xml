@@ -2775,4 +2775,10 @@
     <string name="rc_socket_not_needed_kernel_patch">der @sovereignd-Socket hat nicht geantwortet; dieses Telefon nutzt Sovereigns Kernel-Patch, der den Daemon nicht braucht</string>
     <string name="rc_kernel_patch_answered">der Kernel hat dieser App geantwortet: Sovereigns eigener Kernel-Patch vertraut Sovereign als Root-Manager</string>
     <string name="rc_third_party_root_access_kernel_patch">Root-Zugriff für Drittanbieter: über Throne — eine App bekommt Root erst, wenn du sie dort erlaubst. Der Kernel-Patch zeigt keine Root-Anfrage an, also erlaube Apps zuerst in Throne.</string>
+    <string name="kernel_method_title">Kernel-Patch (APatch)  ·  fortgeschritten</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, mitgeliefert · patcht boot.img</string>
+    <string name="kernel_method_explain">Bringt Root in den Kernel statt in die Ramdisk. Wähle deine Original-boot.img, nicht init_boot.img. Apps, die du in Throne erlaubst, bekommen Root; Apps, die du nicht erlaubst, sehen su nicht einmal. Der gepatchte Kernel vertraut dieser Sovereign-Kopie anhand ihrer Signatur, daher bleibt Root bei einem Sovereign-Update erhalten.</string>
+    <string name="kernel_method_needs_boot">Der Kernel-Patch braucht boot.img, das den Kernel enthält. Diese Datei hat keinen Kernel; es ist wahrscheinlich init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Patcht den Kernel in boot.img mit KernelPatch, direkt auf dem Gerät. Erstellt nur eine neue Datei. Es wird nichts geflasht.</string>
+    <string name="kernel_method_flash_steps">Von einem PC mit entsperrtem Bootloader flashen:\n  fastboot flash boot kernel_patched_boot.img\n\nFlashe NUR boot. Flashe niemals vbmeta und deaktiviere niemals die Verifizierung. Behalte deine Original-boot.img: Sie ist dein Weg zurück mit einem einzigen Befehl. Öffne Sovereign nach dem Start einmal, damit Root eingerichtet wird.</string>
 </resources>

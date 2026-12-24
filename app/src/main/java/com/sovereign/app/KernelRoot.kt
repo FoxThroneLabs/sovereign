@@ -36,7 +36,6 @@ object KernelRoot {
     private const val TAG = "SovKernelRoot"
     private const val HELLO = "hello1158"
     private const val PREFS = "sovereign_prefs"
-    private const val SUPERKEY_PREF = "apatch_superkey"   // written by ApatchPatcher
     private const val GRANTS_PREF = "kernel_su_grants"
 
     /** Where allowed apps find root. KernelPatch defaults to /system/bin/kp to stay
@@ -54,9 +53,10 @@ object KernelRoot {
 
     fun context(): Context? = appContext
 
-    private fun superKey(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(SUPERKEY_PREF, null)?.takeIf { it.isNotEmpty() }
+    /** The SuperKey this install patched with. A kernel that trusts Sovereign as its
+     *  manager answers us whatever the key, so if app data was cleared (key lost) a
+     *  fresh one still works there and is what the next patch will use. */
+    private fun superKey(context: Context): String = ApatchPatcher.getOrCreateSuperKey(context)
 
     private fun lib(context: Context, name: String) =
         File(context.applicationInfo.nativeLibraryDir, name)
@@ -73,7 +73,7 @@ object KernelRoot {
     private fun launch(
         context: Context, tool: String, keyOnStdin: Boolean, timeoutSec: Long, args: List<String>,
     ): FoxlinkLane.LaneResult? {
-        val key = superKey(context) ?: return null.also { Log.w(TAG, "no SuperKey in prefs") }
+        val key = superKey(context)
         val bin = lib(context, tool)
         if (!bin.canExecute()) return null.also { Log.w(TAG, "$tool not executable") }
         return try {

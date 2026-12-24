@@ -2775,4 +2775,10 @@
     <string name="rc_socket_not_needed_kernel_patch">o socket @sovereignd não respondeu; este celular usa o patch de kernel do Sovereign, que não precisa do daemon</string>
     <string name="rc_kernel_patch_answered">o kernel respondeu a este app: o patch de kernel do próprio Sovereign confia no Sovereign como gerenciador de root</string>
     <string name="rc_third_party_root_access_kernel_patch">Acesso root de terceiros: pelo Throne — um app só recebe root depois que você permitir lá. O patch de kernel não mostra pedido de root, então permita os apps no Throne primeiro.</string>
+    <string name="kernel_method_title">Patch de kernel (APatch)  ·  avançado</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, incluído · aplica patch no boot.img</string>
+    <string name="kernel_method_explain">Coloca o root no kernel em vez do ramdisk. Escolha seu boot.img original, não o init_boot.img. Os apps que você permitir no Throne recebem root; os que você não permitir nem enxergam o su. O kernel com patch confia nesta cópia do Sovereign pela assinatura, então atualizar o Sovereign mantém o root.</string>
+    <string name="kernel_method_needs_boot">O patch de kernel precisa do boot.img, que contém o kernel. Este arquivo não tem kernel; provavelmente é o init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Aplica o patch no kernel dentro do boot.img com o KernelPatch, no próprio aparelho. Só cria um arquivo novo. Nada é gravado.</string>
+    <string name="kernel_method_flash_steps">Grave pelo computador com o bootloader desbloqueado:\n  fastboot flash boot kernel_patched_boot.img\n\nGrave SÓ o boot. Nunca grave o vbmeta e nunca desative a verificação. Guarde seu boot.img original: é o seu caminho de volta com um só comando. Depois que ligar, abra o Sovereign uma vez para ele configurar o root.</string>
 </resources>
