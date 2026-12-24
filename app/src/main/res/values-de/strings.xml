@@ -1198,7 +1198,6 @@
     <string name="nav_tweaks">Tuning</string>
     <string name="fmt_confirm_execute">Möchtest du %1$s wirklich ausführen?</string>
     <string name="fmt_switch_to_slot_q">Zu Slot %1$s wechseln?</string>
-    <string name="fmt_slot_holds_explain">Slot %1$s enthält den anderen Android-Build auf diesem Telefon. Nach einem Sicherheitsupdate kann der Rollback-Schutz das Starten eines älteren Builds verweigern – dann wechselt der Bootloader nach ein paar Versuchen von selbst zurück zum aktuellen Slot. Sovereign setzt die Slot-Markierung und prüft sie; nichts startet neu, bis du es sagst.</string>
     <string name="fmt_clipboard_explain">Was du kopierst, liegt in der Zwischenablage, wo andere Apps es lesen können. Der Schutz zeigt es hier an und löscht es %1$s nach dem Kopieren – solange Sovereign geöffnet ist. Android verbietet jeder App, Sovereign eingeschlossen, im Hintergrund auf die Zwischenablage zuzugreifen.</string>
     <string name="fmt_wipes_copied">Löscht kopierten Text %1$s nach dem Kopieren</string>
     <string name="fmt_confirm_action">%1$s bestätigen</string>
@@ -2750,4 +2749,23 @@
     <string name="lang_retry">Erneut versuchen</string>
     <string name="lang_show_more">%1$d weitere Sprachen zeigen</string>
     <string name="lang_show_fewer">Weniger zeigen</string>
+    <string name="slotchk_checking">Slot %1$s wird geprüft…</string>
+    <string name="slotchk_cant_title">Wechsel zu Slot %1$s nicht möglich</string>
+    <string name="slotchk_update_pending">Ein Systemupdate wird noch abgeschlossen. Starte das Handy zuerst neu und versuch es dann noch einmal.</string>
+    <string name="slotchk_no_table">Sovereign konnte die Partitionstabelle nicht lesen und kann daher nicht bestätigen, dass auf Slot %1$s Android ist. Kein Wechsel.</string>
+    <string name="slotchk_empty">Slot %1$s hat kein vollständiges Android-System (leer oder unvollständig: %2$s). Ein Wechsel würde das Handy nicht mehr starten lassen. Das ist normal: Nach einem Update oder ROM-Flash hat dieses Handy meist nur auf einem Slot ein volles System.</string>
+    <string name="slotchk_bad_image">Slot %1$s hat leere oder beschädigte Boot-Partitionen (%2$s). Ein Wechsel würde das Handy nicht mehr starten lassen.</string>
+    <string name="slotchk_diff_build">Auf Slot %1$s ist ein anderer Build (%2$s) als der laufende. Ein anderer oder älterer Build startet mit deinen aktuellen Daten eventuell nicht.</string>
+    <string name="slotchk_unknown_build">Sovereign konnte nicht erkennen, welcher Build auf Slot %1$s ist.</string>
+    <string name="slotchk_explain">Slot %1$s hat Sovereigns Prüfungen bestanden: Systempartitionen und Boot-Images sind vorhanden. Er kann trotzdem nicht starten. Dann bleibt das Handy evtl. am Startbildschirm oder im Fastboot-Modus: Schließ es an einen Computer an und führe fastboot --set-active=%2$s aus, um zurückzukommen. Nichts startet neu, bis du es sagst.</string>
+    <string name="slotchk_overwritten">Das System von Slot %1$s wurde überschrieben (%2$s): Das laufende System wurde in denselben Speicherbereich installiert, daher kann Slot %1$s nicht starten. Ein Wechsel würde das Handy auf einem „beschädigt“-Bildschirm hängen lassen. Um Slot %1$s wieder zu nutzen, installiere ein ROM darauf.</string>
+    <string name="unroot_working">Root wird entfernt…</string>
+    <string name="unroot_done">Root entfernt: %1$s ist wieder original, der Schreibvorgang wurde geprüft. Starte neu, um abzuschließen. Das gerootete Image liegt unter %2$s: Um später wieder zu rooten, flashe es per Fastboot oder patche erneut in Sovereign.</string>
+    <string name="unroot_not_magisk">Nichts rückgängig zu machen: Das Boot-Image dieses Handys ist nicht mit Magisk gepatcht. Kommt Root von einer anderen Methode (KernelSU, APatch), entferne es mit deren eigenem Tool.</string>
+    <string name="unroot_unsupported">Das Boot-Image wurde von einem Tool gepatcht, das Sovereign nicht kennt, daher fasst Sovereign es nicht an. Nichts wurde geändert.</string>
+    <string name="unroot_fail_read">Die Boot-Partition konnte nicht gelesen werden. Nichts wurde geändert.</string>
+    <string name="unroot_fail_rebuild">Das Original-Image konnte nicht wiederhergestellt werden. Nichts wurde geändert.</string>
+    <string name="unroot_fail_backup">Es konnte keine Kopie des gerooteten Images gespeichert werden, daher wurde nichts geändert.</string>
+    <string name="unroot_fail_write_reverted">Das Schreiben von %1$s ließ sich nicht bestätigen, daher wurde das gerootete Image zurückgeschrieben. Nichts hat sich geändert; du hast weiter Root.</string>
+    <string name="unroot_fail_write_broken">Das Schreiben von %1$s ist fehlgeschlagen und das alte Image ließ sich nicht zurückschreiben. Starte noch nicht neu: Flashe zuerst ein Boot-Image von einem Computer aus.</string>
 </resources>

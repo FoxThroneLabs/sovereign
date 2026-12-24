@@ -9982,6 +9982,9 @@ fun SovereignSuperuser() {
         var slotSwitchNote by remember { mutableStateOf<String?>(null) }
         var slotSwitchGood by remember { mutableStateOf(false) }
         var showSlotSwitchDialog by remember { mutableStateOf(false) }
+        // Result of the pre-switch check of the other slot (null = not checked yet).
+        var slotCheck by remember { mutableStateOf<SlotCheck?>(null) }
+        var slotCheckBusy by remember { mutableStateOf(false) }
         var showSlotPatchDialog by remember { mutableStateOf(false) }
         var slotPatchBusy by remember { mutableStateOf(false) }
         var slotPatchNote by remember { mutableStateOf<String?>(null) }
@@ -10026,7 +10029,15 @@ fun SovereignSuperuser() {
             if (throneRooted && throneSlot != null) {
                 val otherSlot = if (throneSlot == "A") "B" else "A"
                 Button(
-                    onClick = { showSlotSwitchDialog = true },
+                    onClick = {
+                        if (slotCheckBusy) return@Button
+                        slotCheckBusy = true
+                        coroutineScope.launch {
+                            slotCheck = checkSlotBeforeSwitch(context, throneDaemonRoot, otherSlot)
+                            slotCheckBusy = false
+                            showSlotSwitchDialog = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF2A2A35),
@@ -10034,7 +10045,11 @@ fun SovereignSuperuser() {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = stringResource(R.string.fmt_switch_to_slot, otherSlot), fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+                    Text(
+                        text = if (slotCheckBusy) stringResource(R.string.slotchk_checking, otherSlot)
+                        else stringResource(R.string.fmt_switch_to_slot, otherSlot),
+                        fontWeight = FontWeight.Bold, color = Color(0xFFF97316)
+                    )
                 }
             } else {
                 Button(
@@ -10157,7 +10172,24 @@ fun SovereignSuperuser() {
                 onDismiss = { showSlotPatchDialog = false }
             )
         }
-        if (showSlotSwitchDialog && throneSlot != null) {
+        val blockedReason = slotCheck?.blocked
+        if (showSlotSwitchDialog && throneSlot != null && blockedReason != null) {
+            val otherSlot = if (throneSlot == "A") "B" else "A"
+            AlertDialog(
+                onDismissRequest = { showSlotSwitchDialog = false },
+                title = {
+                    Text(text = stringResource(R.string.slotchk_cant_title, otherSlot), color = Color.White, fontWeight = FontWeight.Bold)
+                },
+                text = { Text(text = blockedReason, color = Color.Gray, fontSize = 14.sp) },
+                containerColor = currentTheme().cardFill,
+                confirmButton = {
+                    Button(
+                        onClick = { showSlotSwitchDialog = false },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White)
+                    ) { Text(stringResource(R.string.got_it)) }
+                }
+            )
+        } else if (showSlotSwitchDialog && throneSlot != null) {
             val otherSlot = if (throneSlot == "A") "B" else "A"
             AlertDialog(
                 onDismissRequest = { showSlotSwitchDialog = false },
@@ -10165,11 +10197,17 @@ fun SovereignSuperuser() {
                     Text(text = stringResource(R.string.fmt_switch_to_slot_q, otherSlot), color = Color.White, fontWeight = FontWeight.Bold)
                 },
                 text = {
-                    Text(
-                        text = stringResource(R.string.fmt_slot_holds_explain, otherSlot),
-                        color = Color.Gray,
-                        fontSize = 14.sp
-                    )
+                    Column {
+                        slotCheck?.warning?.let { w ->
+                            Text(text = w, color = Color(0xFFF97316), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        Text(
+                            text = stringResource(R.string.slotchk_explain, otherSlot, throneSlot!!.lowercase()),
+                            color = Color.Gray,
+                            fontSize = 14.sp
+                        )
+                    }
                 },
                 containerColor = currentTheme().cardFill,
                 confirmButton = {
@@ -10346,63 +10384,12 @@ fun SovereignSuperuser() {
                     onClick = {
                         showUnrootDialog = false
                         coroutineScope.launch {
-                            // 1. Backup patched image first
-                            RootShell.execute("mkdir -p /sdcard/Sovereign/backups")
-                            val resInitBoot = RootShell.execute("dd if=/dev/block/by-name/init_boot$(getprop ro.boot.slot_suffix) of=/sdcard/Sovereign/backups/patched_init_boot.img bs=4096")
-                            val success = if (resInitBoot.contains("Error") || resInitBoot.contains("not found") || resInitBoot.contains("No such file")) {
-                                val resBoot = RootShell.execute("dd if=/dev/block/by-name/boot$(getprop ro.boot.slot_suffix) of=/sdcard/Sovereign/backups/patched_boot.img bs=4096")
-                                !(resBoot.contains("Error") || resBoot.contains("not found"))
-                            } else {
-                                true
-                            }
-
-                            if (success) {
-                                backupSavedStatus = tr(R.string.sv_saved)
-                                backupSavedGood = true
-                            } else {
-                                backupSavedStatus = "Failed"
-                                backupSavedGood = false
-                                unrootStatusMessage = tr(R.string.sv_backup_failed_unroot_cancelled)
-                                unrootGood = false
-                                return@launch
-                            }
-
-                            // 2. Find Magisk stock backup
-                            val magiskBackups = RootShell.execute("ls -d /data/magisk_backup_*")
-                            if (magiskBackups.isBlank() || magiskBackups.startsWith("Error") || magiskBackups.contains("No such file")) {
-                                unrootStatusMessage = tr(R.string.sv_no_stock_backup_found)
-                                unrootGood = false
-                                return@launch
-                            }
-
-                            // 3. Decompress and flash stock backup with safety check
-                            RootShell.execute("mkdir -p /sdcard/Sovereign/tmp")
-                            RootShell.execute("cp /data/magisk_backup_*/boot.img.gz /sdcard/Sovereign/tmp/")
-                            RootShell.execute("gzip -d /sdcard/Sovereign/tmp/boot.img.gz")
-
-                            val fileCheck = RootShell.execute("test -s /sdcard/Sovereign/tmp/boot.img && echo yes")
-                            if (!fileCheck.contains("yes")) {
-                                unrootStatusMessage = tr(R.string.sv_no_stock_backup_found)
-                                unrootGood = false
-                                return@launch
-                            }
-
-                            val flashInit = RootShell.execute("dd if=/sdcard/Sovereign/tmp/boot.img of=/dev/block/by-name/init_boot$(getprop ro.boot.slot_suffix) bs=4096")
-                            val flashSuccess = if (flashInit.contains("Error") || flashInit.contains("not found") || flashInit.contains("No such file")) {
-                                val flashBoot = RootShell.execute("dd if=/sdcard/Sovereign/tmp/boot.img of=/dev/block/by-name/boot$(getprop ro.boot.slot_suffix) bs=4096")
-                                !(flashBoot.contains("Error") || flashBoot.contains("not found"))
-                            } else {
-                                true
-                            }
-
-                            if (flashSuccess) {
-                                unrootStatusMessage = tr(R.string.sv_judged_unworthy_stock_restored)
-                                unrootGood = true
-                                showRebootDialog = true
-                            } else {
-                                unrootStatusMessage = tr(R.string.sv_no_stock_backup_found)
-                                unrootGood = false
-                            }
+                            unrootStatusMessage = tr(R.string.unroot_working)
+                            unrootGood = true
+                            val (ok, msg) = unrootRunningSlot(context)
+                            unrootStatusMessage = msg
+                            unrootGood = ok
+                            if (ok) showRebootDialog = true
                         }
                     }
                 ) {
@@ -10723,6 +10710,109 @@ private fun bootctlSaysBootable(r: Triple<Boolean, Int, String>): Boolean {
     return if (digit != null) digit == "1" else r.second == 0
 }
 
+/** What the pre-switch check of the other slot found. [blocked] set = never switch. */
+private data class SlotCheck(val blocked: String?, val warning: String?)
+
+/** Where each logical partition sits in super (sector ranges), from `lpdump`'s "Partition table:". */
+internal fun lpdumpExtents(text: String): Map<String, List<LongRange>> {
+    val out = LinkedHashMap<String, MutableList<LongRange>>()
+    // "0 .. 2233447 linear super 2048": logical sectors 0..2233447 live at super sector 2048 onward.
+    val extent = Regex("""^(\d+)\s*\.\.\s*(\d+)\s+linear\s+\S+\s+(\d+)""")
+    var inTable = false
+    var name: String? = null
+    for (raw in text.lineSequence()) {
+        val t = raw.trim()
+        when {
+            t.startsWith("Partition table:") -> inTable = true
+            t.endsWith("table:") || t.endsWith("layout:") -> { inTable = false; name = null }
+            !inTable -> {}
+            t.startsWith("Name:") -> name = t.removePrefix("Name:").trim().also { out.getOrPut(it) { mutableListOf() } }
+            else -> extent.find(t)?.let { m ->
+                val n = name ?: return@let
+                val len = m.groupValues[2].toLong() - m.groupValues[1].toLong() + 1
+                val at = m.groupValues[3].toLong()
+                out.getOrPut(n) { mutableListOf() }.add(at until at + len)
+            }
+        }
+    }
+    return out
+}
+
+/** The value after [key] in a vbmeta image dumped through `strings` (key and value are NUL-separated). */
+private fun vbmetaProp(stringsOut: String, key: String): String? {
+    val lines = stringsOut.lines()
+    val i = lines.indexOfFirst { it.endsWith(key) }
+    return lines.getOrNull(i + 1)?.trim()?.takeIf { i >= 0 && it.contains('/') }
+}
+
+/**
+ * Before switching slots, prove the other slot can actually start. `bootctl
+ * is-slot-bootable` only reads the bootloader's flag: on a Virtual A/B phone
+ * the other slot is usually EMPTY after an update or ROM flash (one copy of
+ * the system lives in super), and bootctl still says "bootable" - that is how
+ * a switch soft-bricked a Pixel 7 on 2026-12-24. Blocks when an update is
+ * mid-flight, the target's system partitions are missing or much smaller than
+ * the running slot's, or its boot images are blank. Warns on a different build.
+ */
+private suspend fun checkSlotBeforeSwitch(context: Context, daemon: Boolean, target: String): SlotCheck {
+    val t = target.lowercase()
+    val c = if (t == "a") "b" else "a"
+    val up = target.uppercase()
+    val merge = slotRootExec(daemon, "bootctl get-snapshot-merge-status 2>&1")
+    if (!merge.first) return SlotCheck(context.getString(R.string.ms_failed_root_unreachable), null)
+    val m = merge.third.lowercase()
+    if ("snapshotted" in m || "merging" in m) return SlotCheck(context.getString(R.string.slotchk_update_pending), null)
+
+    // Each slot has its own copy of super's map. The running slot's map is the truth
+    // about what is on disk now; the target's map must point at space of its own.
+    val cur = lpdumpExtents(slotRootExec(daemon, "lpdump --slot=${if (c == "a") 0 else 1} 2>&1").third)
+    val tgt = lpdumpExtents(slotRootExec(daemon, "lpdump --slot=${if (t == "a") 0 else 1} 2>&1").third)
+    val running = cur.filter { it.key.endsWith("_$c") && it.value.isNotEmpty() }
+    if (running.isEmpty() || tgt.isEmpty()) return SlotCheck(context.getString(R.string.slotchk_no_table, up), null)
+    fun List<LongRange>.sectors() = sumOf { it.last - it.first + 1 }
+    // Overwritten: the target's map still lists its partitions, but the running
+    // system has since been written over the same space (a ROM flashed to one
+    // slot does this). The data there is the running slot's, so it won't verify.
+    val inUse = running.values.flatten()
+    val reused = running.keys.map { it.removeSuffix("_$c") }.filter { base ->
+        tgt["${base}_$t"].orEmpty().any { r -> inUse.any { u -> r.first <= u.last && u.first <= r.last } }
+    }
+    if (reused.isNotEmpty()) return SlotCheck(context.getString(R.string.slotchk_overwritten, up, reused.joinToString(", ")), null)
+    val short = running.keys.map { it.removeSuffix("_$c") }.filter { base ->
+        (tgt["${base}_$t"]?.sectors() ?: 0L) * 2 < running.getValue("${base}_$c").sectors()
+    }
+    if (short.isNotEmpty()) return SlotCheck(context.getString(R.string.slotchk_empty, up, short.joinToString(", ")), null)
+
+    // Boot images: the target's first 4 bytes must match the running slot's magic.
+    val magicCmd = "for p in boot init_boot vendor_boot dtbo vbmeta vbmeta_system; do for s in a b; do " +
+        "f=/dev/block/by-name/@{p}_@s; [ -e @f ] && echo \"@{p}_@s=@(head -c 4 @f 2>/dev/null | od -An -tx1 | tr -d ' \\n')\"; done; done"
+    val magic = slotRootExec(daemon, magicCmd.replace('@', '$')).third.lines()
+        .mapNotNull { l -> l.trim().split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+    val blank = listOf("boot", "init_boot", "vendor_boot", "dtbo", "vbmeta", "vbmeta_system").filter { p ->
+        val mine = magic["${p}_$c"].orEmpty()
+        mine.isNotEmpty() && mine != "00000000" && magic["${p}_$t"] != mine
+    }
+    if (blank.isNotEmpty()) return SlotCheck(context.getString(R.string.slotchk_bad_image, up, blank.joinToString(", ")), null)
+
+    // Same build? Read the system fingerprint each slot's vbmeta carries.
+    val key = "com.android.build.system.fingerprint"
+    suspend fun fingerprint(s: String): String? {
+        for (img in listOf("vbmeta_system_$s", "vbmeta_$s")) {
+            val r = slotRootExec(daemon, "head -c 65536 /dev/block/by-name/$img 2>/dev/null | strings")
+            vbmetaProp(r.third, key)?.let { return it }
+        }
+        return null
+    }
+    val fpCur = fingerprint(c)
+    val fpTgt = fingerprint(t)
+    val warning = when {
+        fpCur == null || fpTgt == null -> context.getString(R.string.slotchk_unknown_build, up)
+        fpCur != fpTgt -> context.getString(R.string.slotchk_diff_build, up, fpTgt.split('/').getOrElse(3) { fpTgt })
+        else -> null
+    }
+    return SlotCheck(null, warning)
+}
+
 /**
  * Patch the INACTIVE slot's boot image with Sovereign's bundled Magisk engine, so
  * root survives a system update (the update installs to the inactive slot; patch
@@ -10803,6 +10893,106 @@ private suspend fun patchInactiveSlot(
     true to context.getString(
         if (pending) R.string.slot_patch_done_update_pending else R.string.slot_patch_done, targetSlot
     )
+}
+
+/** SHA-256 of a file, lowercase hex. */
+private fun sha256Of(f: java.io.File): String {
+    val md = java.security.MessageDigest.getInstance("SHA-256")
+    f.inputStream().use { input ->
+        val buf = ByteArray(1 shl 16)
+        while (true) { val n = input.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
+    }
+    return md.digest().joinToString("") { "%02x".format(it) }
+}
+
+/** Write [img] to [part] as root and confirm by reading it back. */
+private suspend fun writeVerified(daemon: Boolean, img: java.io.File, part: String): Boolean {
+    val sha = sha256Of(img)
+    val r = slotRootExec(
+        daemon,
+        "dd if='${img.absolutePath}' of=$part bs=4M conv=fsync 2>/dev/null && sync && head -c ${img.length()} $part | sha256sum"
+    )
+    return r.third.lineSequence().map { it.trim() }.firstOrNull { it.length >= 64 }?.substring(0, 64) == sha
+}
+
+/**
+ * Unroot a Magisk root (Sovereign's bundled engine or Magisk itself): restore the
+ * RUNNING slot's init_boot (or boot) to stock from the original ramdisk Magisk
+ * keeps inside the patched image - Magisk's own uninstaller fallback, so no stock
+ * backup file is needed. Order: dump, rebuild stock, save the rooted image to
+ * Sovereign/backups, write, read back; on a bad read-back the rooted image goes
+ * back. /data/adb (modules, grants) is left alone: nothing there runs without
+ * the patched image, and it is there again on a re-root. (2026-12-24: the old
+ * button only looked in /data/magisk_backup_*, which Sovereign's patch flow
+ * never creates, so it always stopped at "no stock backup".)
+ */
+private suspend fun unrootRunningSlot(context: Context): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+    val idRes = SovereignSu.execShell("id")
+    val daemon = idRes.daemonError == null && idRes.stdoutText.contains("uid=0")
+    if (!slotRootExec(daemon, "id").third.contains("uid=0")) {
+        return@withContext false to context.getString(R.string.ms_failed_root_unreachable)
+    }
+    val suffix = slotRootExec(daemon, "getprop ro.boot.slot_suffix").third.trim()
+    val uid = android.os.Process.myUid()
+    var sawUnsupported = false
+    for (name in listOf("init_boot", "boot")) {
+        val part = "/dev/block/by-name/$name$suffix"
+        if (!slotRootExec(daemon, "[ -e $part ] && echo SOV_YES").third.contains("SOV_YES")) continue
+        val partSize = slotRootExec(daemon, "blockdev --getsize64 $part").third
+            .lineSequence().map { it.trim() }.firstNotNullOfOrNull { it.toLongOrNull() }
+            ?: return@withContext false to context.getString(R.string.unroot_fail_read)
+        val img = java.io.File(context.cacheDir, "unroot_$name.img").apply { delete() }
+        val dump = slotRootExec(
+            daemon,
+            "dd if=$part of='${img.absolutePath}' bs=4M 2>/dev/null && chown $uid:$uid '${img.absolutePath}' " +
+                "&& chmod 0600 '${img.absolutePath}' && chcon \"\$(stat -c %C '${context.cacheDir.absolutePath}')\" " +
+                "'${img.absolutePath}' && echo SOV_DUMP_OK"
+        )
+        if (!dump.third.contains("SOV_DUMP_OK") || !img.isFile) {
+            img.delete()
+            return@withContext false to context.getString(R.string.unroot_fail_read)
+        }
+        val res = MagiskPatcher.restoreStock(context, img)
+        when (res.outcome) {
+            MagiskPatcher.Unpatch.NOT_PATCHED -> { img.delete(); continue }
+            MagiskPatcher.Unpatch.UNSUPPORTED -> { img.delete(); sawUnsupported = true; continue }
+            MagiskPatcher.Unpatch.ERROR -> {
+                android.util.Log.w("Unroot", res.log)
+                img.delete()
+                return@withContext false to context.getString(R.string.unroot_fail_rebuild)
+            }
+            MagiskPatcher.Unpatch.RESTORED -> {}
+        }
+        val stock = res.outputFile!!
+        if (stock.length() > partSize) {
+            stock.delete(); img.delete()
+            return@withContext false to context.getString(R.string.unroot_fail_rebuild)
+        }
+        // Keep the rooted image, so root can come back later (fastboot flash, or Restore backup before restarting).
+        val saved = "/sdcard/Sovereign/backups/patched_$name.img"
+        val save = slotRootExec(
+            daemon,
+            "mkdir -p /sdcard/Sovereign/backups && cp '${img.absolutePath}' $saved && " +
+                "[ \"\$(sha256sum $saved | cut -d' ' -f1)\" = \"${sha256Of(img)}\" ] && echo SOV_SAVED"
+        )
+        if (!save.third.contains("SOV_SAVED")) {
+            stock.delete(); img.delete()
+            return@withContext false to context.getString(R.string.unroot_fail_backup)
+        }
+        val ok = writeVerified(daemon, stock, part)
+        stock.delete()
+        if (!ok) {
+            val back = writeVerified(daemon, img, part)
+            img.delete()
+            return@withContext false to context.getString(
+                if (back) R.string.unroot_fail_write_reverted else R.string.unroot_fail_write_broken, "$name$suffix"
+            )
+        }
+        img.delete()
+        android.util.Log.i("Unroot", "restored stock $part, read-back verified")
+        return@withContext true to context.getString(R.string.unroot_done, "$name$suffix", saved)
+    }
+    false to context.getString(if (sawUnsupported) R.string.unroot_unsupported else R.string.unroot_not_magisk)
 }
 
 /** "2h 13m" style time left until [untilSec] (epoch seconds). */

@@ -1198,7 +1198,6 @@
     <string name="nav_tweaks">Oprek</string>
     <string name="fmt_confirm_execute">Yakin ingin menjalankan %1$s?</string>
     <string name="fmt_switch_to_slot_q">Beralih ke slot %1$s?</string>
-    <string name="fmt_slot_holds_explain">Slot %1$s berisi build Android lain di ponsel ini. Setelah pembaruan keamanan, perlindungan rollback mungkin menolak mem-boot build yang lebih lama – jika itu terjadi, bootloader akan kembali sendiri ke slot saat ini setelah beberapa kali mencoba. Sovereign memasang penanda slot dan memverifikasinya; tidak ada yang reboot sampai kamu memintanya.</string>
     <string name="fmt_clipboard_explain">Apa pun yang kamu salin tersimpan di papan klip, tempat aplikasi lain bisa membacanya. Pelindung menampilkannya di sini dan menghapusnya %1$s setelah disalin – selama Sovereign terbuka. Android melarang semua aplikasi, termasuk Sovereign, menyentuh papan klip di latar belakang.</string>
     <string name="fmt_wipes_copied">Menghapus teks yang disalin %1$s setelah disalin</string>
     <string name="fmt_confirm_action">Konfirmasi %1$s</string>
@@ -2750,4 +2749,23 @@
     <string name="lang_retry">Coba lagi</string>
     <string name="lang_show_more">Tampilkan %1$d bahasa lagi</string>
     <string name="lang_show_fewer">Tampilkan lebih sedikit</string>
+    <string name="slotchk_checking">Memeriksa slot %1$s…</string>
+    <string name="slotchk_cant_title">Tidak bisa pindah ke slot %1$s</string>
+    <string name="slotchk_update_pending">Pembaruan sistem masih diselesaikan. Mulai ulang ponsel dulu, lalu coba lagi.</string>
+    <string name="slotchk_no_table">Sovereign tidak bisa membaca tabel partisi, jadi tidak bisa memastikan slot %1$s berisi Android. Tidak dipindah.</string>
+    <string name="slotchk_empty">Slot %1$s tidak punya sistem Android yang lengkap (kosong atau sebagian: %2$s). Pindah slot akan membuat ponsel tidak bisa menyala. Ini normal: setelah pembaruan atau flash ROM, ponsel ini biasanya hanya menyimpan sistem lengkap di satu slot.</string>
+    <string name="slotchk_bad_image">Slot %1$s punya partisi boot yang kosong atau rusak (%2$s). Pindah slot akan membuat ponsel tidak bisa menyala.</string>
+    <string name="slotchk_diff_build">Slot %1$s berisi build yang berbeda (%2$s) dari yang sedang berjalan. Build yang berbeda atau lebih lama mungkin tidak bisa menyala dengan datamu sekarang.</string>
+    <string name="slotchk_unknown_build">Sovereign tidak bisa mengetahui build apa yang ada di slot %1$s.</string>
+    <string name="slotchk_explain">Slot %1$s lolos pemeriksaan Sovereign: partisi sistem dan image boot-nya ada. Slot ini tetap bisa gagal menyala. Kalau begitu, ponsel bisa tertahan di layar boot atau mode fastboot: sambungkan ke komputer dan jalankan fastboot --set-active=%2$s untuk kembali. Tidak ada yang dimulai ulang sampai kamu bilang.</string>
+    <string name="slotchk_overwritten">Sistem slot %1$s sudah tertimpa (%2$s): sistem yang berjalan sekarang dipasang di ruang yang sama, jadi slot %1$s tidak bisa menyala. Pindah slot akan membuat ponsel tertahan di layar “rusak”. Untuk memakai slot %1$s lagi, pasang ROM ke slot itu.</string>
+    <string name="unroot_working">Menghapus root…</string>
+    <string name="unroot_done">Root dihapus: %1$s kembali ke stok dan penulisannya sudah dicek. Mulai ulang untuk menyelesaikan. Image yang di-root disimpan di %2$s: untuk root lagi nanti, flash dengan fastboot atau patch ulang di Sovereign.</string>
+    <string name="unroot_not_magisk">Tidak ada yang perlu dibatalkan: image boot ponsel ini tidak di-patch Magisk. Kalau root berasal dari metode lain (KernelSU, APatch), hapus dengan alat metode itu sendiri.</string>
+    <string name="unroot_unsupported">Image boot di-patch oleh alat yang tidak dikenali Sovereign, jadi Sovereign tidak menyentuhnya. Tidak ada yang diubah.</string>
+    <string name="unroot_fail_read">Tidak bisa membaca partisi boot. Tidak ada yang diubah.</string>
+    <string name="unroot_fail_rebuild">Tidak bisa membangun ulang image stok. Tidak ada yang diubah.</string>
+    <string name="unroot_fail_backup">Tidak bisa menyimpan salinan image yang di-root, jadi tidak ada yang diubah.</string>
+    <string name="unroot_fail_write_reverted">Penulisan %1$s tidak lolos pengecekan, jadi image yang di-root dikembalikan. Tidak ada yang berubah; root-mu masih ada.</string>
+    <string name="unroot_fail_write_broken">Penulisan %1$s gagal dan image lama tidak bisa dikembalikan. Jangan mulai ulang dulu: flash image boot dari komputer terlebih dahulu.</string>
 </resources>

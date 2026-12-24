@@ -1198,7 +1198,6 @@
     <string name="nav_tweaks">Tweaks</string>
     <string name="fmt_confirm_execute">Are you sure you want to execute %1$s?</string>
     <string name="fmt_switch_to_slot_q">Switch to Slot %1$s?</string>
-    <string name="fmt_slot_holds_explain">Slot %1$s holds the other Android build on this phone. After a security update, rollback protection may refuse to boot an older build - if that happens, the bootloader falls back to the current slot on its own after a few tries. Sovereign sets the slot marker and verifies it; nothing reboots until you say so.</string>
     <string name="fmt_clipboard_explain">Whatever you copied sits on the clipboard where other apps can read it. Guard shows it here and wipes it %1$s after it lands - while Sovereign is open. Android blocks every app, Sovereign included, from touching the clipboard in the background.</string>
     <string name="fmt_wipes_copied">Wipes copied text %1$s after it lands</string>
     <string name="fmt_confirm_action">Confirm %1$s</string>
@@ -2750,4 +2749,23 @@
     <string name="lang_retry">Retry</string>
     <string name="lang_show_more">Show %1$d more languages</string>
     <string name="lang_show_fewer">Show fewer</string>
+    <string name="slotchk_checking">Checking slot %1$s…</string>
+    <string name="slotchk_cant_title">Can\'t switch to slot %1$s</string>
+    <string name="slotchk_update_pending">A system update is still finishing. Restart the phone first, then try again.</string>
+    <string name="slotchk_no_table">Sovereign couldn\'t read the partition table, so it can\'t confirm slot %1$s has Android on it. Not switching.</string>
+    <string name="slotchk_empty">Slot %1$s doesn\'t have a complete Android system (empty or partial: %2$s). Switching would leave the phone unable to start. This is normal: after an update or a ROM flash, this phone usually keeps a full system on one slot only.</string>
+    <string name="slotchk_bad_image">Slot %1$s has blank or damaged boot partitions (%2$s). Switching would leave the phone unable to start.</string>
+    <string name="slotchk_diff_build">Slot %1$s holds a different build (%2$s) than the one running now. A different or older build may not start with your current data.</string>
+    <string name="slotchk_unknown_build">Sovereign couldn\'t tell which build slot %1$s holds.</string>
+    <string name="slotchk_explain">Slot %1$s passed Sovereign\'s checks: its system partitions and boot images are there. It can still fail to start. If it does, the phone may stay on the boot screen or in fastboot mode: connect it to a computer and run fastboot --set-active=%2$s to get back. Nothing restarts until you say so.</string>
+    <string name="slotchk_overwritten">Slot %1$s\'s system was overwritten (%2$s): the system running now was installed over the same space, so slot %1$s can\'t start. Switching would leave the phone stuck on a "corrupted" screen. To use slot %1$s again, install a ROM onto it.</string>
+    <string name="unroot_working">Removing root…</string>
+    <string name="unroot_done">Root removed: %1$s is back to stock and the write was checked. Restart to finish. The rooted image is saved at %2$s: to root again later, flash it with fastboot or patch again in Sovereign.</string>
+    <string name="unroot_not_magisk">Nothing to undo: this phone\'s boot image isn\'t Magisk-patched. If root comes from another method (KernelSU, APatch), remove it with that method\'s own tool.</string>
+    <string name="unroot_unsupported">The boot image was patched by a tool Sovereign doesn\'t recognise, so Sovereign won\'t touch it. Nothing was changed.</string>
+    <string name="unroot_fail_read">Couldn\'t read the boot partition. Nothing was changed.</string>
+    <string name="unroot_fail_rebuild">Couldn\'t rebuild the stock image. Nothing was changed.</string>
+    <string name="unroot_fail_backup">Couldn\'t save a copy of the rooted image, so nothing was changed.</string>
+    <string name="unroot_fail_write_reverted">Writing %1$s didn\'t check out, so the rooted image was put back. Nothing changed; you\'re still rooted.</string>
+    <string name="unroot_fail_write_broken">Writing %1$s failed and the old image couldn\'t be put back. Don\'t restart yet: flash a boot image from a computer first.</string>
 </resources>

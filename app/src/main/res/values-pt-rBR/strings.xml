@@ -1198,7 +1198,6 @@
     <string name="nav_tweaks">Ajustes</string>
     <string name="fmt_confirm_execute">Tem certeza de que quer executar %1$s?</string>
     <string name="fmt_switch_to_slot_q">Trocar para o slot %1$s?</string>
-    <string name="fmt_slot_holds_explain">O slot %1$s guarda a outra build do Android neste celular. Depois de uma atualização de segurança, a proteção contra rollback pode recusar iniciar uma build mais antiga – se isso acontecer, o bootloader volta sozinho para o slot atual após algumas tentativas. O Sovereign define o marcador do slot e o confere; nada reinicia até você mandar.</string>
     <string name="fmt_clipboard_explain">O que você copia fica na área de transferência, onde outros apps podem ler. A guarda mostra aqui e apaga %1$s depois que chega – enquanto o Sovereign estiver aberto. O Android impede todo app, inclusive o Sovereign, de mexer na área de transferência em segundo plano.</string>
     <string name="fmt_wipes_copied">Apaga o texto copiado %1$s depois que chega</string>
     <string name="fmt_confirm_action">Confirmar %1$s</string>
@@ -2750,4 +2749,23 @@
     <string name="lang_retry">Tentar de novo</string>
     <string name="lang_show_more">Mostrar mais %1$d idiomas</string>
     <string name="lang_show_fewer">Mostrar menos</string>
+    <string name="slotchk_checking">Verificando o slot %1$s…</string>
+    <string name="slotchk_cant_title">Não dá para trocar para o slot %1$s</string>
+    <string name="slotchk_update_pending">Uma atualização do sistema ainda está terminando. Reinicie o celular primeiro e tente de novo.</string>
+    <string name="slotchk_no_table">O Sovereign não conseguiu ler a tabela de partições, então não pode confirmar que o slot %1$s tem Android. Não vai trocar.</string>
+    <string name="slotchk_empty">O slot %1$s não tem um sistema Android completo (vazio ou parcial: %2$s). Trocar deixaria o celular sem conseguir iniciar. Isso é normal: depois de uma atualização ou de instalar uma ROM, este celular costuma ter um sistema completo em um slot só.</string>
+    <string name="slotchk_bad_image">O slot %1$s tem partições de boot vazias ou danificadas (%2$s). Trocar deixaria o celular sem conseguir iniciar.</string>
+    <string name="slotchk_diff_build">O slot %1$s tem uma build diferente (%2$s) da que está rodando agora. Uma build diferente ou mais antiga pode não iniciar com seus dados atuais.</string>
+    <string name="slotchk_unknown_build">O Sovereign não conseguiu saber qual build está no slot %1$s.</string>
+    <string name="slotchk_explain">O slot %1$s passou nas verificações do Sovereign: as partições de sistema e as imagens de boot estão lá. Mesmo assim ele pode não iniciar. Se isso acontecer, o celular pode ficar na tela de inicialização ou no modo fastboot: conecte-o a um computador e rode fastboot --set-active=%2$s para voltar. Nada reinicia até você mandar.</string>
+    <string name="slotchk_overwritten">O sistema do slot %1$s foi sobrescrito (%2$s): o sistema atual foi instalado no mesmo espaço, então o slot %1$s não consegue iniciar. Trocar deixaria o celular preso numa tela de “corrompido”. Para usar o slot %1$s de novo, instale uma ROM nele.</string>
+    <string name="unroot_working">Removendo o root…</string>
+    <string name="unroot_done">Root removido: %1$s voltou ao original e a gravação foi conferida. Reinicie para terminar. A imagem com root está salva em %2$s: para fazer root de novo depois, grave-a com fastboot ou faça o patch de novo no Sovereign.</string>
+    <string name="unroot_not_magisk">Nada para desfazer: a imagem de boot deste celular não tem patch do Magisk. Se o root vem de outro método (KernelSU, APatch), remova com a ferramenta desse método.</string>
+    <string name="unroot_unsupported">A imagem de boot foi modificada por uma ferramenta que o Sovereign não reconhece, então o Sovereign não vai mexer nela. Nada foi alterado.</string>
+    <string name="unroot_fail_read">Não foi possível ler a partição de boot. Nada foi alterado.</string>
+    <string name="unroot_fail_rebuild">Não foi possível reconstruir a imagem original. Nada foi alterado.</string>
+    <string name="unroot_fail_backup">Não foi possível salvar uma cópia da imagem com root, então nada foi alterado.</string>
+    <string name="unroot_fail_write_reverted">A gravação de %1$s não pôde ser conferida, então a imagem com root foi colocada de volta. Nada mudou; você continua com root.</string>
+    <string name="unroot_fail_write_broken">A gravação de %1$s falhou e a imagem antiga não pôde ser colocada de volta. Não reinicie ainda: grave uma imagem de boot a partir de um computador primeiro.</string>
 </resources>

@@ -1198,7 +1198,6 @@
     <string name="nav_tweaks">İnce ayar</string>
     <string name="fmt_confirm_execute">%1$s çalıştırılsın mı?</string>
     <string name="fmt_switch_to_slot_q">%1$s yuvasına geçilsin mi?</string>
-    <string name="fmt_slot_holds_explain">%1$s yuvası bu telefondaki diğer Android derlemesini barındırıyor. Bir güvenlik güncellemesinden sonra geri alma koruması daha eski bir derlemeyi başlatmayı reddedebilir – böyle olursa bootloader birkaç denemeden sonra kendiliğinden geçerli yuvaya döner. Sovereign yuva işaretini ayarlar ve doğrular; sen söyleyene kadar hiçbir şey yeniden başlamaz.</string>
     <string name="fmt_clipboard_explain">Kopyaladığın her şey panoda durur ve diğer uygulamalar onu okuyabilir. Koruma onu burada gösterir ve kopyalandıktan %1$s sonra siler – Sovereign açıkken. Android, Sovereign dahil hiçbir uygulamanın arka planda panoya dokunmasına izin vermez.</string>
     <string name="fmt_wipes_copied">Kopyalanan metni %1$s sonra siler</string>
     <string name="fmt_confirm_action">Onayla: %1$s</string>
@@ -2750,4 +2749,23 @@
     <string name="lang_retry">Tekrar dene</string>
     <string name="lang_show_more">%1$d dil daha göster</string>
     <string name="lang_show_fewer">Daha az göster</string>
+    <string name="slotchk_checking">Slot %1$s kontrol ediliyor…</string>
+    <string name="slotchk_cant_title">Slot %1$s\'e geçilemiyor</string>
+    <string name="slotchk_update_pending">Bir sistem güncellemesi hâlâ tamamlanıyor. Önce telefonu yeniden başlat, sonra tekrar dene.</string>
+    <string name="slotchk_no_table">Sovereign bölüm tablosunu okuyamadı, bu yüzden slot %1$s üzerinde Android olduğunu doğrulayamıyor. Geçiş yapılmıyor.</string>
+    <string name="slotchk_empty">Slot %1$s üzerinde tam bir Android sistemi yok (boş veya eksik: %2$s). Geçiş yapmak telefonu açılamaz hâle getirir. Bu normaldir: bir güncellemeden veya ROM yüklemeden sonra bu telefon tam sistemi genelde yalnızca tek bir slotta tutar.</string>
+    <string name="slotchk_bad_image">Slot %1$s üzerindeki önyükleme bölümleri boş veya hasarlı (%2$s). Geçiş yapmak telefonu açılamaz hâle getirir.</string>
+    <string name="slotchk_diff_build">Slot %1$s şu an çalışandan farklı bir sürüm (%2$s) içeriyor. Farklı veya daha eski bir sürüm mevcut verilerinle açılmayabilir.</string>
+    <string name="slotchk_unknown_build">Sovereign slot %1$s üzerinde hangi sürümün olduğunu anlayamadı.</string>
+    <string name="slotchk_explain">Slot %1$s Sovereign kontrollerini geçti: sistem bölümleri ve önyükleme görüntüleri yerinde. Yine de açılmayabilir. Öyle olursa telefon açılış ekranında veya fastboot modunda kalabilir: bir bilgisayara bağla ve geri dönmek için fastboot --set-active=%2$s komutunu çalıştır. Sen söyleyene kadar hiçbir şey yeniden başlamaz.</string>
+    <string name="slotchk_overwritten">Slot %1$s sistemi üzerine yazıldı (%2$s): şu an çalışan sistem aynı alana kuruldu, bu yüzden slot %1$s açılamaz. Geçiş yapmak telefonu bir “bozuk” ekranında takılı bırakır. Slot %1$s\'i tekrar kullanmak için ona bir ROM yükle.</string>
+    <string name="unroot_working">Root kaldırılıyor…</string>
+    <string name="unroot_done">Root kaldırıldı: %1$s yeniden stok hâline getirildi ve yazma doğrulandı. Bitirmek için yeniden başlat. Root\'lu görüntü %2$s konumunda kayıtlı: daha sonra tekrar root için onu fastboot ile yükle veya Sovereign\'da yeniden yamala.</string>
+    <string name="unroot_not_magisk">Geri alınacak bir şey yok: bu telefonun önyükleme görüntüsü Magisk ile yamalanmamış. Root başka bir yöntemden geliyorsa (KernelSU, APatch), o yöntemin kendi aracıyla kaldır.</string>
+    <string name="unroot_unsupported">Önyükleme görüntüsü Sovereign\'ın tanımadığı bir araçla yamalanmış, bu yüzden Sovereign ona dokunmuyor. Hiçbir şey değiştirilmedi.</string>
+    <string name="unroot_fail_read">Önyükleme bölümü okunamadı. Hiçbir şey değiştirilmedi.</string>
+    <string name="unroot_fail_rebuild">Stok görüntü yeniden oluşturulamadı. Hiçbir şey değiştirilmedi.</string>
+    <string name="unroot_fail_backup">Root\'lu görüntünün bir kopyası kaydedilemedi, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <string name="unroot_fail_write_reverted">%1$s yazımı doğrulanamadı, bu yüzden root\'lu görüntü geri yazıldı. Hiçbir şey değişmedi; root hâlâ sende.</string>
+    <string name="unroot_fail_write_broken">%1$s yazımı başarısız oldu ve eski görüntü geri yazılamadı. Henüz yeniden başlatma: önce bir bilgisayardan önyükleme görüntüsü yükle.</string>
 </resources>

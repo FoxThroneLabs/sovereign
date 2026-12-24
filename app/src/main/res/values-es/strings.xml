@@ -1207,7 +1207,6 @@
     <string name="nav_tweaks">Retoques</string>
     <string name="fmt_confirm_execute">¿Seguro que quieres ejecutar %1$s?</string>
     <string name="fmt_switch_to_slot_q">¿Cambiar a la ranura %1$s?</string>
-    <string name="fmt_slot_holds_explain">La ranura %1$s contiene la otra compilación de Android de este teléfono. Tras una actualización de seguridad, la protección contra reversión puede negarse a arrancar una compilación más antigua; si eso ocurre, el gestor de arranque vuelve por sí solo a la ranura actual tras varios intentos. Sovereign establece el marcador de ranura y lo verifica; nada se reinicia hasta que tú lo indiques.</string>
     <string name="fmt_clipboard_explain">Lo que copiaste queda en el portapapeles, donde otras aplicaciones pueden leerlo. Guard lo muestra aquí y lo borra %1$s después de que llega, mientras Sovereign está abierto. Android impide que cualquier aplicación, incluida Sovereign, toque el portapapeles en segundo plano.</string>
     <string name="fmt_wipes_copied">Borra el texto copiado %1$s después de que llega</string>
     <string name="fmt_confirm_action">Confirmar %1$s</string>
@@ -2759,4 +2758,23 @@
     <string name="lang_retry">Reintentar</string>
     <string name="lang_show_more">Mostrar %1$d idiomas más</string>
     <string name="lang_show_fewer">Mostrar menos</string>
+    <string name="slotchk_checking">Comprobando la ranura %1$s…</string>
+    <string name="slotchk_cant_title">No se puede cambiar a la ranura %1$s</string>
+    <string name="slotchk_update_pending">Todavía se está terminando una actualización del sistema. Reinicia primero el teléfono y vuelve a intentarlo.</string>
+    <string name="slotchk_no_table">Sovereign no pudo leer la tabla de particiones, así que no puede confirmar que la ranura %1$s tenga Android. No se cambia.</string>
+    <string name="slotchk_empty">La ranura %1$s no tiene un sistema Android completo (vacío o parcial: %2$s). Cambiar dejaría el teléfono sin poder arrancar. Es normal: tras una actualización o flashear una ROM, este teléfono suele tener un sistema completo solo en una ranura.</string>
+    <string name="slotchk_bad_image">La ranura %1$s tiene particiones de arranque vacías o dañadas (%2$s). Cambiar dejaría el teléfono sin poder arrancar.</string>
+    <string name="slotchk_diff_build">La ranura %1$s tiene una compilación distinta (%2$s) a la que se está ejecutando. Una compilación distinta o más antigua puede no arrancar con tus datos actuales.</string>
+    <string name="slotchk_unknown_build">Sovereign no pudo saber qué compilación tiene la ranura %1$s.</string>
+    <string name="slotchk_explain">La ranura %1$s pasó las comprobaciones de Sovereign: sus particiones de sistema e imágenes de arranque están ahí. Aun así puede no arrancar. Si pasa, el teléfono puede quedarse en la pantalla de inicio o en modo fastboot: conéctalo a un ordenador y ejecuta fastboot --set-active=%2$s para volver. Nada se reinicia hasta que tú lo digas.</string>
+    <string name="slotchk_overwritten">El sistema de la ranura %1$s se sobrescribió (%2$s): el sistema actual se instaló en el mismo espacio, así que la ranura %1$s no puede arrancar. Cambiar dejaría el teléfono atascado en una pantalla de “dañado”. Para volver a usar la ranura %1$s, instala una ROM en ella.</string>
+    <string name="unroot_working">Quitando el root…</string>
+    <string name="unroot_done">Root eliminado: %1$s vuelve a estar de fábrica y la escritura se comprobó. Reinicia para terminar. La imagen con root está guardada en %2$s: para volver a rootear más adelante, flashéala con fastboot o parchea de nuevo en Sovereign.</string>
+    <string name="unroot_not_magisk">Nada que deshacer: la imagen de arranque de este teléfono no está parcheada con Magisk. Si el root viene de otro método (KernelSU, APatch), quítalo con la herramienta de ese método.</string>
+    <string name="unroot_unsupported">La imagen de arranque la parcheó una herramienta que Sovereign no reconoce, así que Sovereign no la toca. No se cambió nada.</string>
+    <string name="unroot_fail_read">No se pudo leer la partición de arranque. No se cambió nada.</string>
+    <string name="unroot_fail_rebuild">No se pudo reconstruir la imagen de fábrica. No se cambió nada.</string>
+    <string name="unroot_fail_backup">No se pudo guardar una copia de la imagen con root, así que no se cambió nada.</string>
+    <string name="unroot_fail_write_reverted">La escritura de %1$s no se pudo comprobar, así que se volvió a poner la imagen con root. No cambió nada; sigues con root.</string>
+    <string name="unroot_fail_write_broken">La escritura de %1$s falló y no se pudo volver a poner la imagen anterior. No reinicies todavía: flashea primero una imagen de arranque desde un ordenador.</string>
 </resources>

@@ -62,6 +62,56 @@ object MagiskPatcher {
         return Result(false, log.toString(), null)
     }
 
+    enum class Unpatch { RESTORED, NOT_PATCHED, UNSUPPORTED, ERROR }
+    data class UnpatchResult(val outcome: Unpatch, val log: String, val outputFile: File?)
+
+    /**
+     * Undo a Magisk patch the way Magisk's own uninstaller.sh does when there is no
+     * stock backup file: restore the original ramdisk from the copy Magisk keeps
+     * inside the patched image (.backup/), then repack. Pure file work: nothing is
+     * flashed. NOT_PATCHED / UNSUPPORTED mean the image must be left alone.
+     */
+    fun restoreStock(context: Context, patchedImage: File): UnpatchResult {
+        val log = StringBuilder()
+        fun done(o: Unpatch, f: File? = null) = UnpatchResult(o, log.toString(), f)
+        val work = File(context.cacheDir, "magisk_unpatch")
+        try {
+            if (work.exists()) work.deleteRecursively()
+            work.mkdirs()
+            patchedImage.copyTo(File(work, "boot.img"), overwrite = true)
+            val (uc, uout) = magiskboot(context, work, "unpack", "boot.img")
+            log.append(uout)
+            if (uc != 0) return done(Unpatch.ERROR)
+            if (!File(work, "ramdisk.cpio").exists()) return done(Unpatch.NOT_PATCHED)
+            when (magiskboot(context, work, "cpio", "ramdisk.cpio", "test").first) {
+                0 -> return done(Unpatch.NOT_PATCHED)
+                1 -> {}
+                else -> return done(Unpatch.UNSUPPORTED)
+            }
+            val (rc, rout) = magiskboot(context, work, "cpio", "ramdisk.cpio", "restore")
+            log.append(rout)
+            if (rc != 0) return done(Unpatch.ERROR)
+            // The restored ramdisk must now read as stock.
+            if (magiskboot(context, work, "cpio", "ramdisk.cpio", "test").first != 0) return done(Unpatch.ERROR)
+            // Stock image had no ramdisk of its own (Magisk made one): drop it, as uninstaller.sh does.
+            if (magiskboot(context, work, "cpio", "ramdisk.cpio", "exists init").first != 0) {
+                File(work, "ramdisk.cpio").delete()
+            }
+            val (pc, pout) = magiskboot(context, work, "repack", "boot.img")
+            log.append(pout)
+            val out = File(work, "new-boot.img")
+            if (pc != 0 || !out.isFile || out.length() == 0L) return done(Unpatch.ERROR)
+            val dest = File(context.cacheDir, "unrooted_boot.img")
+            out.copyTo(dest, overwrite = true)
+            return done(Unpatch.RESTORED, dest)
+        } catch (e: Throwable) {
+            log.append("! ").append(e.message).append('\n')
+            return done(Unpatch.ERROR)
+        } finally {
+            try { work.deleteRecursively() } catch (_: Exception) {}
+        }
+    }
+
     /**
      * Patch [stockImage] (a stock init_boot.img / boot.img) and return the Magisk-
      * patched image as a file in cacheDir. Pure file work: nothing is flashed.

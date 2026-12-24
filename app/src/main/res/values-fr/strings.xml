@@ -1198,7 +1198,6 @@
     <string name="nav_tweaks">Retouches</string>
     <string name="fmt_confirm_execute">Voulez-vous vraiment exécuter %1$s ?</string>
     <string name="fmt_switch_to_slot_q">Passer au slot %1$s ?</string>
-    <string name="fmt_slot_holds_explain">Le slot %1$s contient l\'autre build Android de ce téléphone. Après une mise à jour de sécurité, la protection anti-retour peut refuser de démarrer un build plus ancien – dans ce cas, le bootloader revient de lui-même au slot actuel après quelques essais. Sovereign définit le marqueur de slot et le vérifie ; rien ne redémarre tant que vous ne le décidez pas.</string>
     <string name="fmt_clipboard_explain">Ce que vous copiez reste dans le presse-papiers, où d\'autres apps peuvent le lire. La garde l\'affiche ici et l\'efface %1$s après la copie – tant que Sovereign est ouvert. Android interdit à toutes les apps, Sovereign compris, d\'accéder au presse-papiers en arrière-plan.</string>
     <string name="fmt_wipes_copied">Efface le texte copié %1$s après la copie</string>
     <string name="fmt_confirm_action">Confirmer %1$s</string>
@@ -2750,4 +2749,23 @@
     <string name="lang_retry">Réessayer</string>
     <string name="lang_show_more">Afficher %1$d autres langues</string>
     <string name="lang_show_fewer">Afficher moins</string>
+    <string name="slotchk_checking">Vérification du slot %1$s…</string>
+    <string name="slotchk_cant_title">Impossible de passer au slot %1$s</string>
+    <string name="slotchk_update_pending">Une mise à jour système est encore en cours. Redémarrez d\'abord le téléphone, puis réessayez.</string>
+    <string name="slotchk_no_table">Sovereign n\'a pas pu lire la table des partitions et ne peut donc pas confirmer qu\'Android est présent sur le slot %1$s. Pas de changement.</string>
+    <string name="slotchk_empty">Le slot %1$s n\'a pas de système Android complet (vide ou partiel : %2$s). Changer de slot empêcherait le téléphone de démarrer. C\'est normal : après une mise à jour ou le flash d\'une ROM, ce téléphone ne garde en général un système complet que sur un seul slot.</string>
+    <string name="slotchk_bad_image">Le slot %1$s a des partitions de démarrage vides ou endommagées (%2$s). Changer de slot empêcherait le téléphone de démarrer.</string>
+    <string name="slotchk_diff_build">Le slot %1$s contient un autre build (%2$s) que celui en cours. Un build différent ou plus ancien peut ne pas démarrer avec vos données actuelles.</string>
+    <string name="slotchk_unknown_build">Sovereign n\'a pas pu déterminer quel build contient le slot %1$s.</string>
+    <string name="slotchk_explain">Le slot %1$s a passé les vérifications de Sovereign : ses partitions système et ses images de démarrage sont présentes. Il peut quand même ne pas démarrer. Dans ce cas, le téléphone peut rester sur l\'écran de démarrage ou en mode fastboot : branchez-le à un ordinateur et lancez fastboot --set-active=%2$s pour revenir. Rien ne redémarre sans votre accord.</string>
+    <string name="slotchk_overwritten">Le système du slot %1$s a été écrasé (%2$s) : le système actuel a été installé au même emplacement, donc le slot %1$s ne peut pas démarrer. Changer de slot bloquerait le téléphone sur un écran « corrompu ». Pour réutiliser le slot %1$s, installez-y une ROM.</string>
+    <string name="unroot_working">Suppression du root…</string>
+    <string name="unroot_done">Root supprimé : %1$s est revenu d\'origine et l\'écriture a été vérifiée. Redémarrez pour terminer. L\'image rootée est enregistrée dans %2$s : pour rooter à nouveau plus tard, flashez-la avec fastboot ou repatchez dans Sovereign.</string>
+    <string name="unroot_not_magisk">Rien à annuler : l\'image de démarrage de ce téléphone n\'est pas patchée par Magisk. Si le root vient d\'une autre méthode (KernelSU, APatch), retirez-le avec l\'outil de cette méthode.</string>
+    <string name="unroot_unsupported">L\'image de démarrage a été patchée par un outil que Sovereign ne reconnaît pas, donc Sovereign n\'y touche pas. Rien n\'a été modifié.</string>
+    <string name="unroot_fail_read">Impossible de lire la partition de démarrage. Rien n\'a été modifié.</string>
+    <string name="unroot_fail_rebuild">Impossible de reconstruire l\'image d\'origine. Rien n\'a été modifié.</string>
+    <string name="unroot_fail_backup">Impossible d\'enregistrer une copie de l\'image rootée, donc rien n\'a été modifié.</string>
+    <string name="unroot_fail_write_reverted">L\'écriture de %1$s n\'a pas pu être vérifiée, donc l\'image rootée a été remise. Rien n\'a changé ; vous êtes toujours root.</string>
+    <string name="unroot_fail_write_broken">L\'écriture de %1$s a échoué et l\'ancienne image n\'a pas pu être remise. Ne redémarrez pas encore : flashez d\'abord une image de démarrage depuis un ordinateur.</string>
 </resources>
