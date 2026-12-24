@@ -106,7 +106,7 @@ object BootloopGuard {
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Bootloop recovery", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Tells you when Sovereign turned off modules or root after repeated failed boots."
+                    description = tr(R.string.bg_tells_you_when_sovereign_turned_off)
                 }
             )
         }
@@ -174,12 +174,12 @@ fun RescueRecoveryCard() {
     if (!done && mode != "degraded" && mode != "rescue-only") return
 
     val hardOff = mode == "rescue-only"
-    InfoCard(if (hardOff) "Recover root" else "Modules disabled") {
+    InfoCard(if (hardOff) tr(R.string.bg_recover_root) else tr(R.string.bg_modules_disabled)) {
         Text(
             when {
-                done -> "Root and your modules are back on. Reboot to finish bringing everything back cleanly."
-                hardOff -> "Your phone failed to boot repeatedly, so Sovereign turned OFF root to get you booting again. Your modules are off too. Re-enable turns root and modules back on."
-                else -> "Your phone failed to boot repeatedly, so Sovereign turned OFF your modules to get you booting. Root is still on. Re-enable turns your modules back on."
+                done -> tr(R.string.bg_root_and_your_modules_are_back)
+                hardOff -> tr(R.string.bg_your_phone_failed_to_boot_repeatedly_2)
+                else -> tr(R.string.bg_your_phone_failed_to_boot_repeatedly)
             },
             color = currentTheme().bodyText,
             fontSize = 13.sp
@@ -199,7 +199,7 @@ fun RescueRecoveryCard() {
                             BootloopGuard.cancel(context)
                             done = true
                         } else {
-                            error = resp ?: "Couldn't reach the Sovereign daemon."
+                            error = resp ?: tr(R.string.bg_couldn_t_reach_the_sovereign_daemon)
                         }
                     }
                 },
@@ -211,8 +211,8 @@ fun RescueRecoveryCard() {
                 Text(
                     when {
                         working -> "Working…"
-                        hardOff -> "Re-enable root"
-                        else -> "Re-enable modules"
+                        hardOff -> tr(R.string.bg_re_enable_root)
+                        else -> tr(R.string.bg_re_enable_modules)
                     },
                     fontWeight = FontWeight.Bold
                 )

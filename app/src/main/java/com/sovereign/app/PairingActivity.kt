@@ -87,9 +87,9 @@ class PairingActivity : ComponentActivity() {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (port > 0) {
-                            "Wireless debugging found on port $port. Type the 6-digit code from the pairing dialog."
+                            tr(R.string.pa_wireless_debugging_found_on_port_type, port)
                         } else {
-                            "No pairing service was found. Open the pairing dialog and try again."
+                            tr(R.string.pa_no_pairing_service_was_found_open)
                         },
                         color = Color.Gray,
                         fontSize = 13.sp
@@ -131,7 +131,7 @@ class PairingActivity : ComponentActivity() {
                             onClick = {
                                 val codeStr = code.trim()
                                 if (codeStr.isEmpty() || port <= 0) {
-                                    error = "Enter the 6-digit code first"
+                                    error = tr(R.string.pa_enter_the_6_digit_code_first)
                                     return@Button
                                 }
                                 busy = true
@@ -158,7 +158,7 @@ class PairingActivity : ComponentActivity() {
                                                 finish()
                                             }
                                         } else {
-                                            val err = res.exceptionOrNull()?.message ?: "Pairing failed"
+                                            val err = res.exceptionOrNull()?.message ?: tr(R.string.sv_pairing_failed)
                                             WirelessDebuggingManager.setStatus(WirelessStatus.Failed(err))
                                             error = err
                                             busy = false
@@ -170,7 +170,7 @@ class PairingActivity : ComponentActivity() {
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(if (busy) "Pairing..." else "Pair", fontWeight = FontWeight.Bold)
+                            Text(if (busy) "Pairing..." else tr(R.string.pair), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

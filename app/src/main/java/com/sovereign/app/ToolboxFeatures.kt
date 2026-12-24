@@ -148,8 +148,8 @@ private fun formatBytes(bytes: Long): String {
 
 private fun laneStatusText(): String = when {
     FoxlinkLane.isConnected() -> "Connected"
-    FoxlinkLane.hasEndpoint() -> "Endpoint known, not connected"
-    else -> "Not connected"
+    FoxlinkLane.hasEndpoint() -> tr(R.string.fz_endpoint_known_not_connected)
+    else -> tr(R.string.fz_not_connected)
 }
 
 @Composable
@@ -158,17 +158,17 @@ fun ToolboxScreen(onBack: () -> Unit) {
     Surface(color = TB_BG, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TbButton(if (section >= 0) "Tools" else "Back") {
+                TbButton(if (section >= 0) tr(R.string.nav_tools) else tr(R.string.back_2)) {
                     if (section >= 0) section = -1 else onBack()
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        if (section >= 0) TB_TOOLS[section].name else "Toolbox",
+                        if (section >= 0) TB_TOOLS[section].name else tr(R.string.toolbox),
                         fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White
                     )
                     Text(
-                        if (section >= 0) TB_TOOLS[section].blurb else "Seven everyday tools, no extra apps",
+                        if (section >= 0) TB_TOOLS[section].blurb else tr(R.string.tf_seven_everyday_tools_no_extra_apps),
                         fontSize = 11.sp, color = TB_GRAY
                     )
                 }
@@ -233,15 +233,15 @@ private fun readHealth(context: Context): HealthData {
         BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
         BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
         BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Unspecified failure"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.tf_unspecified_failure)
         else -> "Unknown"
     }
     val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)) {
         BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
         BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
         BatteryManager.BATTERY_STATUS_FULL -> "Full"
-        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> tr(R.string.tf_not_charging)
         else -> "Unknown"
     }
     val plugged = when (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) {
@@ -249,7 +249,7 @@ private fun readHealth(context: Context): HealthData {
         BatteryManager.BATTERY_PLUGGED_USB -> "USB"
         BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
         BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
-        0 -> "On battery"
+        0 -> tr(R.string.tf_on_battery)
         else -> "Other"
     }
     val stat = StatFs(Environment.getDataDirectory().absolutePath)
@@ -276,7 +276,7 @@ private fun readHealth(context: Context): HealthData {
             PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
             else -> "Unknown"
         }
-    } else "Unavailable (needs Android 10+)"
+    } else tr(R.string.tf_unavailable_needs_android_10)
     return HealthData(
         batteryLevel = level,
         batteryTempC = tempC,
@@ -310,33 +310,33 @@ private fun TbHealth() {
             Text(stringResource(R.string.reading_device_health), fontSize = 12.sp, color = TB_GRAY)
         } else {
             Text(stringResource(R.string.battery), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-            TbRow("Level", if (d.batteryLevel >= 0) "${d.batteryLevel}%" else "-")
-            TbRow("Status", d.batteryStatus)
-            TbRow("Power source", d.batteryPlugged)
-            TbRow("Health", d.batteryHealth)
-            TbRow("Temperature", if (d.batteryTempC >= 0) String.format(Locale.US, "%.1f C", d.batteryTempC) else "-")
-            TbRow("Voltage", if (d.batteryVoltageMv > 0) String.format(Locale.US, "%.2f V", d.batteryVoltageMv / 1000f) else "-")
+            TbRow(tr(R.string.lbl_level), if (d.batteryLevel >= 0) "${d.batteryLevel}%" else "-")
+            TbRow(tr(R.string.lbl_status), d.batteryStatus)
+            TbRow(tr(R.string.tf_power_source), d.batteryPlugged)
+            TbRow(tr(R.string.lbl_health), d.batteryHealth)
+            TbRow(tr(R.string.lbl_temperature), if (d.batteryTempC >= 0) String.format(Locale.US, "%.1f C", d.batteryTempC) else "-")
+            TbRow(tr(R.string.lbl_voltage), if (d.batteryVoltageMv > 0) String.format(Locale.US, "%.2f V", d.batteryVoltageMv / 1000f) else "-")
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.storage_internal), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-            TbRow("Total", formatBytes(d.storageTotal))
+            TbRow(tr(R.string.tf_total), formatBytes(d.storageTotal))
             TbRow("Free", formatBytes(d.storageFree))
-            TbRow("Used", formatBytes(d.storageTotal - d.storageFree))
+            TbRow(tr(R.string.tf_used), formatBytes(d.storageTotal - d.storageFree))
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.memory_ram), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-            TbRow("Total", formatBytes(d.ramTotal))
-            TbRow("Available", formatBytes(d.ramAvail))
-            TbRow("Low memory", if (d.lowMemory) "Yes" else "No", if (d.lowMemory) TB_RED else Color.White)
+            TbRow(tr(R.string.tf_total), formatBytes(d.ramTotal))
+            TbRow(tr(R.string.tf_available), formatBytes(d.ramAvail))
+            TbRow(tr(R.string.tf_low_memory), if (d.lowMemory) tr(R.string.yes) else "No", if (d.lowMemory) TB_RED else Color.White)
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.system), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-            TbRow("Uptime", d.uptimeText)
+            TbRow(tr(R.string.lbl_uptime), d.uptimeText)
             TbRow(
-                "Thermal status", d.thermalText,
+                tr(R.string.lbl_thermal_status), d.thermalText,
                 if (d.thermalText == "Severe" || d.thermalText == "Critical" ||
                     d.thermalText == "Emergency" || d.thermalText == "Shutdown") TB_RED else Color.White
             )
         }
         Spacer(modifier = Modifier.height(14.dp))
-        TbButton("Refresh") { tick++ }
+        TbButton(tr(R.string.refresh)) { tick++ }
     }
 }
 
@@ -467,7 +467,7 @@ private fun TbAppExplorer() {
                         if (selected == app.packageName) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TbButton("App settings") {
+                                TbButton(tr(R.string.gd_app_settings)) {
                                     try {
                                         context.startActivity(
                                             Intent(
@@ -477,7 +477,7 @@ private fun TbAppExplorer() {
                                         )
                                     } catch (e: Exception) { }
                                 }
-                                TbButton("Uninstall") {
+                                TbButton(tr(R.string.gd_uninstall)) {
                                     try {
                                         context.startActivity(
                                             Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
@@ -537,17 +537,17 @@ private fun TbSensors() {
             onDispose { sensorManager.unregisterListener(listener) }
         }
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            TbButton("All sensors") { selected = null }
+            TbButton(tr(R.string.tf_all_sensors)) { selected = null }
             Spacer(modifier = Modifier.height(10.dp))
             Text(sel.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
             Text(sel.stringType, fontSize = 11.sp, color = TB_GRAY)
             Spacer(modifier = Modifier.height(10.dp))
-            TbRow("Vendor", sel.vendor)
-            TbRow("Type", sel.type.toString())
-            TbRow("Power", String.format(Locale.US, "%.3f mA", sel.power))
-            TbRow("Resolution", sel.resolution.toString())
-            TbRow("Max range", sel.maximumRange.toString())
-            TbRow("Accuracy (live)", if (accuracy < 0) "No report yet" else accuracy.toString())
+            TbRow(tr(R.string.tf_vendor), sel.vendor)
+            TbRow(tr(R.string.type), sel.type.toString())
+            TbRow(tr(R.string.tf_power), String.format(Locale.US, "%.3f mA", sel.power))
+            TbRow(tr(R.string.tf_resolution), sel.resolution.toString())
+            TbRow(tr(R.string.tf_max_range), sel.maximumRange.toString())
+            TbRow(tr(R.string.tf_accuracy_live), if (accuracy < 0) tr(R.string.tf_no_report_yet) else accuracy.toString())
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.live_values), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             Spacer(modifier = Modifier.height(4.dp))
@@ -612,7 +612,7 @@ private fun TbNetworkDoctor() {
             val network = cm.activeNetwork
             val caps = if (network != null) cm.getNetworkCapabilities(network) else null
             if (caps == null) {
-                "No active network"
+                tr(R.string.tf_no_active_network)
             } else {
                 val transports = listOf(
                     NetworkCapabilities.TRANSPORT_WIFI to "Wi-Fi",
@@ -636,12 +636,12 @@ private fun TbNetworkDoctor() {
             @Suppress("DEPRECATION")
             val info = wm.connectionInfo
             if (info == null || info.networkId == -1 && info.bssid == null) {
-                "Wi-Fi not connected"
+                tr(R.string.tf_wi_fi_not_connected)
             } else {
                 val rawSsid = info.ssid?.trim('"') ?: ""
                 val ssid = when {
                     rawSsid.isBlank() || rawSsid == "<unknown ssid>" ->
-                        "Unavailable (Android hides the SSID without location permission)"
+                        tr(R.string.tf_unavailable_android_hides_the_ssid_without)
                     else -> rawSsid
                 }
                 buildString {
@@ -714,7 +714,7 @@ private fun TbNetworkDoctor() {
                 val ok = withTimeoutOrNull(4000) {
                     try { InetAddress.getByName(gw).isReachable(2000) } catch (e: Exception) { false }
                 } ?: false
-                "$gw - " + if (ok) "Reachable" else "No reply"
+                "$gw - " + if (ok) "Reachable" else tr(R.string.tf_no_reply)
             }
         }
         checking = false
@@ -731,7 +731,7 @@ private fun TbNetworkDoctor() {
         Spacer(modifier = Modifier.height(12.dp))
         Text(stringResource(R.string.dns_servers), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(if (dnsServers.isEmpty()) "None reported" else dnsServers.joinToString(", "),
+        Text(if (dnsServers.isEmpty()) tr(R.string.tf_none_reported) else dnsServers.joinToString(", "),
             fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
         Text(stringResource(R.string.interfaces), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
@@ -752,7 +752,7 @@ private fun TbNetworkDoctor() {
         Text(stringResource(R.string.live_checks), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         if (dnsResults.isEmpty()) {
-            Text(if (checking) "Resolving..." else "Not run yet - tap Refresh checks.",
+            Text(if (checking) "Resolving..." else tr(R.string.tf_not_run_yet_tap_refresh_checks),
                 fontSize = 12.sp, color = TB_GRAY)
         } else {
             dnsResults.forEach { (host, result) ->
@@ -764,7 +764,7 @@ private fun TbNetworkDoctor() {
         }
         Text(stringResource(R.string.fmt_gateway, gatewayResult), fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
-        TbButton(if (checking) "Checking..." else "Refresh checks", enabled = !checking) { tick++ }
+        TbButton(if (checking) "Checking..." else tr(R.string.tf_refresh_checks), enabled = !checking) { tick++ }
     }
 }
 
@@ -875,7 +875,7 @@ private fun TbMediaStats() {
                 fontSize = 12.sp, color = Color.White
             )
             Spacer(modifier = Modifier.height(12.dp))
-            TbButton("Grant media permission") {
+            TbButton(tr(R.string.tf_grant_media_permission)) {
                 requester.launch(mediaPermissionsForSdk().toTypedArray())
             }
         } else {
@@ -885,11 +885,11 @@ private fun TbMediaStats() {
             } else {
                 Text(stringResource(R.string.library_totals), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
-                TbRow("Images", "${s.images.count} files - ${formatBytes(s.images.bytes)}")
-                TbRow("Videos", "${s.videos.count} files - ${formatBytes(s.videos.bytes)}")
-                TbRow("Audio", "${s.audio.count} files - ${formatBytes(s.audio.bytes)}")
+                TbRow(tr(R.string.tf_images), "${s.images.count} files - ${formatBytes(s.images.bytes)}")
+                TbRow(tr(R.string.tf_videos), "${s.videos.count} files - ${formatBytes(s.videos.bytes)}")
+                TbRow(tr(R.string.tf_audio), "${s.audio.count} files - ${formatBytes(s.audio.bytes)}")
                 TbRow(
-                    "All media",
+                    tr(R.string.tf_all_media),
                     "${s.images.count + s.videos.count + s.audio.count} files - " +
                         formatBytes(s.images.bytes + s.videos.bytes + s.audio.bytes)
                 )
@@ -906,13 +906,13 @@ private fun TbMediaStats() {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(entry.name, fontSize = 12.sp, color = Color.White)
-                            Text(entry.mime.ifBlank { "unknown type" }, fontSize = 10.sp, color = TB_GRAY)
+                            Text(entry.mime.ifBlank { tr(R.string.tf_unknown_type) }, fontSize = 10.sp, color = TB_GRAY)
                         }
                         Text(formatBytes(entry.bytes), fontSize = 12.sp, color = Color.White)
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                TbButton("Refresh", enabled = !loading) {
+                TbButton(tr(R.string.refresh), enabled = !loading) {
                     stats = null
                     hasAccess = hasMediaAccess(context)
                 }
@@ -975,8 +975,8 @@ private fun TbLogViewer() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TbButton(if (busy) "Reading..." else "Refresh", enabled = !busy) { refresh() }
-            TbButton("Save", enabled = log.isNotBlank() && !busy) {
+            TbButton(if (busy) "Reading..." else tr(R.string.refresh), enabled = !busy) { refresh() }
+            TbButton(tr(R.string.save), enabled = log.isNotBlank() && !busy) {
                 scope.launch {
                     val saved = withContext(Dispatchers.IO) {
                         try {
@@ -998,7 +998,7 @@ private fun TbLogViewer() {
         }
         if (lines.isEmpty()) {
             Text(
-                if (log.isBlank()) "No log loaded." else "No lines match the filter.",
+                if (log.isBlank()) tr(R.string.tf_no_log_loaded) else tr(R.string.tf_no_lines_match_the_filter),
                 fontSize = 12.sp, color = TB_GRAY
             )
         } else {
@@ -1055,13 +1055,13 @@ private fun TbCapture() {
             fontSize = 11.sp, color = TB_GRAY
         )
         Spacer(modifier = Modifier.height(12.dp))
-        TbButton(if (busy) "Working..." else "Take screenshot", enabled = !busy) {
+        TbButton(if (busy) "Working..." else tr(R.string.tf_take_screenshot), enabled = !busy) {
             val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val path = "$dirPath/shot-$ts.png"
             runCapture("screencap -p '$path'", "Capturing screenshot...", path)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        TbButton(if (busy) "Working..." else "Record screen (10s)", enabled = !busy) {
+        TbButton(if (busy) "Working..." else tr(R.string.tf_record_screen_10s), enabled = !busy) {
             val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val path = "$dirPath/rec-$ts.mp4"
             runCapture("screenrecord --time-limit 10 '$path'", "Recording for 10 seconds...", path)

@@ -92,7 +92,7 @@ object SageAlerts {
                     "Sage Alerts",
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
-                channel.description = "Sage taps your shoulder when something needs you."
+                channel.description = tr(R.string.sa_sage_taps_your_shoulder_when_something)
                 manager.createNotificationChannel(channel)
             }
         }
@@ -112,7 +112,7 @@ object SageAlerts {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle("Sage 🧙")
+            .setContentTitle(tr(R.string.sa_sage))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pending)

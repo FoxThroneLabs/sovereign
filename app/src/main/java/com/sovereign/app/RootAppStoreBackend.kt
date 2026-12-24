@@ -85,9 +85,9 @@ data class RemoteRootApp(
             developer = developer,
             license = license,
             versionLabel = when {
-                paid -> "Available from Google Play"
+                paid -> tr(R.string.rasb_available_from_google_play)
                 version != null -> "v$version"
-                else -> "Version pending verification"
+                else -> tr(R.string.rasb_version_pending_verification)
             },
             rootNote = rootNote,
             sourceLabel = if (paid) "Google Play" else "Official release page",
@@ -602,10 +602,7 @@ object RootAppInstaller {
             }
             return RootAppInstallResult(
                 false,
-                "$displayName is downloaded and verified, but " +
-                    "Android hasn't given Sovereign permission " +
-                    "to install apps. Allow \"Install unknown " +
-                    "apps\" for Sovereign, then tap Install again."
+                tr(R.string.rasbm_is_downloaded_and_verified_but_android, displayName)
             )
         }
         return when (val outcome = runSystemInstallSession(
@@ -618,46 +615,29 @@ object RootAppInstaller {
                     apkFile.delete()
                     RootAppInstallResult(
                         true,
-                        "$displayName installed and confirmed " +
-                            "-- through Android's system " +
-                            "installer, since Sovereign's own " +
-                            "root isn't live on this phone. The " +
-                            "download was verified before the " +
-                            "installer saw it."
+                        tr(R.string.rasbm_installed_and_confirmed_through_android_s, displayName)
                     )
                 } else {
                     RootAppInstallResult(
                         false,
-                        "The system installer reported success " +
-                            "for $displayName, but Sovereign " +
-                            "couldn't confirm the package " +
-                            "afterwards, so it isn't claiming " +
-                            "the install. Check your app list."
+                        tr(R.string.rasbm_the_system_installer_reported_success_for, displayName)
                     )
                 }
             }
             is SystemInstallOutcome.Aborted ->
                 RootAppInstallResult(
                     false,
-                    "Install of $displayName was cancelled in " +
-                        "the system installer -- nothing was " +
-                        "installed. The verified file is still " +
-                        "in Downloads; tap Install to try again."
+                    tr(R.string.rasbm_install_of_was_cancelled_in_the, displayName)
                 )
             is SystemInstallOutcome.Unconfirmed ->
                 RootAppInstallResult(
                     false,
-                    "$displayName was verified and handed to " +
-                        "Android's system installer. If you " +
-                        "confirmed there, it will finish " +
-                        "installing -- Sovereign couldn't " +
-                        "confirm the result itself."
+                    tr(R.string.rasbm_was_verified_and_handed_to_android, displayName)
                 )
             is SystemInstallOutcome.Failed ->
                 RootAppInstallResult(
                     false,
-                    "The system installer couldn't install " +
-                        "$displayName" +
+                    tr(R.string.rasbm_the_system_installer_couldn_t_install, displayName) +
                         (outcome.reason
                             ?.takeIf { it.isNotBlank() }
                             ?.let { ": $it" } ?: ".") +
@@ -757,9 +737,7 @@ object RootAppInstaller {
                         if (confirmIntent == null) {
                             finish(
                                 SystemInstallOutcome.Failed(
-                                    "the system installer did " +
-                                        "not provide its confirm " +
-                                        "screen"
+                                    tr(R.string.rasbm_the_system_installer_did_not_provide)
                                 )
                             )
                         } else {
@@ -772,8 +750,7 @@ object RootAppInstaller {
                             } catch (e: Exception) {
                                 finish(
                                     SystemInstallOutcome.Failed(
-                                        "could not open the " +
-                                            "system installer: " +
+                                        tr(R.string.rasbm_could_not_open_the_system_installer) +
                                             (e.message
                                                 ?: "unknown error")
                                     )

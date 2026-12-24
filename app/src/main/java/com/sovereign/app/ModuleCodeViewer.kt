@@ -191,7 +191,7 @@ object ModuleCodeRules {
         s.length == 64 && s.all { it in '0'..'9' || it in 'a'..'f' }
 
     fun formatSize(bytes: Long): String = when {
-        bytes < 0 -> "size unknown"
+        bytes < 0 -> tr(R.string.mcv_size_unknown)
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
         else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
@@ -510,7 +510,7 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = listing?.title ?: "Module code",
+                            text = listing?.title ?: tr(R.string.mcv_module_code),
                             color = theme.headingText,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
@@ -632,13 +632,13 @@ fun ModuleCodeViewerDialog(source: ModuleCodeSource, onDismiss: () -> Unit) {
                             Text(
                                 text = when (state) {
                                     ModuleSigning.State.VERIFIED ->
-                                        "The signature checks out against Sovereign's pinned module key: this package is genuine and untampered. Signing proves where a module came from — it is not a guarantee that a module is safe, which is why this viewer exists."
+                                        tr(R.string.mcv_the_signature_checks_out_against_sovereign)
                                     ModuleSigning.State.MISMATCH ->
-                                        "This package does NOT check out against Sovereign's signing key. It is not the package Sovereign published — do not trust it as a genuine Sovereign module."
+                                        tr(R.string.mcv_this_package_does_not_check_out)
                                     ModuleSigning.State.UNSIGNED ->
-                                        "The catalog publishes no signature for this module, so the hash above is only the computed hash of the exact file you are reading — not a verification."
+                                        tr(R.string.mcv_the_catalog_publishes_no_signature_for)
                                     ModuleSigning.State.SIGNED_UNVERIFIED ->
-                                        "The catalog publishes a signature for this module, but this copy of the package could not be read back for checking."
+                                        tr(R.string.mcv_the_catalog_publishes_a_signature_for)
                                 },
                                 color = theme.mutedText,
                                 fontSize = 11.sp

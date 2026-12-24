@@ -38,7 +38,7 @@ class SovereignPairingReceiver : BroadcastReceiver() {
                                     // Connected
                                 }
                             } else {
-                                val err = res.exceptionOrNull()?.message ?: "Pairing failed"
+                                val err = res.exceptionOrNull()?.message ?: tr(R.string.sv_pairing_failed)
                                 WirelessDebuggingManager.setStatus(WirelessStatus.Failed(err))
                             }
                         }

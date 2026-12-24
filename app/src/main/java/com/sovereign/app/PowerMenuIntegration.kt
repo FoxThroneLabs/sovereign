@@ -108,17 +108,13 @@ object PowerMenuIntegration {
     /** Human-readable next-step guidance for the Throne toggle UI. */
     fun guidance(step: Step): String = when (step) {
         Step.NEED_LSPOSED ->
-            "Install LSPosed first: open Magisk \u2192 Modules \u2192 Install from storage, " +
-            "pick the LSPosed (Zygisk) zip, then reboot. It rides on the Zygisk you already have."
+            tr(R.string.pmim_install_lsposed_first_open_magisk_u2192)
         Step.NEED_MODULE ->
-            "Install the Sovereign Power Menu module app, then enable it in LSPosed."
+            tr(R.string.pmi_install_the_sovereign_power_menu_module)
         Step.NEED_ENABLE_IN_MANAGER ->
-            "In LSPosed Manager: enable \u201CSovereign Power Menu\u201D and tick its scope " +
-            "\u201CSystem UI\u201D, reboot, then turn this switch on."
+            tr(R.string.pmim_in_lsposed_manager_enable_u201csovereign_power)
         Step.READY ->
-            "Active. Long-press Power \u2192 you'll see Reboot to recovery / bootloader. " +
-            "If SystemUI ever misbehaves, this switch (or deleting " +
-            "/data/adb/sovereign/powermenu_on) turns it off."
+            tr(R.string.pmim_active_long_press_power_u2192_you)
     }
 
     private fun isInstalled(context: Context, pkg: String): Boolean = try {

@@ -332,7 +332,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        RepoSearchCard(title = "🔎 Search the big repos", accent = accent) {
+        RepoSearchCard(title = tr(R.string.rsui_search_the_big_repos), accent = accent) {
             Text(
                 stringResource(R.string.the_list_above_is_hand_verified_against_each_dev),
                 color = Color(0xFFD1D5DB),
@@ -347,13 +347,13 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                         val whenText = SimpleDateFormat(
                             "MMM d, h:mm a", Locale.US
                         ).format(Date(catalog.fetchedAtMillis))
-                        "${repo.displayName} · ${catalog.apps.size} apps · updated $whenText"
+                        tr(R.string.rsui_apps_updated, repo.displayName, catalog.apps.size, whenText)
                     }
                     repo.id in failedRepos ->
-                        "${repo.displayName} · could not download its index yet"
+                        tr(R.string.rsui_could_not_download_its_index_yet, repo.displayName)
                     loading || refreshing ->
-                        "${repo.displayName} · downloading index…"
-                    else -> "${repo.displayName} · not downloaded yet"
+                        tr(R.string.rsui_downloading_index, repo.displayName)
+                    else -> tr(R.string.rsui_not_downloaded_yet, repo.displayName)
                 }
                 Text(status, color = Color(0xFF9CA3AF), fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(2.dp))
@@ -364,7 +364,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                 horizontalArrangement = Arrangement.End
             ) {
                 Text(
-                    if (refreshing) "Refreshing…" else "Refresh indexes",
+                    if (refreshing) tr(R.string.sl_refreshing) else tr(R.string.rsui_refresh_indexes),
                     color = accent,
                     fontSize = 13.sp,
                     modifier = Modifier.clickable { refreshAll() }
@@ -486,26 +486,26 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                RepoSearchDetailRow("Package", app.packageName, monospace = true)
+                RepoSearchDetailRow(tr(R.string.rasu_package), app.packageName, monospace = true)
                 RepoSearchDetailRow(
-                    "Version",
+                    tr(R.string.lbl_version),
                     "v${app.version.versionName} (${app.version.versionCode})"
                 )
-                RepoSearchDetailRow("Repository", repo.displayName)
-                RepoSearchDetailRow("Verification", repo.verificationLabel)
+                RepoSearchDetailRow(tr(R.string.rsui_repository), repo.displayName)
+                RepoSearchDetailRow(tr(R.string.rsui_verification), repo.verificationLabel)
                 RepoSearchDetailRow(
-                    "SHA-256 (from the ${repo.displayName} index)",
+                    tr(R.string.rsui_sha_256_from_the_index, repo.displayName),
                     app.version.sha256,
                     monospace = true
                 )
                 RepoSearchDetailRow(
-                    "Signing certificate",
+                    tr(R.string.rasu_signing_certificate),
                     certsByKey[key]
-                        ?: "Read from the downloaded APK during install, then shown here. It is not pinned in advance — that is the difference from the curated list above.",
+                        ?: tr(R.string.rsui_read_from_the_downloaded_apk_during),
                     monospace = certsByKey.containsKey(key)
                 )
                 if (installedVersion != null) {
-                    RepoSearchDetailRow("Installed", "v$installedVersion")
+                    RepoSearchDetailRow(tr(R.string.sv_installed), "v$installedVersion")
                 }
 
                 Button(

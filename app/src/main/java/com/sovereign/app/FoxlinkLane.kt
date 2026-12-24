@@ -200,7 +200,7 @@ object FoxlinkLane {
                     LaneFailureKind.OTHER
                 }
                 lastError = if (response == null) {
-                    "Lane test timed out"
+                    tr(R.string.fl_lane_test_timed_out)
                 } else {
                     val detail = response.output.trim()
                     "Lane test failed (exit ${response.exitCode})" +
@@ -213,9 +213,9 @@ object FoxlinkLane {
             val kind = classifyFailure(e)
             lastFailureKind = kind
             lastError = if (kind == LaneFailureKind.AUTH_REFUSED) {
-                "Wireless debugging refused Foxlink's key"
+                tr(R.string.fl_wireless_debugging_refused_foxlink_s_key)
             } else {
-                "Connection failed: ${e.message ?: e.javaClass.simpleName}"
+                tr(R.string.fl_connection_failed, e.message ?: e.javaClass.simpleName)
             }
             false
         }

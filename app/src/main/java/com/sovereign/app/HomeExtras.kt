@@ -118,7 +118,7 @@ fun WhatsNewCard() {
         mutableStateOf(prefs.getString("whatsnew_dismissed_version", "") == base)
     }
     if (dismissed) return
-    InfoCard("What's New in $base") {
+    InfoCard(tr(R.string.he_what_s_new_in, base)) {
         notes.forEach { note ->
             Text(
                 text = "•  $note",
@@ -217,14 +217,14 @@ fun DeviceReportCard() {
                         report = try {
                             buildDeviceReport(context)
                         } catch (e: Exception) {
-                            "Could not build the report on this device."
+                            tr(R.string.he_could_not_build_the_report_on)
                         }
                         building = false
                     }
                 }
             }
         ) {
-            Text(if (building) "Building…" else if (report == null) "Build report" else "Rebuild report")
+            Text(if (building) tr(R.string.he_building) else if (report == null) "Build report" else "Rebuild report")
         }
         report?.let { text ->
             Spacer(modifier = Modifier.height(10.dp))

@@ -74,7 +74,7 @@ object ChargeAlarm {
         if (nm.getNotificationChannel(WATCH_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(WATCH_CHANNEL, "Charge Alarm watcher", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shown while Charge Alarm is watching a charge."
+                    description = tr(R.string.ca_shown_while_charge_alarm_is_watching)
                     setShowBadge(false)
                 }
             )
@@ -84,7 +84,7 @@ object ChargeAlarm {
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             nm.createNotificationChannel(
                 NotificationChannel(ALERT_CHANNEL, "Charge Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Sounds when your battery reaches the Charge Alarm target."
+                    description = tr(R.string.ca_sounds_when_your_battery_reaches_the)
                     setSound(alarmSound, null)
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 400)
@@ -117,10 +117,10 @@ object ChargeAlarm {
         val pending = launch?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val text = if (level != null) "Watching - now $level%, alarm at $target%" else "Watching - alarm at $target%"
+        val text = if (level != null) "Watching - now $level%, alarm at $target%" else tr(R.string.ca_watching_alarm_at, target)
         return NotificationCompat.Builder(context, WATCH_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
-            .setContentTitle("Charge Alarm is watching")
+            .setContentTitle(tr(R.string.ca_charge_alarm_is_watching))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(pending)
@@ -135,8 +135,8 @@ object ChargeAlarm {
         }
         val builder = NotificationCompat.Builder(context, ALERT_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
-            .setContentTitle("Charge target reached")
-            .setContentText("Battery is at $level% - your target was $target%. You can unplug now.")
+            .setContentTitle(tr(R.string.ca_charge_target_reached))
+            .setContentText(tr(R.string.ca_battery_is_at_your_target_was, level, target))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)

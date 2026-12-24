@@ -140,17 +140,17 @@ fun Toolbox2Screen(onBack: () -> Unit) {
     Surface(color = T2_BG, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T2Button(if (section >= 0) "Tools" else "Back") {
+                T2Button(if (section >= 0) tr(R.string.nav_tools) else tr(R.string.back_2)) {
                     if (section >= 0) section = -1 else onBack()
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        if (section >= 0) T2_TOOLS[section].name else "Toolbox II",
+                        if (section >= 0) T2_TOOLS[section].name else tr(R.string.toolbox_ii),
                         fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White
                     )
                     Text(
-                        if (section >= 0) T2_TOOLS[section].blurb else "Seven more everyday tools, no extra apps",
+                        if (section >= 0) T2_TOOLS[section].blurb else tr(R.string.tf_seven_more_everyday_tools_no_extra),
                         fontSize = 11.sp, color = T2_GRAY
                     )
                 }
@@ -270,12 +270,11 @@ private fun T2FileHasher() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            stringResource(R.string.pick_any_file_a_download_an_apk_a_photo_and_see) +
-                "If a hash matches what a developer published, the file is genuine.",
+            tr(R.string.tfm_pick_any_file_a_download_an),
             fontSize = 12.sp, color = Color.White
         )
         Spacer(modifier = Modifier.height(12.dp))
-        T2Button(if (busy) "Hashing..." else "Pick a file", enabled = !busy) {
+        T2Button(if (busy) "Hashing..." else tr(R.string.tf_pick_a_file), enabled = !busy) {
             picker.launch(arrayOf("*/*"))
         }
         error?.let {
@@ -285,8 +284,8 @@ private fun T2FileHasher() {
         val r = result
         if (r != null) {
             Spacer(modifier = Modifier.height(14.dp))
-            T2Row("File", r.name)
-            T2Row("Size", t2FormatBytes(r.size))
+            T2Row(tr(R.string.tf_file), r.name)
+            T2Row(tr(R.string.tf_size), t2FormatBytes(r.size))
             Spacer(modifier = Modifier.height(8.dp))
             listOf(
                 "MD5" to r.md5,
@@ -296,7 +295,7 @@ private fun T2FileHasher() {
                 Text(label, fontSize = 11.sp, color = T2_GRAY, fontWeight = FontWeight.Bold)
                 Text(value, fontSize = 11.sp, color = Color.White, fontFamily = FontFamily.Monospace)
                 Spacer(modifier = Modifier.height(2.dp))
-                T2Button("Copy $label") { copy(label, value) }
+                T2Button(tr(R.string.tf_copy, label)) { copy(label, value) }
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
@@ -427,12 +426,11 @@ private fun T2DuplicateFinder() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!hasAccess) {
             Text(
-                stringResource(R.string.duplicate_finder_needs_permission_to_read_the_me) +
-                    "It only reports duplicates - it never deletes anything.",
+                tr(R.string.tfm_duplicate_finder_needs_permission_to_read),
                 fontSize = 12.sp, color = Color.White
             )
             Spacer(modifier = Modifier.height(12.dp))
-            T2Button("Grant media permission") {
+            T2Button(tr(R.string.tf_grant_media_permission)) {
                 val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(
                     android.Manifest.permission.READ_MEDIA_IMAGES,
                     android.Manifest.permission.READ_MEDIA_VIDEO,
@@ -447,13 +445,13 @@ private fun T2DuplicateFinder() {
                 s == null -> {
                     Text(stringResource(R.string.scan_did_not_finish_try_again), fontSize = 12.sp, color = T2_RED)
                     Spacer(modifier = Modifier.height(10.dp))
-                    T2Button("Retry") { startScan() }
+                    T2Button(tr(R.string.retry)) { startScan() }
                 }
                 else -> {
                     val totalWasted = s.groups.sumOf { it.wasted }
-                    T2Row("Media files scanned", s.scanned.toString())
-                    T2Row("Duplicate groups", s.groups.size.toString())
-                    T2Row("Space tied up in copies", t2FormatBytes(totalWasted),
+                    T2Row(tr(R.string.tf_media_files_scanned), s.scanned.toString())
+                    T2Row(tr(R.string.tf_duplicate_groups), s.groups.size.toString())
+                    T2Row(tr(R.string.tf_space_tied_up_in_copies), t2FormatBytes(totalWasted),
                         if (totalWasted > 0) T2_AMBER else T2_GREEN)
                     if (s.truncated) {
                         Spacer(modifier = Modifier.height(6.dp))
@@ -491,7 +489,7 @@ private fun T2DuplicateFinder() {
                         Text(stringResource(R.string.fmt_and_n_more_groups, s.groups.size - 30), fontSize = 11.sp, color = T2_GRAY)
                         Spacer(modifier = Modifier.height(8.dp))
                     }
-                    T2Button("Scan again", enabled = !scanning) {
+                    T2Button(tr(R.string.sv_scan_again), enabled = !scanning) {
                         scan = null
                         startScan()
                     }
@@ -565,7 +563,7 @@ private fun queryUsage(context: Context, startMs: Long, endMs: Long): UsageData 
         @Suppress("DEPRECATION")
         perUid(ConnectivityManager.TYPE_MOBILE, byUid)
     } catch (e: Exception) {
-        mobileError = "Mobile per-app detail unavailable on this device"
+        mobileError = tr(R.string.tf_mobile_per_app_detail_unavailable_on)
     }
 
     val apps = byUid.entries.map { (uid, bytes) ->
@@ -618,13 +616,11 @@ private fun T2DataUsage() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!access) {
             Text(
-                stringResource(R.string.android_keeps_per_app_data_usage_behind_a_system) +
-                    "Sovereign does not have it yet, so there is nothing to show. Grant it on the next screen " +
-                    "(find Sovereign in the list and turn it on), then come back.",
+                tr(R.string.tfm_android_keeps_per_app_data_usage),
                 fontSize = 12.sp, color = Color.White
             )
             Spacer(modifier = Modifier.height(12.dp))
-            T2Button("Open usage access settings") {
+            T2Button(tr(R.string.tf_open_usage_access_settings)) {
                 settingsLauncher.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             }
         } else {
@@ -634,12 +630,12 @@ private fun T2DataUsage() {
             } else if (d == null) {
                 Text(stringResource(R.string.could_not_read_usage_stats_try_again), fontSize = 12.sp, color = T2_RED)
                 Spacer(modifier = Modifier.height(10.dp))
-                T2Button("Retry") { startLoad() }
+                T2Button(tr(R.string.retry)) { startLoad() }
             } else {
                 Text(stringResource(R.string.last_30_days), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
-                T2Row("Wi-Fi total", if (d.wifiTotal >= 0) t2FormatBytes(d.wifiTotal) else "Unavailable")
-                T2Row("Mobile total", if (d.mobileTotal >= 0) t2FormatBytes(d.mobileTotal) else "Unavailable")
+                T2Row(tr(R.string.tf_wi_fi_total), if (d.wifiTotal >= 0) t2FormatBytes(d.wifiTotal) else tr(R.string.rc_unavailable))
+                T2Row(tr(R.string.tf_mobile_total), if (d.mobileTotal >= 0) t2FormatBytes(d.mobileTotal) else tr(R.string.rc_unavailable))
                 d.mobileError?.let {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(it, fontSize = 11.sp, color = T2_AMBER)
@@ -654,7 +650,7 @@ private fun T2DataUsage() {
                     T2Row(app.label, t2FormatBytes(app.bytes))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                T2Button("Refresh", enabled = !loading) {
+                T2Button(tr(R.string.refresh), enabled = !loading) {
                     data = null
                     startLoad()
                 }
@@ -679,7 +675,7 @@ private fun wifiBand(freqMhz: Int): String = when {
     freqMhz in 2400..2499 -> "2.4 GHz"
     freqMhz in 5000..5895 -> "5 GHz"
     freqMhz in 5925..7125 -> "6 GHz"
-    else -> "Unknown band"
+    else -> tr(R.string.tf_unknown_band)
 }
 
 private fun rssiLabel(rssi: Int): String = when {
@@ -718,13 +714,13 @@ private fun T2WifiAnalyzer() {
                 val rawSsid = info.ssid?.trim('"') ?: ""
                 out.add("SSID" to when {
                     rawSsid.isBlank() || rawSsid == "<unknown ssid>" ->
-                        "Hidden by Android (needs location permission)"
+                        tr(R.string.tf_hidden_by_android_needs_location_permission)
                     else -> rawSsid
                 })
                 val bssid = info.bssid ?: ""
                 out.add("BSSID" to when {
                     bssid.isBlank() || bssid == "02:00:00:00:00:00" ->
-                        "Hidden by Android (needs location permission)"
+                        tr(R.string.tf_hidden_by_android_needs_location_permission)
                     else -> bssid
                 })
                 if (Build.VERSION.SDK_INT >= 21 && info.frequency > 0) {
@@ -775,12 +771,11 @@ private fun T2WifiAnalyzer() {
         rows.forEach { (label, value) -> T2Row(label, value) }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            stringResource(R.string.android_hides_the_ssid_and_bssid_unless_location) +
-                "everything else above works without it.",
+            tr(R.string.tfm_android_hides_the_ssid_and_bssid),
             fontSize = 11.sp, color = T2_GRAY
         )
         Spacer(modifier = Modifier.height(12.dp))
-        T2Button("Refresh") { tick++ }
+        T2Button(tr(R.string.refresh)) { tick++ }
     }
 }
 
@@ -805,7 +800,7 @@ private fun T2ClipboardStudio() {
 
     LaunchedEffect(Unit) {
         editor = readClipboard()
-        status = if (editor.isEmpty()) "Clipboard is empty (or holds no text)." else "Loaded what was on the clipboard."
+        status = if (editor.isEmpty()) tr(R.string.tf_clipboard_is_empty_or_holds_no) else tr(R.string.tf_loaded_what_was_on_the_clipboard)
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -823,24 +818,24 @@ private fun T2ClipboardStudio() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row {
-            T2Button("Reload") {
+            T2Button(tr(R.string.tf_reload)) {
                 editor = readClipboard()
-                status = if (editor.isEmpty()) "Clipboard is empty (or holds no text)." else "Reloaded from the clipboard."
+                status = if (editor.isEmpty()) tr(R.string.tf_clipboard_is_empty_or_holds_no) else tr(R.string.tf_reloaded_from_the_clipboard)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            T2Button("Set clipboard") {
+            T2Button(tr(R.string.tf_set_clipboard)) {
                 clipboard.setPrimaryClip(ClipData.newPlainText("Sovereign", editor))
-                status = "Editor text is now on the clipboard."
+                status = tr(R.string.tf_editor_text_is_now_on_the)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            T2Button("Clear") {
+            T2Button(tr(R.string.clear)) {
                 if (Build.VERSION.SDK_INT >= 28) {
                     clipboard.clearPrimaryClip()
                 } else {
                     clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
                 }
                 editor = ""
-                status = "Clipboard cleared."
+                status = tr(R.string.sv_clipboard_cleared)
             }
         }
         status?.let {
@@ -881,31 +876,31 @@ private fun T2TextToolkit() {
             placeholder = { Text(stringResource(R.string.type_or_paste_text_here), color = T2_GRAY, fontSize = 13.sp) }
         )
         Spacer(modifier = Modifier.height(6.dp))
-        T2Row("Characters", input.length.toString())
-        T2Row("Words", words.toString())
-        T2Row("Lines", lines.toString())
+        T2Row(tr(R.string.tf_characters), input.length.toString())
+        T2Row(tr(R.string.tf_words), words.toString())
+        T2Row(tr(R.string.tf_lines), lines.toString())
         Spacer(modifier = Modifier.height(10.dp))
         Row {
-            T2Button("Base64 encode") {
+            T2Button(tr(R.string.tf_base64_encode)) {
                 output = try {
                     Base64.encodeToString(input.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                 } catch (e: Exception) { "" }
                 note = null
             }
             Spacer(modifier = Modifier.width(8.dp))
-            T2Button("Base64 decode") {
+            T2Button(tr(R.string.tf_base64_decode)) {
                 val decoded = try {
                     String(Base64.decode(input.trim(), Base64.DEFAULT), Charsets.UTF_8)
                 } catch (e: Exception) { null }
                 if (decoded == null) {
-                    note = "That is not valid Base64."
+                    note = tr(R.string.tf_that_is_not_valid_base64)
                 } else {
                     output = decoded
                     note = null
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            T2Button("Reverse") { output = input.reversed(); note = null }
+            T2Button(tr(R.string.tf_reverse)) { output = input.reversed(); note = null }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row {
@@ -913,7 +908,7 @@ private fun T2TextToolkit() {
             Spacer(modifier = Modifier.width(8.dp))
             T2Button("lower") { output = input.lowercase(); note = null }
             Spacer(modifier = Modifier.width(8.dp))
-            T2Button("Title Case") { output = titleCase(input); note = null }
+            T2Button(tr(R.string.tf_title_case)) { output = titleCase(input); note = null }
         }
         note?.let {
             Spacer(modifier = Modifier.height(8.dp))
@@ -923,7 +918,7 @@ private fun T2TextToolkit() {
         Text(stringResource(R.string.output), fontSize = 11.sp, color = T2_GRAY, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            if (output.isEmpty()) "(nothing yet)" else output,
+            if (output.isEmpty()) tr(R.string.tf_nothing_yet) else output,
             fontSize = 12.sp, color = Color.White, fontFamily = FontFamily.Monospace,
             modifier = Modifier.fillMaxWidth()
                 .background(T2_PANEL, RoundedCornerShape(8.dp))
@@ -931,13 +926,13 @@ private fun T2TextToolkit() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row {
-            T2Button("Copy output", enabled = output.isNotEmpty()) {
+            T2Button(tr(R.string.tf_copy_output), enabled = output.isNotEmpty()) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Sovereign text", output))
-                note = "Output copied."
+                note = tr(R.string.tf_output_copied)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            T2Button("Use as input", enabled = output.isNotEmpty()) {
+            T2Button(tr(R.string.tf_use_as_input), enabled = output.isNotEmpty()) {
                 input = output
                 note = null
             }
@@ -988,9 +983,9 @@ private fun T2ScreenLab() {
                 Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
             )
             Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, value)
-            note = "Brightness set to $value of 255."
+            note = tr(R.string.tf_brightness_set_to_of_255, value)
         } catch (e: Exception) {
-            note = "Could not write brightness: ${e.message}"
+            note = tr(R.string.tf_could_not_write_brightness, e.message)
         }
         tick++
     }
@@ -998,9 +993,9 @@ private fun T2ScreenLab() {
     fun writeTimeout(ms: Int) {
         try {
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, ms)
-            note = "Screen timeout set."
+            note = tr(R.string.tf_screen_timeout_set)
         } catch (e: Exception) {
-            note = "Could not write timeout: ${e.message}"
+            note = tr(R.string.tf_could_not_write_timeout, e.message)
         }
         tick++
     }
@@ -1018,18 +1013,18 @@ private fun T2ScreenLab() {
             fontSize = 12.sp, color = Color.White
         )
         Spacer(modifier = Modifier.height(8.dp))
-        T2Button(if (keepAwake) "Keep awake: ON" else "Keep awake: OFF") {
+        T2Button(if (keepAwake) tr(R.string.tf_keep_awake_on) else tr(R.string.tf_keep_awake_off_2)) {
             val activity = findActivity(context)
             if (activity == null) {
-                note = "Could not reach the window."
+                note = tr(R.string.tf_could_not_reach_the_window)
             } else if (keepAwake) {
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 keepAwake = false
-                note = "Keep-awake off."
+                note = tr(R.string.tf_keep_awake_off)
             } else {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 keepAwake = true
-                note = "Screen will stay on while Sovereign is open."
+                note = tr(R.string.tf_screen_will_stay_on_while_sovereign)
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -1037,12 +1032,11 @@ private fun T2ScreenLab() {
         Spacer(modifier = Modifier.height(4.dp))
         if (!canWrite) {
             Text(
-                stringResource(R.string.changing_system_brightness_and_the_screen_timeou) +
-                    "permission for Sovereign. Grant it on the next screen, then come back.",
+                tr(R.string.tfm_changing_system_brightness_and_the_screen),
                 fontSize = 12.sp, color = Color.White
             )
             Spacer(modifier = Modifier.height(10.dp))
-            T2Button("Grant modify-settings access") {
+            T2Button(tr(R.string.tf_grant_modify_settings_access)) {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     Uri.parse("package:" + context.packageName)
@@ -1050,7 +1044,7 @@ private fun T2ScreenLab() {
                 settingsLauncher.launch(intent)
             }
         } else {
-            T2Row("Brightness", "$brightness / 255")
+            T2Row(tr(R.string.brightness), "$brightness / 255")
             Slider(
                 value = sliderValue,
                 onValueChange = { sliderValue = it },
@@ -1059,7 +1053,7 @@ private fun T2ScreenLab() {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
-            T2Row("Screen timeout", timeoutLabel(timeoutMs))
+            T2Row(tr(R.string.tw_screen_timeout), timeoutLabel(timeoutMs))
             Spacer(modifier = Modifier.height(4.dp))
             Row {
                 T2Button("30 sec") { writeTimeout(30_000) }

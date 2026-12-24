@@ -39,7 +39,7 @@ object VaultSecurity {
         MODE_1_MIN -> "1 minute"
         MODE_5_MIN -> "5 minutes"
         MODE_15_MIN -> "15 minutes"
-        else -> "When I leave"
+        else -> tr(R.string.vs_when_i_leave)
     }
 
     /** Lock timeout in ms, or null when the mode is "when I leave". */

@@ -448,8 +448,8 @@ class FoxlinkDiscoveryService : Service() {
     private fun buildSearchNotification(): Notification {
         return NotificationCompat.Builder(this, SEARCH_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Foxlink")
-            .setContentText("Listening for wireless debugging on this Wi-Fi…")
+            .setContentTitle(tr(R.string.lbl_foxlink))
+            .setContentText(tr(R.string.fds_listening_for_wireless_debugging_on_this))
             .setOngoing(true)
             .setGroup("sovereign_foxlink_status")
             .setPriority(NotificationCompat.PRIORITY_LOW)

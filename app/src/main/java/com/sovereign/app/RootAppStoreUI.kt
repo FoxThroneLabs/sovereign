@@ -236,7 +236,7 @@ private fun RootAppStoreEntryUi.availabilityLabel(): String {
     return when (availability) {
         RootAppStoreAvailability.VERIFIED_INSTALL -> "Verified"
         RootAppStoreAvailability.VERIFICATION_PENDING -> "Verifying"
-        RootAppStoreAvailability.PLAY_LINK -> "Play link"
+        RootAppStoreAvailability.PLAY_LINK -> tr(R.string.rasu_play_link)
     }
 }
 
@@ -250,7 +250,7 @@ private fun RootAppStoreEntryUi.availabilityColor(): Color {
 
 private fun RootAppStoreEntryUi.actionLabel(): String {
     return when (availability) {
-        RootAppStoreAvailability.PLAY_LINK -> "Open Play"
+        RootAppStoreAvailability.PLAY_LINK -> tr(R.string.rasu_open_play)
         RootAppStoreAvailability.VERIFICATION_PENDING -> "Verifying"
         RootAppStoreAvailability.VERIFIED_INSTALL -> when (installState) {
             RootAppInstallState.INSTALLED_CURRENT -> "Installed"
@@ -376,14 +376,14 @@ fun RootAppStoreDetailPanel(
         )
         Spacer(modifier = Modifier.height(14.dp))
 
-        RootAppStoreDetailRow("Developer", entry.developer)
-        RootAppStoreDetailRow("Package", entry.packageName, monospace = true)
-        RootAppStoreDetailRow("Version", entry.versionLabel)
-        RootAppStoreDetailRow("License", entry.license)
-        RootAppStoreDetailRow("Official source", entry.sourceLabel)
+        RootAppStoreDetailRow(tr(R.string.rasu_developer), entry.developer)
+        RootAppStoreDetailRow(tr(R.string.rasu_package), entry.packageName, monospace = true)
+        RootAppStoreDetailRow(tr(R.string.lbl_version), entry.versionLabel)
+        RootAppStoreDetailRow(tr(R.string.lbl_license), entry.license)
+        RootAppStoreDetailRow(tr(R.string.official_source), entry.sourceLabel)
         RootAppStoreDetailRow("SHA-256", entry.sha256Label, monospace = true)
         RootAppStoreDetailRow(
-            "Signing certificate",
+            tr(R.string.rasu_signing_certificate),
             entry.certificateLabel,
             monospace = true
         )
@@ -527,7 +527,7 @@ fun RootAppStoreContent(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        RootAppStoreCard(title = "🛡️ Verified from the source", accent = accent) {
+        RootAppStoreCard(title = tr(R.string.rasu_verified_from_the_source), accent = accent) {
             Text(
                 stringResource(R.string.root_apps_from_random_apk_sites_are_how_people_g),
                 color = Color(0xFFD1D5DB),
@@ -603,7 +603,7 @@ fun RootAppStoreContent(
         Spacer(modifier = Modifier.height(14.dp))
 
         if (shownEntries.isEmpty()) {
-            RootAppStoreCard(title = "No matches", accent = accent) {
+            RootAppStoreCard(title = tr(R.string.sv_no_matches), accent = accent) {
                 Text(
                     stringResource(R.string.no_root_app_store_entries_match_this_search_and),
                     color = Color(0xFF9CA3AF),

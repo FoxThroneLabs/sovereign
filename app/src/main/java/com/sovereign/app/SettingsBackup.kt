@@ -116,7 +116,7 @@ object SettingsBackup {
                     sections++
                 }
             }
-            "Restored $restored settings across $sections sections. Restart Sovereign to apply everything."
+            tr(R.string.sb_restored_settings_across_sections_restart_sovereign, restored, sections)
         } catch (e: Exception) {
             "Error: could not read that backup file (${e.message ?: "bad format"})."
         }

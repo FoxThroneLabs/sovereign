@@ -41,7 +41,7 @@ object RootProviderScanner {
         val clean: Boolean get() = detections.isEmpty()
 
         fun summary(): String = when {
-            clean -> "No known root provider detected — image looks stock/unmodified."
+            clean -> tr(R.string.rps_no_known_root_provider_detected_image)
             else -> detections.joinToString("; ") {
                 "${it.provider} (${it.confidence})" +
                     if (it.evidence.isNotEmpty()) " — ${it.evidence.first()}" else ""
@@ -59,10 +59,10 @@ object RootProviderScanner {
         val notes = mutableListOf<String>()
 
         initBoot?.let { runCatching { dets += scanRamdiskImage(it) }
-            .onFailure { notes += "init_boot: not a readable boot image (${it.message})" } }
+            .onFailure { notes += tr(R.string.rps_init_boot_not_a_readable_boot, it.message) } }
         boot?.let {
             runCatching { dets += scanKernelImage(it) }
-                .onFailure { notes += "boot: kernel not readable (${it.message})" }
+                .onFailure { notes += tr(R.string.rps_boot_kernel_not_readable, it.message) }
             // Some devices keep the ramdisk in boot.img (no separate init_boot); scan it too.
             runCatching { dets += scanRamdiskImage(it) }.getOrNull()
         }

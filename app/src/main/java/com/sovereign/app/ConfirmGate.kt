@@ -35,8 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 fun ConfirmActionDialog(
     title: String,
     message: String,
-    confirmText: String = "Continue",
-    dismissText: String = "Cancel",
+    confirmText: String = tr(R.string.cg_continue),
+    dismissText: String = tr(R.string.cancel),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {

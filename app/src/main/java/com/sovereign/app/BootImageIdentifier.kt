@@ -72,7 +72,7 @@ object BootImageIdentifier {
         try {
             val comp = header.section(bytes, BootImagePatcher.Section.RAMDISK)
             if (comp.isEmpty()) {
-                notes += "This image has no ramdisk to read."
+                notes += tr(R.string.bii_this_image_has_no_ramdisk_to)
             } else {
                 val fmt = BootImagePatcher.RamdiskCodec.detect(comp)
                 ramFmt = fmt.name
@@ -85,14 +85,13 @@ object BootImageIdentifier {
                     }
                 }
                 if (props.isEmpty()) {
-                    notes += "No build.prop inside this ramdisk — normal for a Pixel-style init_boot. " +
-                        "The device and ROM can't be read from this image alone; its Android version still can."
+                    notes += tr(R.string.biim_no_build_prop_inside_this_ramdisk)
                 }
             }
         } catch (e: BootImagePatcher.PatcherException) {
-            notes += "Couldn't read the ramdisk (${e.message}). Showing header info only."
+            notes += tr(R.string.bii_couldn_t_read_the_ramdisk_showing_2, e.message)
         } catch (e: Exception) {
-            notes += "Couldn't read the ramdisk. Showing header info only."
+            notes += tr(R.string.bii_couldn_t_read_the_ramdisk_showing)
         }
 
         val manufacturer = props.firstOf(
@@ -152,9 +151,7 @@ object BootImageIdentifier {
         val prod = runningProduct.trim()
         val matches = imgDev.equals(run, ignoreCase = true) || imgDev.equals(prod, ignoreCase = true)
         if (matches) return null
-        return "This image is built for device \"$imgDev\", but this phone is \"$run\". " +
-            "Flashing another device's boot image can hard-brick your phone. Do not flash this " +
-            "unless you are certain it is for your exact model and build."
+        return tr(R.string.biim_this_image_is_built_for_device, imgDev, run)
     }
 
     // ---- ROM detection ---------------------------------------------------
@@ -192,11 +189,11 @@ object BootImageIdentifier {
         if (fingerprint.isNotBlank()) {
             val vendor = fingerprint.substringBefore('/').lowercase()
             val friendly = when (vendor) {
-                "google" -> "Google (stock)"
-                "samsung" -> "Samsung (stock)"
-                "oneplus" -> "OnePlus (stock)"
-                "xiaomi", "redmi", "poco" -> "Xiaomi (stock)"
-                "motorola", "moto" -> "Motorola (stock)"
+                "google" -> tr(R.string.bii_google_stock)
+                "samsung" -> tr(R.string.bii_samsung_stock)
+                "oneplus" -> tr(R.string.bii_oneplus_stock)
+                "xiaomi", "redmi", "poco" -> tr(R.string.bii_xiaomi_stock)
+                "motorola", "moto" -> tr(R.string.bii_motorola_stock)
                 "", "unknown" -> "Stock / AOSP"
                 else -> "${vendor.replaceFirstChar { it.uppercase() }} (stock)"
             }

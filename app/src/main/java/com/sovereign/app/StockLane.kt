@@ -269,12 +269,12 @@ fun SideloadUpdateWatchCard() {
             )
             val stateText = when {
                 row.installedVersion == null -> "Not installed on this phone"
-                row.checkFailed -> "Installed ${row.installedVersion} · latest release check failed"
-                !row.checked -> "Installed ${row.installedVersion} · not checked yet"
+                row.checkFailed -> tr(R.string.sl_installed_latest_release_check_failed, row.installedVersion)
+                !row.checked -> tr(R.string.sl_installed_not_checked_yet, row.installedVersion)
                 row.latest == null -> "Installed ${row.installedVersion}"
                 versionsDiffer(row.installedVersion, row.latest.tag) ->
-                    "Installed ${row.installedVersion} · latest ${row.latest.tag} — different version available"
-                else -> "Installed ${row.installedVersion} · latest ${row.latest.tag} — up to date"
+                    tr(R.string.sl_installed_latest_different_version_available, row.installedVersion, row.latest.tag)
+                else -> tr(R.string.sl_installed_latest_up_to_date, row.installedVersion, row.latest.tag)
             }
             Text(stateText, color = Color.Gray, fontSize = 13.sp)
             Row {
@@ -326,9 +326,9 @@ fun SideloadUpdateWatchCard() {
                     false
                 }
                 when {
-                    pkg.isBlank() -> formError = "Enter the app's package name."
+                    pkg.isBlank() -> formError = tr(R.string.sl_enter_the_app_s_package_name)
                     repo == null -> formError = "That repo doesn't parse — use owner/repo or a github.com link."
-                    !installed -> formError = "That app isn't installed on this phone."
+                    !installed -> formError = tr(R.string.sl_that_app_isn_t_installed_on)
                     links.any { it.packageName == pkg } -> formError = "That app is already linked."
                     else -> {
                         links = links + SideloadLink(pkg, repo)
@@ -344,7 +344,7 @@ fun SideloadUpdateWatchCard() {
                 Text(stringResource(R.string.link_app))
             }
             TextButton(onClick = { refreshAll() }) {
-                Text(if (refreshing) "Refreshing…" else "Refresh", color = sovereignAccent)
+                Text(if (refreshing) tr(R.string.sl_refreshing) else tr(R.string.refresh), color = sovereignAccent)
             }
         }
     }
@@ -513,7 +513,7 @@ fun NotificationJournalCard() {
                     expanded = !expanded
                     if (expanded) reload()
                 }) {
-                    Text(if (expanded) "Hide" else "Show (${entries.size})", color = sovereignAccent)
+                    Text(if (expanded) tr(R.string.vu_hide) else tr(R.string.sl_show, entries.size), color = sovereignAccent)
                 }
                 TextButton(onClick = { reload() }) {
                     Text(stringResource(R.string.refresh), color = sovereignAccent)
@@ -806,7 +806,7 @@ fun PrivacyDiaryCard() {
                 expanded = !expanded
                 if (expanded) reload()
             }) {
-                Text(if (expanded) "Hide" else "Show (${entries.size})", color = sovereignAccent)
+                Text(if (expanded) tr(R.string.vu_hide) else tr(R.string.sl_show, entries.size), color = sovereignAccent)
             }
             TextButton(onClick = {
                 saveDiaryEntries(context, emptyList())

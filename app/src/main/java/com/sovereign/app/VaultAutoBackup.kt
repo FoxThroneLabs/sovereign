@@ -143,8 +143,8 @@ object VaultAutoBackup {
 
     private fun plainFailure(e: Exception): String = when (e) {
         is SecurityException ->
-            "The backup folder's permission was lost. Choose the folder again in Vault Settings."
+            tr(R.string.vab_the_backup_folder_s_permission_was)
         else ->
-            "The last backup could not be written. Check the folder is still there, then make a change to try again."
+            tr(R.string.vab_the_last_backup_could_not_be)
     }
 }

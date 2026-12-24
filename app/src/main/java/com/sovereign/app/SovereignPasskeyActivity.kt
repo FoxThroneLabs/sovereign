@@ -249,7 +249,7 @@ class SovereignPasskeyActivity : Activity() {
     private fun promptUnlock(errorText: String?) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "Vault password"
+            hint = tr(R.string.spa_vault_password)
             setPadding(56, 40, 56, 24)
         }
         val builder = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)

@@ -168,7 +168,7 @@ object RootProviders {
         RootProvider.MAGISK -> "Magisk"
         RootProvider.KERNELSU -> "KernelSU"
         RootProvider.APATCH -> "APatch"
-        RootProvider.UNKNOWN_SU -> "Unknown provider"
+        RootProvider.UNKNOWN_SU -> tr(R.string.rp_unknown_provider)
         RootProvider.SOVEREIGN -> "Sovereign"
         RootProvider.NONE -> ""
     }

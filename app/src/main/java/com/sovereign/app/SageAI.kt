@@ -98,14 +98,14 @@ object SageAI {
                 BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
                 BatteryManager.BATTERY_STATUS_FULL -> "Full"
                 BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-                BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "On charger, not charging"
+                BatteryManager.BATTERY_STATUS_NOT_CHARGING -> tr(R.string.sai_on_charger_not_charging)
                 else -> "Unknown"
             }
             val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
                 BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
                 BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
                 BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
                 BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
                 else -> "Unknown"
             }
@@ -191,7 +191,7 @@ object SageAI {
         claudeOutOfCredits = false
         sovereignEggReply(prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
+        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: tr(R.string.sai_auto_claude_groq_local)
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
         val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
@@ -199,7 +199,7 @@ object SageAI {
         val history = loadHistory(context)
         val system = diagnosticsSystemPrompt(context)
 
-        val errorMsg = "Sage is taking a nap! Check your API keys in Settings. 😴"
+        val errorMsg = tr(R.string.sai_sage_is_taking_a_nap_check)
 
         val dryMsg = "Claude is out of credits. Top up at console.anthropic.com (Plans & Billing), or switch Sage to Auto / Groq in Settings."
         var answeredByClaude = false
@@ -240,7 +240,7 @@ object SageAI {
         } else if (reply != errorMsg) {
             var finalReply = reply
             if (claudeDry) {
-                finalReply += "\n\nNote: Claude is out of credits, so a free provider answered this one. Top up at console.anthropic.com (Plans & Billing)."
+                finalReply += tr(R.string.sai_n_nnote_claude_is_out_of)
             } else if (answeredByClaude) {
                 claudeLowWarning(context)?.let { w -> finalReply += w }
             }
@@ -260,7 +260,7 @@ object SageAI {
                 when {
                     key.isBlank() -> "Groq: no key saved"
                     callGroq(key, emptyList(), "Reply with exactly: OK") != null -> "Groq: WORKING"
-                    else -> "Groq: FAILED - " + lastError.ifBlank { "check the key" }
+                    else -> "Groq: FAILED - " + lastError.ifBlank { tr(R.string.sai_check_the_key) }
                 }
             }
             "claude" -> {
@@ -269,7 +269,7 @@ object SageAI {
                     key.isBlank() -> "Claude: no key saved"
                     callClaude(key, emptyList(), "Reply with exactly: OK", ctx = context) != null -> "Claude: WORKING"
                     claudeOutOfCredits -> "Claude: OUT OF CREDITS - top up at console.anthropic.com"
-                    else -> "Claude: FAILED - " + lastError.ifBlank { "check the key" }
+                    else -> "Claude: FAILED - " + lastError.ifBlank { tr(R.string.sai_check_the_key) }
                 }
             }
             "local" -> {
@@ -280,7 +280,7 @@ object SageAI {
                 // it used to pass servers with no usable model loaded.
                 // Test the real chat path, like the other providers.
                 if (callLocalLLM(chatUrl, model, emptyList(), "Reply with exactly: OK") != null) "Local: WORKING"
-                else "Local: FAILED - " + lastError.ifBlank { "no reply (is LM Studio running, with a model loaded?)" }
+                else "Local: FAILED - " + lastError.ifBlank { tr(R.string.sai_no_reply_is_lm_studio_running) }
             }
             else -> ""
         }
@@ -461,7 +461,7 @@ object SageAI {
                     val message = choice?.optJSONObject("message")
                     val content = message?.optString("content")
                     if (content.isNullOrBlank()) {
-                        lastError = "Model returned an empty reply (reasoning models can burn the token limit thinking - limit raised, try again)"
+                        lastError = tr(R.string.sai_model_returned_an_empty_reply_reasoning)
                         null
                     } else content
                 } else {

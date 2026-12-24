@@ -32,11 +32,11 @@ object ZygiskControl {
         val canEnable: Boolean get() = state == State.OFF
         val label: String
             get() = when (state) {
-                State.NO_ROOT -> "Root required"
-                State.ON_BUILTIN -> "On (Magisk)"
-                State.ON_ZYGISKNEXT -> "On (ZygiskNext)"
+                State.NO_ROOT -> tr(R.string.zc_root_required)
+                State.ON_BUILTIN -> tr(R.string.zc_on_magisk)
+                State.ON_ZYGISKNEXT -> tr(R.string.zc_on_zygisknext)
                 State.OFF -> "Off"
-                State.UNKNOWN -> "Not available on this root"
+                State.UNKNOWN -> tr(R.string.zc_not_available_on_this_root)
             }
     }
 

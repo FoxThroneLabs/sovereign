@@ -547,12 +547,12 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(6.dp))
 
-                ColorField("Background", background) { background = it }
-                ColorField("Cards", card) { card = it }
-                ColorField("Accent", accent) { accent = it }
-                ColorField("Secondary Accent", secondary) { secondary = it }
-                ColorField("Text", textC) { textC = it }
-                ColorField("Muted Text", muted) { muted = it }
+                ColorField(tr(R.string.cu_background), background) { background = it }
+                ColorField(tr(R.string.cu_cards), card) { card = it }
+                ColorField(tr(R.string.accent), accent) { accent = it }
+                ColorField(tr(R.string.cu_secondary_accent), secondary) { secondary = it }
+                ColorField(tr(R.string.cu_text), textC) { textC = it }
+                ColorField(tr(R.string.cu_muted_text), muted) { muted = it }
 
                 Text(stringResource(R.string.card_corners), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))

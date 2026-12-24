@@ -101,7 +101,7 @@ fun RomHubContent() {
                                 scope.launch {
                                     downloadingId = rom.id
                                     progress = 0
-                                    status = "Downloading ${rom.build}..."
+                                    status = tr(R.string.ms_downloading, rom.build)
                                     val result = RomDownloader.download(
                                         url = rom.downloadUrl,
                                         fileName = rom.id + ".zip",
@@ -114,13 +114,13 @@ fun RomHubContent() {
                                             "Download failed: " + (result.error ?: "unknown error")
                                         rom.sha256 != null && result.sha256 != null &&
                                             !rom.sha256.equals(result.sha256, ignoreCase = true) ->
-                                            "Downloaded but SHA-256 MISMATCH — do not flash!"
+                                            tr(R.string.rhc_downloaded_but_sha_256_mismatch_do)
                                         rom.sha256 != null && result.sha256 == null ->
-                                            "Downloaded — SHA-256 could not be computed, so it is NOT verified"
+                                            tr(R.string.rhc_downloaded_sha_256_could_not_be)
                                         rom.sha256 != null ->
-                                            "Downloaded + SHA-256 verified ✓"
+                                            tr(R.string.rhc_downloaded_sha_256_verified)
                                         else ->
-                                            "Downloaded (no catalog hash to verify against)"
+                                            tr(R.string.rhc_downloaded_no_catalog_hash_to_verify)
                                     }
                                     downloadingId = null
                                 }

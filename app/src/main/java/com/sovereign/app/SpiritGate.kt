@@ -34,7 +34,7 @@ object SpiritGate {
         }
 
         val now = System.currentTimeMillis()
-        val denialKey = "spirit_denials_$pkg"
+        val denialKey = tr(R.string.sg_spirit_denials, pkg)
         val rawDenials = prefs.getString(denialKey, null) ?: ""
         val denialTimestamps = rawDenials.split(",")
             .mapNotNull { it.trim().toLongOrNull() }

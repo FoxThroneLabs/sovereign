@@ -241,7 +241,7 @@ object RecoveryPhraseRules {
         val bad = words.firstOrNull { it !in wordList }
         if (bad != null) return "\"$bad\" isn't in the recovery word list."
         if (!validate(wordList, words)) {
-            return "These words don't form a valid phrase — one of them doesn't fit the phrase's checksum. The last word is the usual suspect."
+            return tr(R.string.sv_these_words_don_t_form_a)
         }
         return null
     }

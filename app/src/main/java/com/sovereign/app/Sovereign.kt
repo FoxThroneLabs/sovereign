@@ -613,7 +613,7 @@ fun getBatteryForecast(context: Context): String {
             val ms = try { bm.computeChargeTimeRemaining() } catch (e: Exception) { -1L }
             if (ms > 0) {
                 val totalMin = ms / 60000
-                return "≈ ${totalMin / 60}h ${totalMin % 60}m to full"
+                return tr(R.string.sv_h_m_to_full, totalMin / 60, totalMin % 60)
             }
         }
         val levelPct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -622,13 +622,13 @@ fun getBatteryForecast(context: Context): String {
         if (levelPct in 1..99 && chargeUahC > 0 && currentUaC > 10000) {
             val remainingUah = chargeUahC * (100 - levelPct) / levelPct
             val totalMin = remainingUah * 60 / currentUaC
-            if (totalMin in 1..(60 * 24)) return "≈ ${totalMin / 60}h ${totalMin % 60}m to full"
+            if (totalMin in 1..(60 * 24)) return tr(R.string.sv_h_m_to_full, totalMin / 60, totalMin % 60)
         }
         return "Charging"
     }
     val sticky = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
     val plugged = (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-    if (plugged) return "On charger · holding"
+    if (plugged) return tr(R.string.sv_on_charger_holding)
     val chargeUah = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
     val currentUa = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
     if (chargeUah <= 0 || currentUa == Long.MIN_VALUE) return "—"
@@ -661,7 +661,7 @@ fun getChargingState(context: Context): Pair<String, Boolean> {
     }
     val w = watts
     return if (w != null) {
-        val label = if (w >= 7.5) "Charging rapidly" else "Charging slowly"
+        val label = if (w >= 7.5) tr(R.string.sv_charging_rapidly) else tr(R.string.sv_charging_slowly)
         "$label · ~${w.roundToInt()}W" to true
     } else {
         "Charging" to true
@@ -845,7 +845,7 @@ suspend fun checkForUpdates(): String {
     // on phones that were fully up to date. "Check failed" now means the
     // catalog itself could not be reached.
     val roms = RomRepositoryClient.fetchRomsForDevice(android.os.Build.DEVICE)
-    if (roms.isEmpty()) return "Check failed"
+    if (roms.isEmpty()) return tr(R.string.vh_check_failed)
     fun buildKey(build: String): Pair<Long, Long> {
         // Pixel build IDs carry their release date: CP4A.261105.040.A1
         // -> (261105, 40). Compare date first, then the increment.
@@ -1342,7 +1342,7 @@ fun BetaEndedScreen(endMs: Long, onOpenSettings: () -> Unit, onOpenVault: () -> 
         Text(text = stringResource(R.string.beta_period_ended), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "This beta build stopped working on ${betaEndDateText(endMs)}. Your settings and Vault data are still on this phone — Settings and the Vault stay open so you can reach them.",
+            text = tr(R.string.sv_this_beta_build_stopped_working_on, betaEndDateText(endMs)),
             color = Color.Gray,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
@@ -1683,7 +1683,7 @@ fun SovereignApp() {
             if (wallpaperBitmap != null) {
                 Image(
                     bitmap = wallpaperBitmap,
-                    contentDescription = "Background Wallpaper",
+                    contentDescription = tr(R.string.sv_background_wallpaper),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     alpha = 0.35f
@@ -1746,7 +1746,7 @@ fun SovereignApp() {
                 if (wallpaperBitmap != null) {
                     Image(
                         bitmap = wallpaperBitmap,
-                        contentDescription = "Background Wallpaper",
+                        contentDescription = tr(R.string.sv_background_wallpaper),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                         alpha = 0.35f
@@ -2616,7 +2616,7 @@ fun StandardHomeContent(
         InfoCard(stringResource(R.string.lbl_device_information)) {
             StatusRow(stringResource(R.string.lbl_device), "$modelName ($deviceCodename)", true)
             StatusRow(stringResource(R.string.lbl_android_version_2), androidVer, true)
-            StatusRow(stringResource(R.string.lbl_root_manager), "Alpha Core", rootGood || rootStatus.contains("SOVEREINED"))
+            StatusRow(stringResource(R.string.lbl_root_manager), tr(R.string.lbl_alpha_core), rootGood || rootStatus.contains("SOVEREINED"))
             StatusRow(stringResource(R.string.lbl_selinux), selinuxMode.ifBlank { "—" }, selinuxGood)
             StatusRow(stringResource(R.string.lbl_battery), batteryText, chargingState)
         }
@@ -2827,7 +2827,7 @@ fun StandardModules() {
                     var name = id
                     var version = "v1.0"
                     var author = "—"
-                    var description = "System module"
+                    var description = tr(R.string.sv_system_module)
                     var versionCode = 0L
                     try {
                         var propText = RootShell.execute("cat /data/misc/vold/sovereign/modules/$id/module.prop")
@@ -2885,7 +2885,7 @@ fun StandardModules() {
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("📦", "MODULES", "Extend your phone's powers.")
+        TabHeader("📦", "MODULES", tr(R.string.sv_extend_your_phone_s_powers))
         ModuleXRayCard()
 
         OutlinedTextField(
@@ -2911,7 +2911,7 @@ fun StandardModules() {
             if (currentList == null) {
                 StatusRow(stringResource(R.string.lbl_modules), "Loading...", true)
             } else if (currentList.isEmpty()) {
-                StatusRow(stringResource(R.string.lbl_modules), "No modules found or not rooted", false)
+                StatusRow(stringResource(R.string.lbl_modules), tr(R.string.no_modules_found_or_not_rooted), false)
             } else if (filteredModules.isEmpty()) {
                 Text(stringResource(R.string.no_modules_match_search), color = Color(0xFF9A97A3), fontSize = 14.sp)
             } else {
@@ -3179,7 +3179,7 @@ fun StandardModules() {
                 rootSpaces.forEachIndexed { index, space ->
                     val modCount = space.moduleIds.size
                     val suCount = space.suPolicies.size
-                    val statusText = if (space.isActive) "Active — $modCount modules · $suCount SU policies" else "Inactive — $modCount modules · $suCount SU policies"
+                    val statusText = if (space.isActive) tr(R.string.sv_active_modules_su_policies, modCount, suCount) else tr(R.string.sv_inactive_modules_su_policies, modCount, suCount)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3197,7 +3197,7 @@ fun StandardModules() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
                                     Text(
-                                        text = if (space.isActive) "Active" else "Inactive",
+                                        text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -3206,7 +3206,7 @@ fun StandardModules() {
                                     )
                                 }
                                 Text(
-                                    text = "$modCount modules · $suCount SU policies",
+                                    text = tr(R.string.sv_modules_su_policies, modCount, suCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
                                     softWrap = false,
@@ -3231,7 +3231,7 @@ fun StandardModules() {
                 shizukuSpaces.forEachIndexed { index, space ->
                     val spiritCount = space.spiritPolicies.size
                     val grantCount = space.shizukuGrants.size
-                    val statusText = if (space.isActive) "Active — $spiritCount Spirit policies · $grantCount grants" else "Inactive — $spiritCount Spirit policies · $grantCount grants"
+                    val statusText = if (space.isActive) tr(R.string.sv_active_spirit_policies_grants, spiritCount, grantCount) else tr(R.string.sv_inactive_spirit_policies_grants, spiritCount, grantCount)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3249,7 +3249,7 @@ fun StandardModules() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
                                     Text(
-                                        text = if (space.isActive) "Active" else "Inactive",
+                                        text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -3258,7 +3258,7 @@ fun StandardModules() {
                                     )
                                 }
                                 Text(
-                                    text = "$spiritCount Spirit policies · $grantCount grants",
+                                    text = tr(R.string.sv_spirit_policies_grants, spiritCount, grantCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
                                     softWrap = false,
@@ -3299,8 +3299,8 @@ fun StandardModules() {
         }
 
         InfoCard(stringResource(R.string.lbl_module_store)) {
-            StatusRow(stringResource(R.string.lbl_source), "Sovereign Repo + GitHub", true)
-            StatusRow(stringResource(R.string.lbl_webui_support), "Yes", true)
+            StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_sovereign_repo_github), true)
+            StatusRow(stringResource(R.string.lbl_webui_support), tr(R.string.yes), true)
             Spacer(modifier = Modifier.height(8.dp))
             ModuleStoreContent()
         }
@@ -3409,12 +3409,12 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
         Text(text = stringResource(R.string.inside_this_edition), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
         val sections = listOf(
-            Triple("Boost", "Tune the phone to the max", 1),
-            Triple("Modules", "Extend its powers", 2),
-            Triple("Throne", "Root, slots and survival", 3),
-            Triple("Spirit Link", "The system bridge", 4),
-            Triple("Tools", "Power tools for power users", 5),
-            Triple("Settings", "Make it yours", 6)
+            Triple(tr(R.string.nav_boost), tr(R.string.sv_tune_the_phone_to_the_max), 1),
+            Triple(tr(R.string.lbl_modules), tr(R.string.sv_extend_its_powers), 2),
+            Triple(tr(R.string.lbl_throne), tr(R.string.sv_root_slots_and_survival), 3),
+            Triple(tr(R.string.lbl_spirit_link), tr(R.string.sv_the_system_bridge), 4),
+            Triple(tr(R.string.nav_tools), tr(R.string.sv_power_tools_for_power_users_2), 5),
+            Triple(tr(R.string.settings), tr(R.string.sv_make_it_yours_2), 6)
         )
         sections.forEach { (name, desc, tab) ->
             Row(
@@ -3833,7 +3833,7 @@ fun HomePowerButton(
         modifier = Modifier
             .size(44.dp)
             .clickable(
-                onClickLabel = "Open Foxgate",
+                onClickLabel = tr(R.string.sv_open_foxgate),
                 onClick = { startCastAndOpenPortal() }
             ),
         contentAlignment = Alignment.Center
@@ -3850,7 +3850,7 @@ fun HomePowerButton(
         Box(contentAlignment = Alignment.Center) {
             Image(
                 painter = painterResource(id = R.drawable.fox_logo),
-                contentDescription = "Open Foxgate",
+                contentDescription = tr(R.string.sv_open_foxgate),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(44.dp)
@@ -3912,7 +3912,7 @@ fun HomePowerButton(
             },
             title = {
                 M3Text(
-                    text = "Cast $spellTitle?",
+                    text = tr(R.string.sv_cast, spellTitle),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -3937,7 +3937,7 @@ fun HomePowerButton(
                         }
                     }
                 ) {
-                    M3Text("Reboot now", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    M3Text(tr(R.string.reboot_now), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -3947,7 +3947,7 @@ fun HomePowerButton(
                         pendingRebootCommand = null
                     }
                 ) {
-                    M3Text("Cancel", color = Color.Gray)
+                    M3Text(tr(R.string.cancel), color = Color.Gray)
                 }
             }
         )
@@ -4080,7 +4080,7 @@ private fun FoxgatePortalOverlay(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.fox_logo),
-                            contentDescription = "Close Foxgate",
+                            contentDescription = tr(R.string.sv_close_foxgate),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(48.dp)
@@ -4098,11 +4098,11 @@ private fun FoxgatePortalOverlay(
 
                     val spells = remember(fxDanger, fxHold) {
                         listOf(
-                            FoxgateSpellData("Reboot", "reboot", "🔄", if (fxDanger) accentColor else accentColor, isDanger = false, isHold = false),
-                            FoxgateSpellData("Reboot to Recovery", "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
-                            FoxgateSpellData("Reboot to Bootloader", "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
-                            FoxgateSpellData("Reboot to Download", "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold),
-                            FoxgateSpellData("Reboot to EDL", "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold)
+                            FoxgateSpellData(tr(R.string.reboot), "reboot", "🔄", if (fxDanger) accentColor else accentColor, isDanger = false, isHold = false),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_download), "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_edl), "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold)
                         )
                     }
 
@@ -4245,7 +4245,7 @@ private fun FoxgatePortalOverlay(
                                     )
                                     if (showHoldHint) {
                                         M3Text(
-                                            text = "Hold to cast",
+                                            text = tr(R.string.sv_hold_to_cast),
                                             color = Color(0xFFEF4444),
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
@@ -4291,7 +4291,7 @@ private fun FoxgatePortalOverlay(
                                 M3Text(text = "🛡️", fontSize = 15.sp)
                                 Spacer(modifier = Modifier.width(10.dp))
                                 M3Text(
-                                    text = "Safe Mode Ward",
+                                    text = tr(R.string.sv_safe_mode_ward),
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -4605,7 +4605,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         }
     }
 
-    val systemWord = if (rootStatus.equals("SOVEREINED", ignoreCase = true) && selinuxText.equals("Enforcing", ignoreCase = true)) "SYSTEM NOMINAL" else if (foxlinkLane) "CONNECTED BY FOXLINK" else rootStatus.uppercase()
+    val systemWord = if (rootStatus.equals("SOVEREINED", ignoreCase = true) && selinuxText.equals("Enforcing", ignoreCase = true)) tr(R.string.sv_system_nominal) else if (foxlinkLane) tr(R.string.sv_connected_by_foxlink_2) else rootStatus.uppercase()
 
     Column(
         modifier = Modifier
@@ -4629,9 +4629,9 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
 
         // CPU BAND - live readouts only, no waveform (no live load series exists)
         GreenTerminalBracketPanel(modifier = Modifier.fillMaxWidth()) {
-            M3Text(text = "CPU — LIVE READ", color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            M3Text(text = tr(R.string.sv_cpu_live_read), color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.height(4.dp))
-            M3Text(text = "BIG $bigMaxText · LITTLE $littleMaxText · GOV ${governorText.uppercase()} · BAT $batteryText", color = GT_ACCENT, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            M3Text(text = tr(R.string.sv_big_little_gov_bat, bigMaxText, littleMaxText, governorText.uppercase(), batteryText), color = GT_ACCENT, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -4639,15 +4639,15 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         // 2x2 STATUS CARDS
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GreenTerminalStatusCard(
-                title = "ROOT STATUS",
+                title = tr(R.string.sv_root_status),
                 value = displayStatus.uppercase(),
                 valueColor = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) GT_VERDICT_GREEN else GT_BODY,
                 subs = if (displayDetail.isNotEmpty()) listOf("DETAIL" to displayDetail) else emptyList(),
                 modifier = Modifier.weight(1f)
             )
             GreenTerminalStatusCard(
-                title = "SHIZUKU LINK",
-                value = if (shizukuPaired) "ONLINE" else "NOT PAIRED",
+                title = tr(R.string.sv_shizuku_link),
+                value = if (shizukuPaired) "ONLINE" else tr(R.string.sv_not_paired_2),
                 valueColor = if (shizukuPaired) GT_ACCENT else GT_MUTED,
                 subs = listOf("MODE" to "WIRELESS"),
                 modifier = Modifier.weight(1f)
@@ -4656,7 +4656,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GreenTerminalStatusCard(
-                title = "CPU GOVERNOR",
+                title = tr(R.string.sv_cpu_governor),
                 value = governorText.uppercase(),
                 valueColor = GT_ACCENT,
                 subs = listOf("BIG MAX" to bigMaxText, "LITTLE MAX" to littleMaxText),
@@ -4674,7 +4674,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
 
         // SYSTEM CONTROLS - the app's real toggle set, handlers verbatim
-        M3Text(text = "SYSTEM CONTROLS", color = GT_BODY, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+        M3Text(text = tr(R.string.sv_system_controls), color = GT_BODY, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
         Spacer(modifier = Modifier.height(8.dp))
         val gtToggles = listOf(
             "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
@@ -4764,13 +4764,13 @@ when (label) {
 
         // SPIRIT LINK - readout panel (no graph; no live series exists)
         GreenTerminalBracketPanel(modifier = Modifier.fillMaxWidth()) {
-            M3Text(text = "SPIRIT LINK", color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            M3Text(text = tr(R.string.sv_spirit_link), color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.height(8.dp))
-            GreenTerminalStatRow("STATUS", if (spiritConnected) "RUNNING" else "NOT RUNNING")
+            GreenTerminalStatRow("STATUS", if (spiritConnected) "RUNNING" else tr(R.string.sv_not_running_3))
             Spacer(modifier = Modifier.height(2.dp))
             GreenTerminalStatRow("AUTHORIZED", if (spiritAuthorizedText == "—") "—" else "$spiritAuthorizedText APPS")
             Spacer(modifier = Modifier.height(2.dp))
-            GreenTerminalStatRow("SHIZUKU", if (shizukuPaired) "PAIRED" else "NOT PAIRED")
+            GreenTerminalStatRow("SHIZUKU", if (shizukuPaired) "PAIRED" else tr(R.string.sv_not_paired_2))
         }
 
         Spacer(modifier = Modifier.height(96.dp))
@@ -4888,7 +4888,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                M3Text(text = "BAT:${batLevel}%", color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+                M3Text(text = tr(R.string.sv_bat, batLevel), color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Box(
@@ -4910,7 +4910,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                M3Text(text = "CPU:$cpuTemp", color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+                M3Text(text = tr(R.string.sv_cpu, cpuTemp), color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             }
         }
 
@@ -4975,7 +4975,7 @@ fun SovereignAwakenedHome() {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "CONNECTED BY FOXLINK" else rootStatus
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink_2) else rootStatus
     val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
@@ -5082,22 +5082,22 @@ fun SovereignAwakenedHome() {
     }
 
     val quests = listOf(
-                    AwakenedQuestDef("💤", "DOZE", "SLEEP STATE", "Doze"),
-                    AwakenedQuestDef("🚫", "AD-BLOCK", "ICE SHIELD", "Ad Block"),
+                    AwakenedQuestDef("💤", "DOZE", tr(R.string.sv_sleep_state), "Doze"),
+                    AwakenedQuestDef("🚫", "AD-BLOCK", tr(R.string.sv_ice_shield), "Ad Block"),
                     AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", "Perf Mode"),
-                    AwakenedQuestDef("❄️", "FREEZE", "STASIS MODE", "Freeze"),
-                    AwakenedQuestDef("👻", "SECURITY", "INVISIBLE LAYER", "Hide Root"),
-                    AwakenedQuestDef("📦", "SPACE", "PARALLEL SPACE", "Spaces"),
-                    AwakenedQuestDef("🔓", "SELINUX", "ENFORCE GUARD", "SELinux"),
-                    AwakenedQuestDef("📡", "CAM", "SPY CATCHER", "Spy Catch"),
-                    AwakenedQuestDef("🌙", "NIGHT", "DARK VEIL", "Night Mode"),
-                    AwakenedQuestDef("📶", "5G", "SWIFT LINK", "5G"),
-                    AwakenedQuestDef("🔋", "SAVER", "POWER RESERVE", "Saver"),
-                    AwakenedQuestDef("🌡️", "COOL", "FROST FLOW", "Cool Down"),
-                    AwakenedQuestDef("🔕", "DND", "SILENCE FIELD", "DND"),
-                    AwakenedQuestDef("🔄", "SYNC", "LINK SYNC", "Sync"),
-                    AwakenedQuestDef("📍", "GPS", "WORLD SENSE", "Location"),
-                    AwakenedQuestDef("🔌", "CHARGE", "MANA FLOW", "Charge")
+                    AwakenedQuestDef("❄️", "FREEZE", tr(R.string.sv_stasis_mode), "Freeze"),
+                    AwakenedQuestDef("👻", "SECURITY", tr(R.string.sv_invisible_layer), "Hide Root"),
+                    AwakenedQuestDef("📦", "SPACE", tr(R.string.sv_parallel_space), "Spaces"),
+                    AwakenedQuestDef("🔓", "SELINUX", tr(R.string.sv_enforce_guard), "SELinux"),
+                    AwakenedQuestDef("📡", "CAM", tr(R.string.sv_spy_catcher), "Spy Catch"),
+                    AwakenedQuestDef("🌙", "NIGHT", tr(R.string.sv_dark_veil), "Night Mode"),
+                    AwakenedQuestDef("📶", "5G", tr(R.string.sv_swift_link), "5G"),
+                    AwakenedQuestDef("🔋", "SAVER", tr(R.string.sv_power_reserve), "Saver"),
+                    AwakenedQuestDef("🌡️", "COOL", tr(R.string.sv_frost_flow), "Cool Down"),
+                    AwakenedQuestDef("🔕", "DND", tr(R.string.sv_silence_field), "DND"),
+                    AwakenedQuestDef("🔄", "SYNC", tr(R.string.sv_link_sync), "Sync"),
+                    AwakenedQuestDef("📍", "GPS", tr(R.string.sv_world_sense), "Location"),
+                    AwakenedQuestDef("🔌", "CHARGE", tr(R.string.sv_mana_flow), "Charge")
                 )
 
     Column(
@@ -5239,7 +5239,7 @@ fun SovereignAwakenedHome() {
                         Spacer(modifier = Modifier.height(3.dp))
                         AwakenedSegmentedBar(storageUsedPct, 12, Color(0xFF38BDF8))
                     }
-                    AwakenedStatRow("LINK", if (linkConnected) "Connected" else "Not running", if (linkConnected) 1f else 0f)
+                    AwakenedStatRow("LINK", if (linkConnected) "Connected" else tr(R.string.sv_not_running_2), if (linkConnected) 1f else 0f)
                 }
             }
 
@@ -5253,7 +5253,7 @@ fun SovereignAwakenedHome() {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     M3Text(
-                        text = "DAILY QUESTS",
+                        text = tr(R.string.sv_daily_quests),
                         color = Color(0xFFE879F9),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -5273,7 +5273,7 @@ fun SovereignAwakenedHome() {
         }
         Spacer(modifier = Modifier.height(14.dp))
 
-        AwakenedSectionHeader("MORE QUESTS", moreExpanded) { moreExpanded = !moreExpanded }
+        AwakenedSectionHeader(tr(R.string.sv_more_quests), moreExpanded) { moreExpanded = !moreExpanded }
         if (moreExpanded) {
             Spacer(modifier = Modifier.height(8.dp))
             Box(
@@ -5617,7 +5617,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
 
                 StatusRow(stringResource(R.string.lbl_downloads), downloadsStr, stats != null)
                 StatusRow(stringResource(R.string.lbl_github_stars), starsStr, stats != null)
-                StatusRow(stringResource(R.string.lbl_patrons), "Launches with beta", true)
+                StatusRow(stringResource(R.string.lbl_patrons), tr(R.string.sv_launches_with_beta), true)
                 StatusRow(stringResource(R.string.lbl_contributors), contribStr, stats != null)
                 StatusRow(stringResource(R.string.lbl_version), versionStr, true)
             }
@@ -5702,7 +5702,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             Column {
                 M3Text(
-                    text = "SOVEREIGN · SECURE CORE",
+                    text = tr(R.string.sv_sovereign_secure_core),
                     color = SecureCodeAccent,
                     fontSize = 10.sp,
                     letterSpacing = 1.sp,
@@ -5710,7 +5710,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 M3Text(
-                    text = "Secure Core",
+                    text = tr(R.string.sv_secure_core),
                     color = SecureCodeText,
                     fontSize = 21.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
@@ -5851,12 +5851,12 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
 
         // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -6103,7 +6103,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             Column {
                 M3Text(
-                    text = "SOVEREIGN · CREST",
+                    text = tr(R.string.sv_sovereign_crest_2),
                     color = Color(0xFF22D3EE),
                     fontSize = 10.sp,
                     letterSpacing = 1.sp,
@@ -6111,7 +6111,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 M3Text(
-                    text = "Sovereign Crest",
+                    text = tr(R.string.sv_sovereign_crest),
                     color = Color(0xFFE9CF87),
                     fontSize = 21.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
@@ -6136,7 +6136,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.fox_logo),
-                    contentDescription = "Sovereign fox crest",
+                    contentDescription = tr(R.string.sv_sovereign_fox_crest),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(76.dp)
@@ -6252,7 +6252,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            M3Text(text = "FULL DECK", color = Color(0xFFE9CF87), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_full_deck), color = Color(0xFFE9CF87), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.weight(1f))
             M3Text(text = if (deckExpanded) "▾" else "▸", color = Color(0xFF22D3EE), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -6283,12 +6283,12 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
 
         // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -6513,16 +6513,16 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
             verticalAlignment = Alignment.Top
         ) {
             Column {
-                M3Text(text = "SOVEREIGN · TACTICAL", color = Color(0xFFFF3131), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = tr(R.string.sv_sovereign_tactical), color = Color(0xFFFF3131), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
-                M3Text(text = "Tactical HUD", color = Color(0xFFFFC9C9), fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                M3Text(text = tr(R.string.sv_tactical_hud), color = Color(0xFFFFC9C9), fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
             HomePowerButton(accentColor = Color(0xFFFF3131))
         }
         Spacer(modifier = Modifier.height(20.dp))
 
         // Diagnostics waveform (decoration, no data)
-        M3Text(text = "SYSTEM DIAGNOSTICS", color = Color(0xFFFFC9C9), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        M3Text(text = tr(R.string.sv_system_diagnostics), color = Color(0xFFFFC9C9), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Spacer(modifier = Modifier.height(8.dp))
         Box(
             modifier = Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF0D0202)).border(1.dp, Color(0xFF5A1512))
@@ -6548,18 +6548,18 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
 
         // Status cards - real state only
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TacticalStatusCard("ROOT STATUS", displayStatus, displayDetail.ifEmpty { "—" }, Modifier.weight(1f))
-            TacticalStatusCard("CORE", if (rootGood) "ACTIVE" else "IDLE", "SOVEREIGN DAEMON", Modifier.weight(1f))
+            TacticalStatusCard(tr(R.string.sv_root_status), displayStatus, displayDetail.ifEmpty { "—" }, Modifier.weight(1f))
+            TacticalStatusCard("CORE", if (rootGood) "ACTIVE" else "IDLE", tr(R.string.sv_sovereign_daemon), Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TacticalStatusCard("BATTERY", batteryText.uppercase(), if (chargingState) "CHARGING" else "NOT CHARGING", Modifier.weight(1f))
-            TacticalStatusCard("CPU TEMP", cpuTemp, "THERMAL HAL", Modifier.weight(1f))
+            TacticalStatusCard("BATTERY", batteryText.uppercase(), if (chargingState) "CHARGING" else tr(R.string.sv_not_charging), Modifier.weight(1f))
+            TacticalStatusCard(tr(R.string.sv_cpu_temp), cpuTemp, tr(R.string.sv_thermal_hal), Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(20.dp))
 
         // SYSTEM CONTROLS - first eight toggles as bracket tiles
-        M3Text(text = "SYSTEM CONTROLS", color = Color(0xFFFFC9C9), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        M3Text(text = tr(R.string.sv_system_controls), color = Color(0xFFFFC9C9), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Spacer(modifier = Modifier.height(8.dp))
         val tacToggles = listOf(
             "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
@@ -6584,7 +6584,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            M3Text(text = "MORE CONTROLS", color = Color(0xFFFFC9C9), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_more_controls), color = Color(0xFFFFC9C9), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.weight(1f))
             M3Text(text = if (deckExpanded) "▾" else "▸", color = Color(0xFFFF3131), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -6614,12 +6614,12 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
 
 // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -6848,7 +6848,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    M3Text(text = "NETRUNNER OS", color = Color(0xFFD8E021), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    M3Text(text = tr(R.string.sv_netrunner_os), color = Color(0xFFD8E021), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
@@ -6860,8 +6860,8 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    M3Text(text = "🔋 Battery Status", color = Color(0xFFE8F6FF), fontSize = 13.sp)
-                    M3Text(text = "$batteryLevel% // " + if (chargingState) "CHARGING ⚡" else "ON BATTERY", color = Color(0xFF5E8A99), fontSize = 12.sp)
+                    M3Text(text = tr(R.string.sv_battery_status), color = Color(0xFFE8F6FF), fontSize = 13.sp)
+                    M3Text(text = "$batteryLevel% // " + if (chargingState) tr(R.string.sv_charging) else tr(R.string.sv_on_battery), color = Color(0xFF5E8A99), fontSize = 12.sp)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 val filledSegs = (batteryLevel * 12 + 99) / 100
@@ -6880,15 +6880,15 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    M3Text(text = "Root Access", color = Color(0xFFE8F6FF), fontSize = 13.sp)
+                    M3Text(text = tr(R.string.lbl_root_access), color = Color(0xFFE8F6FF), fontSize = 13.sp)
                     M3Text(text = displayStatus, color = if ((rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane)) Color(0xFF4ADE80) else Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    M3Text(text = "Daemon", color = Color(0xFFE8F6FF), fontSize = 13.sp)
+                    M3Text(text = tr(R.string.lbl_daemon), color = Color(0xFFE8F6FF), fontSize = 13.sp)
                     M3Text(text = if (rootGood) "ACTIVE" else "IDLE", color = Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    M3Text(text = "CPU Temp", color = Color(0xFFE8F6FF), fontSize = 13.sp)
+                    M3Text(text = tr(R.string.lbl_cpu_temp), color = Color(0xFFE8F6FF), fontSize = 13.sp)
                     M3Text(text = cpuTemp, color = Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -6896,21 +6896,21 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(20.dp))
 
         // QUICK ACTION COMMAND DECK - six flavor tiles, real toggles underneath
-        M3Text(text = "QUICK ACTION COMMAND DECK", color = Color(0xFFD8E021), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        M3Text(text = tr(R.string.sv_quick_action_command_deck), color = Color(0xFFD8E021), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NetrunnerTile("🤖", "FORCE-IDLE", "Doze · Sleep state", Modifier.weight(1f)) { isOn -> onToggleAction("Doze", isOn) }
-            NetrunnerTile("🚫", "AD-SHIELD", "AdBlock · Hosts", Modifier.weight(1f)) { isOn -> onToggleAction("AdBlock", isOn) }
+            NetrunnerTile("🤖", "FORCE-IDLE", tr(R.string.sv_doze_sleep_state), Modifier.weight(1f)) { isOn -> onToggleAction("Doze", isOn) }
+            NetrunnerTile("🚫", "AD-SHIELD", tr(R.string.sv_adblock_hosts), Modifier.weight(1f)) { isOn -> onToggleAction("AdBlock", isOn) }
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NetrunnerTile("⚡", "PERF-BOOST", "Perf · Overclock", Modifier.weight(1f)) { isOn -> onToggleAction("Perf", isOn) }
-            NetrunnerTile("❄️", "ICE-FREEZE", "Freeze · Bloat", Modifier.weight(1f)) { isOn -> onToggleAction("Freeze", isOn) }
+            NetrunnerTile("⚡", "PERF-BOOST", tr(R.string.sv_perf_overclock), Modifier.weight(1f)) { isOn -> onToggleAction("Perf", isOn) }
+            NetrunnerTile("❄️", "ICE-FREEZE", tr(R.string.sv_freeze_bloat), Modifier.weight(1f)) { isOn -> onToggleAction("Freeze", isOn) }
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NetrunnerTile("🔓", "SE-LINUX", "SELinux · Enforcing", Modifier.weight(1f)) { isOn -> onToggleAction("SELinux", isOn) }
-            NetrunnerTile("🔌", "V-SPACES", "Spaces · Manage", Modifier.weight(1f)) { isOn -> onToggleAction("Spaces", isOn) }
+            NetrunnerTile("🔓", "SE-LINUX", tr(R.string.sv_selinux_enforcing), Modifier.weight(1f)) { isOn -> onToggleAction("SELinux", isOn) }
+            NetrunnerTile("🔌", "V-SPACES", tr(R.string.sv_spaces_manage), Modifier.weight(1f)) { isOn -> onToggleAction("Spaces", isOn) }
         }
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -6922,7 +6922,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            M3Text(text = "MORE ACTIONS", color = Color(0xFFD8E021), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_more_actions), color = Color(0xFFD8E021), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.weight(1f))
             M3Text(text = if (deckExpanded) "▾" else "▸", color = Color(0xFFD8E021), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -6953,12 +6953,12 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
 
 // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -7171,9 +7171,9 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
             verticalAlignment = Alignment.Top
         ) {
             Column {
-                M3Text(text = "SOVEREIGN · SUNSET", color = Color(0xFFFF7A59), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = tr(R.string.sv_sovereign_sunset), color = Color(0xFFFF7A59), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
-                M3Text(text = "Sunset Deck", color = Color(0xFFF5EEFF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = tr(R.string.sv_sunset_deck), color = Color(0xFFF5EEFF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
             HomePowerButton(accentColor = Color(0xFFFF7A59))
         }
@@ -7242,13 +7242,13 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B1430)).border(1.dp, Color(0xFFA855F7).copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                M3Text(text = "CPU TEMP", color = Color(0xFFB08FB8), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                M3Text(text = tr(R.string.sv_cpu_temp), color = Color(0xFFB08FB8), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 M3Text(text = cpuTemp, color = Color(0xFFF5EEFF), fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
-                M3Text(text = "THERMAL HAL", color = Color(0xFFB08FB8), fontSize = 9.sp, letterSpacing = 1.sp)
+                M3Text(text = tr(R.string.sv_thermal_hal), color = Color(0xFFB08FB8), fontSize = 9.sp, letterSpacing = 1.sp)
                 Spacer(modifier = Modifier.height(6.dp))
-                M3Text(text = if (chargingState) "⚡ CHARGING" else "ON BATTERY", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = if (chargingState) "⚡ CHARGING" else tr(R.string.sv_on_battery), color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -7257,7 +7257,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B1430)).border(1.dp, Color(0xFFFF8A5C).copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(14.dp)
         ) {
-            M3Text(text = "SYSTEM MODULES", color = Color(0xFFFFC4A8), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_system_modules), color = Color(0xFFFFC4A8), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.height(6.dp))
             listOf("Doze", "AdBlock", "Perf", "Spaces").forEach { label ->
                 SunsetToggleRow(label) { isOn -> onToggleAction(label, isOn) }
@@ -7273,7 +7273,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            M3Text(text = "FULL DECK", color = Color(0xFFFFC4A8), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_full_deck), color = Color(0xFFFFC4A8), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.weight(1f))
             M3Text(text = if (deckExpanded) "▾" else "▸", color = Color(0xFFFF7A59), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -7304,12 +7304,12 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
 
 // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -7544,9 +7544,9 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
             verticalAlignment = Alignment.Top
         ) {
             Column {
-                M3Text(text = "SOVEREIGN · PRISM", color = Color(0xFFA855F7), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = tr(R.string.sv_sovereign_prism), color = Color(0xFFA855F7), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
-                M3Text(text = "Prism Deck", color = Color(0xFFE0F2FE), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                M3Text(text = tr(R.string.sv_prism_deck), color = Color(0xFFE0F2FE), fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
             HomePowerButton(accentColor = Color(0xFF22D3EE))
         }
@@ -7574,7 +7574,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             PrismRing(batteryLevel / 100f, listOf(Color(0xFFA855F7), Color(0xFF22D3EE), Color(0xFFA855F7)), "BATTERY", "$batteryLevel%", if (chargingState) "⚡ CHARGING" else "")
-            PrismRing(tempFrac, listOf(Color(0xFF22D3EE), Color(0xFFA855F7), Color(0xFF22D3EE)), "CPU TEMP", cpuTemp, "THERMAL HAL")
+            PrismRing(tempFrac, listOf(Color(0xFF22D3EE), Color(0xFFA855F7), Color(0xFF22D3EE)), tr(R.string.sv_cpu_temp), cpuTemp, tr(R.string.sv_thermal_hal))
         }
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -7603,7 +7603,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color(0xFFA855F7).copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(14.dp)
         ) {
-            M3Text(text = "GLASS DECK", color = Color(0xFFCFFAFE), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_glass_deck), color = Color(0xFFCFFAFE), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.height(6.dp))
             listOf("Doze", "AdBlock", "Perf", "Spaces").forEach { label ->
                 PrismToggleRow(label) { isOn -> onToggleAction(label, isOn) }
@@ -7619,7 +7619,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            M3Text(text = "FULL DECK", color = Color(0xFFCFFAFE), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            M3Text(text = tr(R.string.sv_full_deck), color = Color(0xFFCFFAFE), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.weight(1f))
             M3Text(text = if (deckExpanded) "▾" else "▸", color = Color(0xFF22D3EE), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -7650,12 +7650,12 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
 
 // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -7734,7 +7734,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
         ) {
             Column {
                 M3Text(
-                    text = "SOVEREIGN · COMMAND",
+                    text = tr(R.string.sv_sovereign_command),
                     color = Color(0xFFC9A227),
                     fontSize = 10.sp,
                     letterSpacing = 1.sp,
@@ -7742,7 +7742,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 M3Text(
-                    text = "Command Deck",
+                    text = tr(R.string.sv_command_deck),
                     color = Color(0xFFF5EDD8),
                     fontSize = 21.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
@@ -7794,9 +7794,9 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                 val rootText = if (rootGood) "Granted" else "Denied"
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Column(horizontalAlignment = Alignment.Start) {
-                        M3Text(text = "BATTERY ${batteryText.uppercase()}", fontSize = 10.sp, color = if (chargingState) Color(0xFF4ADE80) else Color(0xFFA5936A))
+                        M3Text(text = tr(R.string.sv_battery, batteryText.uppercase()), fontSize = 10.sp, color = if (chargingState) Color(0xFF4ADE80) else Color(0xFFA5936A))
                         Spacer(modifier = Modifier.height(2.dp))
-                        M3Text(text = "ROOT: ${rootText.uppercase()}", fontSize = 10.sp, color = if (rootGood) Color(0xFF4ADE80) else Color(0xFFA5936A))
+                        M3Text(text = tr(R.string.sv_root, rootText.uppercase()), fontSize = 10.sp, color = if (rootGood) Color(0xFF4ADE80) else Color(0xFFA5936A))
                     }
                 }
             }
@@ -7894,12 +7894,12 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
 
         // SECTION GRID
         val sections = listOf(
-            Triple(1, "⚡" to "Boost", "Tune your phone to the max."),
-            Triple(2, "📦" to "Modules", "Manage system modifications"),
-            Triple(3, "👑" to "Throne", "Root access controls"),
-            Triple(4, "✨" to "Spirit Link", "Advanced app integration"),
-            Triple(5, "🔧" to "Tools", "Device utilities"),
-            Triple(6, "⚙️" to "Settings", "App preferences")
+            Triple(1, "⚡" to tr(R.string.nav_boost), tr(R.string.sv_tune_your_phone_to_the_max)),
+            Triple(2, "📦" to tr(R.string.lbl_modules), tr(R.string.sv_manage_system_modifications)),
+            Triple(3, "👑" to tr(R.string.lbl_throne), tr(R.string.sv_root_access_controls)),
+            Triple(4, "✨" to tr(R.string.lbl_spirit_link), tr(R.string.sv_advanced_app_integration)),
+            Triple(5, "🔧" to tr(R.string.nav_tools), tr(R.string.sv_device_utilities)),
+            Triple(6, "⚙️" to tr(R.string.settings), tr(R.string.sv_app_preferences))
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -7974,7 +7974,7 @@ fun OneTapCleanupCard() {
                     running = false
                 }
             }
-        }) { Text(if (running) "Cleaning..." else "Clean up now") }
+        }) { Text(if (running) "Cleaning..." else tr(R.string.sv_clean_up_now)) }
         if (result != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(result!!, color = Color.White, fontSize = 12.sp)
@@ -8065,12 +8065,12 @@ fun BatteryGuardianCard() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!hasLane) {
-            StatusRow(stringResource(R.string.lbl_doze), "Connect the Foxlink lane to read", false)
+            StatusRow(stringResource(R.string.lbl_doze), tr(R.string.sv_connect_the_foxlink_lane_to_read), false)
         } else {
             StatusRow(stringResource(R.string.lbl_deep_doze), deepState, deepState.contains("IDLE"))
             StatusRow(stringResource(R.string.lbl_light_doze), lightState, lightState.contains("IDLE"))
             StatusRow(
-                "Aggressive timers",
+                tr(R.string.sv_aggressive_timers),
                 when {
                     aggressive -> "On"
                     hasOverride -> "Custom"
@@ -8080,7 +8080,7 @@ fun BatteryGuardianCard() {
             )
             Spacer(modifier = Modifier.height(10.dp))
             DozeDelayControl(
-                label = "Light Doze delay",
+                label = tr(R.string.sv_light_doze_delay),
                 minutes = lightMin,
                 stockMin = DozeTiming.STOCK_LIGHT_MIN,
                 enabled = !busy,
@@ -8091,7 +8091,7 @@ fun BatteryGuardianCard() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             DozeDelayControl(
-                label = "Deep Doze delay",
+                label = tr(R.string.sv_deep_doze_delay),
                 minutes = deepMin,
                 stockMin = DozeTiming.STOCK_DEEP_MIN,
                 enabled = !busy,
@@ -8144,7 +8144,7 @@ fun BatteryGuardianCard() {
         val isLight = editTarget == "light"
         AlertDialog(
             onDismissRequest = { editTarget = null },
-            title = { Text(if (isLight) "Light Doze delay" else "Deep Doze delay") },
+            title = { Text(if (isLight) tr(R.string.sv_light_doze_delay) else tr(R.string.sv_deep_doze_delay)) },
             text = {
                 Column {
                     OutlinedTextField(
@@ -8351,7 +8351,7 @@ fun SovereignBoost() {
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("⚡", "BOOST", "Tune your phone to the max.")
+        TabHeader("⚡", "BOOST", tr(R.string.sv_tune_your_phone_to_the_max))
         WakelockCard()
         BatteryGuardianCard()
         Spacer(modifier = Modifier.height(16.dp))
@@ -8362,14 +8362,14 @@ fun SovereignBoost() {
             if (info == null) {
                 StatusRow(stringResource(R.string.lbl_cpu), "Loading...", true)
             } else if (fetchFailed || info.isEmpty()) {
-                StatusRow(stringResource(R.string.lbl_cpu), if (hasExecutor) "Unable to read" else "Connect the Foxlink lane to read", false)
+                StatusRow(stringResource(R.string.lbl_cpu), if (hasExecutor) tr(R.string.sv_unable_to_read) else tr(R.string.sv_connect_the_foxlink_lane_to_read), false)
             } else {
                 StatusRow(stringResource(R.string.lbl_big_cluster_max), info["bigMax"] ?: "N/A", true)
                 StatusRow(stringResource(R.string.lbl_little_cluster_max), info["littleMax"] ?: "N/A", true)
                 StatusRow(stringResource(R.string.lbl_governor), info["governor"] ?: "N/A", true)
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "CPU Max: ${(cpuMaxFreqPct * 100).roundToInt()}%", color = Color.Gray, fontSize = 14.sp)
+            Text(text = tr(R.string.sv_cpu_max, (cpuMaxFreqPct * 100).roundToInt()), color = Color.Gray, fontSize = 14.sp)
             Slider(
                 value = cpuMaxFreqPct,
                 onValueChange = { newValue ->
@@ -8402,15 +8402,15 @@ fun SovereignBoost() {
             if (gpuFreqText != null) {
                 StatusRow(stringResource(R.string.lbl_gpu_max_freq), gpuFreqText, true)
             } else {
-                StatusRow(stringResource(R.string.lbl_gpu_max_freq), if (hasExecutor) "No GPU clock node on this device" else "Connect the Foxlink lane to read", false)
+                StatusRow(stringResource(R.string.lbl_gpu_max_freq), if (hasExecutor) tr(R.string.sv_no_gpu_clock_node_on_this) else tr(R.string.sv_connect_the_foxlink_lane_to_read), false)
             }
             StatusRow(
-                "GPU Governor",
-                gpuGovernor ?: if (hasExecutor) "Not exposed" else "Connect the Foxlink lane to read",
+                tr(R.string.sv_gpu_governor),
+                gpuGovernor ?: if (hasExecutor) tr(R.string.sv_not_exposed) else tr(R.string.sv_connect_the_foxlink_lane_to_read),
                 gpuGovernor != null
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "GPU Max: ${(gpuMaxFreqPct * 100).roundToInt()}%", color = Color.Gray, fontSize = 14.sp)
+            Text(text = tr(R.string.sv_gpu_max, (gpuMaxFreqPct * 100).roundToInt()), color = Color.Gray, fontSize = 14.sp)
             Slider(
                 value = gpuMaxFreqPct,
                 onValueChange = { newValue ->
@@ -8440,7 +8440,7 @@ fun SovereignBoost() {
             }
         }
         InfoCard(stringResource(R.string.lbl_charging_controls)) {
-            Text(text = "Charge Limit: ${chargeLimit}%", color = Color.Gray, fontSize = 14.sp)
+            Text(text = tr(R.string.sv_charge_limit, chargeLimit), color = Color.Gray, fontSize = 14.sp)
             Slider(
                 value = chargeLimit.toFloat(),
                 onValueChange = { newValue ->
@@ -8484,15 +8484,15 @@ fun SovereignBoost() {
             } else if (cpuTempC != null) {
                 StatusRow(stringResource(R.string.lbl_cpu_temp), "${cpuTempC}°C", true)
             } else {
-                StatusRow(stringResource(R.string.lbl_cpu_temp), "Unable to read", false)
+                StatusRow(stringResource(R.string.lbl_cpu_temp), tr(R.string.sv_unable_to_read), false)
             }
             StatusRow(stringResource(R.string.lbl_throttle_threshold), "${thermalLimit}°C", true)
             if (!thermalSupported) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusRow(stringResource(R.string.lbl_thermal_limit), "Not Supported", false)
+                StatusRow(stringResource(R.string.lbl_thermal_limit), tr(R.string.sv_not_supported), false)
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Throttle at: ${thermalLimit}°C", color = Color.Gray, fontSize = 14.sp)
+            Text(text = tr(R.string.sv_throttle_at_c, thermalLimit), color = Color.Gray, fontSize = 14.sp)
             Slider(
                 value = thermalLimit.toFloat(),
                 onValueChange = { newValue ->
@@ -8527,7 +8527,7 @@ fun SovereignBoost() {
         }
         InfoCard(stringResource(R.string.lbl_ghost_display)) {
             StatusRow(stringResource(R.string.lbl_status), "Ready", true)
-            StatusRow(stringResource(R.string.lbl_ai_agent), "Sage", true)
+            StatusRow(stringResource(R.string.lbl_ai_agent), tr(R.string.sv_sage), true)
         }
         OneTapCleanupCard()
         InfoCard(stringResource(R.string.lbl_sage_ai)) {
@@ -9115,9 +9115,9 @@ suspend fun applyShizukuSpace(
     val diffCount = missingGrants.size + extraGrants.size
 
     val reportMsg = if (diffCount == 0) {
-        "Applied '${space.name}' — Spirit policies restored, Shizuku grants match"
+        tr(R.string.sv_applied_spirit_policies_restored_shizuku_grants, space.name)
     } else {
-        "Applied '${space.name}' — Spirit policies restored ($diffCount Shizuku grant diff(s))"
+        tr(R.string.sv_applied_spirit_policies_restored_shizuku_grant, space.name, diffCount)
     }
 
     val updatedSpaces = spaces.mapIndexed { idx, s ->
@@ -9169,7 +9169,7 @@ fun SovereignModules() {
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("📦", "MODULES", "Extend your phone's powers.")
+        TabHeader("📦", "MODULES", tr(R.string.sv_extend_your_phone_s_powers))
         ModuleXRayCard()
         InfoCard(stringResource(R.string.lbl_virtual_spaces)) {
             Row(
@@ -9209,7 +9209,7 @@ fun SovereignModules() {
                 rootSpaces.forEachIndexed { index, space ->
                     val modCount = space.moduleIds.size
                     val suCount = space.suPolicies.size
-                    val statusText = if (space.isActive) "Active — $modCount modules · $suCount SU policies" else "Inactive — $modCount modules · $suCount SU policies"
+                    val statusText = if (space.isActive) tr(R.string.sv_active_modules_su_policies, modCount, suCount) else tr(R.string.sv_inactive_modules_su_policies, modCount, suCount)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -9227,7 +9227,7 @@ fun SovereignModules() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
                                     Text(
-                                        text = if (space.isActive) "Active" else "Inactive",
+                                        text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -9236,7 +9236,7 @@ fun SovereignModules() {
                                     )
                                 }
                                 Text(
-                                    text = "$modCount modules · $suCount SU policies",
+                                    text = tr(R.string.sv_modules_su_policies, modCount, suCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
                                     softWrap = false,
@@ -9261,7 +9261,7 @@ fun SovereignModules() {
                 shizukuSpaces.forEachIndexed { index, space ->
                     val spiritCount = space.spiritPolicies.size
                     val grantCount = space.shizukuGrants.size
-                    val statusText = if (space.isActive) "Active — $spiritCount Spirit policies · $grantCount grants" else "Inactive — $spiritCount Spirit policies · $grantCount grants"
+                    val statusText = if (space.isActive) tr(R.string.sv_active_spirit_policies_grants, spiritCount, grantCount) else tr(R.string.sv_inactive_spirit_policies_grants, spiritCount, grantCount)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -9279,7 +9279,7 @@ fun SovereignModules() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
                                     Text(
-                                        text = if (space.isActive) "Active" else "Inactive",
+                                        text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -9288,7 +9288,7 @@ fun SovereignModules() {
                                     )
                                 }
                                 Text(
-                                    text = "$spiritCount Spirit policies · $grantCount grants",
+                                    text = tr(R.string.sv_spirit_policies_grants, spiritCount, grantCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
                                     softWrap = false,
@@ -9332,7 +9332,7 @@ fun SovereignModules() {
             if (currentModules == null) {
                 StatusRow(stringResource(R.string.lbl_modules), "Loading...", true)
             } else if (currentModules.isEmpty()) {
-                StatusRow(stringResource(R.string.lbl_modules), "No modules found or not rooted", false)
+                StatusRow(stringResource(R.string.lbl_modules), tr(R.string.no_modules_found_or_not_rooted), false)
             } else {
                 currentModules.forEach { (name, isEnabled) ->
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -9395,8 +9395,8 @@ fun SovereignModules() {
             )
         }
         InfoCard(stringResource(R.string.lbl_module_store)) {
-            StatusRow(stringResource(R.string.lbl_source), "Sovereign Repo + GitHub", true)
-            StatusRow(stringResource(R.string.lbl_webui_support), "Yes", true)
+            StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_sovereign_repo_github), true)
+            StatusRow(stringResource(R.string.lbl_webui_support), tr(R.string.yes), true)
             Spacer(modifier = Modifier.height(8.dp))
             ModuleStoreContent()
         }
@@ -9795,7 +9795,7 @@ fun SovereignSuperuser() {
             backupStatus = "Found"
             backupGood = true
         } else {
-            backupStatus = "Not Found"
+            backupStatus = tr(R.string.sv_not_found_2)
             backupGood = false
         }
 
@@ -9805,7 +9805,7 @@ fun SovereignSuperuser() {
             patchedBackupStatus = "Found"
             patchedBackupGood = true
         } else {
-            patchedBackupStatus = "Not Found"
+            patchedBackupStatus = tr(R.string.sv_not_found_2)
             patchedBackupGood = false
         }
 
@@ -9820,7 +9820,7 @@ fun SovereignSuperuser() {
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("👑", "THRONE", "Rule your phone.")
+        TabHeader("👑", "THRONE", tr(R.string.sv_rule_your_phone))
         RootProfilesCard()
 
         val grants = liveGrants
@@ -9964,7 +9964,7 @@ fun SovereignSuperuser() {
         GrantLedgerCard()
         DenialExplainerCard()
         InfoCard(stringResource(R.string.lbl_root_settings)) {
-            StatusRow(stringResource(R.string.lbl_auto_response), "Ask", true)
+            StatusRow(stringResource(R.string.lbl_auto_response), tr(R.string.ask), true)
             StatusRow(stringResource(R.string.lbl_request_timeout), "60s", true)
         }
         // Boot Slot (founder addition, 2026-11-25): the Throne is where root
@@ -10080,7 +10080,7 @@ fun SovereignSuperuser() {
             }
         }
         InfoCard(stringResource(R.string.lbl_ota_survival)) {
-            StatusRow(stringResource(R.string.lbl_assistant), if (throneRooted) "Ready" else "Waiting for root", throneRooted)
+            StatusRow(stringResource(R.string.lbl_assistant), if (throneRooted) "Ready" else tr(R.string.sv_waiting_for_root), throneRooted)
             if (throneSlot != null) {
                 StatusRow(stringResource(R.string.lbl_current_slot), throneSlot!!, true)
                 StatusRow(stringResource(R.string.lbl_update_lands_on), if (throneSlot == "A") "Slot B" else "Slot A", true)
@@ -10129,7 +10129,7 @@ fun SovereignSuperuser() {
             Spacer(modifier = Modifier.height(4.dp))
             val note = slotPatchNote
             Text(
-                text = note ?: if (throneRooted) stringResource(R.string.slot_patch_ready_hint) else "On a stock phone there is no root to protect yet, so the assistant waits. It wakes up when Sovereign runs with root.",
+                text = note ?: if (throneRooted) stringResource(R.string.slot_patch_ready_hint) else tr(R.string.sv_on_a_stock_phone_there_is),
                 color = if (note == null) Color.Gray else if (slotPatchGood) Color(0xFF4ADE80) else Color(0xFFF87171),
                 fontSize = 12.sp
             )
@@ -10186,7 +10186,7 @@ fun SovereignSuperuser() {
                                     return@launch
                                 }
                                 if (!bootctlSaysBootable(bootable)) {
-                                    slotSwitchNote = "Not switched - slot $otherSlot isn't marked bootable"
+                                    slotSwitchNote = tr(R.string.sv_not_switched_slot_isn_t_marked, otherSlot)
                                     slotSwitchGood = false
                                     return@launch
                                 }
@@ -10198,7 +10198,7 @@ fun SovereignSuperuser() {
                                     val verify = bootctl("get-active-boot-slot")
                                     val activeIdx = verify.third.trim().lineSequence().firstOrNull()?.trim()?.toIntOrNull()
                                     if (verify.first && activeIdx == targetIdx) {
-                                        slotSwitchNote = "Slot $otherSlot set - boots next"
+                                        slotSwitchNote = tr(R.string.sv_slot_set_boots_next, otherSlot)
                                         slotSwitchGood = true
                                     } else {
                                         val err = setRes.third.trim()
@@ -10256,7 +10256,7 @@ fun SovereignSuperuser() {
                                 res3.contains("Error") || res3.contains("No such file")
 
                         if ((hasInit || hasBoot) && !hasError) {
-                            patchedBackupStatus = "Saved"
+                            patchedBackupStatus = tr(R.string.sv_saved)
                             patchedBackupGood = true
                             Toast.makeText(context, context.getString(R.string.patched_images_backed_up), Toast.LENGTH_SHORT).show()
                         } else {
@@ -10296,7 +10296,7 @@ fun SovereignSuperuser() {
                         if (hasInit || hasBoot) {
                             showRestoreDialog = true
                         } else {
-                            restoreStatusMessage = "No backup found"
+                            restoreStatusMessage = tr(R.string.sv_no_backup_found)
                             restoreGood = false
                         }
                     }
@@ -10355,12 +10355,12 @@ fun SovereignSuperuser() {
                             }
 
                             if (success) {
-                                backupSavedStatus = "Saved"
+                                backupSavedStatus = tr(R.string.sv_saved)
                                 backupSavedGood = true
                             } else {
                                 backupSavedStatus = "Failed"
                                 backupSavedGood = false
-                                unrootStatusMessage = "Backup failed — unroot cancelled"
+                                unrootStatusMessage = tr(R.string.sv_backup_failed_unroot_cancelled)
                                 unrootGood = false
                                 return@launch
                             }
@@ -10368,7 +10368,7 @@ fun SovereignSuperuser() {
                             // 2. Find Magisk stock backup
                             val magiskBackups = RootShell.execute("ls -d /data/magisk_backup_*")
                             if (magiskBackups.isBlank() || magiskBackups.startsWith("Error") || magiskBackups.contains("No such file")) {
-                                unrootStatusMessage = "No stock backup found"
+                                unrootStatusMessage = tr(R.string.sv_no_stock_backup_found)
                                 unrootGood = false
                                 return@launch
                             }
@@ -10380,7 +10380,7 @@ fun SovereignSuperuser() {
 
                             val fileCheck = RootShell.execute("test -s /sdcard/Sovereign/tmp/boot.img && echo yes")
                             if (!fileCheck.contains("yes")) {
-                                unrootStatusMessage = "No stock backup found"
+                                unrootStatusMessage = tr(R.string.sv_no_stock_backup_found)
                                 unrootGood = false
                                 return@launch
                             }
@@ -10394,11 +10394,11 @@ fun SovereignSuperuser() {
                             }
 
                             if (flashSuccess) {
-                                unrootStatusMessage = "Judged unworthy — stock restored"
+                                unrootStatusMessage = tr(R.string.sv_judged_unworthy_stock_restored)
                                 unrootGood = true
                                 showRebootDialog = true
                             } else {
-                                unrootStatusMessage = "No stock backup found"
+                                unrootStatusMessage = tr(R.string.sv_no_stock_backup_found)
                                 unrootGood = false
                             }
                         }
@@ -10433,10 +10433,10 @@ fun SovereignSuperuser() {
                             val partition = if (hasInit) "init_boot" else "boot"
                             val res = RootShell.execute("dd if=$backupPath of=/dev/block/by-name/$partition\$(getprop ro.boot.slot_suffix) bs=4096")
                             if (res.contains("Error") || res.contains("not found") || res.contains("No such file") || res.contains("Permission denied")) {
-                                restoreStatusMessage = "Restore failed"
+                                restoreStatusMessage = tr(R.string.sv_restore_failed)
                                 restoreGood = false
                             } else {
-                                restoreStatusMessage = "Backup restored successfully"
+                                restoreStatusMessage = tr(R.string.backup_restored_successfully)
                                 restoreGood = true
                                 android.widget.Toast.makeText(context, context.getString(R.string.backup_restored_successfully), android.widget.Toast.LENGTH_SHORT).show()
                             }
@@ -11102,10 +11102,10 @@ private fun GrantLedgerCard() {
                 val allowed = events.count { it.verdict == "once" || it.verdict == "always" }
                 val denied = events.size - allowed
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    LedgerStat("Decisions", events.size.toString(), Color.White)
-                    LedgerStat("Allowed", allowed.toString(), Color(0xFF4ADE80))
+                    LedgerStat(tr(R.string.sv_decisions), events.size.toString(), Color.White)
+                    LedgerStat(tr(R.string.sv_allowed), allowed.toString(), Color(0xFF4ADE80))
                     LedgerStat("Denied", denied.toString(), Color(0xFFEF4444))
-                    LedgerStat("Active", grants.size.toString(), Color(0xFFF97316))
+                    LedgerStat(tr(R.string.sv_active), grants.size.toString(), Color(0xFFF97316))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(stringResource(R.string.by_app), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -11187,29 +11187,29 @@ fun parseDenialLine(line: String): SovDenial? {
 
 fun explainDenial(d: SovDenial): Pair<String, String> {
     val verb = when (d.perm.substringBefore(' ')) {
-        "connectto" -> "connect to"
+        "connectto" -> tr(R.string.sv_connect_to)
         "read" -> "read"
         "write" -> "write"
         "open" -> "open"
         "execute", "execute_no_trans" -> "run"
         "search" -> "search"
         "getattr" -> "inspect"
-        "find" -> "look up"
+        "find" -> tr(R.string.sv_look_up)
         "ioctl" -> "control"
         "call" -> "call"
         else -> d.perm
     }
     val who = d.comm?.takeIf { it.isNotBlank() } ?: d.domain
-    val plain = "\"$who\" (${d.domain}) tried to $verb ${d.target} (${d.tclass}), and SELinux blocked it."
+    val plain = tr(R.string.sv_tried_to_and_selinux_blocked_it, who, d.domain, verb, d.target, d.tclass)
     val hint = when {
         d.target == "sovereignd" && d.perm.contains("connectto") ->
-            "This app couldn't reach the Sovereign daemon. Its domain (${d.domain}) is missing the connectto grant (Stage A.37). If root isn't working for this app, this is exactly why — the loaded policy doesn't let that domain knock on the daemon."
+            tr(R.string.sv_this_app_couldn_t_reach_the, d.domain)
         d.target.startsWith("sovereignd") ->
-            "Involves the Sovereign daemon — the loaded policy may be missing a grant for ${d.domain} on ${d.tclass}."
+            tr(R.string.sv_involves_the_sovereign_daemon_the_loaded, d.domain, d.tclass)
         d.permissive ->
-            "Permissive: this was logged but NOT actually blocked (that domain runs permissive)."
+            tr(R.string.sv_permissive_this_was_logged_but_not)
         else ->
-            "A stock-policy restriction, not Sovereign — harmless unless it's blocking something you're trying to do."
+            tr(R.string.sv_a_stock_policy_restriction_not_sovereign)
     }
     return plain to hint
 }
@@ -11229,7 +11229,7 @@ private fun DenialExplainerCard() {
                 RootShell.executeWithErr("logcat -b all -d | grep 'avc: denied'")
             }
             if (raw.startsWith("Error:")) {
-                note = "Can't read the log right now — connect the Foxlink lane (or get root) and scan again."
+                note = tr(R.string.sv_can_t_read_the_log_right)
                 denials = emptyList()
             } else {
                 val parsed = raw.lineSequence().mapNotNull { parseDenialLine(it) }.toList()
@@ -11243,7 +11243,7 @@ private fun DenialExplainerCard() {
                     .mapNotNull { e -> firstBySig[e.key]?.let { it to e.value } }
                     .take(12)
                 if (denials.isEmpty()) {
-                    note = "No SELinux denials visible to the app. On a stock phone the kernel audit log is locked and auditd may not mirror denials to logcat, so this can be empty even when denials happened."
+                    note = tr(R.string.sv_no_selinux_denials_visible_to_the)
                 }
             }
             loading = false
@@ -11288,7 +11288,7 @@ private fun DenialExplainerCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35), contentColor = Color.White),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(if (loading) "Scanning…" else "Scan again", fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
+            Text(if (loading) tr(R.string.fp_scanning) else tr(R.string.sv_scan_again), fontWeight = FontWeight.Bold, color = Color(0xFFF97316))
         }
     }
 }
@@ -11304,11 +11304,11 @@ private fun ThroneRoadmapCard() {
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
-        ThroneRoadmapRow("Grant Ledger", "Every grant and denial, with a per-app rollup.", "Live")
-        ThroneRoadmapRow("One-shot root grants", "su for a single use or a few minutes, then auto-revoked — least-privilege root.", "Planned")
-        ThroneRoadmapRow("Pre-flight check", "Warns \"this could bootloop\" before a flash, not after.", "Partial")
-        ThroneRoadmapRow("Module integrity watch", "Verifies modules are unchanged after an update or reboot.", "Planned")
-        ThroneRoadmapRow("Denial explainer", "Turns a raw SELinux denial into plain words.", "Live")
+        ThroneRoadmapRow(tr(R.string.lbl_grant_ledger), tr(R.string.sv_every_grant_and_denial_with_a), "Live")
+        ThroneRoadmapRow(tr(R.string.sv_one_shot_root_grants), "su for a single use or a few minutes, then auto-revoked — least-privilege root.", tr(R.string.sv_planned))
+        ThroneRoadmapRow(tr(R.string.sv_pre_flight_check), tr(R.string.sv_warns_this_could_bootloop_before_a), "Partial")
+        ThroneRoadmapRow(tr(R.string.sv_module_integrity_watch), tr(R.string.sv_verifies_modules_are_unchanged_after_an), tr(R.string.sv_planned))
+        ThroneRoadmapRow(tr(R.string.lbl_denial_explainer), tr(R.string.sv_turns_a_raw_selinux_denial_into), "Live")
     }
 }
 
@@ -11352,8 +11352,7 @@ private fun PowerMenuCard() {
 
     InfoCard(stringResource(R.string.lbl_power_menu_experimental)) {
         Text(
-            stringResource(R.string.adds_reboot_to_recovery_bootloader_to_android_s) +
-                "through an LSPosed module inside SystemUI. Experimental \u2014 not yet proven on this device.",
+            tr(R.string.svm_adds_reboot_to_recovery_bootloader_to),
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -11365,8 +11364,8 @@ private fun PowerMenuCard() {
                 color = Color(0xFFEF4444), fontSize = 13.sp
             )
             else -> {
-                StatusRow(stringResource(R.string.lbl_lsposed), if (s.lsposedPresent) "Installed" else "Not found", s.lsposedPresent)
-                StatusRow(stringResource(R.string.lbl_module_app), if (s.moduleInstalled) "Installed" else "Not installed", s.moduleInstalled)
+                StatusRow(stringResource(R.string.lbl_lsposed), if (s.lsposedPresent) tr(R.string.sv_installed) else tr(R.string.sv_not_found), s.lsposedPresent)
+                StatusRow(stringResource(R.string.lbl_module_app), if (s.moduleInstalled) tr(R.string.sv_installed) else tr(R.string.sv_not_installed), s.moduleInstalled)
                 StatusRow(stringResource(R.string.lbl_power_menu_items), if (s.featureOn) "On" else "Off", s.featureOn)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(PowerMenuIntegration.guidance(s.step), color = Color(0xFFF2771A), fontSize = 12.sp)
@@ -11400,11 +11399,9 @@ private fun PowerMenuCard() {
 
     if (pendingEnable) {
         ConfirmActionDialog(
-            title = "Enable power-menu items?",
-            message = "This turns on an experimental SystemUI hook. It only takes effect once " +
-                "LSPosed and the module are installed and enabled. If the hook misbehaves, SystemUI " +
-                "may restart a few times before it self-disables. Continue?",
-            confirmText = "Enable",
+            title = tr(R.string.sv_enable_power_menu_items),
+            message = tr(R.string.svm_this_turns_on_an_experimental_systemui),
+            confirmText = tr(R.string.sv_enable),
             onConfirm = {
                 pendingEnable = false
                 busy = true
@@ -11442,8 +11439,7 @@ private fun ZygiskCard() {
 
     InfoCard(stringResource(R.string.lbl_zygisk)) {
         Text(
-            stringResource(R.string.zygisk_lets_sovereign_load_its_modules_into_othe) +
-                "It's part of your root (Magisk ships it, off by default), not a separate app.",
+            tr(R.string.svm_zygisk_lets_sovereign_load_its_modules),
             color = Color.Gray, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -11481,10 +11477,9 @@ private fun ZygiskCard() {
 
     if (pendingEnable) {
         ConfirmActionDialog(
-            title = "Enable Zygisk?",
-            message = "This turns on Magisk's Zygisk so Sovereign can load modules into other apps. " +
-                "It takes effect after you reboot. Continue?",
-            confirmText = "Enable",
+            title = tr(R.string.sv_enable_zygisk),
+            message = tr(R.string.svm_this_turns_on_magisk_s_zygisk),
+            confirmText = tr(R.string.sv_enable),
             onConfirm = {
                 pendingEnable = false
                 busy = true
@@ -11766,9 +11761,9 @@ suspend fun applyBulkSpiritPolicy(
 
     if (writeRes.startsWith("ok")) {
         val resultMsg = if (action == BulkAction.RESET_ALL) {
-            "Done — $processedCount policies removed"
+            tr(R.string.sv_done_policies_removed, processedCount)
         } else {
-            "Done — $processedCount apps updated"
+            tr(R.string.sv_done_apps_updated, processedCount)
         }
         Result.success(resultMsg)
     } else {
@@ -11844,7 +11839,7 @@ fun Stage3ShizukuCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(if (busy) "Starting..." else "Start Shizuku Server", fontSize = 12.sp, color = Color.White)
+            Text(if (busy) "Starting..." else tr(R.string.sv_start_shizuku_server), fontSize = 12.sp, color = Color.White)
         }
         note?.let {
             Spacer(modifier = Modifier.height(6.dp))
@@ -12089,8 +12084,8 @@ fun NotificationCatcherCard() {
                 Text(text = stringResource(R.string.caught), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
-                        !granted -> "Needs notification access"
-                        caught.isEmpty() -> "Nothing caught yet"
+                        !granted -> tr(R.string.sv_needs_notification_access)
+                        caught.isEmpty() -> tr(R.string.sv_nothing_caught_yet)
                         else -> "${caught.size} notification${if (caught.size == 1) "" else "s"} kept"
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -12114,7 +12109,7 @@ fun NotificationCatcherCard() {
             }
             if (caught.isEmpty()) {
                 Text(
-                    if (granted) "Nothing caught yet. New notifications will land here." else "Grant access above, then new notifications will land here.",
+                    if (granted) tr(R.string.sv_nothing_caught_yet_new_notifications_will) else tr(R.string.sv_grant_access_above_then_new_notifications),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             } else {
@@ -12301,10 +12296,10 @@ fun DataUsageCard() {
                 Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
-                        !granted -> "Needs Usage access to read per-app data"
-                        loading -> "Reading this month..."
-                        apps.isEmpty() -> "No data recorded this month"
-                        else -> "${fmtBytes(total)} this month across ${apps.size} apps"
+                        !granted -> tr(R.string.sv_needs_usage_access_to_read_per)
+                        loading -> tr(R.string.sv_reading_this_month)
+                        apps.isEmpty() -> tr(R.string.sv_no_data_recorded_this_month)
+                        else -> tr(R.string.sv_this_month_across_apps, fmtBytes(total), apps.size)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -12390,10 +12385,10 @@ fun CacheSizesCard() {
                 Text(text = stringResource(R.string.results), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = when {
-                        !granted -> "Needs Usage access to read cache sizes"
-                        loading -> "Measuring caches..."
-                        apps.isEmpty() -> "No app caches over 1 MB"
-                        else -> "${fmtBytes(totalCache)} of cache across ${apps.size} apps"
+                        !granted -> tr(R.string.sv_needs_usage_access_to_read_cache)
+                        loading -> tr(R.string.sv_measuring_caches)
+                        apps.isEmpty() -> tr(R.string.sv_no_app_caches_over_1_mb)
+                        else -> tr(R.string.sv_of_cache_across_apps, fmtBytes(totalCache), apps.size)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -12469,7 +12464,7 @@ fun ClipboardGuardCard() {
             }
             if (autoClear && current != null && clipSince > 0 && System.currentTimeMillis() - clipSince >= delaySec * 1000L) {
                 clearClip()
-                note = "Clipboard auto-cleared."
+                note = tr(R.string.sv_clipboard_auto_cleared)
             }
             kotlinx.coroutines.delay(3000)
         }
@@ -12495,8 +12490,8 @@ fun ClipboardGuardCard() {
                     text = when {
                         note.isNotEmpty() -> note
                         clipText == null -> "Clipboard is empty"
-                        autoClear && secondsLeft >= 0 -> "Clipboard has text - wiping in ${secondsLeft}s"
-                        else -> "Clipboard has text"
+                        autoClear && secondsLeft >= 0 -> tr(R.string.sv_clipboard_has_text_wiping_in_s, secondsLeft)
+                        else -> tr(R.string.sv_clipboard_has_text)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -12538,7 +12533,7 @@ fun ClipboardGuardCard() {
                 }
             }
             if (clipText != null) {
-                TextButton(onClick = { clearClip(); note = "Clipboard cleared." }) { Text(stringResource(R.string.clear_now), color = sovereignAccent) }
+                TextButton(onClick = { clearClip(); note = tr(R.string.sv_clipboard_cleared) }) { Text(stringResource(R.string.clear_now), color = sovereignAccent) }
             }
         }
     }
@@ -12663,8 +12658,8 @@ fun PermissionAuditorCard() {
                 Text(
                     text = when {
                         !loaded || scanning -> "Scanning..."
-                        auditGroups.isEmpty() -> "No dangerous permissions held"
-                        else -> "$totalApps apps hold dangerous permissions"
+                        auditGroups.isEmpty() -> tr(R.string.sv_no_dangerous_permissions_held)
+                        else -> tr(R.string.sv_apps_hold_dangerous_permissions, totalApps)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -12734,7 +12729,7 @@ fun PermissionAuditorCard() {
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+                Text(if (scanning) "Scanning..." else tr(R.string.refresh), fontSize = 12.sp, color = Color.White)
             }
         }
     }
@@ -12878,7 +12873,7 @@ fun ShizukuAppsCard() {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(if (scanning) "Scanning..." else "Refresh", fontSize = 12.sp, color = Color.White)
+            Text(if (scanning) "Scanning..." else tr(R.string.refresh), fontSize = 12.sp, color = Color.White)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(stringResource(R.string.server_events), color = Color.White, fontSize = 13.sp)
@@ -13116,7 +13111,7 @@ fun FoxlinkGuidedStartCard(
                             text = when (wirelessStatus) {
                                 is WirelessStatus.Searching -> "Searching..."
                                 is WirelessStatus.Pairing -> "Pairing..."
-                                else -> "Arm Pairing"
+                                else -> tr(R.string.sv_arm_pairing)
                             },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -13126,7 +13121,7 @@ fun FoxlinkGuidedStartCard(
 
                     TextButton(onClick = { showManualFallback = !showManualFallback }) {
                         Text(
-                            text = if (showManualFallback) "Hide Manual" else "Manual Fallback",
+                            text = if (showManualFallback) tr(R.string.sv_hide_manual) else tr(R.string.sv_manual_fallback),
                             color = sovereignAccent,
                             fontSize = 11.sp,
                             maxLines = 1
@@ -13137,12 +13132,12 @@ fun FoxlinkGuidedStartCard(
                 // Status display
                 val statusText = when (val s = wirelessStatus) {
                     is WirelessStatus.Idle -> "Idle"
-                    is WirelessStatus.Searching -> "Searching for wireless debugging service..."
-                    is WirelessStatus.FoundPairing -> "Found pairing service on ${s.host}:${s.port}. Enter the code below, or tap the notification."
-                    is WirelessStatus.Pairing -> "Pairing with device..."
+                    is WirelessStatus.Searching -> tr(R.string.sv_searching_for_wireless_debugging_service)
+                    is WirelessStatus.FoundPairing -> tr(R.string.sv_found_pairing_service_on_enter_the, s.host, s.port)
+                    is WirelessStatus.Pairing -> tr(R.string.sv_pairing_with_device)
                     is WirelessStatus.Paired -> "Paired ✓"
-                    is WirelessStatus.FoundConnect -> "Found connect service on ${s.host}:${s.port}..."
-                    is WirelessStatus.Starting -> "Starting Foxlink..."
+                    is WirelessStatus.FoundConnect -> tr(R.string.sv_found_connect_service_on, s.host, s.port)
+                    is WirelessStatus.Starting -> tr(R.string.sv_starting_foxlink)
                     is WirelessStatus.Connected -> "Connected ✓"
                     is WirelessStatus.PairingLost -> "Pairing lost"
                     is WirelessStatus.Interrupted -> "Interrupted"
@@ -13205,7 +13200,7 @@ fun FoxlinkGuidedStartCard(
                                                 context, coroutineScope
                                             ) { }
                                         } else {
-                                            val err = res.exceptionOrNull()?.message ?: "Pairing failed"
+                                            val err = res.exceptionOrNull()?.message ?: tr(R.string.sv_pairing_failed)
                                             WirelessDebuggingManager.setStatus(WirelessStatus.Failed(err))
                                         }
                                     }
@@ -13315,14 +13310,14 @@ fun FoxlinkGuidedStartCard(
                 }
 
                 val statusText = when (val s = wirelessStatus) {
-                    is WirelessStatus.Searching -> "Searching for connect service..."
-                    is WirelessStatus.FoundConnect -> "Discovered connect service on ${s.host}:${s.port}..."
-                    is WirelessStatus.Starting -> "Connecting Foxlink..."
+                    is WirelessStatus.Searching -> tr(R.string.sv_searching_for_connect_service)
+                    is WirelessStatus.FoundConnect -> tr(R.string.sv_discovered_connect_service_on, s.host, s.port)
+                    is WirelessStatus.Starting -> tr(R.string.sv_connecting_foxlink)
                     is WirelessStatus.Connected -> "Connected ✓"
-                    is WirelessStatus.PairingLost -> "Pairing lost - wireless debugging refused Foxlink's key. This usually means the debugging authorization was revoked in Developer options. Tap Re-pair above to pair again - retrying the same key will not work."
-                    is WirelessStatus.Interrupted -> "Interrupted - can't reach wireless debugging right now (Wi-Fi drop, phone rebooting, or the Step 1 switch is off). Foxlink retries whenever you open Sovereign, or tap Retry Auto-Connect above."
+                    is WirelessStatus.PairingLost -> tr(R.string.sv_pairing_lost_wireless_debugging_refused_foxlink)
+                    is WirelessStatus.Interrupted -> tr(R.string.sv_interrupted_can_t_reach_wireless_debugging)
                     is WirelessStatus.Failed -> "Failed: ${s.reason}"
-                    else -> "Ready to auto-connect"
+                    else -> tr(R.string.sv_ready_to_auto_connect)
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -13346,7 +13341,7 @@ fun FoxlinkGuidedStartCard(
 
                 TextButton(onClick = { showManualFallback = !showManualFallback }) {
                     Text(
-                        text = if (showManualFallback) "Hide Manual" else "Manual Connect Fallback",
+                        text = if (showManualFallback) tr(R.string.sv_hide_manual) else tr(R.string.sv_manual_connect_fallback),
                         color = sovereignAccent,
                         fontSize = 11.sp,
                         maxLines = 1
@@ -13421,7 +13416,7 @@ fun FoxlinkGuidedStartCard(
                                             WirelessDebuggingManager.setStatus(WirelessStatus.Paired)
                                             manualPairingStatus = null
                                         } else {
-                                            val err = res.exceptionOrNull()?.message ?: "Pairing failed"
+                                            val err = res.exceptionOrNull()?.message ?: tr(R.string.sv_pairing_failed)
                                             WirelessDebuggingManager.setStatus(WirelessStatus.Failed(err))
                                             manualPairingStatus = err
                                         }
@@ -13612,7 +13607,7 @@ fun BreachWatchCard() {
             },
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText),
             enabled = password.isNotEmpty() && !checking
-        ) { Text(if (checking) "Checking..." else "Check this password") }
+        ) { Text(if (checking) "Checking..." else tr(R.string.sv_check_this_password)) }
         if (failed) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(stringResource(R.string.could_not_reach_the_breach_records_check_your_co), color = Color(0xFFEF5350), fontSize = 12.sp)
@@ -13675,7 +13670,7 @@ fun OpenDoorsCard() {
                     text = when {
                         doors.isEmpty() -> "Checking..."
                         openCount == 0 -> "All quiet - nothing you installed holds these powers"
-                        else -> "$openCount of 5 doors open to apps you installed"
+                        else -> tr(R.string.sv_of_5_doors_open_to_apps, openCount)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -13717,7 +13712,7 @@ fun scanSideloads(context: Context): List<SideloadApp> {
         } catch (e: Exception) { null }
         if (installer == "com.android.vending") continue
         val installerLabel = when (installer) {
-            null -> "No store recorded (sideloaded)"
+            null -> tr(R.string.sv_no_store_recorded_sideloaded)
             "com.google.android.packageinstaller" -> "Package installer (sideloaded)"
             else -> try { pm.getApplicationLabel(pm.getApplicationInfo(installer, 0)).toString() } catch (e: Exception) { installer }
         }
@@ -13755,8 +13750,8 @@ fun SideloadWatchCard() {
                 Text(
                     text = when {
                         !loaded -> "Checking..."
-                        apps.isEmpty() -> "Every app came from the Play Store"
-                        else -> "${apps.size} apps did not come from the Play Store"
+                        apps.isEmpty() -> tr(R.string.sv_every_app_came_from_the_play)
+                        else -> tr(R.string.sv_apps_did_not_come_from_the, apps.size)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -13850,7 +13845,7 @@ fun StorageBreakdownCard() {
             Column {
                 Text(text = stringResource(R.string.breakdown), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = if (!loaded) "Checking..." else "${fmtBytes(usedBytes)} used of ${fmtBytes(totalBytes)}",
+                    text = if (!loaded) "Checking..." else tr(R.string.sv_used_of, fmtBytes(usedBytes), fmtBytes(totalBytes)),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -13980,8 +13975,8 @@ fun ScreenTimeCard() {
                     Text(
                         text = when {
                             !loaded -> "Reading..."
-                            shown.isEmpty() -> "No app time recorded yet today"
-                            else -> "${fmtDurationMs(totalMs)} on screen across ${shown.size} apps"
+                            shown.isEmpty() -> tr(R.string.sv_no_app_time_recorded_yet_today)
+                            else -> tr(R.string.sv_on_screen_across_apps, fmtDurationMs(totalMs), shown.size)
                         },
                         color = Color(0xFF9CA3AF), fontSize = 12.sp
                     )
@@ -14049,8 +14044,8 @@ fun AppTimelineCard() {
                     Text(
                         text = when {
                             !loaded -> "Reading..."
-                            shown.isEmpty() -> "Nothing opened yet today"
-                            else -> "Last opened: ${shown.first().label}"
+                            shown.isEmpty() -> tr(R.string.sv_nothing_opened_yet_today)
+                            else -> tr(R.string.sv_last_opened, shown.first().label)
                         },
                         color = Color(0xFF9CA3AF), fontSize = 12.sp
                     )
@@ -14094,18 +14089,18 @@ fun readBatteryHealth(context: Context): BatteryHealthInfo {
         BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
         BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
         BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
         BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failing"
-        BatteryManager.BATTERY_HEALTH_COLD -> "Too cold"
+        BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_too_cold)
         else -> "Unknown"
     }
     val cycles = if (android.os.Build.VERSION.SDK_INT >= 34) {
         val c = sticky?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1) ?: -1
-        if (c >= 0) c.toString() else "Not reported"
-    } else "Not reported"
+        if (c >= 0) c.toString() else tr(R.string.sv_not_reported)
+    } else tr(R.string.sv_not_reported)
     val counterUah = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
     val chargeNow = if (counterUah > 0) "${counterUah / 1000} mAh" else "-"
-    val estFull = if (counterUah > 0 && level in 1..99) "~${counterUah * 100 / level / 1000} mAh (estimate)"
+    val estFull = if (counterUah > 0 && level in 1..99) tr(R.string.sv_mah_estimate, counterUah * 100 / level / 1000)
         else if (counterUah > 0 && level == 100) "${counterUah / 1000} mAh"
         else "-"
     val tempRaw = sticky?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
@@ -14338,8 +14333,8 @@ fun BigFilesCard() {
                 Text(
                     text = when {
                         scanning -> "Scanning..."
-                        indexed < 0 -> "Not scanned yet"
-                        else -> "${big.size} large files - ${fmtBytes(reclaimable)} in duplicates - $indexed files indexed"
+                        indexed < 0 -> tr(R.string.sv_not_scanned_yet)
+                        else -> tr(R.string.sv_large_files_in_duplicates_files_indexed, big.size, fmtBytes(reclaimable), indexed)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -14373,7 +14368,7 @@ fun BigFilesCard() {
                     big = r.big; dups = r.dups; indexed = r.indexed; oversizedGroups = r.oversizedGroups
                     scanning = false
                 }
-            }) { Text(if (indexed < 0) "Scan storage" else "Scan again") }
+            }) { Text(if (indexed < 0) tr(R.string.sv_scan_storage) else tr(R.string.sv_scan_again)) }
             if (big.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(stringResource(R.string.largest_files), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -14408,7 +14403,7 @@ fun BigFilesCard() {
             if (oversizedGroups > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "$oversizedGroups same-size group(s) over 512 MB were not hash-checked - too large to verify without a long scan. They still appear under Largest files if you want to compare them yourself.",
+                    tr(R.string.sv_same_size_group_s_over_512, oversizedGroups),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
@@ -14518,7 +14513,7 @@ fun ConnectionDoctorCard() {
                 Text(
                     text = when {
                         checking -> "Checking..."
-                        rows.isEmpty() -> "No results yet"
+                        rows.isEmpty() -> tr(R.string.sv_no_results_yet)
                         else -> rows.joinToString(" - ") { it.value }.take(60)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14582,10 +14577,10 @@ fun scanNotificationHealth(context: Context): List<NotifHealthApp> {
         val last = lastUsed[pkg] ?: 0L
         val daysSince = if (last <= 0L) 9999 else ((nowMs - last) / 86_400_000L).toInt()
         val lastUsedText = when {
-            last <= 0L -> "Not opened in over a year"
-            daysSince <= 0 -> "Opened today"
+            last <= 0L -> tr(R.string.sv_not_opened_in_over_a_year)
+            daysSince <= 0 -> tr(R.string.sv_opened_today)
             daysSince == 1 -> "Opened yesterday"
-            else -> "Last opened $daysSince days ago"
+            else -> tr(R.string.sv_last_opened_days_ago, daysSince)
         }
         out.add(NotifHealthApp(label, pkg, notifOff, throttled, lastUsedText, daysSince))
     }
@@ -14646,7 +14641,7 @@ fun NotificationHealthCard() {
                     Text(
                         text = when {
                             !loaded -> "Scanning..."
-                            atRisk.isEmpty() -> "Nothing at risk across ${apps.size} apps"
+                            atRisk.isEmpty() -> tr(R.string.sv_nothing_at_risk_across_apps, apps.size)
                             else -> "${atRisk.size} app${if (atRisk.size == 1) "" else "s"} at risk of late or silent notifications"
                         },
                         color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14769,7 +14764,7 @@ fun SmartFreezeCard() {
                     text = when {
                         !loaded -> "Scanning..."
                         frozenCount == 0 -> "${apps.size} freezable apps - none frozen"
-                        else -> "$frozenCount of ${apps.size} apps frozen"
+                        else -> tr(R.string.sv_of_apps_frozen, frozenCount, apps.size)
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
@@ -14791,7 +14786,7 @@ fun SmartFreezeCard() {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(app.label, color = Color.White, fontSize = 13.sp)
                         Text(
-                            text = if (app.frozen) "Frozen" else app.packageName,
+                            text = if (app.frozen) tr(R.string.sv_frozen) else app.packageName,
                             color = if (app.frozen) sovereignAccent else Color(0xFF9CA3AF), fontSize = 11.sp
                         )
                     }
@@ -14826,16 +14821,16 @@ fun SmartFreezeCard() {
             onDismissRequest = { pendingAction = null },
             title = {
                 Text(
-                    text = if (freeze) "Freeze ${app.label}?" else "Unfreeze ${app.label}?",
+                    text = if (freeze) tr(R.string.fmt_freeze_q, app.label) else tr(R.string.sv_unfreeze, app.label),
                     color = Color.White, fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
                     text = if (freeze) {
-                        "The app stops running and its icon disappears. Nothing is uninstalled and no data is deleted - unfreeze it here any time to bring it back."
+                        tr(R.string.sv_the_app_stops_running_and_its)
                     } else {
-                        "The app comes back exactly as it was, icon and data included."
+                        tr(R.string.sv_the_app_comes_back_exactly_as)
                     },
                     color = Color.Gray, fontSize = 14.sp
                 )
@@ -14853,13 +14848,13 @@ fun SmartFreezeCard() {
                         actionMessage = when {
                             out.startsWith("Error") -> out
                             out.contains("new state") -> if (freeze) "Froze ${app.label}." else "Unfroze ${app.label}."
-                            out.isBlank() -> "No answer from Spirit Link - is it connected?"
+                            out.isBlank() -> tr(R.string.sv_no_answer_from_spirit_link_is)
                             else -> out
                         }
                         apps = withContext(Dispatchers.Default) { scanFreezeApps(context) }
                         busyPkg = null
                     }
-                }) { Text(if (freeze) "Freeze" else "Unfreeze", color = sovereignAccent) }
+                }) { Text(if (freeze) "Freeze" else tr(R.string.fz_unfreeze), color = sovereignAccent) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingAction = null }) { Text(stringResource(R.string.cancel), color = Color.Gray) }
@@ -14917,7 +14912,7 @@ fun AbandonedAppsCard() {
                 Text(
                     text = when {
                         !loaded -> "Scanning..."
-                        apps.isEmpty() -> "Every app you installed is still maintained"
+                        apps.isEmpty() -> tr(R.string.sv_every_app_you_installed_is_still)
                         else -> "${apps.size} app${if (apps.size == 1) "" else "s"} untouched for 6+ months"
                     },
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
@@ -14951,7 +14946,7 @@ fun AbandonedAppsCard() {
                             Text(app.packageName, color = Color(0xFF9CA3AF), fontSize = 11.sp)
                         }
                         Text(
-                            "Updated ${fmt.format(java.util.Date(app.lastUpdateMs))}",
+                            tr(R.string.sv_updated, fmt.format(java.util.Date(app.lastUpdateMs))),
                             color = Color(0xFFF87171), fontSize = 11.sp
                         )
                     }
@@ -14977,7 +14972,7 @@ fun StorageForecastCard() {
         Spacer(modifier = Modifier.height(8.dp))
         if (freeNow >= 0) {
             StatusRow(
-                "Free right now",
+                tr(R.string.sv_free_right_now),
                 String.format(java.util.Locale.US, "%.1f GB", freeNow / 1_000_000_000.0),
                 freeNow > 2_000_000_000L
             )
@@ -14995,7 +14990,7 @@ fun StorageForecastCard() {
                 coroutineScope.launch {
                     withContext(Dispatchers.IO) { StorageForecast.recordSnapshot(context) }
                     history = StorageForecast.readHistory(context)
-                    snapMessage = "Snapshot saved for today."
+                    snapMessage = tr(R.string.sv_snapshot_saved_for_today)
                 }
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
@@ -15021,7 +15016,7 @@ fun SettingsBackupCard() {
                         true
                     } catch (e: Exception) { false }
                 }
-                message = if (ok) "Settings backup saved." else "Could not write that file."
+                message = if (ok) tr(R.string.sv_settings_backup_saved) else tr(R.string.sv_could_not_write_that_file)
             }
         }
     }
@@ -15036,7 +15031,7 @@ fun SettingsBackupCard() {
                     } catch (e: Exception) { null }
                 }
                 message = if (text == null) {
-                    "Could not read that file."
+                    tr(R.string.sv_could_not_read_that_file)
                 } else {
                     withContext(Dispatchers.IO) { SettingsBackup.importJson(context, text) }
                 }
@@ -15143,7 +15138,7 @@ fun SovereignSpiritLink() {
 
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
-        rootModeText = if (rooted) "Root" else "No Root"
+        rootModeText = if (rooted) "Root" else tr(R.string.sv_no_root)
         rootModeGood = rooted
 
         withContext(Dispatchers.IO) {
@@ -15216,7 +15211,7 @@ fun SovereignSpiritLink() {
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("✨", "SPIRIT LINK", "System API bridge.")
+        TabHeader("✨", tr(R.string.sv_spirit_link), tr(R.string.sv_system_api_bridge))
         PermissionDriftCard()
         CorpseFinderCard()
 
@@ -15258,7 +15253,7 @@ fun SovereignSpiritLink() {
 
         SpiritSectionHeader("CONNECTION")
         InfoCard(stringResource(R.string.lbl_sovereign_native)) {
-            StatusRow(stringResource(R.string.lbl_native_bridge), if (nativeConnected) "Connected" else "Not running", nativeConnected)
+            StatusRow(stringResource(R.string.lbl_native_bridge), if (nativeConnected) "Connected" else tr(R.string.sv_not_running_2), nativeConnected)
             if (nativeConnected) {
                 StatusRow(stringResource(R.string.lbl_version), nativeVersion, true)
                 StatusRow(stringResource(R.string.lbl_mode), nativeMode, true)
@@ -15283,7 +15278,7 @@ fun SovereignSpiritLink() {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = if (isPinging) "Pinging..." else "Ping Daemon", fontWeight = FontWeight.Bold)
+                    Text(text = if (isPinging) "Pinging..." else tr(R.string.sv_ping_daemon), fontWeight = FontWeight.Bold)
                 }
                 if (pingReplyText != null) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -15308,14 +15303,14 @@ fun SovereignSpiritLink() {
 
         ShizukuAppsCard()
 
-        SpiritSectionHeader("PRIVACY & SECURITY")
+        SpiritSectionHeader(tr(R.string.sv_privacy_security))
         PermissionAuditorCard()
         OpenDoorsCard()
         BreachWatchCard()
         SideloadWatchCard()
         NotificationCatcherCard()
         ClipboardGuardCard()
-        SpiritSectionHeader("USAGE & STORAGE")
+        SpiritSectionHeader(tr(R.string.sv_usage_storage))
         DataUsageCard()
         CacheSizesCard()
         ScreenTimeCard()
@@ -15325,12 +15320,12 @@ fun SovereignSpiritLink() {
         StorageForecastCard()
         BigFilesCard()
         ConnectionDoctorCard()
-        SpiritSectionHeader("APP HEALTH")
+        SpiritSectionHeader(tr(R.string.sv_app_health))
         NotificationHealthCard()
         SmartFreezeCard()
         AbandonedAppsCard()
 
-        SpiritSectionHeader("SPIRIT LINK CONTROL")
+        SpiritSectionHeader(tr(R.string.sv_spirit_link_control))
         InfoCard(stringResource(R.string.lbl_spirit_link_status)) {
             StatusRow(stringResource(R.string.lbl_version), if (nativeConnected) (if (nativeVersion != "—") nativeVersion else SOVEREIGN_DAEMON_VERSION) else "—", nativeConnected)
             // Spirit Link is bigger than the daemon (founder call, 2026-11-25):
@@ -15512,12 +15507,12 @@ fun SovereignSpiritLink() {
                 Column {
                     Spacer(modifier = Modifier.height(4.dp))
                     if (visibleSpiritApps.isEmpty()) {
-                        StatusRow(stringResource(R.string.lbl_apps), if (allSpiritApps.isEmpty()) "Loading..." else "No matching apps", false)
+                        StatusRow(stringResource(R.string.lbl_apps), if (allSpiritApps.isEmpty()) "Loading..." else tr(R.string.sv_no_matching_apps), false)
                     } else {
                         val shownApps = if (appSearchQuery.isBlank()) visibleSpiritApps
                         else visibleSpiritApps.filter { it.name.contains(appSearchQuery, ignoreCase = true) || it.packageName.contains(appSearchQuery, ignoreCase = true) }
                         if (shownApps.isEmpty()) {
-                            StatusRow(stringResource(R.string.lbl_apps), "No matches", false)
+                            StatusRow(stringResource(R.string.lbl_apps), tr(R.string.sv_no_matches), false)
                         } else {
                             shownApps.forEach { app ->
                                 val state = spiritPolicies[app.packageName] ?: if (app.packageName == context.packageName) "allow" else "ask"
@@ -15571,7 +15566,7 @@ fun SovereignSpiritLink() {
                             }
                         }
                     }
-                    StatusRow(stringResource(R.string.lbl_new_app), "Ask", false)
+                    StatusRow(stringResource(R.string.lbl_new_app), tr(R.string.ask), false)
                 }
             }
         }
@@ -15607,7 +15602,7 @@ fun SovereignSpiritLink() {
             }
 
             if (logLines.isEmpty()) {
-                Text(text = if (isLoadingLog) "Loading log..." else logError ?: "No requests yet", color = Color.Gray, fontSize = 12.sp)
+                Text(text = if (isLoadingLog) tr(R.string.sv_loading_log) else logError ?: tr(R.string.sv_no_requests_yet), color = Color.Gray, fontSize = 12.sp)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     logLines.forEach { line ->
@@ -15768,19 +15763,19 @@ fun SovereignSpiritLink() {
     if (pendingBulkAction != null) {
         val action = pendingBulkAction!!
         val titleText = when (action) {
-            BulkAction.ALLOW_ALL -> "Allow all apps?"
-            BulkAction.DENY_ALL -> "Deny all apps?"
-            BulkAction.RESET_ALL -> "Reset all policies?"
+            BulkAction.ALLOW_ALL -> tr(R.string.sv_allow_all_apps)
+            BulkAction.DENY_ALL -> tr(R.string.sv_deny_all_apps)
+            BulkAction.RESET_ALL -> tr(R.string.sv_reset_all_policies)
         }
         val bodyText = when (action) {
-            BulkAction.ALLOW_ALL -> "Every app in this list gets standard Spirit Link access (Tier 1 + 2 scopes). Dangerous scopes (shell, module install, power) are never granted in bulk."
-            BulkAction.DENY_ALL -> "Every app in this list will be denied Spirit Link access."
-            BulkAction.RESET_ALL -> "Every saved Spirit policy is removed. All apps go back to Ask."
+            BulkAction.ALLOW_ALL -> tr(R.string.sv_every_app_in_this_list_gets)
+            BulkAction.DENY_ALL -> tr(R.string.sv_every_app_in_this_list_will)
+            BulkAction.RESET_ALL -> tr(R.string.sv_every_saved_spirit_policy_is_removed)
         }
         val confirmBtnText = when (action) {
-            BulkAction.ALLOW_ALL -> "Allow all"
-            BulkAction.DENY_ALL -> "Deny all"
-            BulkAction.RESET_ALL -> "Reset all"
+            BulkAction.ALLOW_ALL -> tr(R.string.allow_all)
+            BulkAction.DENY_ALL -> tr(R.string.deny_all)
+            BulkAction.RESET_ALL -> tr(R.string.reset_all)
         }
 
         AlertDialog(
@@ -15802,7 +15797,7 @@ fun SovereignSpiritLink() {
                                 val storeJson = SovereignBridge.policyRead(context)
                                 spiritPolicies = parseDaemonStoreToMap(storeJson)
                             } else {
-                                bulkActionResultMessage = res.exceptionOrNull()?.message ?: "Bulk action failed"
+                                bulkActionResultMessage = res.exceptionOrNull()?.message ?: tr(R.string.sv_bulk_action_failed)
                                 isBulkActionError = true
                             }
                             isExecutingBulkAction = false
@@ -15903,7 +15898,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            TabHeader("🔧", "TOOLS", "Power tools for power users.")
+            TabHeader("🔧", "TOOLS", tr(R.string.sv_power_tools_for_power_users))
             ShellConsoleCard()
             LogcatCard()
             RootFileManagerCard()
@@ -16101,7 +16096,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow(stringResource(R.string.lbl_safe_to_remove), "${safeApps.size} apps", true)
                 Spacer(modifier = Modifier.height(8.dp))
                 if (safeApps.isEmpty()) {
-                    StatusRow(stringResource(R.string.lbl_status), "No safe bloatware found", true)
+                    StatusRow(stringResource(R.string.lbl_status), tr(R.string.sv_no_safe_bloatware_found), true)
                 } else {
                     safeApps.forEach { (pkg, name) ->
                         Row(
@@ -16130,7 +16125,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                StatusRow(stringResource(R.string.lbl_don_t_touch), "Protected", false)
+                StatusRow(stringResource(R.string.lbl_don_t_touch), tr(R.string.sv_protected), false)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.only_pre_approved_safe_apps_are_listed_system_ap),
@@ -16139,7 +16134,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 )
             }
             InfoCard(stringResource(R.string.lbl_full_device_backup)) {
-                StatusRow(stringResource(R.string.lbl_full_backup), "Not built yet", false)
+                StatusRow(stringResource(R.string.lbl_full_backup), tr(R.string.sv_not_built_yet), false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.a_full_device_backup_isn_t_built_yet_so_there_is),
@@ -16147,8 +16142,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 )
             }
             InfoCard(stringResource(R.string.lbl_rescue_mode)) {
-                StatusRow(stringResource(R.string.lbl_bootloop_guard), "Not active", false)
-                StatusRow(stringResource(R.string.lbl_auto_unroot_on_error), "Not active", false)
+                StatusRow(stringResource(R.string.lbl_bootloop_guard), tr(R.string.sv_not_active), false)
+                StatusRow(stringResource(R.string.lbl_auto_unroot_on_error), tr(R.string.sv_not_active), false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.rescue_mode_arrives_with_the_root_modules_nothin),
@@ -16278,8 +16273,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 }
                 StatusRow(stringResource(R.string.lbl_vpn), vpnState ?: "-", vpnState == "Connected")
                 StatusRow(stringResource(R.string.lbl_private_dns), dnsState ?: "-", dnsState != null && dnsState != "Off")
-                StatusRow(stringResource(R.string.lbl_firewall), "Not active", false)
-                StatusRow(stringResource(R.string.lbl_spy_catcher), "Arrives in v2", false)
+                StatusRow(stringResource(R.string.lbl_firewall), tr(R.string.sv_not_active), false)
+                StatusRow(stringResource(R.string.lbl_spy_catcher), tr(R.string.sv_arrives_in_v2), false)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.vpn_and_private_dns_are_read_live_from_android_t),
@@ -16300,7 +16295,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 val romName = detectedRom
                 if (romName != null) {
                     StatusRow(stringResource(R.string.lbl_rom), romName, true)
-                    StatusRow(stringResource(R.string.lbl_update_check), "Use built-in updater", true)
+                    StatusRow(stringResource(R.string.lbl_update_check), tr(R.string.sv_use_built_in_updater), true)
                     if (romName == "LineageOS") {
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
@@ -16318,8 +16313,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 } else {
                     StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
                     StatusRow(stringResource(R.string.lbl_active_slot), otaSlot ?: "-", otaSlot != null)
-                    StatusRow(stringResource(R.string.lbl_update_check), "In the ROM Hub below", true)
-                    StatusRow(stringResource(R.string.lbl_root_survival), if (otaRooted) "Ready - rooted" else "Waiting for root", otaRooted)
+                    StatusRow(stringResource(R.string.lbl_update_check), tr(R.string.sv_in_the_rom_hub_below), true)
+                    StatusRow(stringResource(R.string.lbl_root_survival), if (otaRooted) tr(R.string.sv_ready_rooted) else tr(R.string.sv_waiting_for_root), otaRooted)
                 }
             }
             InfoCard(stringResource(R.string.lbl_pixel_rom_hub)) {
@@ -16329,7 +16324,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
                 StatusRow(stringResource(R.string.lbl_current_build), android.os.Build.DISPLAY, true)
                 StatusRow(stringResource(R.string.lbl_security_patch_2), android.os.Build.VERSION.SECURITY_PATCH, true)
-                StatusRow(stringResource(R.string.lbl_source), "Google Official", true)
+                StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_google_official), true)
 
                 if (isChecking) {
                     StatusRow(stringResource(R.string.lbl_ota_status), "Checking...", true)
@@ -16559,7 +16554,7 @@ fun RoadmapScreen(onBack: () -> Unit) {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        TabHeader("🗺️", "v2 Roadmap", "What's coming in the next version")
+        TabHeader("🗺️", "v2 Roadmap", tr(R.string.what_s_coming_in_the_next_version))
 
         Text(
             text = stringResource(R.string.everything_on_this_page_is_planned_for_v2_none_o),
@@ -16765,7 +16760,7 @@ fun EventsScreen(onBack: () -> Unit) {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        TabHeader("🎉", "Events", "The Court's calendar — what happens, and when")
+        TabHeader("🎉", tr(R.string.events), tr(R.string.sv_the_court_s_calendar_what_happens))
 
         Text(
             text = stringResource(R.string.these_are_sovereign_s_planned_community_events_t),
@@ -17408,13 +17403,11 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TabHeader("⚙️", "SETTINGS", "Make it yours.")
+        TabHeader("⚙️", "SETTINGS", tr(R.string.sv_make_it_yours))
         RootingTutorialCard()
         InfoCard(stringResource(R.string.lbl_patch_boot_image)) {
             Text(
-                stringResource(R.string.build_a_rooted_init_boot_on_this_phone_from_your) +
-                    "Sovereign way (systemless, init_boot only). Produces a file to flash; " +
-                    "nothing is flashed from here.",
+                tr(R.string.svm_build_a_rooted_init_boot_on),
                 color = currentTheme().mutedText, fontSize = 13.sp
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -17502,7 +17495,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             }
             if (currentInterfaceStyle == "citadel_secure_code") {
                 Spacer(modifier = Modifier.height(8.dp))
-                SwitchRow("OLED Protect", isOledProtect) { newState ->
+                SwitchRow(tr(R.string.sv_oled_protect), isOledProtect) { newState ->
                     isOledProtect = newState
                     prefs.edit().putBoolean("oled_protect", newState).apply()
                 }
@@ -17613,7 +17606,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Text(stringResource(R.string.claude_credits_sage_s_own_count), color = currentTheme().mutedText, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    if (claudeTopupCents <= 0) "Anthropic does not share your real balance with apps. Tell Sage when you top up and it will count every Claude reply's real token cost and warn you before the well runs dry."
+                    if (claudeTopupCents <= 0) tr(R.string.sv_anthropic_does_not_share_your_real)
                     else "About " + String.format(java.util.Locale.US, "$%.2f", maxOf(claudeRemainingCents, 0) / 100.0) + " left of " + String.format(java.util.Locale.US, "$%.2f", claudeTopupCents / 100.0) + " topped up (Sage's estimate from its token count).",
                     color = currentTheme().bodyText, fontSize = 12.sp
                 )
@@ -17818,7 +17811,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         InfoCard(stringResource(R.string.lbl_app_settings)) {
             StatusRow(stringResource(R.string.lbl_interface_style), currentInterfaceStyle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, true)
             var spiritLinkEnabled by remember { mutableStateOf(prefs.getBoolean("spirit_link_enabled", true)) }
-            SwitchRow("Spirit Link", spiritLinkEnabled) { newState ->
+            SwitchRow(tr(R.string.lbl_spirit_link), spiritLinkEnabled) { newState ->
                 spiritLinkEnabled = newState
                 prefs.edit().putBoolean("spirit_link_enabled", newState).apply()
                 coroutineScope.launch {
@@ -17830,7 +17823,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             }
             var idleViewEnabled by remember { mutableStateOf(prefs.getBoolean("idle_view_enabled", true)) }
             var idleTimeoutSeconds by remember { mutableStateOf(prefs.getInt("idle_timeout_seconds", 15)) }
-            SwitchRow("Idle View", idleViewEnabled) { newState ->
+            SwitchRow(tr(R.string.sv_idle_view), idleViewEnabled) { newState ->
                 idleViewEnabled = newState
                 prefs.edit().putBoolean("idle_view_enabled", newState).apply()
             }
@@ -17919,7 +17912,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 }
             }
             WallpaperGallerySection(onWallpaperChanged = onWallpaperChanged)
-            StatusRow(stringResource(R.string.lbl_background_checks), "Resume after reboot", true)
+            StatusRow(stringResource(R.string.lbl_background_checks), tr(R.string.sv_resume_after_reboot), true)
             var crashMode by remember { mutableStateOf(prefs.getString("crash_mode", "ask") ?: "ask") }
             val crashLabel = if (crashMode == "always") "Always send" else "Ask each time"
 
@@ -17989,27 +17982,27 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             var fxRunes by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_runes", true)) }
             var fxOrbs by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_orbs", true)) }
 
-            SwitchRow("Nine Tails", fxTails) { newState ->
+            SwitchRow(tr(R.string.sv_nine_tails), fxTails) { newState ->
                 fxTails = newState
                 prefs.edit().putBoolean("foxgate_fx_tails", newState).apply()
             }
-            SwitchRow("Danger Colors", fxDanger) { newState ->
+            SwitchRow(tr(R.string.sv_danger_colors), fxDanger) { newState ->
                 fxDanger = newState
                 prefs.edit().putBoolean("foxgate_fx_danger", newState).apply()
             }
-            SwitchRow("Hold to Cast (Download + EDL)", fxHold) { newState ->
+            SwitchRow(tr(R.string.sv_hold_to_cast_download_edl), fxHold) { newState ->
                 fxHold = newState
                 prefs.edit().putBoolean("foxgate_fx_hold", newState).apply()
             }
-            SwitchRow("Eye Flare", fxEyeFlare) { newState ->
+            SwitchRow(tr(R.string.sv_eye_flare), fxEyeFlare) { newState ->
                 fxEyeFlare = newState
                 prefs.edit().putBoolean("foxgate_fx_eyeflare", newState).apply()
             }
-            SwitchRow("Rune Ring", fxRunes) { newState ->
+            SwitchRow(tr(R.string.sv_rune_ring), fxRunes) { newState ->
                 fxRunes = newState
                 prefs.edit().putBoolean("foxgate_fx_runes", newState).apply()
             }
-            SwitchRow("Orbiting Orbs", fxOrbs) { newState ->
+            SwitchRow(tr(R.string.sv_orbiting_orbs), fxOrbs) { newState ->
                 fxOrbs = newState
                 prefs.edit().putBoolean("foxgate_fx_orbs", newState).apply()
             }
@@ -18022,7 +18015,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             )
         }
         InfoCard(stringResource(R.string.lbl_rom_tweaks)) {
-            StatusRow(stringResource(R.string.lbl_applied), "None - needs root", false)
+            StatusRow(stringResource(R.string.lbl_applied), tr(R.string.sv_none_needs_root), false)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 stringResource(R.string.planned_tweaks_status_bar_clock_position_battery),
@@ -18032,7 +18025,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         InfoCard(stringResource(R.string.lbl_about)) {
             WinkingFoxEgg()
             StatusRow(stringResource(R.string.lbl_license), "GPL-3.0", true)
-            StatusRow(stringResource(R.string.lbl_created), "October 19, 2026", true)
+            StatusRow(stringResource(R.string.lbl_created), tr(R.string.sv_october_19_2026), true)
 
             Spacer(modifier = Modifier.height(4.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -18063,8 +18056,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             if (betaState.isBeta) {
                 Spacer(modifier = Modifier.height(4.dp))
                 StatusRow(
-                    "Beta Period",
-                    if (betaState.locked) "Ended ${betaEndDateText(betaState.endMs)}" else "Ends ${betaEndDateText(betaState.endMs)} · ${betaState.daysLeft} days left",
+                    tr(R.string.sv_beta_period),
+                    if (betaState.locked) tr(R.string.sv_ended, betaEndDateText(betaState.endMs)) else tr(R.string.sv_ends_days_left, betaEndDateText(betaState.endMs), betaState.daysLeft),
                     !betaState.locked
                 )
             }
@@ -18100,7 +18093,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text(text = if (isCheckingUpdates) "Checking..." else "Check for Updates", color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                Text(text = if (isCheckingUpdates) "Checking..." else tr(R.string.check_for_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
             }
 
             val availableInfo = updateInfo
@@ -18121,8 +18114,8 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         text = when (val s = updateAction.state) {
                             is UpdateDownloadState.Downloading ->
                                 if (s.percent != null) "Downloading ${s.percent}%" else "Downloading..."
-                            UpdateDownloadState.Failed -> "Retry Download"
-                            else -> "Download Update"
+                            UpdateDownloadState.Failed -> tr(R.string.sv_retry_download)
+                            else -> tr(R.string.sv_download_update)
                         },
                         fontWeight = FontWeight.Bold
                     )
@@ -18202,7 +18195,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(
-                    text = if (bundleBusy) "Building\u2026" else "Create support bundle",
+                    text = if (bundleBusy) tr(R.string.sv_building_u2026) else tr(R.string.sv_create_support_bundle),
                     color = Color(0xFFF97316),
                     fontWeight = FontWeight.Bold
                 )
@@ -18245,9 +18238,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                                     SupportBundle.saveToDownloads(context, zip)
                                 }
                                 bundleNote = if (saved != null) {
-                                    "Saved to $saved"
+                                    tr(R.string.sv_saved_to, saved)
                                 } else {
-                                    "Save needs Android 10+ — use Share instead"
+                                    tr(R.string.sv_save_needs_android_10_use_share)
                                 }
                             }
                         },
@@ -18278,7 +18271,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             }
         }
         InfoCard(stringResource(R.string.lbl_founders)) {
-            StatusRow(stringResource(R.string.lbl_nathanael_myers), "Founder", true)
+            StatusRow(stringResource(R.string.lbl_nathanael_myers), tr(R.string.sv_founder), true)
             StatusRow(stringResource(R.string.lbl_anon_muse), "Co-Founder", true)
         }
         InfoCard(stringResource(R.string.lbl_contact)) {
@@ -18319,7 +18312,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             }
         }
         InfoCard(stringResource(R.string.lbl_milestones)) {
-            StatusRow(stringResource(R.string.lbl_daemon_s_first_boot), "Oct 24, 2026 · 8:41 PM", true)
+            StatusRow(stringResource(R.string.lbl_daemon_s_first_boot), tr(R.string.sv_oct_24_2026_8_41_pm), true)
         }
         InfoCard(stringResource(R.string.lbl_support_sovereign)) {
             StatusRow(stringResource(R.string.lbl_github_sponsors), "→", true)
@@ -18403,10 +18396,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 if (currentPatrons == null) {
                     StatusRow(stringResource(R.string.lbl_wall), "Loading...", true)
                 } else if (fetchFailed) {
-                    StatusRow(stringResource(R.string.lbl_wall), "Check connection", false)
+                    StatusRow(stringResource(R.string.lbl_wall), tr(R.string.sv_check_connection), false)
                 } else {
                     currentPatrons.take(20).forEach { name ->
-                        StatusRow(name, "Founder", true)
+                        StatusRow(name, tr(R.string.sv_founder), true)
                     }
                 }
             }

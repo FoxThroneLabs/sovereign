@@ -276,8 +276,8 @@ object WirelessDebuggingManager {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Wireless Debugging Discovered")
-            .setContentText("Pairing service found on port $port. Tap to enter 6-digit code.")
+            .setContentTitle(tr(R.string.wdm_wireless_debugging_discovered))
+            .setContentText(tr(R.string.wdm_pairing_service_found_on_port_tap, port))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(!ongoing)

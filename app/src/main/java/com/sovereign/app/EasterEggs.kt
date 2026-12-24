@@ -75,14 +75,8 @@ import kotlinx.coroutines.delay
 // Egg 2 — Sage's Secret
 // ---------------------------------------------------------------------------
 
-private const val ANON_LORE =
-    "Anon? That's the fox behind this whole app — Sovereign's co-founder. " +
-    "Legend (his legend, he wrote it himself) says Prince Anon is a " +
-    "World-Sovereign whose soul houses an entire Divine Court — but " +
-    "around here he's just the one who got tired of phones telling " +
-    "their owners what to do, and built this toolkit instead. Every " +
-    "\"your phone, your rules\" in this app? That's him talking. " +
-    "You found his secret. 🦊"
+private val ANON_LORE get() =
+    tr(R.string.eem_anon_that_s_the_fox_behind)
 
 fun sovereignEggReply(prompt: String): String? {
     // Beta hunt: suppressed so testers never find a sixteenth egg
@@ -178,13 +172,11 @@ fun WinkingFoxEgg(modifier: Modifier = Modifier) {
 // Taps decay after 3 s idle so the count means "nine deliberate taps".
 // ---------------------------------------------------------------------------
 
-private const val COURT_VERDICT_ROOTED =
-    "The Divine Court has reviewed this device and finds it SOVEREINED — " +
-    "ruled by its owner, as is right and proper. The Court approves. ⚖️🦊"
+private val COURT_VERDICT_ROOTED get() =
+    tr(R.string.eem_the_divine_court_has_reviewed_this_2)
 
-private const val COURT_VERDICT_UNROOTED =
-    "The Divine Court has reviewed this device and finds it RULED BY OTHERS. " +
-    "The fox is disappointed. The Court adjourns in disgust. ⚖️"
+private val COURT_VERDICT_UNROOTED get() =
+    tr(R.string.eem_the_divine_court_has_reviewed_this)
 
 private const val ERASURE_LINE = "Target held no legacies worth erasing."
 
@@ -394,11 +386,9 @@ fun RiddlebookMarginEggDescription() {
     var found by remember { mutableStateOf(false) }
     Text(
         text = if (isBetaHuntChannel()) {
-            "The egg-hunter's companion. Fifteen doors, one real egg, three hints each — " +
-                "and the last hint still won't tell you the answer."
+            tr(R.string.eem_the_egg_hunter_s_companion_fifteen)
         } else {
-            "The egg-hunter's companion. One riddle per hidden egg, three hints each — " +
-                "and the last hint still won't tell you the answer."
+            tr(R.string.eem_the_egg_hunter_s_companion_one)
         },
         color = Color.Gray,
         fontSize = 13.sp,

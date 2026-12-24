@@ -63,25 +63,21 @@ object ModuleInstallGate {
         object NeedsConfirmation : Decision()
     }
 
-    const val BLOCK_REVOKED =
-        "Revoked by Sovereign — this release is on the verified kill-list and can't be installed."
+    val BLOCK_REVOKED get() =
+        tr(R.string.mig_revoked_by_sovereign_this_release_is)
 
-    const val BLOCK_MISMATCH =
-        "Signature does not match — this package is not the genuine signed module. " +
-            "It may have been altered or repacked, so it can't be installed."
+    val BLOCK_MISMATCH get() =
+        tr(R.string.migm_signature_does_not_match_this_package)
 
-    const val BLOCK_CATALOG_UNVERIFIED =
-        "This module's signature can't be verified, so it can't be installed. " +
-            "Sovereign only installs catalog modules whose signature checks out."
+    val BLOCK_CATALOG_UNVERIFIED get() =
+        tr(R.string.migm_this_module_s_signature_can_t)
 
     /** Title of the unsigned-module confirmation, shared by every local install path. */
     const val CONFIRM_TITLE = "Unsigned module"
 
     /** Body of the unsigned-module confirmation, in plain language. */
-    const val CONFIRM_BODY =
-        "This module is not signed by Sovereign, so there's no way to know who made it " +
-            "or whether it's been altered. Installing it runs its scripts as root — full " +
-            "control of your phone. Only continue if you trust where this zip came from."
+    val CONFIRM_BODY get() =
+        tr(R.string.migm_this_module_is_not_signed_by)
 
     /**
      * The gate. [revoked] is the verdict of the verified revocation

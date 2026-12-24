@@ -190,7 +190,7 @@ private fun FoxlinkTerminal() {
                 }
             }
             asRoot = root
-            history.add(0, TermEntry(c, out.ifBlank { "(no output)" }, root))
+            history.add(0, TermEntry(c, out.ifBlank { tr(R.string.ff_no_output) }, root))
             busy = false
         }
     }
@@ -202,9 +202,9 @@ private fun FoxlinkTerminal() {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = when (asRoot) {
-                true -> "● ROOT — sovereignd runs your commands as root"
-                false -> "● NO DAEMON — sovereignd isn't answering; commands are refused here, never downgraded to the shell lane"
-                null -> "● Checking who answers…"
+                true -> tr(R.string.ff_root_sovereignd_runs_your_commands_as)
+                false -> tr(R.string.ff_no_daemon_sovereignd_isn_t_answering)
+                null -> tr(R.string.ff_checking_who_answers)
             },
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -248,7 +248,7 @@ private fun FoxlinkTerminal() {
                 enabled = !busy && input.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(if (busy) "Running..." else "Run", fontSize = 12.sp, color = Color.White) }
+            ) { Text(if (busy) "Running..." else tr(R.string.fp_run), fontSize = 12.sp, color = Color.White) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = { history.clear() },
@@ -267,7 +267,7 @@ private fun FoxlinkTerminal() {
                 ) {
                     Text("$ " + entry.command, fontSize = 12.sp, color = FL_GREEN, fontFamily = FontFamily.Monospace)
                     Text(
-                        if (entry.asRoot) "ran as root" else "refused — nothing ran",
+                        if (entry.asRoot) tr(R.string.ff_ran_as_root) else tr(R.string.ff_refused_nothing_ran),
                         fontSize = 9.sp,
                         color = if (entry.asRoot) FL_GREEN else FL_AMBER,
                         fontFamily = FontFamily.Monospace
@@ -417,7 +417,7 @@ private fun FoxlinkPermissions() {
                     .padding(10.dp)
             ) {
                 Text(
-                    if (busy && opsText.isEmpty()) "Reading..." else opsText.ifBlank { "(no output)" },
+                    if (busy && opsText.isEmpty()) "Reading..." else opsText.ifBlank { tr(R.string.ff_no_output) },
                     fontSize = 10.sp, color = Color.White, fontFamily = FontFamily.Monospace
                 )
             }
@@ -462,7 +462,7 @@ private fun FoxlinkInstaller() {
     fun install() {
         if (picked.isEmpty() || busy) return
         busy = true
-        log = "Staging files..."
+        log = tr(R.string.ff_staging_files)
         scope.launch {
             val out = StringBuilder()
             try {
@@ -537,7 +537,7 @@ private fun FoxlinkInstaller() {
             enabled = !busy && picked.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
             shape = RoundedCornerShape(8.dp)
-        ) { Text(if (busy) "Installing..." else "Install", fontSize = 12.sp, color = Color.White) }
+        ) { Text(if (busy) "Installing..." else tr(R.string.ff_install), fontSize = 12.sp, color = Color.White) }
         if (log.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             Column(
@@ -603,8 +603,8 @@ private fun FoxlinkMonitor() {
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             stringResource(R.string.foxlink_lane) + if (FoxlinkLane.isConnected()) "Connected"
-                else if (FoxlinkLane.hasEndpoint()) "Endpoint known, not connected"
-                else "Not connected",
+                else if (FoxlinkLane.hasEndpoint()) tr(R.string.fz_endpoint_known_not_connected)
+                else tr(R.string.fz_not_connected),
             fontSize = 12.sp,
             color = if (FoxlinkLane.isConnected()) FL_GREEN else FL_AMBER
         )
@@ -622,7 +622,7 @@ private fun FoxlinkMonitor() {
                 enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(if (busy) "Refreshing..." else "Refresh", fontSize = 12.sp, color = Color.White) }
+            ) { Text(if (busy) "Refreshing..." else tr(R.string.refresh), fontSize = 12.sp, color = Color.White) }
             Button(
                 onClick = {
                     busy = true
@@ -651,7 +651,7 @@ private fun FoxlinkMonitor() {
         }
         selfTest?.let {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Self-test (newProcess): $it", fontSize = 11.sp, color = FL_GRAY)
+            Text(tr(R.string.ff_self_test_newprocess, it), fontSize = 11.sp, color = FL_GRAY)
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(

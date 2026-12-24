@@ -54,16 +54,13 @@ fun RootingTutorialCard() {
         var open by remember { mutableStateOf(false) }
 
         Text(
-            stringResource(R.string.a_plain_english_walkthrough_what_rooting_actuall) +
-                "wrong, and how to do it the Sovereign way without turning your " +
-                "phone into a paperweight.",
+            tr(R.string.rtm_a_plain_english_walkthrough_what_rooting),
             color = currentTheme().mutedText,
             fontSize = 13.sp
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            stringResource(R.string.five_short_sections_if_you_only_read_one_read_se) +
-                "warnings are the part that keeps phones alive.",
+            tr(R.string.rtm_five_short_sections_if_you_only),
             color = currentTheme().mutedText,
             fontSize = 13.sp
         )
@@ -85,7 +82,7 @@ fun RootingTutorialCard() {
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                text = if (open) "Hide the guide" else "Read the guide",
+                text = if (open) tr(R.string.rt_hide_the_guide) else tr(R.string.rt_read_the_guide),
                 color = currentTheme().bodyText,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -99,59 +96,44 @@ fun RootingTutorialCard() {
         // 1 ───────────────────────────────────────────────────────────────────
         TutorialSection(
             number = "1",
-            title = "What rooting is (in plain words)",
+            title = tr(R.string.rt_what_rooting_is_in_plain_words),
             startExpanded = true
         ) {
             TutText(
-                "Your phone ships locked down: there is a top-level account called " +
-                    "\"root\" that can change anything, and normally no app — not even " +
-                    "you — can use it. Rooting is giving YOU that account, on your own " +
-                    "phone, on purpose."
+                tr(R.string.rtm_your_phone_ships_locked_down_there)
             )
             TutText(
-                "Two words worth keeping separate: unlocking the BOOTLOADER is " +
-                    "opening the door — it lets the phone accept new boot software. " +
-                    "ROOT is the key you carry through it. They're two different " +
-                    "steps, and the first one is the one that erases the phone."
+                tr(R.string.rtm_two_words_worth_keeping_separate_unlocking)
             )
             TutText(
-                "With root you can block ads system-wide, remove apps the maker forced " +
-                    "on you, back up everything, automate things Android won't let you, " +
-                    "and run modules that change how the phone behaves."
+                tr(R.string.rtm_with_root_you_can_block_ads)
             )
             TutSpacer()
-            TutLabel("Systemless — the safe way", TUT_GREEN)
+            TutLabel(tr(R.string.rt_systemless_the_safe_way), TUT_GREEN)
             TutText(
-                "Old-style root edited the actual Android system. Modern root " +
-                    "(Magisk, and Sovereign) is \"systemless\": the real system is left " +
-                    "untouched and the changes live in a separate layer that loads at " +
-                    "boot. Nothing is permanently written over, which is why it's safer " +
-                    "and easy to undo."
+                tr(R.string.rtm_old_style_root_edited_the_actual)
             )
         }
 
         // 2 ───────────────────────────────────────────────────────────────────
         TutorialSection(
             number = "2",
-            title = "Before you start — read this part"
+            title = tr(R.string.rt_before_you_start_read_this_part)
         ) {
-            TutWarn("Unlocking the bootloader ERASES the whole phone.")
+            TutWarn(tr(R.string.rt_unlocking_the_bootloader_erases_the_whole))
             TutText(
-                "It's the first step, and there is no way around it. Back up photos, " +
-                    "messages, two-factor codes and anything else first. Treat the phone " +
-                    "as a fresh one afterward."
+                tr(R.string.rtm_it_s_the_first_step_and)
             )
             TutSpacer()
-            TutLabel("The honest trade-offs", TUT_AMBER)
-            TutBullet("Some banking, payment and streaming apps refuse to run on a rooted phone, or hide it — they check for root with a system called Play Integrity. Check the apps you can't live without before you commit.")
-            TutBullet("Root is powerful: a bad app or command with root can do real damage. Only grant root to things you trust.")
-            TutBullet("Rooting may void your warranty, and future system updates need a little extra care.")
-            TutBullet("A phone that is carrier-locked or still being paid off may not allow unlocking at all — the OEM unlocking switch stays greyed out until the carrier releases it. If yours won't turn on, that's the wall you're hitting, and no guide can go around it.")
-            TutBullet("Flashing the WRONG file, or a file for a different phone or build, is the #1 way people brick a device. Match it exactly.")
+            TutLabel(tr(R.string.rt_the_honest_trade_offs), TUT_AMBER)
+            TutBullet(tr(R.string.rt_some_banking_payment_and_streaming_apps))
+            TutBullet(tr(R.string.rt_root_is_powerful_a_bad_app))
+            TutBullet(tr(R.string.rt_rooting_may_void_your_warranty_and))
+            TutBullet(tr(R.string.rt_a_phone_that_is_carrier_locked))
+            TutBullet(tr(R.string.rt_flashing_the_wrong_file_or_a))
             TutSpacer()
             TutText(
-                "None of this should scare you off — millions root safely. It just " +
-                    "means going slow and not pasting commands you don't understand.",
+                tr(R.string.rtm_none_of_this_should_scare_you),
                 color = currentTheme().mutedText
             )
         }
@@ -159,67 +141,59 @@ fun RootingTutorialCard() {
         // 3 ───────────────────────────────────────────────────────────────────
         TutorialSection(
             number = "3",
-            title = "What you need"
+            title = tr(R.string.rt_what_you_need)
         ) {
-            TutBullet("A supported phone (Sovereign targets the Google Pixel line) that you own and can afford to wipe.")
-            TutBullet("A computer with a USB cable, and the platform tools (adb and fastboot) installed. These are Google's official tools.")
-            TutBullet("A good cable, plugged straight into the computer — not through a hub. A flaky cable is behind more failed flashes than bad software is.")
-            TutBullet("A charged phone — at least half full. A phone that dies mid-flash is a bad day.")
-            TutBullet("Your exact build number — Settings > About phone > Build number. Everything you flash must match it.")
-            TutBullet("The patched init_boot image for THAT exact build. Sovereign builds this for you; never grab a random one off the internet.")
-            TutBullet("The STOCK init_boot image for your build, downloaded and kept safe BEFORE you start. It's your way back if anything goes wrong (section 5) — get it while everything is calm, not while you're panicking.")
-            TutBullet("A full backup, and an hour of quiet time. Don't rush this on your way out the door.")
+            TutBullet(tr(R.string.rt_a_supported_phone_sovereign_targets_the))
+            TutBullet(tr(R.string.rt_a_computer_with_a_usb_cable))
+            TutBullet(tr(R.string.rt_a_good_cable_plugged_straight_into))
+            TutBullet(tr(R.string.rt_a_charged_phone_at_least_half))
+            TutBullet(tr(R.string.rt_your_exact_build_number_settings_about))
+            TutBullet(tr(R.string.rt_the_patched_init_boot_image_for))
+            TutBullet(tr(R.string.rt_the_stock_init_boot_image_for))
+            TutBullet(tr(R.string.rt_a_full_backup_and_an_hour))
         }
 
         // 4 ───────────────────────────────────────────────────────────────────
         TutorialSection(
             number = "4",
-            title = "The steps, start to finish"
+            title = tr(R.string.rt_the_steps_start_to_finish)
         ) {
             TutText(
-                "High level, the Sovereign flow is short. The exact commands are " +
-                    "shown to you at each step when you run the flash — this is the map, " +
-                    "not something to paste blindly.",
+                tr(R.string.rtm_high_level_the_sovereign_flow_is),
                 color = currentTheme().mutedText
             )
             TutSpacer()
-            TutStep("1", "Turn on Developer Options (tap Build number 7 times), then switch on USB debugging and OEM unlocking.")
+            TutStep("1", tr(R.string.rt_turn_on_developer_options_tap_build))
             TutStep("2", "Reboot to the bootloader and unlock it. This is the step that wipes the phone. Confirm on the phone screen.")
-            TutStep("3", "Set the phone back up, or at least get far enough to copy files to it.")
-            TutStep("4", "Get the patched init_boot image for your exact build from Sovereign. Double-check the build matches — and if a file check (a hash) is shown, let it pass before you flash. That check exists to catch a corrupted download.")
+            TutStep("3", tr(R.string.rt_set_the_phone_back_up_or))
+            TutStep("4", tr(R.string.rt_get_the_patched_init_boot_image))
             TutStep("5", "Reboot to the bootloader again and flash ONLY init_boot with that image. Nothing else.")
-            TutStep("6", "Reboot. Open Sovereign — it should show you as rooted, and you're done.")
-            TutStep("7", "From here on, you're the gatekeeper: every app that wants root has to ask you first. If you don't know why an app wants it, say no.")
+            TutStep("6", tr(R.string.rt_reboot_open_sovereign_it_should_show))
+            TutStep("7", tr(R.string.rt_from_here_on_you_re_the))
             TutSpacer()
-            TutWarn("Only ever flash init_boot. Never flash vbmeta with verification disabled — on a modern Pixel that can lock you out of your own encrypted data.")
+            TutWarn(tr(R.string.rt_only_ever_flash_init_boot_never))
         }
 
         // 5 ───────────────────────────────────────────────────────────────────
         TutorialSection(
             number = "5",
-            title = "If something goes wrong"
+            title = tr(R.string.rt_if_something_goes_wrong)
         ) {
-            TutLabel("You are not stuck.", TUT_GREEN)
+            TutLabel(tr(R.string.rt_you_are_not_stuck), TUT_GREEN)
             TutText(
-                "Because systemless root changes nothing permanent, the way back is " +
-                    "almost always simple: flash the stock init_boot image for your " +
-                    "build, and the phone is exactly as it was before root."
+                tr(R.string.rtm_because_systemless_root_changes_nothing_permanent)
             )
             TutText(
-                "Phone won't boot at all? Hold the power and volume-down buttons " +
-                    "together until the bootloader screen appears — that screen is " +
-                    "where every rescue starts, and it works even when Android won't."
+                tr(R.string.rtm_phone_won_t_boot_at_all)
             )
             TutSpacer()
-            TutLabel("Sovereign's safety net", currentTheme().accent)
-            TutBullet("If a bad boot happens, Sovereign's guard steps in on its own: after a few failed boots it turns modules off but keeps the phone usable, and if it still struggles it drops root entirely so the phone always comes back.")
-            TutBullet("A healthy boot resets the guard, so one bad module can't trap you.")
-            TutBullet("When in doubt, don't flash more things to \"fix\" it. Go back to the stock init_boot first, then start over calmly.")
+            TutLabel(tr(R.string.rt_sovereign_s_safety_net), currentTheme().accent)
+            TutBullet(tr(R.string.rt_if_a_bad_boot_happens_sovereign))
+            TutBullet(tr(R.string.rt_a_healthy_boot_resets_the_guard))
+            TutBullet(tr(R.string.rt_when_in_doubt_don_t_flash))
             TutSpacer()
             TutText(
-                "Rule of thumb: if a guide ever tells you to disable verification or " +
-                    "flash vbmeta to make something work, stop and ask first. That's the " +
-                    "shortcut that bricks phones.",
+                tr(R.string.rtm_rule_of_thumb_if_a_guide),
                 color = currentTheme().mutedText
             )
         }

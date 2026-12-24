@@ -141,8 +141,8 @@ private fun t3FormatBytes(bytes: Long): String {
 
 private fun t3LaneText(): String = when {
     FoxlinkLane.isConnected() -> "Connected"
-    FoxlinkLane.hasEndpoint() -> "Endpoint known, not connected"
-    else -> "Not connected"
+    FoxlinkLane.hasEndpoint() -> tr(R.string.fz_endpoint_known_not_connected)
+    else -> tr(R.string.fz_not_connected)
 }
 
 private data class T3App(
@@ -205,17 +205,17 @@ fun Toolbox3Screen(onBack: () -> Unit) {
     Surface(color = T3_BG, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T3Button(if (section >= 0) "Tools" else "Back") {
+                T3Button(if (section >= 0) tr(R.string.nav_tools) else tr(R.string.back_2)) {
                     if (section >= 0) section = -1 else onBack()
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        if (section >= 0) T3_TOOLS[section].name else "Toolbox III",
+                        if (section >= 0) T3_TOOLS[section].name else tr(R.string.toolbox_iii),
                         fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White
                     )
                     Text(
-                        if (section >= 0) T3_TOOLS[section].blurb else "Eight more tools worthy of the throne",
+                        if (section >= 0) T3_TOOLS[section].blurb else tr(R.string.tf_eight_more_tools_worthy_of_the),
                         fontSize = 11.sp, color = T3_GRAY
                     )
                 }
@@ -283,7 +283,7 @@ private fun T3ApkVault() {
             context.getSharedPreferences(T3_VAULT_PREFS, Context.MODE_PRIVATE)
                 .edit().putString(T3_VAULT_KEY_URI, uri.toString()).apply()
             treeUri = uri
-            note = "Backup folder saved - it stays picked for next time."
+            note = tr(R.string.tf_backup_folder_saved_it_stays_picked)
         }
     }
 
@@ -294,7 +294,7 @@ private fun T3ApkVault() {
     }
 
     fun backUp(app: T3App) {
-        val tree = treeUri ?: run { note = "Pick a backup folder first."; return }
+        val tree = treeUri ?: run { note = tr(R.string.tf_pick_a_backup_folder_first); return }
         if (busyPkg != null) return
         busyPkg = app.packageName
         status = status + (app.packageName to "Working...")
@@ -342,7 +342,7 @@ private fun T3ApkVault() {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             if (treeUri != null) "Backup folder: picked and remembered"
-            else "No backup folder picked yet - APKs are copied wherever you choose.",
+            else tr(R.string.tf_no_backup_folder_picked_yet_apks),
             fontSize = 12.sp, color = if (treeUri != null) T3_GREEN else T3_AMBER
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -468,18 +468,18 @@ private fun T3CacheHunter() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T3Button("Grant Usage Access") {
+                T3Button(tr(R.string.grant_usage_access_3)) {
                     try {
                         context.startActivity(
                             Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (e: Exception) { }
                 }
-                T3Button("Recheck") { scan() }
+                T3Button(tr(R.string.recheck)) { scan() }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T3Button(if (scanning) "Scanning..." else "Rescan", enabled = !scanning) { scan() }
+                T3Button(if (scanning) "Scanning..." else tr(R.string.gd_rescan), enabled = !scanning) { scan() }
                 if (scanning) {
                     Text(stringResource(R.string.fmt_checking_app, scannedCount), fontSize = 11.sp, color = T3_GRAY, modifier = Modifier.padding(top = 8.dp))
                 }
@@ -487,7 +487,7 @@ private fun T3CacheHunter() {
             Spacer(modifier = Modifier.height(8.dp))
             val list = entries
             if (list == null) {
-                Text(if (scanning) "Scanning..." else "No results yet.", fontSize = 12.sp, color = T3_GRAY)
+                Text(if (scanning) "Scanning..." else tr(R.string.tf_no_results_yet), fontSize = 12.sp, color = T3_GRAY)
             } else {
                 val totalCache = list.fold(0L) { acc, e -> acc + e.cacheBytes }
                 Text(
@@ -626,15 +626,15 @@ private fun t3ReadBattery(context: Context): T3Batt {
         BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
         BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
         BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Unspecified failure"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage_2)
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.tf_unspecified_failure)
         else -> "Unknown"
     }
     val status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)) {
         BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
         BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
         BatteryManager.BATTERY_STATUS_FULL -> "Full"
-        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> tr(R.string.tf_not_charging)
         else -> "Unknown"
     }
     val plugged = when (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) {
@@ -642,7 +642,7 @@ private fun t3ReadBattery(context: Context): T3Batt {
         BatteryManager.BATTERY_PLUGGED_USB -> "USB"
         BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
         BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
-        0 -> "On battery"
+        0 -> tr(R.string.tf_on_battery)
         else -> "Other"
     }
     val chargeCounterUa = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
@@ -718,24 +718,23 @@ private fun T3BatteryLab() {
         if (b == null) {
             Text(stringResource(R.string.reading_battery), fontSize = 12.sp, color = T3_GRAY)
         } else {
-            T3Row("Level", b.level.toString() + "%")
-            T3Row("Status", b.status + " - " + b.plugged)
-            T3Row("Health", b.health)
-            T3Row("Temperature", String.format(Locale.US, "%.1f C", b.tempC))
-            T3Row("Voltage", if (b.voltageMv > 0) "${b.voltageMv} mV" else "-")
-            T3Row("Technology", b.technology)
-            T3Row("Charge counter", if (b.chargeCounterMah > 0) "${b.chargeCounterMah} mAh remaining" else "Not exposed")
+            T3Row(tr(R.string.lbl_level), b.level.toString() + "%")
+            T3Row(tr(R.string.lbl_status), b.status + " - " + b.plugged)
+            T3Row(tr(R.string.lbl_health), b.health)
+            T3Row(tr(R.string.lbl_temperature), String.format(Locale.US, "%.1f C", b.tempC))
+            T3Row(tr(R.string.lbl_voltage), if (b.voltageMv > 0) "${b.voltageMv} mV" else "-")
+            T3Row(tr(R.string.tf_technology), b.technology)
+            T3Row(tr(R.string.tf_charge_counter), if (b.chargeCounterMah > 0) tr(R.string.tf_mah_remaining, b.chargeCounterMah) else tr(R.string.sv_not_exposed))
             T3Row(
-                "Current now",
+                tr(R.string.tf_current_now),
                 if (b.currentMa != Long.MIN_VALUE) "${b.currentMa} mA" else "Not exposed"
             )
-            T3Row("Cycle count", if (b.cycleCount >= 0) b.cycleCount.toString() else "Not exposed (needs Android 14+)")
+            T3Row(tr(R.string.tf_cycle_count), if (b.cycleCount >= 0) b.cycleCount.toString() else tr(R.string.tf_not_exposed_needs_android_14))
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(stringResource(R.string.snapshot_history), fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
         Text(
-            stringResource(R.string.one_snapshot_is_added_each_time_you_open_this_sc) +
-                "History starts tonight - it cannot reach back before this screen existed.",
+            tr(R.string.tfm_one_snapshot_is_added_each_time),
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -845,14 +844,13 @@ private fun T3Profiles() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            stringResource(R.string.a_profile_stores_brightness_screen_timeout_and_d) +
-                "Wi-Fi and Bluetooth cannot be toggled by apps anymore, so those rows open the system panel instead of pretending.",
+            tr(R.string.tfm_a_profile_stores_brightness_screen_timeout),
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!canWrite) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T3Button("Allow Settings Writes") {
+                T3Button(tr(R.string.tf_allow_settings_writes)) {
                     try {
                         context.startActivity(
                             Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))
@@ -860,7 +858,7 @@ private fun T3Profiles() {
                         )
                     } catch (e: Exception) { }
                 }
-                T3Button("Recheck") {
+                T3Button(tr(R.string.recheck)) {
                     canWrite = Settings.System.canWrite(context)
                     dndGranted = nm.isNotificationPolicyAccessGranted
                 }
@@ -870,14 +868,14 @@ private fun T3Profiles() {
         }
         if (!dndGranted) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T3Button("Allow DND Control") {
+                T3Button(tr(R.string.tf_allow_dnd_control)) {
                     try {
                         context.startActivity(
                             Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (e: Exception) { }
                 }
-                T3Button("Recheck") {
+                T3Button(tr(R.string.recheck)) {
                     canWrite = Settings.System.canWrite(context)
                     dndGranted = nm.isNotificationPolicyAccessGranted
                 }
@@ -886,7 +884,7 @@ private fun T3Profiles() {
             Spacer(modifier = Modifier.height(6.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            T3Button("Wi-Fi Panel") {
+            T3Button(tr(R.string.tf_wi_fi_panel)) {
                 try {
                     if (Build.VERSION.SDK_INT >= 29) {
                         context.startActivity(Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -895,7 +893,7 @@ private fun T3Profiles() {
                     }
                 } catch (e: Exception) { }
             }
-            T3Button("Internet Panel") {
+            T3Button(tr(R.string.tf_internet_panel)) {
                 try {
                     if (Build.VERSION.SDK_INT >= 29) {
                         context.startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -904,7 +902,7 @@ private fun T3Profiles() {
                     }
                 } catch (e: Exception) { }
             }
-            T3Button("Bluetooth Settings") {
+            T3Button(tr(R.string.tf_bluetooth_settings)) {
                 try {
                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (e: Exception) { }
@@ -921,7 +919,7 @@ private fun T3Profiles() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(6.dp))
-        T3Button("Save current settings", enabled = newName.isNotBlank()) {
+        T3Button(tr(R.string.tf_save_current_settings), enabled = newName.isNotBlank()) {
             val p = currentProfile(newName.trim())
             profiles = profiles + p
             t3SaveProfiles(context, profiles)
@@ -952,7 +950,7 @@ private fun T3Profiles() {
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        T3Button("Apply") {
+                        T3Button(tr(R.string.apply)) {
                             val results = ArrayList<String>()
                             if (canWrite) {
                                 try {
@@ -990,10 +988,10 @@ private fun T3Profiles() {
                             }
                             note = "Applied '${profile.name}': " + results.joinToString("; ") + "."
                         }
-                        T3Button("Delete") {
+                        T3Button(tr(R.string.delete)) {
                             profiles = profiles - profile
                             t3SaveProfiles(context, profiles)
-                            note = "Deleted '${profile.name}'."
+                            note = tr(R.string.tf_deleted, profile.name)
                         }
                     }
                 }
@@ -1025,8 +1023,7 @@ private fun T3NotificationVault() {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            stringResource(R.string.kept_on_this_phone_by_sovereign_s_notification_c) +
-                "This is the vault view of the same store the Notification Catcher card reads.",
+            tr(R.string.tfm_kept_on_this_phone_by_sovereign),
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -1037,14 +1034,14 @@ private fun T3NotificationVault() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T3Button("Grant Notification Access") {
+                T3Button(tr(R.string.grant_notification_access)) {
                     try {
                         context.startActivity(
                             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (e: Exception) { }
                 }
-                T3Button("Recheck") { refresh() }
+                T3Button(tr(R.string.recheck)) { refresh() }
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -1057,9 +1054,9 @@ private fun T3NotificationVault() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            T3Button("Refresh") { refresh() }
+            T3Button(tr(R.string.refresh)) { refresh() }
             if (items.isNotEmpty()) {
-                T3Button("Clear all") {
+                T3Button(tr(R.string.tf_clear_all)) {
                     NotificationCatcherStore.clear(context)
                     refresh()
                 }
@@ -1075,7 +1072,7 @@ private fun T3NotificationVault() {
         Spacer(modifier = Modifier.height(6.dp))
         if (shown.isEmpty()) {
             Text(
-                if (items.isEmpty()) "Nothing in the vault yet." else "Nothing kept matches that search.",
+                if (items.isEmpty()) tr(R.string.tf_nothing_in_the_vault_yet) else tr(R.string.tf_nothing_kept_matches_that_search),
                 fontSize = 12.sp, color = T3_GRAY
             )
         } else {
@@ -1133,12 +1130,11 @@ private fun T3ProvingGround() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            stringResource(R.string.quick_numbers_for_comparing_roms_and_kernels_res) +
-                "treat them as a yardstick, not a verdict.",
+            tr(R.string.tfm_quick_numbers_for_comparing_roms_and),
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(10.dp))
-        T3Button(if (running) "Running..." else "Run CPU test", enabled = !running) {
+        T3Button(if (running) "Running..." else tr(R.string.tf_run_cpu_test), enabled = !running) {
             running = true
             scope.launch {
                 val text = withContext(Dispatchers.Default) {
@@ -1168,7 +1164,7 @@ private fun T3ProvingGround() {
                             String.format(Locale.US, "%,d", opsPerSec) + " hashes/s (" +
                             String.format(Locale.US, "%.0f", mbPerSec) + " MB/s hashed)"
                     } catch (e: Exception) {
-                        "CPU test failed: ${e.message}"
+                        tr(R.string.tf_cpu_test_failed, e.message)
                     }
                 }
                 cpuResult = text
@@ -1182,7 +1178,7 @@ private fun T3ProvingGround() {
             Text(it, fontSize = 12.sp, color = Color.White)
         }
         Spacer(modifier = Modifier.height(12.dp))
-        T3Button(if (running) "Running..." else "Run storage test", enabled = !running) {
+        T3Button(if (running) "Running..." else tr(R.string.tf_run_storage_test), enabled = !running) {
             running = true
             scope.launch {
                 val text = withContext(Dispatchers.IO) {
@@ -1218,7 +1214,7 @@ private fun T3ProvingGround() {
                             " MB/s), read back in $readMs ms (" + String.format(Locale.US, "%.1f", readMbps) +
                             " MB/s). Test file deleted."
                     } catch (e: Exception) {
-                        "Storage test failed: ${e.message}"
+                        tr(R.string.tf_storage_test_failed, e.message)
                     } finally {
                         try { file.delete() } catch (e: Exception) { }
                     }
@@ -1285,8 +1281,7 @@ private fun T3LiveLogcat() {
             color = if (FoxlinkLane.isConnected()) T3_GREEN else T3_AMBER
         )
         Text(
-            stringResource(R.string.auto_refreshing_this_polls_logcat_every_2_second) +
-                "it is not a true live stream.",
+            tr(R.string.tfm_auto_refreshing_this_polls_logcat_every),
             fontSize = 11.sp, color = T3_GRAY
         )
         note?.let {
@@ -1303,8 +1298,8 @@ private fun T3LiveLogcat() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            T3Button(if (auto) "Pause" else "Resume") { auto = !auto }
-            T3Button("Clear view") {
+            T3Button(if (auto) tr(R.string.tf_pause) else tr(R.string.resume)) { auto = !auto }
+            T3Button(tr(R.string.tf_clear_view)) {
                 lines = emptyList()
                 generation++
             }
@@ -1315,7 +1310,7 @@ private fun T3LiveLogcat() {
         }
         if (shown.isEmpty()) {
             Text(
-                if (lines.isEmpty()) "Waiting for log lines..." else "No lines match the filter.",
+                if (lines.isEmpty()) tr(R.string.tf_waiting_for_log_lines) else tr(R.string.tf_no_lines_match_the_filter),
                 fontSize = 12.sp, color = T3_GRAY
             )
         } else {

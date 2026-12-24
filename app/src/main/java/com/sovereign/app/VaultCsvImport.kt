@@ -60,8 +60,7 @@ object VaultCsvImport {
 
         if (passIdx < 0 && userIdx < 0) {
             return err(
-                "Couldn't recognize the columns. Export your other manager's " +
-                    "passwords as CSV — it should have username and password columns."
+                tr(R.string.vcim_couldn_t_recognize_the_columns_export)
             )
         }
 
@@ -87,7 +86,7 @@ object VaultCsvImport {
                 skippedBlank++
                 continue
             }
-            val name = cell(nameIdx).ifBlank { hostOf(url) }.ifBlank { username }.ifBlank { "Imported login" }
+            val name = cell(nameIdx).ifBlank { hostOf(url) }.ifBlank { username }.ifBlank { tr(R.string.vci_imported_login) }
 
             entries.add(
                 VaultEntry(

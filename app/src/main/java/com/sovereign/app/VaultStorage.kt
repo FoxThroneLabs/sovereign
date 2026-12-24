@@ -98,9 +98,9 @@ object PassphrasePolicy {
     fun problem(passphrase: String): String? {
         val codePoints = passphrase.codePoints().toArray()
         return when {
-            passphrase.isBlank() -> "Password cannot be empty."
-            codePoints.size < MIN_LENGTH -> "Use at least $MIN_LENGTH characters."
-            codePoints.distinct().size < MIN_DISTINCT -> "Use more than a few different characters."
+            passphrase.isBlank() -> tr(R.string.vu_password_cannot_be_empty)
+            codePoints.size < MIN_LENGTH -> tr(R.string.vs_use_at_least_characters, MIN_LENGTH)
+            codePoints.distinct().size < MIN_DISTINCT -> tr(R.string.vs_use_more_than_a_few_different)
             else -> null
         }
     }
@@ -167,10 +167,10 @@ object CardRules {
     fun numberProblem(raw: String): String? {
         val d = digitsOnly(raw)
         return when {
-            d.isEmpty() -> "Card number is required."
+            d.isEmpty() -> tr(R.string.vs_card_number_is_required)
             raw.any { !it.isDigit() && it != ' ' && it != '-' } -> "Card number can only contain digits."
-            d.length < 12 || d.length > 19 -> "Card numbers are 12 to 19 digits."
-            !luhnValid(d) -> "That number doesn't check out — re-check the digits."
+            d.length < 12 || d.length > 19 -> tr(R.string.vs_card_numbers_are_12_to_19)
+            !luhnValid(d) -> tr(R.string.vs_that_number_doesn_t_check_out)
             else -> null
         }
     }
@@ -179,10 +179,10 @@ object CardRules {
      *  current month. A card stays valid through its expiry month. */
     fun expiryProblem(expiry: String, nowYear: Int, nowMonth: Int): String? {
         val m = Regex("""^(\d{2})/(\d{2})$""").matchEntire(expiry.trim())
-            ?: return "Use MM/YY, like 08/28."
+            ?: return tr(R.string.vs_use_mm_yy_like_08_28)
         val month = m.groupValues[1].toInt()
         val year = 2000 + m.groupValues[2].toInt()
-        if (month < 1 || month > 12) return "Month must be 01 to 12."
+        if (month < 1 || month > 12) return tr(R.string.vs_month_must_be_01_to_12)
         if (year < nowYear || (year == nowYear && month < nowMonth)) return "This card has expired."
         return null
     }
