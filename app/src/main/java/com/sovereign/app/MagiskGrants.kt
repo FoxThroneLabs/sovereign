@@ -35,6 +35,15 @@ object MagiskGrants {
     const val DENY = 1
     const val QUERY = 0
 
+    /** The adb shell's uid. A policy row for it is "root for ADB" (Magisk v31 has
+     *  no separate apps/ADB access setting; shell is just another uid). */
+    const val SHELL_UID = 2000
+
+    /** SQL fragment: a row whose expiry has passed. magiskd ignores such rows. */
+    private const val EXPIRED = "until>0 AND until<=strftime('%s','now')"
+
+    private fun nowSec(): Long = System.currentTimeMillis() / 1000L
+
     /**
      * Run one SQL statement against magisk.db via `magisk --sqlite`, as root
      * through the foreign lane. Returns the raw output (rows printed as
@@ -78,8 +87,10 @@ object MagiskGrants {
      * render them gracefully.
      */
     suspend fun listGrants(context: Context): List<SovereignSu.Grant> = withContext(Dispatchers.IO) {
-        val out = sqlite("SELECT uid, policy, until FROM policies WHERE policy=$ALLOW")
-            ?: return@withContext emptyList()
+        val out = sqlite(
+            "SELECT uid, policy, until FROM policies WHERE policy=$ALLOW " +
+                "AND (until=0 OR until>strftime('%s','now'))"
+        ) ?: return@withContext emptyList()
         val pm = context.packageManager
         parseRows(out).mapNotNull { cells ->
             val uid = cells["uid"]?.toIntOrNull() ?: return@mapNotNull null
@@ -104,27 +115,44 @@ object MagiskGrants {
     /**
      * Every policy row as uid -> policy int (Allow=2, Deny=1, …), both allow and
      * deny. Backs the app-list screen, where a per-app toggle reflects whether
-     * that app's uid currently holds an Allow row.
+     * that app's uid currently holds an Allow row. An Allow whose expiry has
+     * passed is reported as QUERY: magiskd no longer honors it, so it is not a grant.
      */
     suspend fun allPolicies(): Map<Int, Int> = withContext(Dispatchers.IO) {
-        val out = sqlite("SELECT uid, policy FROM policies") ?: return@withContext emptyMap()
+        val out = sqlite("SELECT uid, policy, until FROM policies") ?: return@withContext emptyMap()
+        val now = nowSec()
         parseRows(out).mapNotNull { cells ->
             val uid = cells["uid"]?.toIntOrNull() ?: return@mapNotNull null
             val pol = cells["policy"]?.toIntOrNull() ?: return@mapNotNull null
-            uid to pol
+            val until = cells["until"]?.toLongOrNull() ?: 0L
+            uid to (if (pol == ALLOW && until in 1..now) QUERY else pol)
+        }.toMap()
+    }
+
+    /** uid -> expiry (epoch seconds) for every still-active TIMED grant. Forever
+     *  grants (until=0) are not listed. */
+    suspend fun grantExpiries(): Map<Int, Long> = withContext(Dispatchers.IO) {
+        val out = sqlite(
+            "SELECT uid, until FROM policies WHERE policy=$ALLOW AND until>strftime('%s','now')"
+        ) ?: return@withContext emptyMap()
+        parseRows(out).mapNotNull { cells ->
+            val uid = cells["uid"]?.toIntOrNull() ?: return@mapNotNull null
+            val until = cells["until"]?.toLongOrNull() ?: return@mapNotNull null
+            uid to until
         }.toMap()
     }
 
     /**
      * Set a uid's policy to [policy] (ALLOW grants, DENY blocks). REPLACE keeps
      * exactly one row per uid — the same shape Magisk's own MagiskDB.setPolicy
-     * writes: until=0 (no expiry), logging + notification on. magiskd reads this
-     * on the uid's next su request, so a pre-grant here means that app is allowed
-     * without a live prompt (which is what the Magisk engine still lacks).
+     * writes, logging + notification on. [untilSec] is the expiry in epoch
+     * seconds; 0 (the default) means forever. magiskd reads this on the uid's
+     * next su request, so a pre-grant here means that app is allowed without a
+     * live prompt (which is what the Magisk engine still lacks).
      */
-    suspend fun setPolicy(uid: Int, policy: Int): Boolean = withContext(Dispatchers.IO) {
+    suspend fun setPolicy(uid: Int, policy: Int, untilSec: Long = 0L): Boolean = withContext(Dispatchers.IO) {
         val sql = "REPLACE INTO policies (uid,policy,until,logging,notification) " +
-            "VALUES ($uid,$policy,0,1,1)"
+            "VALUES ($uid,$policy,${untilSec.coerceAtLeast(0L)},1,1)"
         val r = ForeignRoot.execute("magisk --sqlite \"$sql\"")
         r != null && r.exitCode == 0
     }
@@ -162,6 +190,12 @@ object MagiskGrants {
      * only if every batch ran (or there was nothing to do).
      */
     suspend fun enableWatch(uids: List<Int>): Boolean = withContext(Dispatchers.IO) {
+        // A timed grant that ran out is ignored by magiskd entirely, notify flags
+        // included, so that app would be denied with no prompt. Turn every expired
+        // row back into an undecided, watched one (forever, log+notify on).
+        ForeignRoot.execute(
+            "magisk --sqlite \"UPDATE policies SET policy=$QUERY,until=0,logging=1,notification=1 WHERE $EXPIRED\""
+        )
         if (uids.isEmpty()) return@withContext true
         val existing = allPolicies()
         val stmts = ArrayList<String>()
@@ -239,9 +273,17 @@ object GrantSource {
             else -> emptyMap()
         }
 
-    suspend fun setPolicy(uid: Int, policy: Int, backend: Backend): Boolean =
+    /** [untilSec]: expiry in epoch seconds, 0 = forever (the default). */
+    suspend fun setPolicy(uid: Int, policy: Int, backend: Backend, untilSec: Long = 0L): Boolean =
         when (backend) {
-            Backend.MAGISK -> MagiskGrants.setPolicy(uid, policy)
+            Backend.MAGISK -> MagiskGrants.setPolicy(uid, policy, untilSec)
             else -> false
+        }
+
+    /** uid -> expiry (epoch seconds) for active timed grants; forever grants are absent. */
+    suspend fun grantExpiries(backend: Backend): Map<Int, Long> =
+        when (backend) {
+            Backend.MAGISK -> MagiskGrants.grantExpiries()
+            else -> emptyMap()
         }
 }

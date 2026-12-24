@@ -68,6 +68,23 @@ object MagiskModuleEngine {
             val prop = ModuleEngine.parseModuleProp(File(tree, "module.prop").readText())
             val id = prop["id"] ?: return "Error: module.prop has no id"
             if (!ModuleEngine.validModuleId(id)) return "Error: module id is invalid: $id"
+
+            // With the engine's /data/adb/magisk environment in place (MagiskEnv),
+            // Magisk's own installer works, so use it: it runs customize.sh and
+            // stages the module exactly like the stock Magisk app. The unpack above
+            // still validated the zip (zip-slip, module.prop, id) first.
+            if (MagiskEnv.isComplete()) {
+                val zipPath = mediaTwin(zipFile.absolutePath)
+                val out = RootShell.execute(
+                    "magisk --install-module \"$zipPath\" 2>&1; echo SOV_RC=\$?"
+                )
+                if (out.contains("SOV_RC=0")) return id
+                val why = out.lines().map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("SOV_RC=") }
+                    .takeLast(3).joinToString(" / ")
+                return "Error: Magisk's installer failed" + if (why.isNotEmpty()) ": $why" else ""
+            }
+
             if (File(tree, "customize.sh").isFile) {
                 return "Error: this module uses customize.sh, which the Magisk engine can't run yet"
             }

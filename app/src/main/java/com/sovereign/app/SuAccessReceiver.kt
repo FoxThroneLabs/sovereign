@@ -16,12 +16,15 @@ class SuAccessReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         when (intent.action) {
-            SuAccess.ACTION_GRANT -> {
+            SuAccess.ACTION_GRANT, SuAccess.ACTION_GRANT_HOUR -> {
                 val uid = intent.getIntExtra(SuAccess.EXTRA_UID, -1)
                 if (uid < 0) return
+                // Plain Grant is forever; the "1 hour" button sets an expiry.
+                val until = if (intent.action == SuAccess.ACTION_GRANT_HOUR)
+                    System.currentTimeMillis() / 1000L + SuAccess.HOUR_SEC else 0L
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
-                    try { SuAccess.grant(app, uid) } finally { pending.finish() }
+                    try { SuAccess.grant(app, uid, until) } finally { pending.finish() }
                 }
             }
             SuAccess.ACTION_DENY -> {

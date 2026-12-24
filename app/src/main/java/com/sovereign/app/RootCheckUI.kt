@@ -91,7 +91,13 @@ fun RootCheckScreen(onBack: () -> Unit) {
 
             val sovereign = det.provider == RootProvider.SOVEREIGN
             rows.add(
-                RootFact(
+                if (det.ownEngine && !sovereign) RootFact(
+                    "Daemon socket",
+                    "Not in use",
+                    true,
+                    "PROVEN",
+                    "the @sovereignd socket did not answer; this phone runs Sovereign's Magisk engine, which does not need the daemon"
+                ) else RootFact(
                     "Daemon socket",
                     if (sovereign) "Answered" else "No answer",
                     sovereign,
@@ -102,7 +108,17 @@ fun RootCheckScreen(onBack: () -> Unit) {
 
             val idRes = SovereignSu.execShell("id")
             val idLine = idRes.stdoutText.trim().lineSequence().firstOrNull()
-            if (idRes.daemonError == null && idLine != null && idLine.contains("uid=0")) {
+            val daemonRoot = idRes.daemonError == null && idLine != null && idLine.contains("uid=0")
+            // No daemon answer: on a proven non-daemon root (incl. Sovereign's own
+            // Magisk engine) ask that root's su instead, so the row reports the
+            // root that actually rules the phone rather than "Unavailable".
+            val engineId = if (!daemonRoot && det.tier == RootTier.PROVEN &&
+                det.provider != RootProvider.SOVEREIGN
+            ) {
+                ForeignRoot.execute("id")?.output?.trim()?.lineSequence()?.firstOrNull()
+                    ?.takeIf { it.contains("uid=0") }
+            } else null
+            if (daemonRoot && idLine != null) {
                 rows.add(
                     RootFact(
                         "Root exec",
@@ -110,6 +126,17 @@ fun RootCheckScreen(onBack: () -> Unit) {
                         true,
                         "PROVEN",
                         "sovereignd ran `id` for this screen and this is its verbatim output",
+                        wide = true
+                    )
+                )
+            } else if (engineId != null) {
+                rows.add(
+                    RootFact(
+                        "Root exec",
+                        engineId,
+                        true,
+                        "PROVEN",
+                        "the root engine's su ran `id` for this screen and this is its verbatim output",
                         wide = true
                     )
                 )
@@ -226,7 +253,10 @@ fun RootCheckScreen(onBack: () -> Unit) {
                     RootProvider.SOVEREIGN ->
                         "Third-party root access: live through the Grants door — no app gets root without your verdict, and silence is a denial."
                     RootProvider.MAGISK, RootProvider.KERNELSU, RootProvider.APATCH, RootProvider.UNKNOWN_SU ->
-                        "Third-party root access: provided by the foreign root above — apps go through that provider's own grant prompts, not Sovereign's."
+                        if (det.ownEngine)
+                            "Third-party root access: through Throne — an app gets root only after you allow it there, or tap Grant on its root-request notification."
+                        else
+                            "Third-party root access: provided by the foreign root above — apps go through that provider's own grant prompts, not Sovereign's."
                     RootProvider.NONE ->
                         "Third-party root access: none — no root provider is active for any app."
                 }

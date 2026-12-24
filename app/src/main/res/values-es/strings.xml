@@ -1494,4 +1494,26 @@
     <string name="su_uid_fallback">UID %1$d</string>
     <string name="magisk_env_ready_title">Configuración de root terminada</string>
     <string name="magisk_env_ready_text">Reinicia el teléfono una vez para que otras apps encuentren el root.</string>
+    <string name="su_grant_hour">1 hora</string>
+    <string name="grant_expiry_hint">El interruptor concede root para siempre. Toca ⏱ para concederlo solo por un tiempo.</string>
+    <string name="grant_expires_in">Caduca en %1$s</string>
+    <string name="grant_expiry_title">Conceder root a %1$s durante…</string>
+    <string name="grant_expiry_hour">1 hora</string>
+    <string name="grant_expiry_day">1 día</string>
+    <string name="grant_expiry_week">1 semana</string>
+    <string name="grant_expiry_failed">No se pudo conceder el permiso</string>
+    <string name="denylist_card_title">Ocultar root a las apps</string>
+    <string name="denylist_card_desc">Las apps en la DenyList no pueden ver el root. Úsala con apps de banco o de pago que no funcionan en un teléfono rooteado.</string>
+    <string name="denylist_open">Elegir apps</string>
+    <string name="denylist_dialog_hint">Las apps marcadas no pueden ver el root. Cada una se cierra al marcarla, para que vuelva a abrirse sin root.</string>
+    <string name="denylist_enforce">Ocultar el root a las apps marcadas</string>
+    <string name="denylist_show_system">Mostrar apps del sistema</string>
+    <string name="denylist_failed">No se pudo actualizar la DenyList</string>
+    <string name="adb_root_title">Root para ADB</string>
+    <string name="adb_root_desc">Permite que adb shell en una computadora conectada use su. Apágalo cuando no lo estés usando.</string>
+    <string name="adb_root_failed">No se pudo cambiar el root de ADB</string>
+    <string name="adb_root_confirm_title">¿Dar root a ADB?</string>
+    <string name="adb_root_confirm_msg">Todo lo que se ejecute desde una computadora por ADB podrá obtener root completo en este teléfono. Actívalo solo mientras lo estés usando.</string>
+    <string name="adb_root_confirm_ok">Activar</string>
+    <string name="modules_full_magisk_support">Módulos de Magisk: compatibilidad total. Se instalan con el instalador propio de Magisk, incluidos los que traen customize.sh, sepolicy.rule o Zygisk. Reinicia después de instalar.</string>
 </resources>

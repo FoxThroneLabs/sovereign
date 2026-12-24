@@ -34,6 +34,9 @@ import kotlinx.coroutines.withContext
 object SuAccess {
     const val CHANNEL = "sovereign_su_request"
     const val ACTION_GRANT = "com.sovereign.app.SU_GRANT"
+    /** Grant that expires after [HOUR_SEC]; plain ACTION_GRANT stays forever. */
+    const val ACTION_GRANT_HOUR = "com.sovereign.app.SU_GRANT_HOUR"
+    const val HOUR_SEC = 3600L
     const val ACTION_DENY = "com.sovereign.app.SU_DENY"
     const val EXTRA_UID = "su_uid"
     const val EXTRA_PKG = "su_pkg"
@@ -159,6 +162,7 @@ object SuAccess {
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setAutoCancel(true)
             .addAction(0, context.getString(R.string.su_grant), pending(ACTION_GRANT))
+            .addAction(0, context.getString(R.string.su_grant_hour), pending(ACTION_GRANT_HOUR))
             .addAction(0, context.getString(R.string.su_deny), pending(ACTION_DENY))
             .build()
         try {
@@ -168,8 +172,9 @@ object SuAccess {
         }
     }
 
-    suspend fun grant(context: Context, uid: Int): Boolean = withContext(Dispatchers.IO) {
-        val ok = MagiskGrants.setPolicy(uid, MagiskGrants.ALLOW)
+    /** [untilSec]: expiry in epoch seconds, 0 = forever (the default). */
+    suspend fun grant(context: Context, uid: Int, untilSec: Long = 0L): Boolean = withContext(Dispatchers.IO) {
+        val ok = MagiskGrants.setPolicy(uid, MagiskGrants.ALLOW, untilSec)
         NotificationManagerCompat.from(context).cancel(uid)
         if (ok) {
             val (label, _) = labelAndPkg(context, uid)

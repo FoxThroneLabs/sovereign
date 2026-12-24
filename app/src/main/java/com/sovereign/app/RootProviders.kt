@@ -19,7 +19,10 @@ data class RootDetection(
     /** The big status words: "SOVEREINED" or "Ruled by Others". */
     val label: String,
     /** Small text rendered beside the label; "" shows nothing. */
-    val detail: String
+    val detail: String,
+    /** True when the root is Sovereign's OWN bundled Magisk engine (provider is
+     *  still MAGISK, so engine-specific code paths are unchanged). */
+    val ownEngine: Boolean = false
 )
 
 object RootProviders {
@@ -110,6 +113,15 @@ object RootProviders {
      * provider tmpfs dir, so we try "<dir>/<bin>" first and a bare name on PATH
      * second. Returns UNKNOWN_SU only when nothing identifies it.
      */
+    /** True when the working su belongs to Sovereign's own engine fork. */
+    private fun isOwnEngine(su: String): Boolean {
+        val dir = su.substringBeforeLast('/', "")
+        val bins = if (dir.isNotEmpty()) listOf("$dir/magisk", "magisk") else listOf("magisk")
+        return bins.any { bin ->
+            rootOut(su, "$bin -v")?.contains("sovereign", ignoreCase = true) == true
+        }
+    }
+
     private fun identifyProvider(su: String): RootProvider {
         val dir = su.substringBeforeLast('/', "")
         fun sibling(name: String): String = if (dir.isNotEmpty()) "$dir/$name" else name
@@ -183,6 +195,15 @@ object RootProviders {
             // hidden/renamed manager — or Sovereign's own bundled Magisk engine
             // with no separate app — is still named instead of "unknown".
             val provider = manager ?: identifyProvider(workingSu)
+            // Sovereign's own Magisk fork reports "sovereign-<ver>:..." from
+            // `magisk -v`. Then Sovereign IS the ruler — the daemon is just not
+            // the lane in use — so say so instead of "Ruled by Others".
+            if (provider == RootProvider.MAGISK && manager == null && isOwnEngine(workingSu)) {
+                return@withContext RootDetection(
+                    provider, RootTier.PROVEN, "SOVEREINED",
+                    "it's rooted \u00B7 Sovereign (Magisk engine)", ownEngine = true
+                )
+            }
             return@withContext RootDetection(
                 provider, RootTier.PROVEN, "Ruled by Others",
                 "it's rooted \u00B7 " + displayName(provider)

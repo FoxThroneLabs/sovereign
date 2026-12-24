@@ -4719,8 +4719,8 @@ when (label) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -5045,8 +5045,8 @@ fun SovereignAwakenedHome() {
                                     )
                                     "Night Mode" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                                     "Hide Root" -> RootShell.execute(
-                                        if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                        else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                        if (isOn) "magisk --denylist enable"
+                                        else "magisk --denylist disable"
                                     )
                                     "Freeze" -> {
                                         val action = if (isOn) "disable" else "enable"
@@ -5563,8 +5563,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                                             )
                                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                                             "Hide Root" -> RootShell.execute(
-                                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                                if (isOn) "magisk --denylist enable"
+                                                else "magisk --denylist disable"
                                             )
                                             "Freeze" -> {
                                                 val action = if (isOn) "disable" else "enable"
@@ -5810,8 +5810,8 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -6052,8 +6052,8 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -6464,8 +6464,8 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -6779,8 +6779,8 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -7122,8 +7122,8 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -7495,8 +7495,8 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -7853,8 +7853,8 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                             )
                             "Night" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
                             "Hide Root" -> RootShell.execute(
-                                if (isOn) "magisk --sqlite \"UPDATE settings SET value=1 WHERE key='denylist'\""
-                                else "magisk --sqlite \"UPDATE settings SET value=0 WHERE key='denylist'\""
+                                if (isOn) "magisk --denylist enable"
+                                else "magisk --denylist disable"
                             )
                             "Freeze" -> {
                                 val action = if (isOn) "disable" else "enable"
@@ -9745,6 +9745,7 @@ fun SovereignSuperuser() {
     var isLoading by remember { mutableStateOf(true) }
     var grantBackend by remember { mutableStateOf(GrantSource.Backend.NONE) }
     var showAppList by remember { mutableStateOf(false) }
+    var showDenyList by remember { mutableStateOf(false) }
 
     val refreshData = {
         isLoading = true
@@ -9887,6 +9888,26 @@ fun SovereignSuperuser() {
                     Text(stringResource(R.string.open_app_list), fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
+
+            // DenyList: hide root from chosen apps (banking/payment apps that
+            // refuse to run rooted). Root is visible to every app now that su
+            // is on PATH, so this is the counterpart to the app list above.
+            InfoCard(stringResource(R.string.denylist_card_title)) {
+                Text(stringResource(R.string.denylist_card_desc), color = Color.Gray, fontSize = 13.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { showDenyList = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
+                ) {
+                    Text(stringResource(R.string.denylist_open), fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+
+            AdbRootCard(backend = grantBackend)
+        }
+
+        if (showDenyList) {
+            DenyListDialog(onDismiss = { showDenyList = false })
         }
 
         if (showAppList) {
@@ -9947,17 +9968,21 @@ fun SovereignSuperuser() {
         // Boot Slot (founder addition, 2026-11-25): the Throne is where root
         // lives, so the slot switch lives here. Reading the current slot
         // works on any tier; SWITCHING is root-only by Android's design -
-        // the button wakes up only when the daemon itself answers as uid=0,
-        // and the switch goes daemon-direct (never the shell lane).
+        // the button wakes up only when a real root answers as uid=0: the
+        // daemon itself, or (on a Magisk root, Sovereign's own engine included)
+        // that root's su. The switch runs through that same root, never the
+        // shell lane, and refuses a target slot bootctl doesn't call bootable.
         var throneSlot by remember { mutableStateOf<String?>(null) }
         var throneRooted by remember { mutableStateOf(false) }
+        var throneDaemonRoot by remember { mutableStateOf(false) }
         var slotSwitchNote by remember { mutableStateOf<String?>(null) }
         var slotSwitchGood by remember { mutableStateOf(false) }
         var showSlotSwitchDialog by remember { mutableStateOf(false) }
         val throneWirelessStatus by WirelessDebuggingManager.status.collectAsState()
         LaunchedEffect(Unit) {
             val idRes = withContext(Dispatchers.IO) { SovereignSu.execShell("id") }
-            throneRooted = idRes.daemonError == null && idRes.stdoutText.contains("uid=0")
+            throneDaemonRoot = idRes.daemonError == null && idRes.stdoutText.contains("uid=0")
+            throneRooted = throneDaemonRoot || ForeignRoot.isRooted()
             // Same arming as Settings: if this tab is the first one opened
             // after launch, start the lane so the slot label can read.
             val paired = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
@@ -10118,22 +10143,41 @@ fun SovereignSuperuser() {
                             showSlotSwitchDialog = false
                             coroutineScope.launch {
                                 val targetIdx = if (otherSlot == "A") 0 else 1
-                                val setRes = withContext(Dispatchers.IO) {
-                                    SovereignSu.execShell("bootctl set-active-boot-slot $targetIdx")
+                                // bootctl through whichever root rules: (reached, exit, output).
+                                suspend fun bootctl(args: String): Triple<Boolean, Int, String> =
+                                    withContext(Dispatchers.IO) {
+                                        if (throneDaemonRoot) {
+                                            val r = SovereignSu.execShell("bootctl $args")
+                                            Triple(r.daemonError == null, r.exitCode ?: -1, r.stdoutText + r.stderrText)
+                                        } else {
+                                            val r = ForeignRoot.execute("bootctl $args")
+                                            if (r == null) Triple(false, -1, "") else Triple(true, r.exitCode, r.output)
+                                        }
+                                    }
+                                // Never point the bootloader at a slot it won't call bootable.
+                                val bootable = bootctl("is-slot-bootable $targetIdx")
+                                if (!bootable.first) {
+                                    slotSwitchNote = "Failed - root unreachable"
+                                    slotSwitchGood = false
+                                    return@launch
                                 }
-                                if (setRes.daemonError != null) {
-                                    slotSwitchNote = "Failed - daemon unreachable"
+                                if (bootable.second != 0) {
+                                    slotSwitchNote = "Not switched - slot $otherSlot isn't marked bootable"
+                                    slotSwitchGood = false
+                                    return@launch
+                                }
+                                val setRes = bootctl("set-active-boot-slot $targetIdx")
+                                if (!setRes.first) {
+                                    slotSwitchNote = "Failed - root unreachable"
                                     slotSwitchGood = false
                                 } else {
-                                    val verify = withContext(Dispatchers.IO) {
-                                        SovereignSu.execShell("bootctl get-active-boot-slot")
-                                    }
-                                    val activeIdx = verify.stdoutText.trim().toIntOrNull()
-                                    if (verify.daemonError == null && activeIdx == targetIdx) {
+                                    val verify = bootctl("get-active-boot-slot")
+                                    val activeIdx = verify.third.trim().lineSequence().firstOrNull()?.trim()?.toIntOrNull()
+                                    if (verify.first && activeIdx == targetIdx) {
                                         slotSwitchNote = "Slot $otherSlot set - boots next"
                                         slotSwitchGood = true
                                     } else {
-                                        val err = setRes.stderrText.trim()
+                                        val err = setRes.third.trim()
                                         slotSwitchNote = if (err.isNotBlank()) "Failed - $err" else "Failed - switch did not verify"
                                         slotSwitchGood = false
                                     }
@@ -10430,6 +10474,10 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<RootGrantAppRow>?>(null) }
     var policies by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    // uid -> expiry (epoch seconds) for timed grants; forever grants are absent.
+    var expiries by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    // The app whose "grant for a limited time" picker is open.
+    var expiryFor by remember { mutableStateOf<RootGrantAppRow?>(null) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -10447,9 +10495,11 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                     .toList()
             } catch (e: Exception) { emptyList() }
             val pol = GrantSource.allPolicies(backend)
+            val exp = GrantSource.grantExpiries(backend)
             withContext(Dispatchers.Main) {
                 apps = list
                 policies = pol
+                expiries = exp
             }
         }
     }
@@ -10478,6 +10528,10 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                 }
                 Text(
                     stringResource(R.string.root_on_this_app_is_allowed_off_no_grant_it_must),
+                    color = Color.Gray, fontSize = 12.sp
+                )
+                Text(
+                    stringResource(R.string.grant_expiry_hint),
                     color = Color.Gray, fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -10528,6 +10582,17 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        val until = expiries[entry.uid]
+                                        if (granted && until != null) {
+                                            Text(
+                                                stringResource(R.string.grant_expires_in, formatGrantRemaining(until)),
+                                                color = Color(0xFFF97316),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                    TextButton(onClick = { expiryFor = entry }) {
+                                        Text("\u23F1", fontSize = 18.sp)
                                     }
                                     Switch(
                                         checked = granted,
@@ -10542,6 +10607,8 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                                                         if (checked) put(entry.uid, MagiskGrants.ALLOW)
                                                         else remove(entry.uid)
                                                     }
+                                                    // The switch always means forever (or off).
+                                                    expiries = expiries - entry.uid
                                                 }
                                             }
                                         },
@@ -10559,6 +10626,315 @@ private fun RootAppListDialog(backend: GrantSource.Backend, onDismiss: () -> Uni
                 }
             }
         }
+    }
+
+    // "Grant for a limited time": the switch grants forever; this is the option.
+    expiryFor?.let { target ->
+        fun grantFor(seconds: Long) {
+            expiryFor = null
+            scope.launch(Dispatchers.IO) {
+                val until = System.currentTimeMillis() / 1000L + seconds
+                val ok = GrantSource.setPolicy(target.uid, MagiskGrants.ALLOW, backend, until)
+                withContext(Dispatchers.Main) {
+                    if (ok) {
+                        policies = policies + (target.uid to MagiskGrants.ALLOW)
+                        expiries = expiries + (target.uid to until)
+                    } else {
+                        Toast.makeText(context, context.getString(R.string.grant_expiry_failed), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { expiryFor = null },
+            containerColor = Color(0xFF1C1C24),
+            title = {
+                Text(
+                    stringResource(R.string.grant_expiry_title, target.label),
+                    color = Color.White, fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column {
+                    listOf(
+                        R.string.grant_expiry_hour to 3_600L,
+                        R.string.grant_expiry_day to 86_400L,
+                        R.string.grant_expiry_week to 604_800L
+                    ).forEach { (label, seconds) ->
+                        TextButton(onClick = { grantFor(seconds) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(label), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { expiryFor = null }) {
+                    Text(stringResource(R.string.cancel), color = Color.Gray)
+                }
+            }
+        )
+    }
+}
+
+/** "2h 13m" style time left until [untilSec] (epoch seconds). */
+private fun formatGrantRemaining(untilSec: Long): String {
+    val left = (untilSec - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
+    val d = left / 86_400L
+    val h = (left % 86_400L) / 3_600L
+    val m = (left % 3_600L) / 60L
+    return when {
+        d > 0 -> "${d}d ${h}h"
+        h > 0 -> "${h}h ${m}m"
+        else -> "${m.coerceAtLeast(1L)}m"
+    }
+}
+
+private data class DenyAppRow(val pkg: String, val label: String, val system: Boolean)
+
+/**
+ * DenyList picker: choose which apps can't see root (Magisk DenyList, via
+ * MagiskDenyList / `magisk --denylist`). The top switch is enforcement; each
+ * checkbox adds/removes an app. Changes apply at once; an added app is closed so
+ * it reopens without root.
+ */
+@Composable
+private fun DenyListDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<DenyAppRow>?>(null) }
+    var denied by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var enforced by remember { mutableStateOf(false) }
+    var showSystem by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var busyPkg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val list = try {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(0)
+                    .asSequence()
+                    .filter { it.packageName != context.packageName }
+                    .map {
+                        DenyAppRow(
+                            it.packageName,
+                            pm.getApplicationLabel(it).toString(),
+                            (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                        )
+                    }
+                    .distinctBy { it.pkg }
+                    .sortedBy { it.label.lowercase() }
+                    .toList()
+            } catch (e: Exception) { emptyList() }
+            val ls = MagiskDenyList.packages()
+            val st = MagiskDenyList.isEnforced()
+            withContext(Dispatchers.Main) {
+                apps = list
+                denied = ls
+                enforced = st
+            }
+        }
+    }
+
+    val failMsg = stringResource(R.string.denylist_failed)
+    val switchColors = SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = Color(0xFFF97316),
+        uncheckedThumbColor = Color.Gray,
+        uncheckedTrackColor = Color(0xFF2A2A2A)
+    )
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .fillMaxHeight(0.85f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF14141A))
+                .padding(16.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.denylist_card_title),
+                        color = Color(0xFFF97316),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.done), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(stringResource(R.string.denylist_dialog_hint), color = Color.Gray, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.denylist_enforce),
+                        color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = enforced,
+                        onCheckedChange = { want ->
+                            scope.launch(Dispatchers.IO) {
+                                val ok = MagiskDenyList.setEnforced(want)
+                                withContext(Dispatchers.Main) {
+                                    if (ok) enforced = want
+                                    else Toast.makeText(context, failMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        colors = switchColors
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.denylist_show_system),
+                        color = Color.Gray, fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(checked = showSystem, onCheckedChange = { showSystem = it }, colors = switchColors)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.search_apps), color = Color.Gray) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFFF97316),
+                        unfocusedBorderColor = Color.Gray,
+                        cursorColor = Color(0xFFF97316)
+                    )
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                val all = apps
+                if (all == null) {
+                    Text(stringResource(R.string.loading_apps_2), color = Color.Gray, fontSize = 14.sp)
+                } else {
+                    // Listed apps always show, even system ones, so none is hidden from view.
+                    val filtered = all.filter {
+                        (showSystem || !it.system || it.pkg in denied) &&
+                            (query.isBlank() || it.label.contains(query, ignoreCase = true) ||
+                                it.pkg.contains(query, ignoreCase = true))
+                    }
+                    if (filtered.isEmpty()) {
+                        Text(stringResource(R.string.no_apps_match), color = Color.Gray, fontSize = 14.sp)
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            items(filtered, key = { it.pkg }) { entry ->
+                                val isDenied = entry.pkg in denied
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(entry.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            entry.pkg,
+                                            color = Color.Gray,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Checkbox(
+                                        checked = isDenied,
+                                        enabled = busyPkg == null,
+                                        onCheckedChange = { want ->
+                                            busyPkg = entry.pkg
+                                            scope.launch(Dispatchers.IO) {
+                                                val ok = if (want) MagiskDenyList.add(context, entry.pkg)
+                                                else MagiskDenyList.remove(entry.pkg)
+                                                withContext(Dispatchers.Main) {
+                                                    busyPkg = null
+                                                    if (ok) denied = if (want) denied + entry.pkg else denied - entry.pkg
+                                                    else Toast.makeText(context, failMsg, Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = Color(0xFFF97316),
+                                            uncheckedColor = Color.Gray,
+                                            checkmarkColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Root for ADB: a Magisk policy row for the adb shell's uid (2000). Off by
+ * default; turning it on asks first, since anything run over ADB then gets root.
+ */
+@Composable
+private fun AdbRootCard(backend: GrantSource.Backend) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf<Boolean?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    val failMsg = stringResource(R.string.adb_root_failed)
+
+    LaunchedEffect(backend) {
+        on = GrantSource.allPolicies(backend)[MagiskGrants.SHELL_UID] == MagiskGrants.ALLOW
+    }
+
+    fun apply(enable: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            val ok = if (enable) GrantSource.setPolicy(MagiskGrants.SHELL_UID, MagiskGrants.ALLOW, backend)
+            else GrantSource.revoke(MagiskGrants.SHELL_UID, backend)
+            withContext(Dispatchers.Main) {
+                if (ok) on = enable
+                else Toast.makeText(context, failMsg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    InfoCard(stringResource(R.string.adb_root_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.adb_root_desc),
+                color = Color.Gray, fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = on == true,
+                enabled = on != null,
+                onCheckedChange = { want -> if (want) confirm = true else apply(false) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFFF97316),
+                    uncheckedThumbColor = Color.Gray,
+                    uncheckedTrackColor = Color(0xFF2A2A2A)
+                )
+            )
+        }
+    }
+
+    if (confirm) {
+        ConfirmActionDialog(
+            title = stringResource(R.string.adb_root_confirm_title),
+            message = stringResource(R.string.adb_root_confirm_msg),
+            confirmText = stringResource(R.string.adb_root_confirm_ok),
+            dismissText = stringResource(R.string.cancel),
+            onConfirm = {
+                confirm = false
+                apply(true)
+            },
+            onDismiss = { confirm = false }
+        )
     }
 }
 

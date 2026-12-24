@@ -157,8 +157,13 @@ fun ModuleStoreContent() {
         // Honest compatibility labeling (1.0.17): the engine runs
         // the core Magisk module format, not all of it — say so
         // where modules are installed, not in fine print elsewhere.
+        // With the Magisk engine's environment in place, installs go through
+        // Magisk's own installer, so the full format works (MagiskEnv).
+        var fullMagisk by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { fullMagisk = MagiskEnv.isComplete() }
         Text(
-            stringResource(R.string.magisk_format_modules_partial_compatibility_sove) +
+            if (fullMagisk) stringResource(R.string.modules_full_magisk_support)
+            else stringResource(R.string.magisk_format_modules_partial_compatibility_sove) +
                 "core format (module.prop, system/ overlay, system.prop, post-fs-data.sh, " +
                 "service.sh). Not supported yet: customize.sh, sepolicy.rule, " +
                 "boot-completed.sh, .replace files, Zygisk modules.",
