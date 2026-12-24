@@ -1,0 +1,57 @@
+package com.sovereign.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RomFeedTest {
+
+    // AuroraOSP's real feed for panther (2026-12-24), trimmed.
+    private val aurora = """
+        [ { "date": "2026-12-08", "datetime": 1796731497, "device": "panther",
+            "files": [ { "datetime": 1796731497,
+              "filename": "auroraOS-1.1-20261208-OFFICIAL-GMS-panther.zip",
+              "os_patch_level": "2026-11-01",
+              "ota_property_files": "payload_metadata.bin:4824:233043,payload.bin:4824:3803560853,payload_properties.txt:3803565735:156,metadata:69:675",
+              "sha256": "7d4343d68664be14e312e0e35ef7ea78188bd34f607250c7bf38892d8fdd577c",
+              "size": 3803569051, "type": "package",
+              "url": "https://dl.auroraosp.fyi/panther/auroraOS-1.1-20261208-OFFICIAL-GMS-panther.zip" } ],
+            "is_incremental": false, "source_incremental": "", "type": "OFFICIAL",
+            "version": "1.1", "maintainer": "Niv" } ]
+    """.trimIndent()
+
+    @Test fun parsesAuroraFeed() {
+        val b = RomFeed.parse(aurora).single()
+        assertEquals("auroraOS-1.1-20261208-OFFICIAL-GMS-panther.zip", b.fileName)
+        assertEquals(1796731497L, b.datetime)
+        assertEquals("1.1", b.version)
+        assertEquals(3803569051L, b.size)
+        assertEquals("2026-11-01", b.osPatchLevel)
+        assertFalse(b.isIncremental)
+        assertEquals(4824L to 3803560853L, b.zipEntries["payload.bin"])
+        assertEquals(3803565735L to 156L, b.zipEntries["payload_properties.txt"])
+    }
+
+    @Test fun parsesLineageShapeNewestFirst() {
+        val json = """{"response":[
+            {"datetime":100,"filename":"lineage-22.1-a.zip","size":5,"url":"https://x/a.zip","version":"22.1"},
+            {"datetime":200,"filename":"lineage-22.1-b.zip","size":6,"url":"https://x/b.zip","version":"22.1"}]}"""
+        val list = RomFeed.parse(json)
+        assertEquals(listOf("lineage-22.1-b.zip", "lineage-22.1-a.zip"), list.map { it.fileName })
+        assertTrue(list.all { it.zipEntries.isEmpty() })
+    }
+
+    @Test fun skipsNonHttpsAndNonPackageFiles() {
+        val json = """[{"datetime":1,"version":"1","files":[
+            {"filename":"a.zip","url":"http://plain/a.zip","type":"package"},
+            {"filename":"boot.img","url":"https://x/boot.img","type":"boot"},
+            {"filename":"b.zip","url":"https://x/b.zip"}]}]"""
+        assertEquals(listOf("b.zip"), RomFeed.parse(json).map { it.fileName })
+    }
+
+    @Test fun propertyFilesIgnoreJunk() {
+        val m = RomFeed.parsePropertyFiles("payload.bin:1:2,broken,x:y:z, metadata:3:4")
+        assertEquals(mapOf("payload.bin" to (1L to 2L), "metadata" to (3L to 4L)), m)
+    }
+}

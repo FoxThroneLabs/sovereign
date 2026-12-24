@@ -10836,7 +10836,7 @@ private suspend fun checkSlotBeforeSwitch(context: Context, daemon: Boolean, tar
  * Android 17 VM 2026-12-24: dump -> patch -> size check -> write -> read-back match,
  * running slot untouched. Returns (ok, message for the user).
  */
-private suspend fun patchInactiveSlot(
+internal suspend fun patchInactiveSlot(
     context: Context,
     daemon: Boolean,
     targetSlot: String
@@ -16494,23 +16494,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow(stringResource(R.string.lbl_rom_type), if (detectedRom != null) "Custom" else "Stock", true)
                 val rom = detectedRom
                 if (rom != null) {
-                    StatusRow(stringResource(R.string.lbl_rom), rom.name, true)
-                    rom.basedOn?.let { StatusRow(stringResource(R.string.lbl_rom_based_on), it, true) }
-                    if (rom.version.isNotBlank()) StatusRow(stringResource(R.string.lbl_rom_version), rom.version, true)
-                    rom.maintainer?.let { StatusRow(stringResource(R.string.lbl_rom_maintainer), it, true) }
-                    StatusRow(stringResource(R.string.lbl_update_check), tr(R.string.sv_use_built_in_updater), true)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = { openRomUpdater(context, rom) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2A2A35),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(text = stringResource(R.string.open_rom_updater, rom.name), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
-                    }
+                    RomOtaSection(rom)
                 } else {
                     StatusRow(stringResource(R.string.lbl_device), "${android.os.Build.MODEL} (${android.os.Build.DEVICE})", true)
                     StatusRow(stringResource(R.string.lbl_active_slot), otaSlot ?: "-", otaSlot != null)
@@ -16519,6 +16503,11 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 }
             }
             InfoCard(stringResource(R.string.lbl_pixel_rom_hub)) {
+                val customRom = detectedRom
+                if (customRom != null) {
+                    // A custom ROM gets its own zips, not Google's stock builds.
+                    CustomRomHub(customRom)
+                } else {
                 var otaStatus by remember { mutableStateOf<String?>(null) }
                 var isChecking by remember { mutableStateOf(false) }
 
@@ -16526,18 +16515,8 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 StatusRow(stringResource(R.string.lbl_current_build), android.os.Build.DISPLAY, true)
                 StatusRow(stringResource(R.string.lbl_security_patch_2), android.os.Build.VERSION.SECURITY_PATCH, true)
                 StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_google_official), true)
-                val customRom = detectedRom
-                if (customRom != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        stringResource(R.string.rom_hub_custom_rom_warning, customRom.name),
-                        color = Color(0xFFFBBF24), fontSize = 13.sp
-                    )
-                }
 
-                if (customRom != null) {
-                    // Stock builds don't apply to a custom ROM: no comparison.
-                } else if (isChecking) {
+                if (isChecking) {
                     StatusRow(stringResource(R.string.lbl_ota_status), "Checking...", true)
                 } else if (otaStatus != null) {
                     val status = otaStatus!!
@@ -16545,35 +16524,33 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     StatusRow(stringResource(R.string.lbl_ota_status), status, isUpToDate)
                 }
 
-                if (customRom == null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            isChecking = true
-                            otaStatus = null
-                            coroutineScope.launch {
-                                val result = checkForUpdates()
-                                otaStatus = result
-                                isChecking = false
-                            }
-                        },
-                        enabled = !isChecking,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2A2A35),
-                            disabledContainerColor = Color(0xFF2A2A35),
-                            contentColor = Color.White,
-                            disabledContentColor = Color.Gray
-                        ),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(text = stringResource(R.string.check_for_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
-                    }
-
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        isChecking = true
+                        otaStatus = null
+                        coroutineScope.launch {
+                            val result = checkForUpdates()
+                            otaStatus = result
+                            isChecking = false
+                        }
+                    },
+                    enabled = !isChecking,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2A2A35),
+                        disabledContainerColor = Color(0xFF2A2A35),
+                        contentColor = Color.White,
+                        disabledContentColor = Color.Gray
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(text = stringResource(R.string.check_for_updates), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
                 RomHubContent()
+                }
             }
             if (android.os.Build.MANUFACTURER.contains("samsung", ignoreCase = true)) {
                 InfoCard(stringResource(R.string.lbl_samsung_firmware_hub)) {
