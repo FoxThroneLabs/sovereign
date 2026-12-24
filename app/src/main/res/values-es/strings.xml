@@ -1529,5 +1529,11 @@
     <string name="slot_patch_reason_read">no se pudo leer la imagen de arranque de esa ranura</string>
     <string name="slot_patch_reason_patch">el parcheador no pudo parchear la imagen de arranque de esa ranura</string>
     <string name="slot_patch_reason_too_big">la imagen parcheada es más grande que la partición</string>
+    <string name="kernel_method_title">Parche del kernel (APatch)  ·  avanzado</string>
+    <string name="kernel_method_subtitle">KernelPatch %1$s, incluido · parchea boot.img</string>
+    <string name="kernel_method_explain">Pone el root en el kernel en lugar del ramdisk. Elige tu boot.img original, no init_boot.img. Las apps que permitas en Throne obtienen root; las que no permitas ni siquiera ven su. Sovereign lo gestiona con una clave que guarda por ti, así que reinstalar Sovereign implica volver a parchear.</string>
+    <string name="kernel_method_needs_boot">El parche del kernel necesita boot.img, que contiene el kernel. Este archivo no tiene kernel; probablemente es init_boot.img.</string>
+    <string name="kernel_method_patch_explain">Parchea el kernel dentro de boot.img con KernelPatch, en el teléfono. Solo crea un archivo nuevo. No se flashea nada.</string>
+    <string name="kernel_method_flash_steps">Flashea desde una PC con el bootloader desbloqueado:\n  fastboot flash boot kernel_patched_boot.img\n\nFlashea SOLO boot. Nunca flashees vbmeta ni desactives la verificación. Guarda tu boot.img original: es tu forma de volver con un solo comando. Cuando arranque, abre Sovereign una vez para que configure el root.</string>
     <string name="modules_full_magisk_support">Módulos de Magisk: compatibilidad total. Se instalan con el instalador propio de Magisk, incluidos los que traen customize.sh, sepolicy.rule o Zygisk. Reinicia después de instalar.</string>
 </resources>

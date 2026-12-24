@@ -210,6 +210,17 @@ object RootProviders {
             )
         }
 
+        // 2b) Sovereign's own kernel-patch method: KernelPatch in the kernel, driven
+        //     with this install's SuperKey. There is no su binary for us to find,
+        //     so ask the kernel directly. Sovereign is the ruler here too.
+        KernelRoot.register(context)
+        if (KernelRoot.isActive(context)) {
+            return@withContext RootDetection(
+                RootProvider.APATCH, RootTier.PROVEN, "SOVEREINED",
+                "it's rooted \u00B7 Sovereign (kernel patch)", ownEngine = true
+            )
+        }
+
         // 3) No su answered, but a manager app is installed: detected,
         //    not proven (root may be hidden or denied to us).
         if (manager != null) {

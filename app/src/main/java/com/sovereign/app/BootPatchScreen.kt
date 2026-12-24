@@ -75,6 +75,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var imageId by remember { mutableStateOf<BootImageIdentifier.Identity?>(null) }
     var mismatch by remember { mutableStateOf<String?>(null) }
     var useMagiskEngine by remember { mutableStateOf(true) }
+    // Kernel patch (KernelPatch/APatch): patches boot.img, not init_boot.
+    var useKernelMethod by remember { mutableStateOf(false) }
+    val kernelEngine = remember { ApatchPatcher.isEngineAvailable(context) }
 
     // Pick the stock init_boot.img.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -286,15 +289,30 @@ fun BootPatchScreen(onBack: () -> Unit) {
             EngineOption(
                 "Magisk  ·  recommended",
                 "Magisk v${MagiskPatcher.MAGISK_VERSION}, bundled · battle-tested",
-                useMagiskEngine, !patching
-            ) { useMagiskEngine = true }
+                useMagiskEngine && !useKernelMethod, !patching
+            ) { useMagiskEngine = true; useKernelMethod = false }
             Spacer(Modifier.height(8.dp))
             EngineOption(
                 "Sovereign  ·  experimental",
                 "Our own in-house patcher",
-                !useMagiskEngine, !patching
-            ) { useMagiskEngine = false }
-            if (useMagiskEngine) {
+                !useMagiskEngine && !useKernelMethod, !patching
+            ) { useMagiskEngine = false; useKernelMethod = false }
+            if (kernelEngine) {
+                Spacer(Modifier.height(8.dp))
+                EngineOption(
+                    stringResource(R.string.kernel_method_title),
+                    stringResource(R.string.kernel_method_subtitle, ApatchPatcher.APATCH_VERSION),
+                    useKernelMethod, !patching
+                ) { useKernelMethod = true; useMagiskEngine = false }
+            }
+            if (useKernelMethod) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.kernel_method_explain),
+                    color = Color(0xFFB8B6B3), fontSize = 12.sp
+                )
+            }
+            if (useMagiskEngine && !useKernelMethod) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.based_on_magisk_gpl_3_0_by_topjohnwu_modified_by) +
@@ -317,13 +335,19 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     "This image is built for a DIFFERENT device than this phone. Patching and flashing it can hard-brick your phone."
                 providerScan?.conflict == true ->
                     "This image is already rooted by another provider. Stacking Sovereign on top can conflict or bootloop — start from a clean stock image."
+                // The kernel method patches the kernel, so the file must contain one:
+                // an init_boot.img has none (kernel_size 0) and can't be kernel-patched.
+                useKernelMethod && bootInfo?.isValid == true && bootInfo?.kernelSize == 0 ->
+                    context.getString(R.string.kernel_method_needs_boot)
                 else -> null
             }
             val blocked = blockReason != null
             val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching && !blocked
 
             Text(
-                if (useMagiskEngine)
+                if (useKernelMethod)
+                    context.getString(R.string.kernel_method_patch_explain)
+                else if (useMagiskEngine)
                     "Runs Magisk's own engine on-device to patch the ramdisk. Produces a " +
                         "new file only — nothing is flashed. The output is identical to a " +
                         "Magisk patch of the same image."
@@ -370,9 +394,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         val uri = selectedUri ?: return@ConfirmActionDialog
                         patching = true; resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
                         val magisk = useMagiskEngine
+                        val kernel = useKernelMethod
                         scope.launch {
                             val (ok, log, out) = withContext(Dispatchers.IO) {
-                                if (magisk) runMagiskPatch(context, uri) else runPatch(context, uri)
+                                if (kernel) runKernelPatch(context, uri)
+                                else if (magisk) runMagiskPatch(context, uri) else runPatch(context, uri)
                             }
                             resultOk = ok; resultLog = log; patchedFile = out; patching = false
                         }
@@ -396,7 +422,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 Button(
                     onClick = {
                         exporter.launch(
-                            if (useMagiskEngine) "magisk_patched_init_boot.img"
+                            if (useKernelMethod) "kernel_patched_boot.img"
+                            else if (useMagiskEngine) "magisk_patched_init_boot.img"
                             else "sovereign_patched_init_boot.img"
                         )
                     },
@@ -409,7 +436,10 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     StatusRow(stringResource(R.string.lbl_export), exportMsg!!, exportMsg!!.startsWith("Saved"))
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
+                if (useKernelMethod) Text(
+                    stringResource(R.string.kernel_method_flash_steps),
+                    color = Color(0xFFB8B6B3), fontSize = 12.sp
+                ) else Text(
                     stringResource(R.string.flash_from_a_pc_with_the_bootloader_unlocked) +
                         "  fastboot flash init_boot sovereign_patched_init_boot.img\n\n" +
                         "Flash init_boot ONLY. Never flash vbmeta, and never disable " +
@@ -443,6 +473,22 @@ private fun runPatch(context: android.content.Context, uri: Uri): Triple<Boolean
         Triple(result.success, result.log, if (result.success) result.outputFile else null)
     } catch (e: Throwable) {
         Triple(false, "Patch error: ${e.message}", null)
+    }
+}
+
+/** Runs the bundled KernelPatch engine on a boot.img. Returns (success, log, outputFile?). */
+private fun runKernelPatch(context: android.content.Context, uri: Uri): Triple<Boolean, String, File?> {
+    return try {
+        val stock = File(context.cacheDir, "stock_boot.img")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            stock.outputStream().use { input.copyTo(it) }
+        } ?: return Triple(false, "Could not read the selected file.", null)
+
+        val r = ApatchPatcher.patch(context, stock)
+        stock.delete()
+        Triple(r.success, r.log, r.outputFile)
+    } catch (e: Throwable) {
+        Triple(false, "Kernel patch error: ${e.message}", null)
     }
 }
 

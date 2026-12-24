@@ -1,0 +1,31 @@
+Sovereign — Kernel-Patch (APatch / KernelPatch) engine attribution
+==================================================================
+
+The kernel-patch root method in Sovereign uses the KernelPatch engine from the
+APatch project:
+
+  APatch       https://github.com/bmax121/APatch
+  KernelPatch  https://github.com/bmax121/KernelPatch
+  Author       bmax121 and the APatch contributors
+  License      GNU General Public License v3.0 (GPL-3.0)
+
+Bundled artifacts (upstream release, unmodified):
+
+  jniLibs/arm64-v8a/libkptools.so   kptools   — the host kernel patcher
+  jniLibs/arm64-v8a/libkpatch.so    kpatch    — the on-device KernelPatch userspace tool
+  assets/apatch/kpimg               kpimg     — the KernelPatch payload image
+
+kptools and kpimg are from the KernelPatch 0.14.0 release. The kpatch tool is the
+arm64 build shipped inside the official APatch 11307 release (APKey 11307 ==
+KernelPatch 0.14.0), extracted unmodified from lib/arm64-v8a/libkpatch.so
+(sha256 553643d12283baeb7d6edc198feadd4b2404c76ce5030baecafeb89636abeb5b).
+
+Sovereign only INVOKES these binaries. It does not modify KernelPatch or APatch
+source. The boot-image unpack/repack is performed by magiskboot (see
+assets/magisk/NOTICE.txt), used here as a generic Android boot-image tool.
+
+Sovereign is GPL-3.0 (FoxThrone Labs). The complete corresponding source for the
+bundled KernelPatch artifacts is available at the upstream URLs above, at the
+release tag matching the version recorded in ApatchPatcher.APATCH_VERSION.
+
+Contact: FoxThrone Labs <teamsovereignlabs@gmail.com>
