@@ -1244,7 +1244,7 @@ class WhenDoWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 "not_charging" -> !charging
                 else -> false
             }
-            val markerKey = tr(R.string.fp_whendo_fired, i)
+            val markerKey = "whendo_fired_$i"
             if (matches && prefs.getString(markerKey, "") != stateKey) {
                 val res = RootShell.execute(whenDoActionCommand(action))
                 if (!res.startsWith("Error")) {

@@ -1,0 +1,1687 @@
+package com.sovereign.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+data class VaultEntryUi(
+    val id: String = "",
+    val name: String,
+    val url: String = "",
+    val username: String = "",
+    val password: String = "",
+    val notes: String = "",
+    val updatedLabel: String = ""
+)
+
+data class VaultPasskeyUi(
+    val id: String,
+    val rpId: String,
+    val rpName: String,
+    val userDisplayName: String,
+    val credentialId: String,
+    val createdLabel: String,
+    val lastUsedLabel: String
+)
+
+@Composable
+fun vaultTextFieldColors(): TextFieldColors {
+    val theme = currentTheme()
+    return OutlinedTextFieldDefaults.colors(
+        focusedTextColor = theme.bodyText,
+        unfocusedTextColor = theme.bodyText,
+        disabledTextColor = theme.bodyText.copy(alpha = 0.5f),
+        errorTextColor = theme.bodyText,
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        errorContainerColor = Color.Transparent,
+        cursorColor = theme.accent,
+        errorCursorColor = theme.accent,
+        focusedBorderColor = theme.accent,
+        unfocusedBorderColor = theme.bodyText.copy(alpha = 0.4f),
+        disabledBorderColor = theme.bodyText.copy(alpha = 0.2f),
+        errorBorderColor = Color(0xFFEF5350),
+        focusedLabelColor = theme.accent,
+        unfocusedLabelColor = theme.bodyText.copy(alpha = 0.7f),
+        disabledLabelColor = theme.bodyText.copy(alpha = 0.4f),
+        errorLabelColor = Color(0xFFEF5350),
+        focusedPlaceholderColor = theme.bodyText.copy(alpha = 0.5f),
+        unfocusedPlaceholderColor = theme.bodyText.copy(alpha = 0.5f)
+    )
+}
+
+@Composable
+fun VaultLockScreen(
+    accent: Color = currentTheme().accent,
+    isNewVault: Boolean,
+    error: String? = null,
+    showBiometricOption: Boolean,
+    onUnlock: (String) -> Unit,
+    onBiometricUnlock: () -> Unit,
+    onForgotPassword: () -> Unit,
+    onResetVault: () -> Unit
+) {
+    var masterPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    val displayError = error ?: localError
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(text = "🔐", fontSize = 48.sp)
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = if (isNewVault) "Create Sovereign Vault" else "Unlock Sovereign Vault",
+            color = currentTheme().headingText,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = if (isNewVault) "Set a master password to encrypt your vault." else "Enter your master password to unlock.",
+            color = currentTheme().mutedText,
+            fontSize = 14.sp
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = masterPassword,
+            onValueChange = {
+                masterPassword = it
+                localError = null
+            },
+            label = { Text("Master Password") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = androidx.compose.ui.text.TextStyle(color = currentTheme().bodyText),
+            colors = vaultTextFieldColors()
+        )
+
+        if (isNewVault) {
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = {
+                    confirmPassword = it
+                    localError = null
+                },
+                label = { Text("Confirm Master Password") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(color = currentTheme().bodyText),
+                colors = vaultTextFieldColors()
+            )
+        }
+
+        if (!displayError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = displayError, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = {
+                if (isNewVault) {
+                    if (masterPassword != confirmPassword) localError = "Passwords do not match."
+                    else if (masterPassword.isEmpty()) localError = "Password cannot be empty."
+                    else onUnlock(masterPassword)
+                } else {
+                    if (masterPassword.isEmpty()) localError = "Password cannot be empty."
+                    else onUnlock(masterPassword)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(text = if (isNewVault) "Create Vault" else "Unlock Vault", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+
+        if (!isNewVault && showBiometricOption) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onBiometricUnlock,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Unlock with biometrics", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (!isNewVault) {
+            Spacer(modifier = Modifier.height(16.dp))
+            TextButton(onClick = onForgotPassword) {
+                Text("Forgot password?", color = currentTheme().accent)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "If you forget your master password and have no recovery phrase, this vault can never be opened.",
+                color = currentTheme().mutedText, fontSize = 11.sp, textAlign = TextAlign.Center
+            )
+            TextButton(onClick = { showResetDialog = true }) {
+                Text("Reset Vault", color = currentTheme().mutedText)
+            }
+
+            if (showResetDialog) {
+                AlertDialog(
+                    onDismissRequest = { showResetDialog = false },
+                    title = { Text("Reset Vault?", color = currentTheme().headingText) },
+                    text = { Text("This permanently deletes EVERY entry in this vault. There is no recovery and no undo.", color = currentTheme().bodyText) },
+                    containerColor = currentTheme().cardFill,
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showResetDialog = false
+                            onResetVault()
+                        }) { Text("Permanently Delete", color = Color(0xFFF87171)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showResetDialog = false }) { Text("Cancel", color = currentTheme().bodyText) }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun VaultListScreen(
+    entries: List<VaultEntryUi>,
+    accent: Color = currentTheme().accent,
+    onLock: () -> Unit = {},
+    onAddEntry: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    onPasskeys: () -> Unit = {},
+    passkeyCount: Int = 0,
+    onCodes: () -> Unit = {},
+    totpCount: Int = 0,
+    onEntryClick: (VaultEntryUi) -> Unit = {},
+    onCopyUsername: (String) -> Unit = {},
+    onCopyPassword: (String) -> Unit = {}
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredEntries = entries.filter {
+        searchQuery.isBlank() ||
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                it.username.contains(searchQuery, ignoreCase = true) ||
+                it.url.contains(searchQuery, ignoreCase = true)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(top = 12.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "🔐 Password Vault",
+                color = currentTheme().headingText,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Row {
+                Button(
+                    onClick = onSettings,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = currentTheme().cardFill,
+                        contentColor = currentTheme().bodyText
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text("Settings", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = onLock,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = currentTheme().cardFill,
+                        contentColor = currentTheme().bodyText
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text("Logout", fontSize = 12.sp, color = Color(0xFFF87171), maxLines = 1, softWrap = false)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Search entries...", color = currentTheme().mutedText, fontSize = 13.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = androidx.compose.ui.text.TextStyle(color = currentTheme().bodyText),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onAddEntry,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().accent,
+                contentColor = currentTheme().buttonText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("+ Add Entry", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onPasskeys,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = if (passkeyCount > 0) "🔑 Passkeys ($passkeyCount)" else "🔑 Passkeys",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onCodes,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = if (totpCount > 0) "🔢 2FA Codes ($totpCount)" else "🔢 2FA Codes",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (filteredEntries.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (searchQuery.isBlank()) "No entries in vault yet." else "No matching entries.",
+                    color = currentTheme().mutedText,
+                    fontSize = 14.sp
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                filteredEntries.forEach { entry ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clickable { onEntryClick(entry) },
+                        colors = CardDefaults.cardColors(containerColor = currentTheme().cardFill)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.name,
+                                    color = currentTheme().bodyText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (entry.username.isNotBlank()) {
+                                    Text(
+                                        text = entry.username,
+                                        color = currentTheme().mutedText,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                if (entry.updatedLabel.isNotBlank()) {
+                                    Text(
+                                        text = "Updated: ${entry.updatedLabel}",
+                                        color = currentTheme().mutedText,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Row {
+                                if (entry.username.isNotBlank()) {
+                                    TextButton(onClick = { onCopyUsername(entry.username) }) {
+                                        Text("User", fontSize = 12.sp, color = currentTheme().accent)
+                                    }
+                                }
+                                if (entry.password.isNotBlank()) {
+                                    TextButton(onClick = { onCopyPassword(entry.password) }) {
+                                        Text("Pass", fontSize = 12.sp, color = currentTheme().accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VaultPasskeysScreen(
+    passkeys: List<VaultPasskeyUi>,
+    accent: Color = currentTheme().accent,
+    onBack: () -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var items by remember(passkeys) { mutableStateOf(passkeys) }
+    var selected by remember { mutableStateOf<VaultPasskeyUi?>(null) }
+    var confirmDelete by remember { mutableStateOf<VaultPasskeyUi?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            "← Back",
+            color = currentTheme().accent,
+            fontSize = 14.sp,
+            modifier = Modifier.clickable { onBack() }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "🔑 Passkeys",
+            color = currentTheme().headingText,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "Stored encrypted in your vault. The private key is never shown.",
+            color = currentTheme().mutedText,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (items.isEmpty()) {
+            Text(
+                "No passkeys yet. Passkeys you create with Sovereign will appear here.",
+                color = currentTheme().mutedText,
+                fontSize = 13.sp
+            )
+        }
+
+        items.forEach { pk ->
+            val title = pk.rpName.ifBlank { pk.rpId }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(currentTheme().cardFill)
+                    .clickable { selected = pk }
+                    .padding(14.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        title,
+                        color = currentTheme().headingText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        pk.createdLabel,
+                        color = currentTheme().mutedText,
+                        fontSize = 11.sp
+                    )
+                }
+                if (pk.userDisplayName.isNotBlank()) {
+                    Text(
+                        pk.userDisplayName,
+                        color = currentTheme().bodyText,
+                        fontSize = 12.sp,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    pk.rpId,
+                    color = currentTheme().mutedText,
+                    fontSize = 11.sp,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    selected?.let { pk ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(pk.rpName.ifBlank { pk.rpId }, color = currentTheme().headingText) },
+            text = {
+                Column {
+                    Text("Site: ${pk.rpId}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    if (pk.userDisplayName.isNotBlank()) {
+                        Text("Account: ${pk.userDisplayName}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    }
+                    Text("Created: ${pk.createdLabel}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    Text("Last used: ${pk.lastUsedLabel}", color = currentTheme().bodyText, fontSize = 13.sp)
+                    Text(
+                        "Credential ID: ${pk.credentialId.take(24)}…",
+                        color = currentTheme().mutedText,
+                        fontSize = 11.sp,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = pk
+                    selected = null
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { selected = null }) { Text("Close", color = currentTheme().bodyText) }
+            }
+        )
+    }
+
+    confirmDelete?.let { pk ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete this passkey?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "You will no longer be able to sign in to ${pk.rpId} with this passkey. This cannot be undone.",
+                    color = currentTheme().bodyText,
+                    fontSize = 13.sp
+                )
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(pk.id)
+                    items = items.filterNot { it.id == pk.id }
+                    confirmDelete = null
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+}
+
+@Composable
+fun VaultEditorScreen(
+    entry: VaultEntryUi = VaultEntryUi(name = ""),
+    accent: Color = currentTheme().accent,
+    onSave: (VaultEntryUi) -> Unit = {},
+    onDelete: (String) -> Unit = {},
+    onBack: () -> Unit = {}
+) {
+    var name by remember { mutableStateOf(entry.name) }
+    var url by remember { mutableStateOf(entry.url) }
+    var username by remember { mutableStateOf(entry.username) }
+    var password by remember { mutableStateOf(entry.password) }
+    var notes by remember { mutableStateOf(entry.notes) }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+            }
+            Text(
+                text = if (entry.id.isBlank()) "New Entry" else "Edit Entry",
+                color = currentTheme().headingText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        onSave(
+                            entry.copy(
+                                name = name,
+                                url = url,
+                                username = username,
+                                password = password,
+                                notes = notes
+                            )
+                        )
+                    }
+                }
+            ) {
+                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Title / Name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text("Website / URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = username,
+            onValueChange = { username = it },
+            label = { Text("Username / Email") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("Password") },
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            singleLine = true,
+            trailingIcon = {
+                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Text(if (passwordVisible) "Hide" else "Show", color = currentTheme().accent, fontSize = 12.sp)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text("Notes") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+            colors = vaultTextFieldColors()
+        )
+
+        if (entry.id.isNotBlank()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = { onDelete(entry.id) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = currentTheme().cardFill,
+                    contentColor = Color(0xFFF87171)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Delete Entry", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun VaultSettingsScreen(
+    accent: Color = currentTheme().accent,
+    hasBiometricsEnabled: Boolean,
+    onToggleBiometrics: (Boolean) -> Unit,
+    hasRecoveryPhrase: Boolean,
+    onSetupRecovery: () -> Unit,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
+    autoBackupStatus: String,
+    onBack: () -> Unit,
+    onRunPasskeySelfTest: () -> Unit = {},
+    passkeySelfTestReport: String? = null,
+    onRunPickerTest: () -> Unit = {},
+    pickerTestReport: String? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Vault Settings",
+                color = currentTheme().headingText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = currentTheme().cardFill)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Vault Security", color = currentTheme().accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Row 1: Biometrics
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Biometric unlock", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Switch(
+                        checked = hasBiometricsEnabled,
+                        onCheckedChange = onToggleBiometrics,
+                        colors = SwitchDefaults.colors(checkedThumbColor = currentTheme().accent, checkedTrackColor = currentTheme().accent.copy(alpha = 0.5f))
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Row 2: Recovery Phrase
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSetupRecovery() }
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Recovery phrase", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Text(
+                        text = if (hasRecoveryPhrase) "Set ✓" else "Not set",
+                        color = if (hasRecoveryPhrase) Color(0xFF4ADE80) else currentTheme().mutedText,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Row 3: Backup
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Backup", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Row {
+                        Button(onClick = onExportBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
+                            Text("Export")
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = onRestoreBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
+                            Text("Restore")
+                        }
+                    }
+                }
+
+                Text(
+                    text = "The backup file holds your entries, passkeys, 2FA codes and Sage API keys, all encrypted under a passphrase you choose at export. It does not have to match your vault password - and if you forget it, the file cannot be opened.",
+                    color = currentTheme().mutedText, fontSize = 12.sp
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Row 4: Auto-backup status
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Auto-backup status", color = currentTheme().bodyText, fontSize = 16.sp)
+                    Text(
+                        text = autoBackupStatus,
+                        color = currentTheme().mutedText,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Passkey self-test (PasskeySelfTest.kt) — removable hook.
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(
+            text = "Passkey self-test",
+            color = accent,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Creates a throwaway passkey for a fake site, stores it in the Vault, signs with it, verifies the signature, then deletes it. Proves the passkey core without any website or system prompt.",
+            color = Color.Gray,
+            fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onRunPasskeySelfTest,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF2A2A35),
+                contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(text = "Run self-test", color = accent, fontWeight = FontWeight.Bold)
+        }
+        if (passkeySelfTestReport != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = passkeySelfTestReport,
+                color = Color(0xFFCBD5E1),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        // System picker test (PasskeyPickerTest.kt) — removable hook.
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(
+            text = "System picker test",
+            color = accent,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Asks Android Credential Manager itself for a passkey, so the system picker appears. What matters is whether Sovereign Vault is offered in that picker. Dummy site (example.com); if a test passkey gets created anywhere, delete it afterwards.",
+            color = Color.Gray,
+            fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onRunPickerTest,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF2A2A35),
+                contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(text = "Run picker test", color = accent, fontWeight = FontWeight.Bold)
+        }
+        if (pickerTestReport != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = pickerTestReport,
+                color = Color(0xFFCBD5E1),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+fun RecoveryPhraseScreen(
+    words: List<String>,
+    onBack: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(24.dp)
+    ) {
+        TextButton(onClick = onBack) {
+            Text("← Back", color = Color(0xFFF97316), fontSize = 16.sp)
+        }
+
+        Text(
+            text = "Recovery Phrase",
+            color = Color(0xFFF97316),
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Write down these 24 words in exact order. Store them securely. " +
+                    "This is the ONLY way to recover your vault if you forget your password.",
+            color = Color(0xFFBDBDBD),
+            fontSize = 14.sp
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                for (i in 0 until 12) {
+                    Text(
+                        text = "${i + 1}. ${words.getOrElse(i) { "" }}",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                for (i in 12 until 24) {
+                    Text(
+                        text = "${i + 1}. ${words.getOrElse(i) { "" }}",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Button(
+            onClick = onConfirm,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFF97316),
+                contentColor = Color.Black
+            )
+        ) {
+            Text("I have saved this phrase", fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+fun VaultRecoverySetupScreen(
+    phrase: List<String>,
+    accent: Color = currentTheme().accent,
+    onConfirmComplete: () -> Unit,
+    onBack: () -> Unit
+) {
+    var step by remember { mutableStateOf(1) }
+    val testIndices = remember { phrase.indices.shuffled().take(3).sorted() }
+    val inputs = remember { mutableStateMapOf<Int, String>() }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    if (step == 1) {
+        RecoveryPhraseScreen(
+            words = phrase,
+            onBack = onBack,
+            onConfirm = { step = 2 }
+        )
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { step = 1 }) {
+                    Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Confirm Phrase",
+                    color = currentTheme().headingText,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text("Confirm you saved the phrase by entering the following words:", color = currentTheme().mutedText)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            testIndices.forEach { index ->
+                OutlinedTextField(
+                    value = inputs[index] ?: "",
+                    onValueChange = {
+                        inputs[index] = it.trim()
+                        error = null
+                    },
+                    label = { Text("Word ${index + 1}") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White),
+                    colors = vaultTextFieldColors()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (error != null) {
+                Text(error!!, color = Color(0xFFF87171), fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    val allMatch = testIndices.all { index ->
+                        inputs[index].equals(phrase[index], ignoreCase = true)
+                    }
+                    if (allMatch) {
+                        onConfirmComplete()
+                    } else {
+                        error = "One or more words are incorrect."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText)
+            ) {
+                Text("Confirm")
+            }
+        }
+    }
+}
+
+@Composable
+fun VaultRecoveryEntryScreen(
+    accent: Color = currentTheme().accent,
+    error: String?,
+    backoffRemainingSeconds: Int = 0,
+    onRestore: (List<String>, String) -> Unit,
+    onBack: () -> Unit
+) {
+    var phraseInput by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    val displayError = error ?: localError
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Recover Vault",
+                color = currentTheme().headingText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text("Enter your 24-word recovery phrase (separated by spaces) to set a new master password:", color = currentTheme().mutedText)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = phraseInput,
+            onValueChange = {
+                phraseInput = it
+                localError = null
+            },
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+            value = newPassword,
+            onValueChange = {
+                newPassword = it
+                localError = null
+            },
+            label = { Text("New Master Password") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = confirmPassword,
+            onValueChange = {
+                confirmPassword = it
+                localError = null
+            },
+            label = { Text("Confirm New Password") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        if (displayError != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(displayError, color = Color(0xFFF87171), fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = {
+                val words = phraseInput.trim().split("\\s+".toRegex())
+                if (words.size != 24) {
+                    localError = "Please enter exactly 24 words."
+                } else if (newPassword.isEmpty()) {
+                    localError = "Password cannot be empty."
+                } else if (newPassword != confirmPassword) {
+                    localError = "Passwords do not match."
+                } else {
+                    onRestore(words, newPassword)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            enabled = backoffRemainingSeconds <= 0,
+            colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText)
+        ) {
+            if (backoffRemainingSeconds > 0) {
+                Text("Try again in ${backoffRemainingSeconds}s", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text("Recover Vault", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 2FA Codes (TOTP / HOTP) — Vault 2FA generator UI.
+// Codes are generated on-device from seeds stored in the encrypted vault
+// payload (see SovereignVault + TotpEngine). Manual setup-key entry only;
+// the seed is never shown again after saving and never leaves the vault.
+// ============================================================================
+
+private fun totpAlgorithmOf(name: String): TotpAlgorithm {
+    return try {
+        TotpAlgorithm.valueOf(name.uppercase())
+    } catch (e: Exception) {
+        TotpAlgorithm.SHA1
+    }
+}
+
+private fun formatTotpCode(code: String): String {
+    if (code.length <= 4) return code
+    val split = (code.length + 1) / 2
+    return code.substring(0, split) + " " + code.substring(split)
+}
+
+@Composable
+fun VaultCodesScreen(
+    totps: List<VaultTotp>,
+    accent: Color = currentTheme().accent,
+    onBack: () -> Unit,
+    onAddTotp: () -> Unit,
+    onScanQr: () -> Unit,
+    onImportPhoto: () -> Unit,
+    onEditTotp: (String) -> Unit,
+    onCopyCode: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onAdvanceHotp: (VaultTotp) -> Unit
+) {
+    var items by remember(totps) { mutableStateOf(totps) }
+    var confirmDelete by remember { mutableStateOf<VaultTotp?>(null) }
+    var nowSeconds by remember { mutableStateOf(System.currentTimeMillis() / 1000L) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            nowSeconds = System.currentTimeMillis() / 1000L
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            "← Back",
+            color = currentTheme().accent,
+            fontSize = 14.sp,
+            modifier = Modifier.clickable { onBack() }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "🔢 2FA Codes",
+            color = currentTheme().headingText,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "One-time codes generated on this device. Setup keys stay encrypted in your vault — and your codes are included in your encrypted vault backup, so a restore brings them back too.",
+            color = currentTheme().mutedText,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onScanQr,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().accent,
+                contentColor = currentTheme().buttonText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("📷 Scan QR Code", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onImportPhoto,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Import from photo", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onAddTotp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = currentTheme().cardFill,
+                contentColor = currentTheme().bodyText
+            ),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Enter key manually (advanced)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (items.isEmpty()) {
+            Text(
+                "No codes yet. Scan the QR code an account shows when you turn on two-factor, import a photo of one, or enter a setup key manually.",
+                color = currentTheme().mutedText,
+                fontSize = 13.sp
+            )
+        }
+
+        items.forEach { tp ->
+            val label = listOf(tp.issuer, tp.accountName).filter { it.isNotBlank() }
+                .joinToString(" · ").ifBlank { "Unnamed code" }
+            val secretBytes = Base32.decode(tp.secret)
+            val code: String? = if (secretBytes == null) {
+                null
+            } else if (tp.type == "HOTP") {
+                Totp.hotp(secretBytes, tp.counter, tp.digits, totpAlgorithmOf(tp.algorithm))
+            } else {
+                Totp.totp(secretBytes, nowSeconds, tp.period, tp.digits, totpAlgorithmOf(tp.algorithm))
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(currentTheme().cardFill)
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        label,
+                        color = currentTheme().headingText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = if (tp.type == "HOTP") "Counter ${tp.counter}" else "${Totp.secondsRemaining(nowSeconds, tp.period)}s",
+                        color = currentTheme().mutedText,
+                        fontSize = 11.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                if (code != null) {
+                    Text(
+                        formatTotpCode(code),
+                        color = currentTheme().bodyText,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Text(
+                        "Invalid setup key — edit this code and re-enter the key.",
+                        color = Color(0xFFEF4444),
+                        fontSize = 13.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row {
+                    if (code != null) {
+                        TextButton(onClick = { onCopyCode(code) }) {
+                            Text("Copy", fontSize = 12.sp, color = currentTheme().accent)
+                        }
+                    }
+                    if (tp.type == "HOTP" && code != null) {
+                        TextButton(onClick = {
+                            val advanced = tp.copy(counter = tp.counter + 1)
+                            items = items.map { if (it.id == tp.id) advanced else it }
+                            onAdvanceHotp(tp)
+                        }) {
+                            Text("Use next", fontSize = 12.sp, color = currentTheme().accent)
+                        }
+                    }
+                    TextButton(onClick = { onEditTotp(tp.id) }) {
+                        Text("Edit", fontSize = 12.sp, color = currentTheme().accent)
+                    }
+                    TextButton(onClick = { confirmDelete = tp }) {
+                        Text("Delete", fontSize = 12.sp, color = Color(0xFFEF4444))
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    confirmDelete?.let { tp ->
+        val label = listOf(tp.issuer, tp.accountName).filter { it.isNotBlank() }
+            .joinToString(" · ").ifBlank { "this code" }
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete this code?", color = currentTheme().headingText) },
+            text = {
+                Text(
+                    "The setup key for $label will be removed from your vault. If you have not saved it anywhere else, you will need to reset two-factor on that account to get a new key. This cannot be undone.",
+                    color = currentTheme().bodyText,
+                    fontSize = 13.sp
+                )
+            },
+            containerColor = currentTheme().cardFill,
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(tp.id)
+                    items = items.filterNot { it.id == tp.id }
+                    confirmDelete = null
+                }) { Text("Delete", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text("Cancel", color = currentTheme().bodyText) }
+            }
+        )
+    }
+}
+
+@Composable
+fun VaultTotpEditorScreen(
+    existing: VaultTotp? = null,
+    accent: Color = currentTheme().accent,
+    onSave: (VaultTotp) -> Unit = {},
+    onDelete: (String) -> Unit = {},
+    onBack: () -> Unit = {}
+) {
+    var issuer by remember { mutableStateOf(existing?.issuer ?: "") }
+    var accountName by remember { mutableStateOf(existing?.accountName ?: "") }
+    var secret by remember { mutableStateOf(existing?.secret ?: "") }
+    var secretVisible by remember { mutableStateOf(false) }
+    var type by remember { mutableStateOf(existing?.type ?: "TOTP") }
+    var algorithm by remember { mutableStateOf(existing?.algorithm ?: "SHA1") }
+    var digits by remember { mutableStateOf(existing?.digits ?: 6) }
+    var periodText by remember { mutableStateOf((existing?.period ?: 30).toString()) }
+    var counterText by remember { mutableStateOf((existing?.counter ?: 0L).toString()) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("← Back", color = currentTheme().accent, fontSize = 14.sp)
+            }
+            Text(
+                text = if (existing == null || existing.id.isBlank()) "New Code" else "Edit Code",
+                color = currentTheme().headingText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    val decoded = Base32.decode(secret)
+                    val period = periodText.toIntOrNull() ?: -1
+                    val counter = counterText.toLongOrNull() ?: -1L
+                    localError = when {
+                        accountName.isBlank() -> "Account name is required."
+                        secret.isBlank() -> "Setup key is required."
+                        decoded == null || decoded.isEmpty() -> "That setup key is not valid Base32."
+                        type == "TOTP" && (period < 5 || period > 300) -> "Period must be between 5 and 300 seconds."
+                        type == "HOTP" && counter < 0L -> "Counter must be 0 or higher."
+                        else -> null
+                    }
+                    if (localError == null) {
+                        val base = existing
+                        val toSave = if (base != null && base.id.isNotBlank()) {
+                            base.copy(
+                                issuer = issuer.trim(),
+                                accountName = accountName.trim(),
+                                secret = secret.trim(),
+                                type = type,
+                                algorithm = algorithm,
+                                digits = digits,
+                                period = period,
+                                counter = counter
+                            )
+                        } else {
+                            VaultTotp(
+                                issuer = issuer.trim(),
+                                accountName = accountName.trim(),
+                                secret = secret.trim(),
+                                type = type,
+                                algorithm = algorithm,
+                                digits = digits,
+                                period = period,
+                                counter = counter
+                            )
+                        }
+                        onSave(toSave)
+                    }
+                }
+            ) {
+                Text("Save", color = currentTheme().accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = issuer,
+            onValueChange = { issuer = it },
+            label = { Text("Issuer (e.g. Google)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = accountName,
+            onValueChange = { accountName = it },
+            label = { Text("Account name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = secret,
+            onValueChange = { secret = it },
+            label = { Text("Setup key (Base32)") },
+            visualTransformation = if (secretVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            singleLine = true,
+            trailingIcon = {
+                TextButton(onClick = { secretVisible = !secretVisible }) {
+                    Text(if (secretVisible) "Hide" else "Show", color = currentTheme().accent, fontSize = 12.sp)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = vaultTextFieldColors()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            "The setup key is the long string of letters and numbers a site shows under 'enter a setup key' — not the 6-digit code, which changes every 30 seconds.",
+            color = currentTheme().mutedText,
+            fontSize = 11.sp
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("Type", color = currentTheme().mutedText, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row {
+            listOf("TOTP", "HOTP").forEach { t ->
+                Button(
+                    onClick = { type = t },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (type == t) currentTheme().accent else currentTheme().cardFill,
+                        contentColor = if (type == t) currentTheme().buttonText else currentTheme().bodyText
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(t, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("Algorithm", color = currentTheme().mutedText, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row {
+            listOf("SHA1", "SHA256", "SHA512").forEach { a ->
+                Button(
+                    onClick = { algorithm = a },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (algorithm == a) currentTheme().accent else currentTheme().cardFill,
+                        contentColor = if (algorithm == a) currentTheme().buttonText else currentTheme().bodyText
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(a, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("Digits", color = currentTheme().mutedText, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row {
+            listOf(6, 7, 8).forEach { d ->
+                Button(
+                    onClick = { digits = d },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (digits == d) currentTheme().accent else currentTheme().cardFill,
+                        contentColor = if (digits == d) currentTheme().buttonText else currentTheme().bodyText
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(d.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (type == "TOTP") {
+            OutlinedTextField(
+                value = periodText,
+                onValueChange = { periodText = it.filter { ch -> ch.isDigit() } },
+                label = { Text("Period (seconds)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = vaultTextFieldColors()
+            )
+        } else {
+            OutlinedTextField(
+                value = counterText,
+                onValueChange = { counterText = it.filter { ch -> ch.isDigit() } },
+                label = { Text("Counter") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = vaultTextFieldColors()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                "Counter-based codes advance every time you use one. Keep this counter in sync with the account, or the codes will stop matching.",
+                color = currentTheme().mutedText,
+                fontSize = 11.sp
+            )
+        }
+
+        if (!localError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = localError!!, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+
+        if (existing != null && existing.id.isNotBlank()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = { onDelete(existing.id) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = currentTheme().cardFill,
+                    contentColor = Color(0xFFF87171)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Delete Code", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}

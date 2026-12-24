@@ -8544,7 +8544,7 @@ fun SovereignBoost() {
             }
             var isThinking by remember { mutableStateOf(false) }
             val selectedProvider = remember {
-                prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: tr(R.string.sai_auto_claude_groq_local)
+                prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
             }
 
             StatusRow(stringResource(R.string.lbl_provider), selectedProvider, true)

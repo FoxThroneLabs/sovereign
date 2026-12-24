@@ -2195,7 +2195,6 @@
     <string name="rasbm_the_system_installer_did_not_provide">the system installer did not provide its confirm screen</string>
     <string name="rasbm_could_not_open_the_system_installer">"could not open the system installer: "</string>
     <string name="sai_on_charger_not_charging">On charger, not charging</string>
-    <string name="sai_auto_claude_groq_local">Auto (Claude → Groq → Local)</string>
     <string name="sai_sage_is_taking_a_nap_check">Sage is taking a nap! Check your API keys in Settings. 😴</string>
     <string name="sai_n_nnote_claude_is_out_of">\n\nNote: Claude is out of credits, so a free provider answered this one. Top up at console.anthropic.com (Plans &amp; Billing).</string>
     <string name="sai_check_the_key">check the key</string>
@@ -2243,7 +2242,6 @@
     <string name="rsui_verification">Verification</string>
     <string name="rsui_sha_256_from_the_index">SHA-256 (from the %1$s index)</string>
     <string name="rsui_read_from_the_downloaded_apk_during">Read from the downloaded APK during install, then shown here. It is not pinned in advance — that is the difference from the curated list above.</string>
-    <string name="fp_whendo_fired">whendo_fired_%1$s</string>
     <string name="eem_anon_that_s_the_fox_behind">Anon? That\'s the fox behind this whole app — Sovereign\'s co-founder. Legend (his legend, he wrote it himself) says Prince Anon is a World-Sovereign whose soul houses an entire Divine Court — but around here he\'s just the one who got tired of phones telling their owners what to do, and built this toolkit instead. Every \"your phone, your rules\" in this app? That\'s him talking. You found his secret. 🦊</string>
     <string name="eem_the_divine_court_has_reviewed_this_2">The Divine Court has reviewed this device and finds it SOVEREINED — ruled by its owner, as is right and proper. The Court approves. ⚖️🦊</string>
     <string name="eem_the_divine_court_has_reviewed_this">The Divine Court has reviewed this device and finds it RULED BY OTHERS. The fox is disappointed. The Court adjourns in disgust. ⚖️</string>
@@ -2275,7 +2273,6 @@
     <string name="bii_motorola_stock">Motorola (stock)</string>
     <string name="biim_no_build_prop_inside_this_ramdisk">No build.prop inside this ramdisk — normal for a Pixel-style init_boot. The device and ROM can\'t be read from this image alone; its Android version still can.</string>
     <string name="biim_this_image_is_built_for_device">This image is built for device \"%1$s\", but this phone is \"%2$s\". Flashing another device\'s boot image can hard-brick your phone. Do not flash this unless you are certain it is for your exact model and build.</string>
-    <string name="sg_spirit_denials">spirit_denials_%1$s</string>
     <string name="sa_sage_taps_your_shoulder_when_something">Sage taps your shoulder when something needs you.</string>
     <string name="sa_sage">Sage 🧙</string>
     <string name="ca_shown_while_charge_alarm_is_watching">Shown while Charge Alarm is watching a charge.</string>
@@ -2426,12 +2423,6 @@
     <string name="sf2_no_snapshots_yet_sovereign_records_your">No snapshots yet. Sovereign records your free space once a day; the first projection needs two days of samples.</string>
     <string name="sf2_one_snapshot_recorded_the_first_projection">One snapshot recorded. The first projection lands after tomorrow\'s sample.</string>
     <string name="sf2_samples_are_less_than_a_day">Samples are less than a day apart so far. Check back tomorrow for the first real pace.</string>
-    <string name="sf2_free_space_is_holding_steady_or">"Free space is holding steady or growing over the last "</string>
-    <string name="sf2_days_no_fill_up_in_sight">" days. No fill-up in sight."</string>
-    <string name="sf2_at_the_recent_pace_about">"At the recent pace (about "</string>
-    <string name="sf2_gb_a_day_free_space_runs">" GB a day), free space runs out in about "</string>
-    <string name="sf2_days_around">" days, around "</string>
-    <string name="sf2_a_pace_is_not_a_promise">. A pace is not a promise - one big download changes it.</string>
     <string name="tf2_file_hasher">File Hasher</string>
     <string name="tf2_pick_any_file_and_get_its">Pick any file and get its MD5, SHA-1 and SHA-256 fingerprints</string>
     <string name="tf2_duplicate_finder">Duplicate Finder</string>
@@ -2499,7 +2490,6 @@
     <string name="sf2_runs_out">At the recent pace (about %1$s GB a day), free space runs out in about %2$s days, around %3$s. A pace is not a promise - one big download changes it.</string>
     <string name="rt3_reboot_to_the_bootloader_and_unlock">Reboot to the bootloader and unlock it. This is the step that wipes the phone. Confirm on the phone screen.</string>
     <string name="rt3_reboot_to_the_bootloader_again_and">Reboot to the bootloader again and flash ONLY init_boot with that image. Nothing else.</string>
-    <string name="lh4_bahasa_indonesia">Bahasa Indonesia</string>
     <string name="sov4_read_device_stats">Read device stats</string>
     <string name="sov4_read_device_info">Read device info</string>
     <string name="sov4_list_modules">List modules</string>
