@@ -1328,7 +1328,7 @@ fun computeBetaLockState(prefs: android.content.SharedPreferences): BetaLockStat
 }
 
 fun betaEndDateText(endMs: Long): String =
-    java.text.SimpleDateFormat("MMM d, yyyy", Locale.US).format(java.util.Date(endMs))
+    localDateFormat("yMMMd").format(java.util.Date(endMs))
 
 @Composable
 fun BetaEndedScreen(endMs: Long, onOpenSettings: () -> Unit, onOpenVault: () -> Unit) {
@@ -2539,8 +2539,8 @@ fun StandardHomeContent(
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -3367,7 +3367,7 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
     val red = Color(0xFFC81E1E)
     val muted = Color(0xFF78716C)
     val rule = Color(0xFFD6CFC2)
-    val today = remember { java.text.SimpleDateFormat("EEEE, MMMM d, yyyy", java.util.Locale.US).format(java.util.Date()) }
+    val today = remember { localDateFormat("yMMMMEEEEd").format(java.util.Date()) }
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp).verticalScroll(rememberScrollState()).padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -4574,8 +4574,8 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         while (true) {
             val totalSec = android.os.SystemClock.elapsedRealtime() / 1000
@@ -4618,7 +4618,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 M3Text(text = "SOVEREIGN", color = GT_ACCENT, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, maxLines = 1, softWrap = false)
                 Spacer(modifier = Modifier.height(2.dp))
-                M3Text(text = "$uptimeText | $systemWord", color = if (systemWord == "SYSTEM NOMINAL") GT_ACCENT else GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                M3Text(text = "$uptimeText | $systemWord", color = if (systemWord == tr(R.string.sv_system_nominal)) GT_ACCENT else GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
             Spacer(modifier = Modifier.width(8.dp))
@@ -4790,8 +4790,8 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -4976,7 +4976,7 @@ fun SovereignAwakenedHome() {
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
     val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink_2) else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -5312,8 +5312,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     val foxlinkScope = rememberCoroutineScope()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         if (foxlinkPrefs.getBoolean("shizuku_wireless_paired", false) &&
             foxlinkPrefs.getBoolean("auto_start", true) &&
@@ -5480,9 +5480,9 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     is WirelessStatus.FoundPairing -> tr(R.string.sv_found)
                     is WirelessStatus.FoundConnect -> tr(R.string.sv_found)
                     is WirelessStatus.Failed -> tr(R.string.sv_failed)
-                    WirelessStatus.PairingLost -> "Pairing lost"
+                    WirelessStatus.PairingLost -> tr(R.string.sv_pairing_lost)
                     WirelessStatus.Interrupted -> tr(R.string.sv_interrupted)
-                    WirelessStatus.Idle -> "Not paired"
+                    WirelessStatus.Idle -> tr(R.string.sv_not_paired)
                 }), wirelessStatus == WirelessStatus.Connected || wirelessStatus == WirelessStatus.Paired)
                 StatusRow(stringResource(R.string.lbl_model), deviceModel, true)
                 StatusRow(stringResource(R.string.lbl_android_version_2), androidVersion, true)
@@ -5673,8 +5673,8 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6000,8 +6000,8 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6408,8 +6408,8 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -6723,8 +6723,8 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -7066,8 +7066,8 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -7439,8 +7439,8 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -7704,8 +7704,8 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
     val wirelessStatus by WirelessDebuggingManager.status.collectAsState()
     // Foxlink honesty (2026-11-25): no root + Foxlink lane verified = say so by name.
     val foxlinkLane = !rootGood && wirelessStatus == WirelessStatus.Connected
-    val displayStatus = if (foxlinkLane) "Connected by Foxlink" else rootStatus
-    val displayDetail = if (foxlinkLane) "not rooted" else rootDetail
+    val displayStatus = if (foxlinkLane) tr(R.string.sv_connected_by_foxlink) else rootStatus
+    val displayDetail = if (foxlinkLane) tr(R.string.sv_not_rooted) else rootDetail
     LaunchedEffect(Unit) {
         val rooted = RootShell.isRooted()
         val detection = RootProviders.detect(context)
@@ -8526,7 +8526,7 @@ fun SovereignBoost() {
             StatusRow(stringResource(R.string.lbl_smart_freeze), frozenState.third, frozenState.third == "ON" || frozenState.third == "Partial")
         }
         InfoCard(stringResource(R.string.lbl_ghost_display)) {
-            StatusRow(stringResource(R.string.lbl_status), "Ready", true)
+            StatusRow(stringResource(R.string.lbl_status), tr(R.string.sv_ready), true)
             StatusRow(stringResource(R.string.lbl_ai_agent), tr(R.string.sv_sage), true)
         }
         OneTapCleanupCard()
@@ -9792,7 +9792,7 @@ fun SovereignSuperuser() {
     LaunchedEffect(Unit) {
         val res = RootShell.execute("ls -d /data/magisk_backup_*")
         if (res.isNotBlank() && !res.startsWith("Error") && !res.contains("No such file")) {
-            backupStatus = "Found"
+            backupStatus = tr(R.string.sv_found)
             backupGood = true
         } else {
             backupStatus = tr(R.string.sv_not_found_2)
@@ -9802,7 +9802,7 @@ fun SovereignSuperuser() {
         val hasInit = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_init_boot.img && echo yes").contains("yes")
         val hasBoot = RootShell.execute("test -s /sdcard/Sovereign/backups/patched_boot.img && echo yes").contains("yes")
         if (hasInit || hasBoot) {
-            patchedBackupStatus = "Found"
+            patchedBackupStatus = tr(R.string.sv_found)
             patchedBackupGood = true
         } else {
             patchedBackupStatus = tr(R.string.sv_not_found_2)
@@ -10080,7 +10080,7 @@ fun SovereignSuperuser() {
             }
         }
         InfoCard(stringResource(R.string.lbl_ota_survival)) {
-            StatusRow(stringResource(R.string.lbl_assistant), if (throneRooted) "Ready" else tr(R.string.sv_waiting_for_root), throneRooted)
+            StatusRow(stringResource(R.string.lbl_assistant), if (throneRooted) tr(R.string.sv_ready) else tr(R.string.sv_waiting_for_root), throneRooted)
             if (throneSlot != null) {
                 StatusRow(stringResource(R.string.lbl_current_slot), throneSlot!!, true)
                 StatusRow(stringResource(R.string.lbl_update_lands_on), if (throneSlot == "A") "Slot B" else "Slot A", true)
@@ -12113,7 +12113,7 @@ fun NotificationCatcherCard() {
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             } else {
-                val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US)
+                val fmt = localDateFormat("MMMdjmm")
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -13139,7 +13139,7 @@ fun FoxlinkGuidedStartCard(
                     is WirelessStatus.FoundConnect -> tr(R.string.sv_found_connect_service_on, s.host, s.port)
                     is WirelessStatus.Starting -> tr(R.string.sv_starting_foxlink)
                     is WirelessStatus.Connected -> tr(R.string.sov2_connected)
-                    is WirelessStatus.PairingLost -> "Pairing lost"
+                    is WirelessStatus.PairingLost -> tr(R.string.sv_pairing_lost)
                     is WirelessStatus.Interrupted -> tr(R.string.sv_interrupted)
                     is WirelessStatus.Failed -> tr(R.string.sov2_failed, s.reason)
                 }
@@ -13696,7 +13696,7 @@ fun OpenDoorsCard() {
 data class SideloadApp(val label: String, val packageName: String, val installer: String, val installed: Long, val updated: Long)
 
 fun fmtDateShort(ms: Long): String {
-    return try { java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US).format(java.util.Date(ms)) } catch (e: Exception) { "" }
+    return try { localDateFormat("yMMMd").format(java.util.Date(ms)) } catch (e: Exception) { "" }
 }
 
 fun scanSideloads(context: Context): List<SideloadApp> {
@@ -13829,7 +13829,7 @@ fun StorageBreakdownCard() {
     }
     val granted = usageAccessGranted(context)
     val totalBytes = slices.sumOf { it.bytes }
-    val usedBytes = slices.filter { it.label != "Free" }.sumOf { it.bytes }
+    val usedBytes = slices.filter { it.label != tr(R.string.sov2_free) }.sumOf { it.bytes }
     InfoCard(stringResource(R.string.lbl_storage_breakdown)) {
         Text(
             stringResource(R.string.where_the_whole_storage_goes_in_one_look_the_tot),
@@ -14052,7 +14052,7 @@ fun AppTimelineCard() {
                 }
             }
             if (expanded) {
-                val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US)
+                val fmt = localDateFormat("jmm")
                 for (app in shown.take(20)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -14923,7 +14923,7 @@ fun AbandonedAppsCard() {
             if (apps.isEmpty()) {
                 Text(stringResource(R.string.nothing_abandoned_clean_phone), color = Color(0xFF4ADE80), fontSize = 12.sp)
             } else {
-                val fmt = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
+                val fmt = localDateFormat("yMMMd")
                 apps.forEach { app ->
                     Row(
                         modifier = Modifier
@@ -15332,7 +15332,7 @@ fun SovereignSpiritLink() {
             // no daemon but the Foxlink lane is up = Spirit Link is Running.
             // Version and Mode below keep reporting the daemon/root facts.
             val foxlinkUp = !rootModeGood && wirelessStatus == WirelessStatus.Connected
-            val primaryStatus = if (nativeConnected) "Running (Sovereign)" else if (foxlinkUp) "Running" else "Not Running"
+            val primaryStatus = if (nativeConnected) "Running (Sovereign)" else if (foxlinkUp) "Running" else tr(R.string.sv_not_running)
             StatusRow(stringResource(R.string.lbl_status), primaryStatus, nativeConnected || foxlinkUp)
             StatusRow(stringResource(R.string.lbl_mode), rootModeText, rootModeGood)
             Spacer(modifier = Modifier.height(8.dp))
@@ -16468,7 +16468,7 @@ fun RoadmapItemCard(item: RoadmapItem) {
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    if (item.badge == "Community Vote") {
+                    if (item.badge == tr(R.string.sov2_community_vote)) {
                         CommunityVotePill()
                     } else {
                         V2Pill()

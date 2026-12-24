@@ -2490,4 +2490,13 @@
     <string name="tf2_ethernet">Ethernet</string>
     <string name="ub2_tap_update_to_get_the_latest">Tap Update to get the latest version</string>
     <string name="wdm2_lane_test_failed">Lane test failed</string>
+    <string name="rt_restart_now">restart now.</string>
+    <string name="rt_reboot_into">reboot into %1$s now.</string>
+    <string name="vh_ab_not_set_up">Not set up</string>
+    <string name="vh_ab_on_last">On - last %1$s</string>
+    <string name="vh_ab_on">On</string>
+    <string name="sf2_holding_steady">Free space is holding steady or growing over the last %1$s days. No fill-up in sight.</string>
+    <string name="sf2_runs_out">At the recent pace (about %1$s GB a day), free space runs out in about %2$s days, around %3$s. A pace is not a promise - one big download changes it.</string>
+    <string name="rt3_reboot_to_the_bootloader_and_unlock">Reboot to the bootloader and unlock it. This is the step that wipes the phone. Confirm on the phone screen.</string>
+    <string name="rt3_reboot_to_the_bootloader_again_and">Reboot to the bootloader again and flash ONLY init_boot with that image. Nothing else.</string>
 </resources>

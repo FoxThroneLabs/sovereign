@@ -151,7 +151,7 @@ private suspend fun buildDeviceReport(context: Context): String {
         BatteryManager.BATTERY_HEALTH_GOOD -> tr(R.string.sv_good)
         BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(R.string.sv_overheat)
         BatteryManager.BATTERY_HEALTH_DEAD -> tr(R.string.sv_dead)
-        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Voltage"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(R.string.sv_over_voltage)
         BatteryManager.BATTERY_HEALTH_COLD -> tr(R.string.sv_cold)
         BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(R.string.sv_failure)
         else -> "unknown"

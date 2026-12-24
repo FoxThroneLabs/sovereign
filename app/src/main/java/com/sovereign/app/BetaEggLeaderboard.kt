@@ -292,7 +292,7 @@ object BetaEggBoardRules {
                 val parser = SimpleDateFormat(pattern, Locale.US)
                 parser.timeZone = TimeZone.getTimeZone("UTC")
                 val date = parser.parse(iso) ?: continue
-                val out = SimpleDateFormat("MMM d, h:mm a", Locale.US)
+                val out = localDateFormat("MMMdjmm")
                 out.timeZone = timeZone
                 return out.format(date)
             } catch (e: Exception) {

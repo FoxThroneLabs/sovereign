@@ -105,15 +105,14 @@ object StorageForecast {
         val usedPerDay = (first.second - last.second) / days // bytes of free space lost per day
         if (usedPerDay <= 0) {
             return Projection(
-                tr(R.string.sf2_free_space_is_holding_steady_or) +
-                    String.format("%.0f", days) + tr(R.string.sf2_days_no_fill_up_in_sight),
+                tr(R.string.sf2_holding_steady, String.format("%.0f", days)),
                 true
             )
         }
         val gbPerDay = usedPerDay / 1_000_000_000.0
         val daysLeft = last.second / usedPerDay
         val dateMs = last.first + (daysLeft * 86_400_000.0).toLong()
-        val dateText = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
+        val dateText = localDateFormat("yMMMd")
             .format(java.util.Date(dateMs))
         val pace = if (gbPerDay >= 0.1) {
             String.format(java.util.Locale.US, "%.1f", gbPerDay)
@@ -121,9 +120,7 @@ object StorageForecast {
             String.format(java.util.Locale.US, "%.2f", gbPerDay)
         }
         return Projection(
-            tr(R.string.sf2_at_the_recent_pace_about) + pace + tr(R.string.sf2_gb_a_day_free_space_runs) +
-                String.format("%.0f", daysLeft) + tr(R.string.sf2_days_around) + dateText +
-                tr(R.string.sf2_a_pace_is_not_a_promise),
+            tr(R.string.sf2_runs_out, pace, String.format("%.0f", daysLeft), dateText),
             daysLeft > 30
         )
     }

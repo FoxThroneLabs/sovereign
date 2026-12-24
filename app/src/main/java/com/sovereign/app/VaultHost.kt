@@ -93,7 +93,7 @@ object OtpAuthInbox {
 }
 
 fun VaultEntry.toUi(): VaultEntryUi {
-    val dateStr = SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(updatedAt))
+    val dateStr = localDateFormat("yMMMdd").format(Date(updatedAt))
     return VaultEntryUi(
         id = id,
         name = name,
@@ -106,9 +106,9 @@ fun VaultEntry.toUi(): VaultEntryUi {
 }
 
 fun VaultPasskey.toUi(): VaultPasskeyUi {
-    val created = SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(createdAt))
+    val created = localDateFormat("yMMMdd").format(Date(createdAt))
     val lastUsed = if (lastUsedAt > 0L) {
-        SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(lastUsedAt))
+        localDateFormat("yMMMdd").format(Date(lastUsedAt))
     } else {
         tr(R.string.vh_never)
     }
@@ -985,14 +985,14 @@ fun VaultHost(
             val abBaseName = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupBaseName(context, decoyMode) }
             val abLastText = remember(settingsTick, vaultUiTick) {
                 val at = VaultSecurity.autoBackupLastAt(context, decoyMode)
-                if (at > 0L) java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date(at)) else null
+                if (at > 0L) localDateFormat("MMMdjmm").format(java.util.Date(at)) else null
             }
             val abError = remember(settingsTick, vaultUiTick) { VaultSecurity.autoBackupLastError(context, decoyMode) }
             val abStatus = when {
                 !abEnabled -> tr(R.string.tw_off)
-                abTreeUri == null || !abPassphraseSet -> "Not set up"
-                abLastText != null -> "On - last $abLastText"
-                else -> "On"
+                abTreeUri == null || !abPassphraseSet -> tr(R.string.vh_ab_not_set_up)
+                abLastText != null -> tr(R.string.vh_ab_on_last, abLastText)
+                else -> tr(R.string.vh_ab_on)
             }
 
             VaultSettingsScreen(

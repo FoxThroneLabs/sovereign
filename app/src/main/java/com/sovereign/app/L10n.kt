@@ -42,3 +42,13 @@ fun tr(@StringRes id: Int, vararg args: Any?): String {
  */
 fun uiResult(s: String): String =
     if (s.startsWith("Error: ")) tr(R.string.ui_error_prefixed, s.removePrefix("Error: ")) else s
+
+/**
+ * A date formatter in the current app language, in that language's own field order.
+ * [skeleton] lists the fields wanted (e.g. "yMMMd", "MMMdjmm", "jmm"); Android picks
+ * the right order, separators and 12/24-hour style for the locale.
+ */
+fun localDateFormat(skeleton: String): java.text.SimpleDateFormat {
+    val loc = java.util.Locale.getDefault()
+    return java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(loc, skeleton), loc)
+}

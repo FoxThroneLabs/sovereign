@@ -220,8 +220,8 @@ private fun RebootMenuDialog(onFinish: () -> Unit) {
                 Text(tr(R.string.sv_cast, opt.label), color = Color.White, fontWeight = FontWeight.Bold)
             },
             text = {
-                val tail = if (opt.command == "reboot") "restart now."
-                    else "reboot into ${opt.label.removePrefix("Reboot to ")} now."
+                val tail = if (opt.command == "reboot") tr(R.string.rt_restart_now)
+                    else tr(R.string.rt_reboot_into, opt.command.removePrefix("reboot "))
                 Text(tr(R.string.rt_the_phone_will, tail), color = Color.Gray)
             },
             confirmButton = {

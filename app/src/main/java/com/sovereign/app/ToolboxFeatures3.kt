@@ -542,7 +542,7 @@ private fun T3CacheHunter() {
 private fun T3NewChanged() {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<T3App>?>(null) }
-    val dateFmt = remember { SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US) }
+    val dateFmt = remember { localDateFormat("yMMMdjmm") }
     val weekMs = 7L * 24 * 60 * 60 * 1000
 
     LaunchedEffect(Unit) {
@@ -705,7 +705,7 @@ private fun T3BatteryLab() {
     val context = LocalContext.current
     var batt by remember { mutableStateOf<T3Batt?>(null) }
     var history by remember { mutableStateOf<List<T3BattSnap>>(emptyList()) }
-    val fmt = remember { SimpleDateFormat("MMM d, h:mm a", Locale.US) }
+    val fmt = remember { localDateFormat("MMMdjmm") }
 
     LaunchedEffect(Unit) {
         val b = withContext(Dispatchers.IO) { t3ReadBattery(context) }
@@ -1009,7 +1009,7 @@ private fun T3NotificationVault() {
     var items by remember { mutableStateOf<List<CaughtNotification>>(emptyList()) }
     var granted by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    val fmt = remember { SimpleDateFormat("MMM d, h:mm a", Locale.US) }
+    val fmt = remember { localDateFormat("MMMdjmm") }
 
     fun refresh() {
         items = NotificationCatcherStore.list(context)
@@ -1118,7 +1118,7 @@ private fun T3ProvingGround() {
     var lastWhen by remember {
         mutableStateOf(context.getSharedPreferences(T3_BENCH_PREFS, Context.MODE_PRIVATE).getString("when", null))
     }
-    val fmt = remember { SimpleDateFormat("MMM d, h:mm a", Locale.US) }
+    val fmt = remember { localDateFormat("MMMdjmm") }
 
     fun persist() {
         context.getSharedPreferences(T3_BENCH_PREFS, Context.MODE_PRIVATE).edit()

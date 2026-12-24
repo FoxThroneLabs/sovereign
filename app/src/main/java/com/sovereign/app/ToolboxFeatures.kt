@@ -319,7 +319,7 @@ private fun TbHealth() {
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.storage_internal), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow(tr(R.string.tf_total), formatBytes(d.storageTotal))
-            TbRow("Free", formatBytes(d.storageFree))
+            TbRow(tr(R.string.sov2_free), formatBytes(d.storageFree))
             TbRow(tr(R.string.tf_used), formatBytes(d.storageTotal - d.storageFree))
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.memory_ram), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)

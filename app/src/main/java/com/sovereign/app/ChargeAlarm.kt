@@ -146,7 +146,7 @@ object ChargeAlarm {
         }
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.notify(ALERT_ID, builder.build())
-        val stamp = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date())
+        val stamp = localDateFormat("MMMdjmm").format(java.util.Date())
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_FIRED, stamp).apply()
     }
 

@@ -63,7 +63,7 @@ private fun stockLaneAppLabel(context: Context, packageName: String): String = t
 }
 
 private fun stockLaneTimeText(timeMs: Long): String =
-    SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(timeMs))
+    localDateFormat("MMMdjmm").format(Date(timeMs))
 
 /** Keep only the newest [cap] entries of a newest-first list. */
 fun <T> capNewestFirst(list: List<T>, cap: Int): List<T> =
