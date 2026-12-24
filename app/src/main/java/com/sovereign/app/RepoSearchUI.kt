@@ -100,7 +100,7 @@ private fun RepoSearchBadge(text: String, color: Color) {
             .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Text(
+        FitText(
             text,
             color = color,
             fontSize = 11.sp,

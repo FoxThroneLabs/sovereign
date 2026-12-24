@@ -46,7 +46,7 @@ class VaultWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_shortcut)
             views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher)
             views.setTextViewText(R.id.widget_label, "Vault")
-            views.setTextViewText(R.id.widget_sub, "Tap to open your Vault")
+            views.setTextViewText(R.id.widget_sub, tr(R.string.wg_tap_to_open_your_vault))
             views.setOnClickPendingIntent(R.id.widget_root, widgetPendingIntent(context, "vault"))
             manager.updateAppWidget(id, views)
         }
@@ -59,7 +59,7 @@ class SageWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_shortcut)
             views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher)
             views.setTextViewText(R.id.widget_label, "Sage")
-            views.setTextViewText(R.id.widget_sub, "Ask Sage anything")
+            views.setTextViewText(R.id.widget_sub, tr(R.string.widget_sage_desc))
             views.setOnClickPendingIntent(R.id.widget_root, widgetPendingIntent(context, "sage"))
             manager.updateAppWidget(id, views)
         }

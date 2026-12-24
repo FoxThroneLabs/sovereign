@@ -252,11 +252,10 @@ fun VaultListScreen(
             .statusBarsPadding()
             .padding(top = 12.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = stringResource(R.string.password_vault),
                 color = currentTheme().headingText,
@@ -265,7 +264,7 @@ fun VaultListScreen(
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onSettings,
                     colors = ButtonDefaults.buttonColors(
@@ -275,7 +274,7 @@ fun VaultListScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text(stringResource(R.string.settings), fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    FitText(stringResource(R.string.settings), fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -287,7 +286,7 @@ fun VaultListScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text(stringResource(R.string.logout), fontSize = 12.sp, color = Color(0xFFF87171), maxLines = 1, softWrap = false)
+                    FitText(stringResource(R.string.logout), fontSize = 12.sp, color = Color(0xFFF87171), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -446,13 +445,12 @@ fun VaultListScreen(
                             .clickable { onEntryClick(entry) },
                         colors = CardDefaults.cardColors(containerColor = currentTheme().cardFill)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = entry.name,
@@ -475,7 +473,7 @@ fun VaultListScreen(
                                     )
                                 }
                             }
-                            Row {
+                            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (entry.username.isNotBlank()) {
                                     TextButton(onClick = { onCopyUsername(entry.username) }) {
                                         Text(stringResource(R.string.user), fontSize = 12.sp, color = currentTheme().accent)
@@ -553,7 +551,7 @@ fun VaultPasskeysScreen(
                     .padding(14.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Text(
+                    FitText(
                         title,
                         color = currentTheme().headingText,
                         fontSize = 15.sp,
@@ -569,7 +567,7 @@ fun VaultPasskeysScreen(
                     )
                 }
                 if (pk.userDisplayName.isNotBlank()) {
-                    Text(
+                    FitText(
                         pk.userDisplayName,
                         color = currentTheme().bodyText,
                         fontSize = 12.sp,
@@ -577,7 +575,7 @@ fun VaultPasskeysScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
+                FitText(
                     pk.rpId,
                     color = currentTheme().mutedText,
                     fontSize = 11.sp,
@@ -601,7 +599,7 @@ fun VaultPasskeysScreen(
                     }
                     Text(stringResource(R.string.fmt_created_label, pk.createdLabel), color = currentTheme().bodyText, fontSize = 13.sp)
                     Text(stringResource(R.string.fmt_last_used_label, pk.lastUsedLabel), color = currentTheme().bodyText, fontSize = 13.sp)
-                    Text(
+                    FitText(
                         stringResource(R.string.fmt_credential_id, pk.credentialId.take(24)),
                         color = currentTheme().mutedText,
                         fontSize = 11.sp,
@@ -672,11 +670,10 @@ fun VaultEditorScreen(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onBack) {
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
@@ -908,13 +905,12 @@ fun VaultSettingsScreen(
                 }
 
                 // Row 3: Backup
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.backup), color = currentTheme().bodyText, fontSize = 16.sp)
-                    Row {
+                    FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onExportBackup, colors = ButtonDefaults.buttonColors(containerColor = currentTheme().cardFill, contentColor = currentTheme().bodyText)) {
                             Text(stringResource(R.string.export))
                         }
@@ -1173,7 +1169,7 @@ fun VaultSettingsScreen(
                         }
                     }
                     if (decoySet) {
-                        Row {
+                        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = onChangeDecoy) {
                                 Text(stringResource(R.string.change_decoy_pin_2), color = currentTheme().accent, fontSize = 13.sp)
                             }
@@ -1788,7 +1784,7 @@ fun VaultCodesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    FitText(
                         label,
                         color = currentTheme().headingText,
                         fontSize = 15.sp,
@@ -1819,7 +1815,7 @@ fun VaultCodesScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (code != null) {
                         TextButton(onClick = { onCopyCode(code) }) {
                             Text(stringResource(R.string.copy), fontSize = 12.sp, color = currentTheme().accent)
@@ -1900,11 +1896,10 @@ fun VaultTotpEditorScreen(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onBack) {
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
@@ -2202,7 +2197,7 @@ fun VaultCardsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    FitText(
                         card.label.ifBlank { brand.label },
                         color = currentTheme().headingText,
                         fontSize = 15.sp,
@@ -2292,7 +2287,7 @@ fun VaultCardsScreen(
                 }) { Text(stringResource(R.string.edit), color = currentTheme().accent) }
             },
             dismissButton = {
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { onCopyNumber(card) }) {
                         Text(stringResource(R.string.copy_number), color = currentTheme().accent)
                     }
@@ -2356,11 +2351,10 @@ fun VaultCardEditorScreen(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onBack) {
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
@@ -2629,7 +2623,7 @@ fun VaultSecurityKeysScreen(
                     .clickable { selected = key }
                     .padding(14.dp)
             ) {
-                Text(
+                FitText(
                     key.label.ifBlank { tr(R.string.vu_security_key) },
                     color = currentTheme().headingText,
                     fontSize = 15.sp,
@@ -2705,7 +2699,7 @@ fun VaultSecurityKeysScreen(
                 }) { Text(stringResource(R.string.edit), color = currentTheme().accent) }
             },
             dismissButton = {
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         confirmDelete = key
                         selected = null
@@ -2768,11 +2762,10 @@ fun VaultSecurityKeyEditorScreen(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onBack) {
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }

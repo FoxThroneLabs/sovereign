@@ -351,7 +351,7 @@ object ModuleCodeReader {
         val listingEntries = ModuleCodeRules.buildListing(raws)
         return ModuleCodeListing(
             title = declaration["name"] ?: source.displayName,
-            sourceLine = "Store package — downloaded only to read. Nothing was installed.",
+            sourceLine = tr(R.string.mcv_store_package_downloaded_only_to_read),
             packageSha256 = packageSha,
             verification = verification,
             declaration = declaration,
@@ -423,7 +423,7 @@ object ModuleCodeReader {
         val listingEntries = ModuleCodeRules.buildListing(raws)
         return ModuleCodeListing(
             title = declaration["name"] ?: moduleId,
-            sourceLine = "Installed files — read live from the module engine tree.",
+            sourceLine = tr(R.string.mcv_installed_files_read_live_from_the),
             packageSha256 = null,
             declaration = declaration,
             entries = listingEntries,

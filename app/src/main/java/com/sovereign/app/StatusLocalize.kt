@@ -50,11 +50,57 @@ fun locStatus(ctx: Context, raw: String): String {
         "Pairing lost" -> R.string.sv_pairing_lost
         "Interrupted" -> R.string.sv_interrupted
         "Not paired" -> R.string.sv_not_paired
+        // Battery / thermal / network / misc words shown raw by status rows
+        "Charging" -> R.string.sai2_charging
+        "Discharging" -> R.string.sai2_discharging
+        "Full" -> R.string.sai2_full
+        "Not charging" -> R.string.tf_not_charging
+        "None" -> R.string.st_none
+        "Light" -> R.string.tf2_light
+        "Moderate" -> R.string.tf2_moderate
+        "Severe" -> R.string.st_severe
+        "Critical" -> R.string.st_critical
+        "Emergency" -> R.string.st_emergency
+        "Shutdown imminent" -> R.string.st_shutdown_imminent
+        "Mobile data" -> R.string.tw_mobile_data
+        "Not running" -> R.string.sv_not_running_2
+        "Not connected" -> R.string.fz_not_connected
+        "Custom" -> R.string.sov2_custom
+        "Stock" -> R.string.sov2_stock
+        "Revoked" -> R.string.st_revoked
+        "Install" -> R.string.ff_install
+        "All" -> R.string.st_all
+        "Pending" -> R.string.st_pending
+        "Play links" -> R.string.st_play_links
+        "Checking..." -> R.string.st_checking
+        "Off" -> R.string.tw_off
+        "On" -> R.string.on
+        "Granted" -> R.string.st_granted
+        "Denied" -> R.string.st_denied
+        "Never asked" -> R.string.st_never_asked
+        "Partial" -> R.string.st_partial
+        "Live" -> R.string.st_live
+        "Planned" -> R.string.sv_planned
+        "Unavailable" -> R.string.rc_unavailable
+        "Update available" -> R.string.st_update_available
+        "Up to date" -> R.string.st_up_to_date
+        "Reachable" -> R.string.st_reachable
+        "Yes" -> R.string.yes
+        "No" -> R.string.st_no
+        "Not checked yet" -> R.string.st_not_checked_yet
+        "Auto (Claude → Groq → Local)" -> R.string.st_ai_auto
+        "Claude only" -> R.string.st_ai_claude_only
+        "Groq only (free tier)" -> R.string.st_ai_groq_only
+        "Local only" -> R.string.st_ai_local_only
+        "Shutdown" -> R.string.st_shutdown_imminent
         else -> null
     }
     if (exact != null) return ctx.getString(exact)
 
     // Compound values: localize the English fragment, keep the rest (provider name, level).
+    if (raw.startsWith("Update available: ")) {
+        return ctx.getString(R.string.st_update_available) + ": " + raw.removePrefix("Update available: ")
+    }
     if (raw.startsWith("it's rooted")) {
         return raw.replaceFirst("it's rooted", ctx.getString(R.string.sv_its_rooted))
     }

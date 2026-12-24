@@ -1,5 +1,7 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.ui.res.stringResource
 // Toolbox III (Dec 4, 2026): eight more app-layer tools in one hub, same
 // discipline as Toolbox I/II - pure Android APIs, plus the existing
@@ -467,7 +469,7 @@ private fun T3CacheHunter() {
                 fontSize = 12.sp, color = T3_GRAY
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T3Button(tr(R.string.grant_usage_access_3)) {
                     try {
                         context.startActivity(
@@ -849,7 +851,7 @@ private fun T3Profiles() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         if (!canWrite) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T3Button(tr(R.string.tf_allow_settings_writes)) {
                     try {
                         context.startActivity(
@@ -867,7 +869,7 @@ private fun T3Profiles() {
             Spacer(modifier = Modifier.height(6.dp))
         }
         if (!dndGranted) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T3Button(tr(R.string.tf_allow_dnd_control)) {
                     try {
                         context.startActivity(
@@ -883,7 +885,7 @@ private fun T3Profiles() {
             Text(stringResource(R.string.do_not_disturb_needs_its_own_policy_access), fontSize = 11.sp, color = T3_AMBER)
             Spacer(modifier = Modifier.height(6.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             T3Button(tr(R.string.tf_wi_fi_panel)) {
                 try {
                     if (Build.VERSION.SDK_INT >= 29) {
@@ -949,7 +951,7 @@ private fun T3Profiles() {
                         fontSize = 11.sp, color = T3_GRAY
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         T3Button(tr(R.string.apply)) {
                             val results = ArrayList<String>()
                             if (canWrite) {
@@ -962,7 +964,7 @@ private fun T3Profiles() {
                                         Settings.System.putInt(
                                             context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, profile.brightness
                                         )
-                                        results.add("brightness set")
+                                        results.add(tr(R.string.tb3_brightness_set))
                                     }
                                     if (profile.timeoutMs > 0) {
                                         Settings.System.putInt(
@@ -974,17 +976,17 @@ private fun T3Profiles() {
                                     results.add("settings write failed: ${e.message}")
                                 }
                             } else {
-                                results.add("brightness/timeout skipped (no settings-write allowance)")
+                                results.add(tr(R.string.tb3_brightness_timeout_skipped_no_settings_write))
                             }
                             if (dndGranted) {
                                 try {
                                     nm.setInterruptionFilter(t3DndToFilter(profile.dnd))
-                                    results.add("DND set")
+                                    results.add(tr(R.string.tb3_dnd_set))
                                 } catch (e: Exception) {
-                                    results.add("DND failed: ${e.message}")
+                                    results.add(tr(R.string.tb3_dnd_failed, e.message))
                                 }
                             } else {
-                                results.add("DND skipped (no policy access)")
+                                results.add(tr(R.string.tb3_dnd_skipped_no_policy_access))
                             }
                             note = "Applied '${profile.name}': " + results.joinToString("; ") + "."
                         }
@@ -1033,7 +1035,7 @@ private fun T3NotificationVault() {
                 fontSize = 12.sp, color = T3_AMBER
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T3Button(tr(R.string.grant_notification_access)) {
                     try {
                         context.startActivity(
@@ -1053,7 +1055,7 @@ private fun T3NotificationVault() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             T3Button(tr(R.string.refresh)) { refresh() }
             if (items.isNotEmpty()) {
                 T3Button(tr(R.string.tf_clear_all)) {
@@ -1297,7 +1299,7 @@ private fun T3LiveLogcat() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             T3Button(if (auto) tr(R.string.tf_pause) else tr(R.string.resume)) { auto = !auto }
             T3Button(tr(R.string.tf_clear_view)) {
                 lines = emptyList()

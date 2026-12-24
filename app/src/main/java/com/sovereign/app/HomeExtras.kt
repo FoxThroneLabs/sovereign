@@ -1,5 +1,8 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+
 import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -234,13 +237,13 @@ fun DeviceReportCard() {
                 fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace
             )
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, text)
                     }
-                    context.startActivity(Intent.createChooser(send, "Share device report"))
+                    context.startActivity(Intent.createChooser(send, tr(R.string.hx_share_device_report)))
                 }) {
                     Text(stringResource(R.string.share), color = sovereignAccent)
                 }

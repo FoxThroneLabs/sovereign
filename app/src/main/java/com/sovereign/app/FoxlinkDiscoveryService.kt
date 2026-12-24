@@ -437,7 +437,7 @@ class FoxlinkDiscoveryService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 SEARCH_CHANNEL_ID,
-                "Foxlink search",
+                tr(R.string.fx_foxlink_search),
                 NotificationManager.IMPORTANCE_LOW
             )
             val manager = getSystemService(NotificationManager::class.java)

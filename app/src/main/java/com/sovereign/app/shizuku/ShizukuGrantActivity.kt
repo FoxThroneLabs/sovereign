@@ -1,6 +1,7 @@
 package com.sovereign.app.shizuku
 
 import com.sovereign.app.R
+import com.sovereign.app.tr
 import androidx.compose.ui.res.stringResource
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -112,7 +113,7 @@ class ShizukuGrantActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.this_app_wants_to_use_sovereign_s_shizuku_access) +
-                                "That lets it run commands with shell privileges on your phone.",
+                                tr(R.string.sz_that_lets_it_run_commands_with),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(20.dp))

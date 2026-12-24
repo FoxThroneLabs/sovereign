@@ -1,5 +1,8 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+
 import androidx.compose.ui.res.stringResource
 import android.app.Notification
 import android.content.ComponentName
@@ -277,7 +280,7 @@ fun SideloadUpdateWatchCard() {
                 else -> tr(R.string.sl_installed_latest_up_to_date, row.installedVersion, row.latest.tag)
             }
             Text(stateText, color = Color.Gray, fontSize = 13.sp)
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.latest?.let { latest ->
                     TextButton(onClick = {
                         try {
@@ -316,7 +319,7 @@ fun SideloadUpdateWatchCard() {
         formError?.let { error ->
             Text(error, color = Color(0xFFF87171), fontSize = 13.sp)
         }
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 val pkg = pkgInput.trim()
                 val repo = parseRepoSlug(repoInput)
@@ -486,7 +489,7 @@ fun NotificationJournalCard() {
                 fontSize = 14.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     try {
                         context.startActivity(
@@ -508,7 +511,7 @@ fun NotificationJournalCard() {
                 fontSize = 14.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
                     expanded = !expanded
                     if (expanded) reload()
@@ -801,7 +804,7 @@ fun PrivacyDiaryCard() {
             fontSize = 14.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
                 expanded = !expanded
                 if (expanded) reload()
@@ -936,8 +939,8 @@ fun MicCameraLogCard() {
                 cameraFailed && micFailed -> SensorLogState.LaneUnavailable
                 else -> {
                     val rows = mutableListOf<SensorUsageRow>()
-                    if (!cameraFailed) rows += parseAppOpsUsage(cameraOut, "CAMERA", "Camera")
-                    if (!micFailed) rows += parseAppOpsUsage(micOut, "RECORD_AUDIO", "Microphone")
+                    if (!cameraFailed) rows += parseAppOpsUsage(cameraOut, "CAMERA", tr(R.string.sl_camera))
+                    if (!micFailed) rows += parseAppOpsUsage(micOut, "RECORD_AUDIO", tr(R.string.sl_microphone))
                     val sorted = rows.sortedByDescending { it.sortKey }
                     if (sorted.isEmpty()) SensorLogState.NoData else SensorLogState.Rows(sorted)
                 }

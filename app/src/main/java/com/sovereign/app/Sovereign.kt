@@ -1,4 +1,6 @@
 package com.sovereign.app
+
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.res.stringResource
 import com.sovereign.app.shizuku.Stage3Shizuku
 import android.os.Build
@@ -624,7 +626,7 @@ fun getBatteryForecast(context: Context): String {
             val totalMin = remainingUah * 60 / currentUaC
             if (totalMin in 1..(60 * 24)) return tr(R.string.sv_h_m_to_full, totalMin / 60, totalMin % 60)
         }
-        return "Charging"
+        return tr(R.string.sai2_charging)
     }
     val sticky = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
     val plugged = (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
@@ -1181,7 +1183,8 @@ object CrashReporter {
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
-        val wrapped = LocaleHelper.wrap(newBase)
+        // Locale first, then auto-translation for languages we don't ship.
+        val wrapped = AutoTranslate.wrap(LocaleHelper.wrap(newBase))
         L10n.set(wrapped)   // tr() follows the in-app language choice
         super.attachBaseContext(wrapped)
     }
@@ -1396,7 +1399,7 @@ fun BetaLockedShell(
                         ) {
                             Text(text = icon, fontSize = 20.sp)
                         }
-                        Text(
+                        FitText(
                             text = title,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -1525,10 +1528,9 @@ fun SovereignApp() {
             containerColor = currentTheme().cardFill,
             confirmButton = {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
+                        horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(
                             onClick = {
                                 showCrashDialog = false
@@ -1901,7 +1903,7 @@ fun SovereignApp() {
                                                 Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                                                     M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color.White else Color(0xFF5F7195))
                                                 }
-                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFF7DD3FC) else Color(0xFF5F7195), maxLines = 1, softWrap = false)
+                                                FitText(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFF7DD3FC) else Color(0xFF5F7195), maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -1952,7 +1954,7 @@ fun SovereignApp() {
                                                     )
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
-                                            M3Text(
+                                            FitText(
                                                 text = title,
                                                 fontSize = 9.sp,
                                                 color = if (isSelected) Color(0xFFE8F6FF) else Color(0xFF8FB8C4),
@@ -2025,7 +2027,7 @@ fun SovereignApp() {
                                                 .clickable(onClickLabel = title) { selectedTab = index },
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            M3Text(
+                                            FitText(
                                                 text = title,
                                                 fontSize = 9.sp,
                                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -2094,7 +2096,7 @@ fun SovereignApp() {
                                                 Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                                                     M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C))
                                                 }
-                                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C), maxLines = 1, softWrap = false)
+                                                FitText(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFFC2410C) else Color(0xFF78716C), maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -2140,7 +2142,7 @@ fun SovereignApp() {
                                 Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                                     M3Text(text = iconEmoji, fontSize = 18.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E))
                                 }
-                                M3Text(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E), maxLines = 1, softWrap = false)
+                                FitText(text = shortLabels.getOrElse(index) { "" }, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = if (isSelected) Color(0xFF111110) else Color(0xFFA8A29E), maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -2187,7 +2189,7 @@ fun SovereignApp() {
                                                     )
                                                 }
                                                 Spacer(modifier = Modifier.height(3.dp))
-                                                M3Text(
+                                                FitText(
                                                     text = title,
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
@@ -2268,7 +2270,7 @@ fun SovereignApp() {
                                                     )
                                                 }
                                                 Spacer(modifier = Modifier.height(3.dp))
-                                                M3Text(
+                                                FitText(
                                                     text = title,
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
@@ -2388,7 +2390,7 @@ fun TabJumper(
                             ) {
                                 M3Text(text = icon, fontSize = 16.sp)
                                 Spacer(modifier = Modifier.width(10.dp))
-                                M3Text(
+                                FitText(
                                     text = label,
                                     fontSize = 14.sp,
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
@@ -2601,7 +2603,7 @@ fun StandardHomeContent(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                FitText(
                     text = stringResource(R.string.your_phone_your_rules),
                     color = Color(0xFF9A97A3),
                     fontSize = 13.sp,
@@ -2748,7 +2750,7 @@ fun StandardHomeContent(
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = stringResource(R.string.password_vault), color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = stringResource(R.string.open_2), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                FitText(text = stringResource(R.string.open_2), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
 
             Row(
@@ -2762,7 +2764,7 @@ fun StandardHomeContent(
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = stringResource(R.string.debloat_rescue_tools), color = Color(0xFFE8E6E3), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(text = stringResource(R.string.all_tools), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                FitText(text = stringResource(R.string.all_tools), color = Color(0xFFFF7A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
             }
         }
 
@@ -3043,11 +3045,10 @@ fun StandardModules() {
                             // blocked in the Store, and here too.
                             val hasRemoteUpdate = remoteRevocation == null &&
                                 remoteModules.any { rm -> rm.id == mod.id && rm.version != mod.version }
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                                itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (hasRemoteUpdate) {
                                     TextButton(
                                         onClick = {
@@ -3195,8 +3196,8 @@ fun StandardModules() {
                         Column(modifier = Modifier.weight(1f)) {
                             if (currentInterfaceStyle == "nightwire") {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
-                                    Text(
+                                    FitText(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
+                                    FitText(
                                         text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
@@ -3205,7 +3206,7 @@ fun StandardModules() {
                                         maxLines = 1
                                     )
                                 }
-                                Text(
+                                FitText(
                                     text = tr(R.string.sv_modules_su_policies, modCount, suCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
@@ -3223,7 +3224,7 @@ fun StandardModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.assign_content), color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
+                            FitText(stringResource(R.string.assign_content), color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -3247,8 +3248,8 @@ fun StandardModules() {
                         Column(modifier = Modifier.weight(1f)) {
                             if (currentInterfaceStyle == "nightwire") {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
-                                    Text(
+                                    FitText(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
+                                    FitText(
                                         text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
@@ -3257,7 +3258,7 @@ fun StandardModules() {
                                         maxLines = 1
                                     )
                                 }
-                                Text(
+                                FitText(
                                     text = tr(R.string.sv_spirit_policies_grants, spiritCount, grantCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
@@ -3275,7 +3276,7 @@ fun StandardModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.assign_content), color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
+                            FitText(stringResource(R.string.assign_content), color = Color(0xFFFF7A1A), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -3472,7 +3473,7 @@ fun AwakenedStatRow(label: String, value: String, fillPct: Float) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             M3Text(text = "[$label]", color = Color(0xFF7DD3FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(modifier = Modifier.weight(1f))
-            M3Text(text = value, color = Color(0xFFE0F2FE), fontSize = 12.sp, maxLines = 1, softWrap = false)
+            FitText(text = value, color = Color(0xFFE0F2FE), fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         Spacer(modifier = Modifier.height(4.dp))
         Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CutCornerShape(3.dp)).background(Color(0xFF050816))) {
@@ -3591,8 +3592,8 @@ fun AwakenedQuestRow(icon: String, code: String, flavor: String, onToggle: (Bool
             }
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
-                M3Text(text = "[$code]", color = Color(0xFFE0F2FE), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
-                M3Text(text = flavor, color = Color(0xFFC084FC), fontSize = 7.5.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                FitText(text = "[$code]", color = Color(0xFFE0F2FE), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                FitText(text = flavor, color = Color(0xFFC084FC), fontSize = 7.5.sp, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.width(6.dp))
             Box(
@@ -4491,18 +4492,18 @@ fun GreenTerminalBracketPanel(modifier: Modifier = Modifier, content: @Composabl
 @Composable
 fun GreenTerminalStatRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        M3Text(text = label, color = GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+        FitText(text = label, color = GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
         Spacer(modifier = Modifier.width(8.dp))
-        M3Text(text = value, color = GT_BODY, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+        FitText(text = value, color = GT_BODY, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 fun GreenTerminalStatusCard(title: String, value: String, valueColor: Color, subs: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     GreenTerminalBracketPanel(modifier = modifier) {
-        M3Text(text = title, color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        FitText(text = title, color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = value, color = valueColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        FitText(text = value, color = valueColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         if (subs.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(GT_CARD_BORDER))
@@ -4546,7 +4547,7 @@ fun GreenTerminalQuickToggle(icon: String, label: String, modifier: Modifier = M
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             M3Text(text = icon, fontSize = 18.sp)
             Spacer(modifier = Modifier.height(2.dp))
-            M3Text(text = label, color = if (isOn) GT_ACCENT else GT_MUTED, fontSize = 8.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+            FitText(text = label, color = if (isOn) GT_ACCENT else GT_MUTED, fontSize = 8.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.height(4.dp))
             Box(modifier = Modifier.size(7.dp).background(if (isOn) GT_ACCENT else GT_CARD_BORDER))
         }
@@ -4616,9 +4617,9 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         // HEADER
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                M3Text(text = "SOVEREIGN", color = GT_ACCENT, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, maxLines = 1, softWrap = false)
+                FitText(text = "SOVEREIGN", color = GT_ACCENT, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, maxLines = 1, softWrap = false)
                 Spacer(modifier = Modifier.height(2.dp))
-                M3Text(text = "$uptimeText | $systemWord", color = if (systemWord == tr(R.string.sv_system_nominal)) GT_ACCENT else GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                FitText(text = "$uptimeText | $systemWord", color = if (systemWord == tr(R.string.sv_system_nominal)) GT_ACCENT else GT_MUTED, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
             Spacer(modifier = Modifier.width(8.dp))
@@ -4629,9 +4630,9 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
 
         // CPU BAND - live readouts only, no waveform (no live load series exists)
         GreenTerminalBracketPanel(modifier = Modifier.fillMaxWidth()) {
-            M3Text(text = tr(R.string.sv_cpu_live_read), color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            FitText(text = tr(R.string.sv_cpu_live_read), color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.height(4.dp))
-            M3Text(text = tr(R.string.sv_big_little_gov_bat, bigMaxText, littleMaxText, governorText.uppercase(), batteryText), color = GT_ACCENT, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            FitText(text = tr(R.string.sv_big_little_gov_bat, bigMaxText, littleMaxText, governorText.uppercase(), batteryText), color = GT_ACCENT, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -4674,7 +4675,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         Spacer(modifier = Modifier.height(24.dp))
 
         // SYSTEM CONTROLS - the app's real toggle set, handlers verbatim
-        M3Text(text = tr(R.string.sv_system_controls), color = GT_BODY, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+        FitText(text = tr(R.string.sv_system_controls), color = GT_BODY, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
         Spacer(modifier = Modifier.height(8.dp))
         val gtToggles = listOf(
             "💤" to "Doze", "🚫" to "AdBlock", "⚡" to "Perf", "🌙" to "Night",
@@ -4764,7 +4765,7 @@ when (label) {
 
         // SPIRIT LINK - readout panel (no graph; no live series exists)
         GreenTerminalBracketPanel(modifier = Modifier.fillMaxWidth()) {
-            M3Text(text = tr(R.string.sv_spirit_link), color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            FitText(text = tr(R.string.sv_spirit_link), color = GT_BODY, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.height(8.dp))
             GreenTerminalStatRow("STATUS", if (spiritConnected) "RUNNING" else tr(R.string.sv_not_running_3))
             Spacer(modifier = Modifier.height(2.dp))
@@ -4888,7 +4889,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                M3Text(text = tr(R.string.sv_bat, batLevel), color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+                FitText(text = tr(R.string.sv_bat, batLevel), color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Box(
@@ -4899,7 +4900,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                M3Text(text = shizukuText, color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+                FitText(text = shizukuText, color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Box(
@@ -4910,7 +4911,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                M3Text(text = tr(R.string.sv_cpu, cpuTemp), color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+                FitText(text = tr(R.string.sv_cpu, cpuTemp), color = Color(0xFFE8F6FF), fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             }
         }
 
@@ -5108,7 +5109,7 @@ fun SovereignAwakenedHome() {
     ) {
         // SOVEREIGN title, mock-style gradient
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            M3Text(
+            FitText(
                 text = "SOVEREIGN",
                 style = androidx.compose.ui.text.TextStyle(
                     brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -5139,7 +5140,7 @@ fun SovereignAwakenedHome() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    M3Text(
+                    FitText(
                         text = "SYSTEM",
                         fontSize = 27.sp,
                         fontWeight = FontWeight.Bold,
@@ -5148,7 +5149,7 @@ fun SovereignAwakenedHome() {
                         maxLines = 1,
                         softWrap = false
                     )
-                    M3Text(
+                    FitText(
                         text = "ACTIVE",
                         fontSize = 27.sp,
                         fontWeight = FontWeight.Bold,
@@ -5167,7 +5168,7 @@ fun SovereignAwakenedHome() {
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                M3Text(
+                                FitText(
                                     text = displayStatus,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -5176,7 +5177,7 @@ fun SovereignAwakenedHome() {
                                     softWrap = false
                                 )
                                 if (displayDetail.isNotEmpty()) {
-                                    M3Text(
+                                    FitText(
                                         text = displayDetail,
                                         fontSize = 8.sp,
                                         color = Color(0xFF7D8DB0),
@@ -5186,8 +5187,8 @@ fun SovereignAwakenedHome() {
                                     )
                                 }
                             }
-                            M3Text(text = batteryText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
-                            M3Text(text = cpuGovernor, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
+                            FitText(text = batteryText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
+                            FitText(text = cpuGovernor, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -5252,7 +5253,7 @@ fun SovereignAwakenedHome() {
                     .padding(10.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    M3Text(
+                    FitText(
                         text = tr(R.string.sv_daily_quests),
                         color = Color(0xFFE879F9),
                         fontSize = 15.sp,
@@ -5653,7 +5654,7 @@ fun SecureCodeQuickToggle(icon: String, label: String, onToggle: (Boolean) -> Un
     ) {
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = label, color = if (isOn) Color(0xFFFF7A85) else Color(0xFFA8A8AD), fontSize = 10.sp, maxLines = 1, softWrap = false)
+        FitText(text = label, color = if (isOn) Color(0xFFFF7A85) else Color(0xFFA8A8AD), fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 
@@ -5910,7 +5911,7 @@ fun CitadelQuickToggle(icon: String, label: String, onToggle: (Boolean) -> Unit 
     ) {
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = label, color = if (isOn) Color(0xFFE9CF87) else Color(0xFF8A7A52), fontSize = 10.sp, maxLines = 1, softWrap = false)
+        FitText(text = label, color = if (isOn) Color(0xFFE9CF87) else Color(0xFF8A7A52), fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 
@@ -5933,7 +5934,7 @@ fun CrestQuickToggle(icon: String, label: String, modifier: Modifier = Modifier,
     ) {
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = label, color = if (isOn) Color(0xFF22D3EE) else Color(0xFF8A7A52), fontSize = 10.sp, maxLines = 1, softWrap = false)
+        FitText(text = label, color = if (isOn) Color(0xFF22D3EE) else Color(0xFF8A7A52), fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 
@@ -6355,7 +6356,7 @@ fun TacticalQuickToggle(icon: String, label: String, modifier: Modifier = Modifi
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             M3Text(text = icon, fontSize = 18.sp)
             Spacer(modifier = Modifier.height(2.dp))
-            M3Text(text = label, color = if (isOn) Color(0xFFFF3131) else Color(0xFFC0534F), fontSize = 8.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+            FitText(text = label, color = if (isOn) Color(0xFFFF3131) else Color(0xFFC0534F), fontSize = 8.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.height(4.dp))
             Box(modifier = Modifier.size(7.dp).background(if (isOn) Color(0xFFFF3131) else Color(0xFF5A1512)))
         }
@@ -6675,10 +6676,10 @@ fun NetrunnerTile(icon: String, bigName: String, sub: String, modifier: Modifier
             Row(verticalAlignment = Alignment.CenterVertically) {
                 M3Text(text = icon, fontSize = 16.sp)
                 Spacer(modifier = Modifier.width(7.dp))
-                M3Text(text = bigName, color = Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                FitText(text = bigName, color = Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.height(3.dp))
-            M3Text(text = sub, color = Color(0xFF5E8A99), fontSize = 10.sp, maxLines = 1, softWrap = false)
+            FitText(text = sub, color = Color(0xFF5E8A99), fontSize = 10.sp, maxLines = 1, softWrap = false)
             Spacer(modifier = Modifier.weight(1f))
             M3Text(text = if (isOn) "■ ACTIVE" else "□ STANDBY", color = if (isOn) Color(0xFFD8E021) else Color(0xFF5E8A99), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
@@ -6704,7 +6705,7 @@ fun NetrunnerQuickToggle(icon: String, label: String, modifier: Modifier = Modif
     ) {
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = label, color = if (isOn) Color(0xFFD8E021) else Color(0xFF5E8A99), fontSize = 10.sp, maxLines = 1, softWrap = false)
+        FitText(text = label, color = if (isOn) Color(0xFFD8E021) else Color(0xFF5E8A99), fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 @Composable
@@ -7047,7 +7048,7 @@ fun SunsetQuickToggle(icon: String, label: String, modifier: Modifier = Modifier
     ) {
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = label, color = if (isOn) Color(0xFFFF7A59) else Color(0xFFB08FB8), fontSize = 10.sp, maxLines = 1, softWrap = false)
+        FitText(text = label, color = if (isOn) Color(0xFFFF7A59) else Color(0xFFB08FB8), fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 @Composable
@@ -7420,7 +7421,7 @@ fun PrismQuickToggle(icon: String, label: String, modifier: Modifier = Modifier,
     ) {
         M3Text(text = icon, fontSize = 20.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        M3Text(text = label, color = if (isOn) Color(0xFF22D3EE) else Color(0xFF7D8DB0), fontSize = 10.sp, maxLines = 1, softWrap = false)
+        FitText(text = label, color = if (isOn) Color(0xFF22D3EE) else Color(0xFF7D8DB0), fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 @Composable
@@ -7967,9 +7968,9 @@ fun OneTapCleanupCard() {
                     val after = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes } catch (e: Exception) { -1L }
                     val freed = if (before >= 0 && after >= 0) maxOf(0L, after - before) else -1L
                     result = buildString {
-                        append("Done. Sovereign's own cache cleared (" + fmtBytes(ownBytes) + "). ")
-                        if (laneOk) append("Android cache trim ran. ") else append("The Android-wide cache trim needs the Spirit Link lane or root - skipped this time. ")
-                        if (freed >= 0) append("Free space changed by " + fmtBytes(freed) + " (now " + fmtBytes(after) + " free).") else append("Free space could not be measured.")
+                        append(tr(R.string.ms_cache_cleared, fmtBytes(ownBytes))).append(' ')
+                        if (laneOk) append(tr(R.string.ms_cache_trim_ran)).append(' ') else append(tr(R.string.ms_cache_trim_needs_lane)).append(' ')
+                        if (freed >= 0) append(tr(R.string.ms_free_space_changed, fmtBytes(freed), fmtBytes(after))) else append(tr(R.string.ms_free_space_unmeasured))
                     }
                     running = false
                 }
@@ -8697,7 +8698,7 @@ fun SovereignBoost() {
                         }
                     },
                                         dismissButton = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(
                                 onClick = {
                                     isThinking = true
@@ -9225,8 +9226,8 @@ fun SovereignModules() {
                         Column(modifier = Modifier.weight(1f)) {
                             if (currentInterfaceStyle == "nightwire") {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
-                                    Text(
+                                    FitText(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
+                                    FitText(
                                         text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
@@ -9235,7 +9236,7 @@ fun SovereignModules() {
                                         maxLines = 1
                                     )
                                 }
-                                Text(
+                                FitText(
                                     text = tr(R.string.sv_modules_su_policies, modCount, suCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
@@ -9253,7 +9254,7 @@ fun SovereignModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.assign_content), color = Color(0xFFF97316), maxLines = 1, softWrap = false)
+                            FitText(stringResource(R.string.assign_content), color = Color(0xFFF97316), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -9277,8 +9278,8 @@ fun SovereignModules() {
                         Column(modifier = Modifier.weight(1f)) {
                             if (currentInterfaceStyle == "nightwire") {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
-                                    Text(
+                                    FitText(text = "${space.name} · ", color = currentTheme().bodyText, fontSize = 14.sp, softWrap = false, maxLines = 1)
+                                    FitText(
                                         text = if (space.isActive) tr(R.string.sv_active) else tr(R.string.sv_inactive),
                                         color = if (space.isActive) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 14.sp,
@@ -9287,7 +9288,7 @@ fun SovereignModules() {
                                         maxLines = 1
                                     )
                                 }
-                                Text(
+                                FitText(
                                     text = tr(R.string.sv_spirit_policies_grants, spiritCount, grantCount),
                                     color = currentTheme().mutedText,
                                     fontSize = 12.sp,
@@ -9305,7 +9306,7 @@ fun SovereignModules() {
                             }
                         }
                         TextButton(onClick = { assignDialogSpaceIndex = index }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.assign_content), color = Color(0xFFF97316), maxLines = 1, softWrap = false)
+                            FitText(stringResource(R.string.assign_content), color = Color(0xFFF97316), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -10075,7 +10076,7 @@ fun SovereignSuperuser() {
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = "Reboot into Slot ${if (throneSlot == "A") "B" else "A"}", fontWeight = FontWeight.Bold)
+                    Text(text = tr(R.string.ms_reboot_into_slot, if (throneSlot == "A") "B" else "A"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -10181,7 +10182,7 @@ fun SovereignSuperuser() {
                                 // Never point the bootloader at a slot it won't call bootable.
                                 val bootable = bootctl("is-slot-bootable $targetIdx")
                                 if (!bootable.first) {
-                                    slotSwitchNote = "Failed - root unreachable"
+                                    slotSwitchNote = tr(R.string.ms_failed_root_unreachable)
                                     slotSwitchGood = false
                                     return@launch
                                 }
@@ -10192,7 +10193,7 @@ fun SovereignSuperuser() {
                                 }
                                 val setRes = bootctl("set-active-boot-slot $targetIdx")
                                 if (!setRes.first) {
-                                    slotSwitchNote = "Failed - root unreachable"
+                                    slotSwitchNote = tr(R.string.ms_failed_root_unreachable)
                                     slotSwitchGood = false
                                 } else {
                                     val verify = bootctl("get-active-boot-slot")
@@ -10202,7 +10203,7 @@ fun SovereignSuperuser() {
                                         slotSwitchGood = true
                                     } else {
                                         val err = setRes.third.trim()
-                                        slotSwitchNote = if (err.isNotBlank()) "Failed - $err" else "Failed - switch did not verify"
+                                        slotSwitchNote = if (err.isNotBlank()) tr(R.string.ms_failed_reason, err) else tr(R.string.ms_failed_switch_not_verified)
                                         slotSwitchGood = false
                                     }
                                 }
@@ -11104,7 +11105,7 @@ private fun GrantLedgerCard() {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     LedgerStat(tr(R.string.sv_decisions), events.size.toString(), Color.White)
                     LedgerStat(tr(R.string.sv_allowed), allowed.toString(), Color(0xFF4ADE80))
-                    LedgerStat("Denied", denied.toString(), Color(0xFFEF4444))
+                    LedgerStat(tr(R.string.st_denied), denied.toString(), Color(0xFFEF4444))
                     LedgerStat(tr(R.string.sv_active), grants.size.toString(), Color(0xFFF97316))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -11305,7 +11306,7 @@ private fun ThroneRoadmapCard() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         ThroneRoadmapRow(tr(R.string.lbl_grant_ledger), tr(R.string.sv_every_grant_and_denial_with_a), "Live")
-        ThroneRoadmapRow(tr(R.string.sv_one_shot_root_grants), "su for a single use or a few minutes, then auto-revoked — least-privilege root.", tr(R.string.sv_planned))
+        ThroneRoadmapRow(tr(R.string.sv_one_shot_root_grants), tr(R.string.sv_one_shot_root_grants_desc), tr(R.string.sv_planned))
         ThroneRoadmapRow(tr(R.string.sv_pre_flight_check), tr(R.string.sv_warns_this_could_bootloop_before_a), "Partial")
         ThroneRoadmapRow(tr(R.string.sv_module_integrity_watch), tr(R.string.sv_verifies_modules_are_unchanged_after_an), tr(R.string.sv_planned))
         ThroneRoadmapRow(tr(R.string.lbl_denial_explainer), tr(R.string.sv_turns_a_raw_selinux_denial_into), "Live")
@@ -11325,7 +11326,7 @@ private fun ThroneRoadmapRow(title: String, desc: String, status: String) {
             Text(desc, color = Color.Gray, fontSize = 12.sp)
         }
         Spacer(modifier = Modifier.width(8.dp))
-        Text(status, color = sc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(locStatus(LocalContext.current, status), color = sc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -11830,7 +11831,7 @@ fun Stage3ShizukuCard() {
                     kotlinx.coroutines.delay(2500)
                     status = Stage3Shizuku.statusText()
                     if (!status.startsWith("Running")) {
-                        note = "Launch sent (" + reply.trim() + ") but the server is not up yet - it may need the Foxlink lane connected first."
+                        note = tr(R.string.ms_launch_sent_not_up, reply.trim())
                     }
                     busy = false
                 }
@@ -12153,7 +12154,7 @@ fun NotificationCatcherCard() {
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
                     onClick = { refresh() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35)),
@@ -12779,7 +12780,7 @@ fun ShizukuAppsCard() {
         if (apps.isNotEmpty()) {
             val parts = listOf("Granted", "Denied", "Never asked", "Unknown").mapNotNull { st ->
                 val n = apps.count { it.state == st }
-                if (n > 0) "$n " + st.lowercase() else null
+                if (n > 0) "$n " + locStatus(context, st).lowercase() else null
             }
             if (parts.isNotEmpty()) {
                 Text(parts.joinToString(" \u00b7 "), color = Color(0xFF9CA3AF), fontSize = 11.sp)
@@ -12827,7 +12828,7 @@ fun ShizukuAppsCard() {
                         "Unknown" -> Color(0xFFF59E0B)
                         else -> Color(0xFF9CA3AF)
                     }
-                    Text(app.state, color = stateColor, fontSize = 12.sp)
+                    Text(locStatus(context, app.state), color = stateColor, fontSize = 12.sp)
                     if (app.state == "Granted" || app.state == "Denied") {
                         TextButton(onClick = {
                             coroutineScope.launch {
@@ -12835,13 +12836,13 @@ fun ShizukuAppsCard() {
                             }
                         }) {
                             Text(
-                                if (app.state == "Granted") "Revoke" else "Clear",
+                                if (app.state == "Granted") tr(R.string.revoke) else tr(R.string.clear),
                                 fontSize = 11.sp, color = Color(0xFFF59E0B)
                             )
                         }
                     }
                 }
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         val launch = context.packageManager.getLaunchIntentForPackage(app.packageName)
                         if (launch != null) {
@@ -13080,11 +13081,10 @@ fun FoxlinkGuidedStartCard(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = {
                             if (Build.VERSION.SDK_INT >= 33 &&
@@ -13263,11 +13263,10 @@ fun FoxlinkGuidedStartCard(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(
                         onClick = {
                             if (!WirelessDebuggingManager.localNetworkGranted(context)) {
@@ -13305,7 +13304,7 @@ fun FoxlinkGuidedStartCard(
                             }
                         }
                     ) {
-                        Text(text = stringResource(R.string.delete_pairing), color = Color(0xFFF87171), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        FitText(text = stringResource(R.string.delete_pairing), color = Color(0xFFF87171), fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -13617,7 +13616,7 @@ fun BreachWatchCard() {
             Spacer(modifier = Modifier.height(8.dp))
             if (count > 0) {
                 Text(
-                    stringResource(R.string.this_password_has_appeared) + String.format("%,d", count) + " times in known breaches.",
+                    stringResource(R.string.ms_password_breach_count, String.format("%,d", count)),
                     color = Color(0xFFEF5350), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -14467,8 +14466,8 @@ fun runConnectionChecks(context: Context): List<DocRow> {
         val dnsMode = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_mode")
         val dnsHost = android.provider.Settings.Global.getString(context.contentResolver, "private_dns_specifier")
         val dnsText = when (dnsMode) {
-            "off" -> "Off"
-            "hostname" -> "On - " + (dnsHost ?: "custom host")
+            "off" -> tr(R.string.tw_off)
+            "hostname" -> tr(R.string.ms_on_host, dnsHost ?: tr(R.string.ms_custom_host))
             else -> tr(R.string.sov2_automatic)
         }
         rows.add(DocRow(tr(R.string.lbl_private_dns), dnsText, dnsMode != "off"))
@@ -15044,7 +15043,7 @@ fun SettingsBackupCard() {
             color = currentTheme().mutedText, fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(
                 onClick = { exportLauncher.launch("sovereign-settings-backup.json") },
                 colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent),
@@ -15251,7 +15250,7 @@ fun SovereignSpiritLink() {
             }
         }
 
-        SpiritSectionHeader("CONNECTION")
+        SpiritSectionHeader(tr(R.string.sov2_connection).uppercase())
         InfoCard(stringResource(R.string.lbl_sovereign_native)) {
             StatusRow(stringResource(R.string.lbl_native_bridge), if (nativeConnected) "Connected" else tr(R.string.sv_not_running_2), nativeConnected)
             if (nativeConnected) {
@@ -15394,7 +15393,7 @@ fun SovereignSpiritLink() {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
-                    Text(stringResource(R.string.allow_all), fontSize = 11.sp, color = Color(0xFF22C55E), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    FitText(stringResource(R.string.allow_all), fontSize = 11.sp, color = Color(0xFF22C55E), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = { pendingBulkAction = BulkAction.DENY_ALL },
@@ -15404,7 +15403,7 @@ fun SovereignSpiritLink() {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
-                    Text(stringResource(R.string.deny_all), fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    FitText(stringResource(R.string.deny_all), fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = { pendingBulkAction = BulkAction.RESET_ALL },
@@ -15414,7 +15413,7 @@ fun SovereignSpiritLink() {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
-                    Text(stringResource(R.string.reset_all), fontSize = 11.sp, color = sovereignAccent, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    FitText(stringResource(R.string.reset_all), fontSize = 11.sp, color = sovereignAccent, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
 
@@ -15539,7 +15538,7 @@ fun SovereignSpiritLink() {
                                                     context = context,
                                                     pkg = app.packageName,
                                                     scopes = missingScopes,
-                                                    reason = "Test request from Sovereign — simulated third-party request",
+                                                    reason = tr(R.string.ms_test_request_reason),
                                                     showPrompt = { reqInfo ->
                                                         kotlinx.coroutines.suspendCancellableCoroutine { cont ->
                                                             promptInfo = reqInfo
@@ -15639,7 +15638,7 @@ fun SovereignSpiritLink() {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Text(
+                    FitText(
                         text = stringResource(R.string.notifications),
                         color = Color.Gray,
                         fontSize = 14.sp,
@@ -15722,7 +15721,7 @@ fun SovereignSpiritLink() {
             },
             containerColor = currentTheme().cardFill,
             confirmButton = {
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
                         onClick = {
                             val cont = promptDecisionContinuation
@@ -15931,7 +15930,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             )
                         }
                     }
-                    Text(
+                    FitText(
                         text = stringResource(R.string.open_u2192),
                         color = sovereignAccent,
                         fontSize = 14.sp,
@@ -15972,7 +15971,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             )
                         }
                     }
-                    Text(
+                    FitText(
                         text = stringResource(R.string.view),
                         color = sovereignAccent,
                         fontSize = 14.sp,
@@ -16009,7 +16008,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             )
                         }
                     }
-                    Text(
+                    FitText(
                         text = stringResource(R.string.open_u2192),
                         color = sovereignAccent,
                         fontSize = 14.sp,
@@ -16046,7 +16045,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             )
                         }
                     }
-                    Text(
+                    FitText(
                         text = stringResource(R.string.view),
                         color = sovereignAccent,
                         fontSize = 14.sp,
@@ -16082,7 +16081,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             )
                         }
                     }
-                    Text(
+                    FitText(
                         text = stringResource(R.string.open_2),
                         color = sovereignAccent,
                         fontSize = 14.sp,
@@ -16152,11 +16151,11 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             }
             InfoCard(stringResource(R.string.lbl_power_menu)) {
                 val buttons = listOf(
-                    "Reboot" to "reboot",
-                    "Soft Reboot" to "setprop ctl.restart zygote",
-                    "Recovery" to "reboot recovery",
-                    "Fastboot" to "reboot bootloader",
-                    "Power Off" to "reboot -p"
+                    tr(R.string.pm_reboot) to "reboot",
+                    tr(R.string.pm_soft_reboot) to "setprop ctl.restart zygote",
+                    tr(R.string.pm_recovery) to "reboot recovery",
+                    tr(R.string.pm_fastboot) to "reboot bootloader",
+                    tr(R.string.pm_power_off) to "reboot -p"
                 )
                 Column(modifier = Modifier.fillMaxWidth()) {
                     buttons.forEach { (name, cmd) ->
@@ -16457,10 +16456,9 @@ fun RoadmapItemCard(item: RoadmapItem) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = item.title,
                         color = sovereignAccent,
@@ -17046,7 +17044,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                FitText(
                     text = stringResource(R.string.brightness),
                     color = Color.Gray,
                     fontSize = 12.sp,
@@ -17171,7 +17169,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text(stringResource(R.string.back_2), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
+                    FitText(stringResource(R.string.back_2), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
                 }
                 Button(
                     onClick = {
@@ -17197,7 +17195,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text(stringResource(R.string.accent), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
+                    FitText(stringResource(R.string.accent), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
                 }
                 Button(
                     onClick = {
@@ -17223,7 +17221,7 @@ fun ColorPickerCard(onWallpaperChanged: () -> Unit, onAccentChanged: () -> Unit)
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text(stringResource(R.string.both), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
+                    FitText(stringResource(R.string.both), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 14.sp)
                 }
             }
 
@@ -17445,7 +17443,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 InterfaceStyle.CUSTOM to ("Custom" to tr(R.string.sov4_your_own_ui_build_it_with)),
                 InterfaceStyle.STANDARD to ("Standard" to tr(R.string.sov4_calm_material_surfaces_zero_ornament)),
                 InterfaceStyle.NIGHTWIRE to ("Nightwire" to tr(R.string.sov4_high_contrast_cybernetics)),
-                InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to "Mono-green terminal. The co-founder's pick.")
+                InterfaceStyle.GREEN_TERMINAL to ((prefs.getString("greenterminal_display_name", null) ?: "Green Terminal") to tr(R.string.ms_green_terminal_desc))
             )
             val currentStyleName = styles.firstOrNull { it.first.id == currentInterfaceStyle }?.second?.first ?: currentInterfaceStyle
             Row(
@@ -17554,7 +17552,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = selectedProvider, color = currentTheme().bodyText, fontSize = 13.sp)
+                        Text(text = locStatus(LocalContext.current, selectedProvider), color = currentTheme().bodyText, fontSize = 13.sp)
                         Text(text = stringResource(R.string.str_16), color = currentTheme().accent, fontSize = 12.sp)
                     }
                     DropdownMenu(
@@ -17564,7 +17562,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                     ) {
                         providerOptions.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option, color = currentTheme().bodyText) },
+                                text = { Text(locStatus(LocalContext.current, option), color = currentTheme().bodyText) },
                                 onClick = {
                                     selectedProvider = option
                                     prefs.edit().putString("sage_provider", option).apply()
@@ -17607,7 +17605,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     if (claudeTopupCents <= 0) tr(R.string.sv_anthropic_does_not_share_your_real)
-                    else "About " + String.format(java.util.Locale.US, "$%.2f", maxOf(claudeRemainingCents, 0) / 100.0) + " left of " + String.format(java.util.Locale.US, "$%.2f", claudeTopupCents / 100.0) + " topped up (Sage's estimate from its token count).",
+                    else tr(R.string.ms_claude_credit_left, String.format(java.util.Locale.US, "$%.2f", maxOf(claudeRemainingCents, 0) / 100.0), String.format(java.util.Locale.US, "$%.2f", claudeTopupCents / 100.0)),
                     color = currentTheme().bodyText, fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -17873,16 +17871,15 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 }
             }
             val styleDisplayName = currentInterfaceStyle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+                itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = stringResource(R.string.fmt_wallpaper_style, styleDisplayName), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.weight(1f, fill = false))
                 Spacer(modifier = Modifier.width(8.dp))
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { wallpaperLauncher.launch("image/*") },
                         colors = ButtonDefaults.buttonColors(
@@ -17892,7 +17889,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text(text = stringResource(R.string.choose), fontSize = 11.sp, color = Color(0xFFF97316), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        FitText(text = stringResource(R.string.choose), fontSize = 11.sp, color = Color(0xFFF97316), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -17907,7 +17904,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text(text = stringResource(R.string.clear), fontSize = 11.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        FitText(text = stringResource(R.string.clear), fontSize = 11.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -17945,7 +17942,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                             val testFile = CrashReporter.saveCrashReportSync(
                                 context,
                                 "test",
-                                "Test report — no crash occurred."
+                                tr(R.string.ms_test_report)
                             )
                             val jsonStr = testFile.readText(Charsets.UTF_8)
                             val success = CrashReporter.sendReport(jsonStr)
@@ -18177,9 +18174,9 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                                 daemonVersion = daemonVersionText.takeIf { it != "\u2014" }
                             )
                             bundleFile = zip
-                            bundleNote = "Bundle ready: " + zip.name
+                            bundleNote = tr(R.string.ms_bundle_ready, zip.name)
                         } catch (e: Exception) {
-                            bundleNote = "Bundle failed: " + (e.message ?: e.javaClass.simpleName)
+                            bundleNote = tr(R.string.ms_bundle_failed, e.message ?: e.javaClass.simpleName)
                         }
                         bundleBusy = false
                     }
@@ -18217,7 +18214,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(
-                                android.content.Intent.createChooser(send, "Send support bundle")
+                                android.content.Intent.createChooser(send, tr(R.string.ms_send_support_bundle))
                             )
                         },
                         modifier = Modifier.weight(1f),
@@ -18432,7 +18429,7 @@ fun QuickToggle(icon: String, label: String, modifier: Modifier = Modifier, onTo
             Text(text = icon, fontSize = 24.sp)
         }
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
+        FitText(
             text = toggleLabel(toggleCtx, label),
             color = Color.White,
             fontSize = 10.sp,
@@ -18452,10 +18449,10 @@ fun StatusRow(label: String, value: String, good: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = Color.Gray, fontSize = 14.sp, softWrap = false, maxLines = 1)
+        FitText(text = label, color = Color.Gray, fontSize = 14.sp, softWrap = false, maxLines = 1)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = value,
+            text = locStatus(LocalContext.current, value),
             color = if (good) Color(0xFF4ADE80) else Color(0xFFF87171),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -18474,8 +18471,8 @@ val POLICY_EXCLUDED_PACKAGES = setOf(
 @Composable
 fun PolicyRow(name: String, stateText: String, stateColor: Color, locked: Boolean,
               onAllow: () -> Unit, onAsk: () -> Unit, onDeny: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(name, color = Color(0xFFD1D5DB), fontSize = 14.sp)
             Text(stateText, color = stateColor, fontSize = 12.sp)

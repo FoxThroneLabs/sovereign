@@ -1,5 +1,7 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -421,7 +423,7 @@ private fun ModuleStoreRow(
             fontSize = 12.sp
         )
         if (module.description.isNotBlank()) {
-            Text(module.description, color = Color.Gray, fontSize = 12.sp)
+            Text(autoTranslated(module.description), color = Color.Gray, fontSize = 12.sp)
         }
         if (revocation != null) {
             // On the verified kill-list: louder than the
@@ -452,11 +454,10 @@ private fun ModuleStoreRow(
                 fontSize = 11.sp
             )
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(
                 onClick = onViewCode,
                 enabled = installEnabled
@@ -474,7 +475,7 @@ private fun ModuleStoreRow(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
             ) {
                 Text(
-                    if (revocation != null) "Revoked" else if (isInstalling) "..." else "Install",
+                    if (revocation != null) tr(R.string.st_revoked) else if (isInstalling) "..." else tr(R.string.ff_install),
                     fontSize = 13.sp
                 )
             }

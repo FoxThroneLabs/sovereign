@@ -99,8 +99,8 @@ object WirelessDebuggingManager {
     // manual pm grant). Every discovery entry point checks first and
     // fails honestly, naming the permission, instead of a fake
     // "Searching..." that can never succeed.
-    const val LOCAL_NETWORK_DENIED_REASON =
-        "Local network permission is off - Android hides wireless debugging from Foxlink without it. Allow Local network in Settings > Apps > Sovereign > Permissions, then try again."
+    val LOCAL_NETWORK_DENIED_REASON get() =
+        tr(R.string.wd_local_network_permission_is_off_android)
 
     fun localNetworkGranted(context: Context): Boolean =
         Build.VERSION.SDK_INT < 36 ||
@@ -190,7 +190,7 @@ object WirelessDebuggingManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Wireless Debugging Pairing",
+                tr(R.string.wd_wireless_debugging_pairing),
                 NotificationManager.IMPORTANCE_HIGH
             )
             // Sound + vibration are what make a HIGH-importance
@@ -235,7 +235,7 @@ object WirelessDebuggingManager {
         createNotificationChannel(context)
 
         val remoteInput = RemoteInput.Builder("key_pairing_code")
-            .setLabel("Enter 6-digit pairing code")
+            .setLabel(tr(R.string.wd_enter_6_digit_pairing_code))
             .build()
 
         val intent = Intent(context, SovereignPairingReceiver::class.java).apply {
@@ -270,7 +270,7 @@ object WirelessDebuggingManager {
 
         val action = NotificationCompat.Action.Builder(
             android.R.drawable.ic_menu_send,
-            "Enter pairing code",
+            tr(R.string.enter_pairing_code),
             pendingIntent
         ).addRemoteInput(remoteInput).build()
 

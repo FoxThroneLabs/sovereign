@@ -43,10 +43,10 @@ object VaultCsvImport {
      */
     fun parse(text: String): Result {
         val clean = text.removePrefix("\uFEFF") // strip UTF-8 BOM
-        if (clean.isBlank()) return err("The file is empty.")
+        if (clean.isBlank()) return err(tr(R.string.csv_the_file_is_empty))
 
         val rows = tokenize(clean)
-        if (rows.isEmpty()) return err("The file is empty.")
+        if (rows.isEmpty()) return err(tr(R.string.csv_the_file_is_empty))
 
         val header = rows.first().map { it.trim().lowercase() }
         fun indexOf(keys: List<String>): Int =
@@ -105,7 +105,7 @@ object VaultCsvImport {
                 rowsSeen = rowsSeen,
                 skippedBlank = skippedBlank,
                 detected = detected,
-                error = "No logins found in the file.",
+                error = tr(R.string.csv_no_logins_found_in_the_file),
             )
         }
         return Result(entries, rowsSeen, skippedBlank, detected)

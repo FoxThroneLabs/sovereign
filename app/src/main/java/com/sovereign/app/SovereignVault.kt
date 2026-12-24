@@ -931,7 +931,7 @@ object SovereignVault {
                 }
                 else -> {
                     if (!validateRecoveryPhrase(context, words)) {
-                        throw IllegalArgumentException("That phrase isn't a valid recovery phrase.")
+                        throw IllegalArgumentException(tr(R.string.sv_that_phrase_isn_t_a_valid))
                     }
                 }
             }

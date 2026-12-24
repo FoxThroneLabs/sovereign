@@ -86,13 +86,13 @@ object BootloopGuard {
         when (queryMode()) {
             "rescue-only" -> post(
                 context, nm,
-                "Sovereign: temporarily unrooted",
-                "Your phone failed to boot 3 times in a row, so Sovereign temporarily turned off root to get you booting again. Tap to re-enable root."
+                tr(R.string.bg_sovereign_temporarily_unrooted),
+                tr(R.string.bg_your_phone_failed_to_boot_3_2)
             )
             "degraded" -> post(
                 context, nm,
-                "Sovereign: modules disabled",
-                "Your phone failed to boot 3 times in a row, so Sovereign turned off your modules to get you booting. Root is still on — tap to review."
+                tr(R.string.bg_sovereign_modules_disabled),
+                tr(R.string.bg_your_phone_failed_to_boot_3)
             )
             else -> nm.cancel(NOTIF_ID) // full, or daemon unreachable: nothing to show
         }
@@ -105,7 +105,7 @@ object BootloopGuard {
     private fun ensureChannel(nm: NotificationManager) {
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Bootloop recovery", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(CHANNEL, tr(R.string.bg_bootloop_recovery), NotificationManager.IMPORTANCE_HIGH).apply {
                     description = tr(R.string.bg_tells_you_when_sovereign_turned_off)
                 }
             )

@@ -23,7 +23,7 @@ object L10n {
     fun init(context: Context) {
         if (ctx != null) return
         val app = context.applicationContext ?: context
-        ctx = try { LocaleHelper.wrap(app) } catch (e: Exception) { app }
+        ctx = try { AutoTranslate.wrap(LocaleHelper.wrap(app)) } catch (e: Exception) { app }
     }
 
     fun context(): Context? = ctx

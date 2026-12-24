@@ -54,28 +54,28 @@ class SovereignPasskeyActivity : Activity() {
         try {
             createPasskey()
         } catch (e: Exception) {
-            cancelWith("Passkey creation failed: ${e.message ?: e.javaClass.simpleName}")
+            cancelWith(tr(R.string.pk_passkey_creation_failed, e.message ?: e.javaClass.simpleName))
         }
     }
 
     private fun createPasskey() {
         val providerRequest = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
-            ?: return cancelWith("No passkey request received.")
+            ?: return cancelWith(tr(R.string.pk_no_passkey_request_received))
         val request = providerRequest.callingRequest as? CreatePublicKeyCredentialRequest
-            ?: return cancelWith("That was not a passkey request.")
+            ?: return cancelWith(tr(R.string.pk_that_was_not_a_passkey_request))
         val callingAppInfo: CallingAppInfo? = providerRequest.callingAppInfo
 
         val options = JSONObject(request.requestJson)
 
         val challenge = options.optString("challenge")
-        if (challenge.isEmpty()) return cancelWith("Request had no challenge.")
+        if (challenge.isEmpty()) return cancelWith(tr(R.string.pk_request_had_no_challenge))
 
         val rp = options.optJSONObject("rp") ?: return cancelWith("Request had no rp.")
         var rpId = rp.optString("id")
         val rpName = rp.optString("name").ifEmpty { rpId }
         val user = options.optJSONObject("user") ?: return cancelWith("Request had no user.")
         val userHandleRaw = user.optString("id")
-        if (userHandleRaw.isEmpty()) return cancelWith("Request had no user id.")
+        if (userHandleRaw.isEmpty()) return cancelWith(tr(R.string.pk_request_had_no_user_id))
         val userHandle = b64UrlDecode(userHandleRaw)
         val userName = user.optString("name")
         val userDisplayName = user.optString("displayName").ifEmpty { userName }
@@ -88,7 +88,7 @@ class SovereignPasskeyActivity : Activity() {
             for (i in 0 until params.length()) {
                 if (params.getJSONObject(i).optInt("alg", 0) == -7) offersEs256 = true
             }
-            if (!offersEs256) return cancelWith("Site does not offer ES256 (-7); Sovereign supports ES256 passkeys only.")
+            if (!offersEs256) return cancelWith(tr(R.string.pk_site_does_not_offer_es256_7))
         }
 
         // Origin: the one the privileged caller (e.g. Chrome) set on
@@ -96,14 +96,14 @@ class SovereignPasskeyActivity : Activity() {
         // the calling app's signing certificate.
         val origin = request.origin
             ?: callingAppInfo?.packageName?.let { apkKeyHashOrigin(it) }
-            ?: return cancelWith("Could not determine the request origin.")
+            ?: return cancelWith(tr(R.string.pk_could_not_determine_the_request_origin))
 
         if (BuildConfig.DEBUG) Log.d(tag, "create: rpId=$rpId origin=$origin clientDataHash=${request.clientDataHash != null} caller=${callingAppInfo?.packageName}")
 
         if (rpId.isEmpty()) {
             // Spec default: rp.id defaults to the origin's domain.
             rpId = origin.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
-            if (rpId.isEmpty()) return cancelWith("Request had no rp id.")
+            if (rpId.isEmpty()) return cancelWith(tr(R.string.pk_request_had_no_rp_id))
         }
 
         // RP binding: a site may only register passkeys for its own
@@ -111,7 +111,7 @@ class SovereignPasskeyActivity : Activity() {
         if (origin.startsWith("https://")) {
             val host = origin.removePrefix("https://").substringBefore('/').substringBefore(':')
             if (host != rpId && !host.endsWith(".$rpId")) {
-                return cancelWith("Origin $host may not create passkeys for $rpId.")
+                return cancelWith(tr(R.string.pk_origin_may_not_create_passkeys_for, host, rpId))
             }
         }
 
@@ -124,7 +124,7 @@ class SovereignPasskeyActivity : Activity() {
                 if (excludedId.isNotEmpty()) {
                     val existing = SovereignVault.passkeyByCredentialId(b64Std(b64UrlDecode(excludedId)))
                     if (existing != null && existing.rpId == rpId) {
-                        return cancelWith("A Sovereign passkey for this account already exists.")
+                        return cancelWith(tr(R.string.pk_a_sovereign_passkey_for_this_account))
                     }
                 }
             }
@@ -225,11 +225,11 @@ class SovereignPasskeyActivity : Activity() {
 
     private fun completeCreation() {
         try {
-            val passkey = pendingPasskey ?: return cancelWith("Nothing to store.")
-            val responseJson = pendingResponseJson ?: return cancelWith("Nothing to store.")
+            val passkey = pendingPasskey ?: return cancelWith(tr(R.string.pk_nothing_to_store))
+            val responseJson = pendingResponseJson ?: return cancelWith(tr(R.string.pk_nothing_to_store))
             SovereignVault.addPasskey(this, passkey)
             if (SovereignVault.passkeyByCredentialId(passkey.credentialId) == null) {
-                return cancelWith("Vault locked before the passkey could be saved — nothing was stored.")
+                return cancelWith(tr(R.string.pk_vault_locked_before_the_passkey_could))
             }
             if (BuildConfig.DEBUG) Log.d(tag, "stored passkey for ${passkey.rpId}; returning response (${responseJson.length} chars)")
             val result = Intent()
@@ -242,7 +242,7 @@ class SovereignPasskeyActivity : Activity() {
             finish()
         } catch (e: Exception) {
             Log.e(tag, "completeCreation failed", e)
-            cancelWith("Passkey creation failed: ${e.message ?: e.javaClass.simpleName}")
+            cancelWith(tr(R.string.pk_passkey_creation_failed, e.message ?: e.javaClass.simpleName))
         }
     }
 
@@ -254,22 +254,22 @@ class SovereignPasskeyActivity : Activity() {
         }
         val builder = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Unlock Sovereign Vault")
-            .setMessage(errorText ?: "Confirm it's you to save this passkey in your vault.")
+            .setMessage(errorText ?: tr(R.string.pk_confirm_it_s_you_to_save))
             .setView(input)
             .setCancelable(false)
-            .setPositiveButton("Unlock") { _, _ ->
+            .setPositiveButton(tr(R.string.pk_unlock)) { _, _ ->
                 val result = SovereignVault.unlockWithPassword(this, input.text.toString())
                 if (result == UnlockResult.SUCCESS) {
                     completeCreation()
                 } else {
-                    promptUnlock("Wrong password — try again.")
+                    promptUnlock(tr(R.string.pk_wrong_password_try_again))
                 }
             }
-            .setNegativeButton("Cancel") { _, _ ->
-                cancelWith("Unlock canceled — passkey not created.")
+            .setNegativeButton(tr(R.string.cancel)) { _, _ ->
+                cancelWith(tr(R.string.pk_unlock_canceled_passkey_not_created))
             }
         if (SovereignVault.hasBiometricsEnabled(this)) {
-            builder.setNeutralButton("Fingerprint") { _, _ -> launchBiometricUnlock() }
+            builder.setNeutralButton(tr(R.string.pk_fingerprint)) { _, _ -> launchBiometricUnlock() }
         }
         builder.show()
     }
@@ -285,14 +285,14 @@ class SovereignPasskeyActivity : Activity() {
             null
         }
         if (cipher == null) {
-            promptUnlock("Fingerprint unavailable — use your password.")
+            promptUnlock(tr(R.string.pk_fingerprint_unavailable_use_your_password))
             return
         }
         biometricWantsPassword = false
         val prompt = BiometricPrompt.Builder(this)
             .setTitle("Unlock Sovereign Vault")
-            .setSubtitle("Save passkey to your vault")
-            .setNegativeButton("Use password", mainExecutor) { _, _ ->
+            .setSubtitle(tr(R.string.pk_save_passkey_to_your_vault))
+            .setNegativeButton(tr(R.string.vh_use_password), mainExecutor) { _, _ ->
                 biometricWantsPassword = true
             }
             .build()
@@ -308,7 +308,7 @@ class SovereignPasskeyActivity : Activity() {
                     ) {
                         completeCreation()
                     } else {
-                        promptUnlock("Fingerprint unlock failed — use your password.")
+                        promptUnlock(tr(R.string.pk_fingerprint_unlock_failed_use_your_password))
                     }
                 }
 
@@ -316,7 +316,7 @@ class SovereignPasskeyActivity : Activity() {
                     if (biometricWantsPassword) {
                         promptUnlock(null)
                     } else {
-                        cancelWith("Unlock canceled — passkey not created.")
+                        cancelWith(tr(R.string.pk_unlock_canceled_passkey_not_created))
                     }
                 }
             }

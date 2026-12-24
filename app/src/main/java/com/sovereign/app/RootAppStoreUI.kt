@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 // ─────────────────────────────────────────────────────────────────────────────
 // Sovereign Root App Store — UI layer.
@@ -91,8 +92,8 @@ data class RootAppStoreEntryUi(
     val sourceLabel: String,
     val availability: RootAppStoreAvailability,
     val installState: RootAppInstallState = RootAppInstallState.UNKNOWN,
-    val sha256Label: String = "Awaiting official APK verification",
-    val certificateLabel: String = "Awaiting official APK verification"
+    val sha256Label: String = tr(R.string.ras_awaiting_official_apk_verification),
+    val certificateLabel: String = tr(R.string.ras_awaiting_official_apk_verification)
 )
 
 private enum class RootAppStoreFilter(
@@ -118,8 +119,8 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
         developer = "AdAway",
         license = "GPL-3.0",
         versionLabel = "v6.1.4",
-        rootNote = "System-wide ad blocking via the hosts file.",
-        sourceLabel = "Official GitHub releases",
+        rootNote = tr(R.string.ras_system_wide_ad_blocking_via_the),
+        sourceLabel = tr(R.string.ras_official_github_releases),
         availability = RootAppStoreAvailability.VERIFIED_INSTALL,
         sha256Label = "09f8e1528a53e5ffad59e57a174e90d4e10c5092bf4f6a60ab6594f046614417",
         certificateLabel = "d647fdac42961502ac78f99919b8e1901747e8da78fe13e1eaba688fecc4c99e"
@@ -130,8 +131,8 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
         developer = "Muntashir Akon",
         license = "GPL-3.0",
         versionLabel = "v4.1.1",
-        rootNote = "Tracker blocking, permissions and app ops control.",
-        sourceLabel = "Official GitHub releases",
+        rootNote = tr(R.string.ras_tracker_blocking_permissions_and_app_ops),
+        sourceLabel = tr(R.string.ras_official_github_releases),
         availability = RootAppStoreAvailability.VERIFIED_INSTALL,
         sha256Label = "2540d6d9352acd8b04d6210140630a380abb1bc46ad4745c89ad97603dee3c40",
         certificateLabel = "320c0c0fe8cef873f2b554cb88c837f1512589dcced50c5b25c43c04596760ab"
@@ -142,8 +143,8 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
         developer = "NeoApplications",
         license = "GPL-3.0",
         versionLabel = "v8.3.18",
-        rootNote = "Full app + data backups that only root makes possible.",
-        sourceLabel = "Official GitHub releases",
+        rootNote = tr(R.string.ras_full_app_data_backups_that_only),
+        sourceLabel = tr(R.string.ras_official_github_releases),
         availability = RootAppStoreAvailability.VERIFIED_INSTALL,
         sha256Label = "d2bd2fbd57bf1e99d12a40ba4418e66543a2983742f16b0f3509262f36f7b4f7",
         certificateLabel = "c94f10243c14d57dd69dede61c234bb5e8bb0704d61b45dafe496728ac32f378"
@@ -154,8 +155,8 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
         developer = "aistra",
         license = "GPL-3.0",
         versionLabel = "v1.11.0",
-        rootNote = "Freeze apps completely — hide or disable them with root.",
-        sourceLabel = "Official GitHub releases",
+        rootNote = tr(R.string.ras_freeze_apps_completely_hide_or_disable),
+        sourceLabel = tr(R.string.ras_official_github_releases),
         availability = RootAppStoreAvailability.VERIFIED_INSTALL,
         sha256Label = "3be0c4a210b0472198ea3b675fcbd5720fa16288dcff119557644ea947003236",
         certificateLabel = "17c2463c1e002b99cb502cdcda067e8352c630ffc4d7af3fd442926e54dd3e78"
@@ -166,8 +167,8 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
         developer = "d4rken",
         license = "GPL-3.0",
         versionLabel = "v2.2.2-rc0",
-        rootNote = "Deep cleaning of leftovers ordinary cleaners can't reach.",
-        sourceLabel = "Official GitHub releases",
+        rootNote = tr(R.string.ras_deep_cleaning_of_leftovers_ordinary_cleaners),
+        sourceLabel = tr(R.string.ras_official_github_releases),
         availability = RootAppStoreAvailability.VERIFIED_INSTALL,
         sha256Label = "11b5b9084c27ab3b30db47c92f403129244c178e81e07c0bb0ffbb64a9bb1bb6",
         certificateLabel = "f490032be5383f55900495fa7fc207ece2e786a5c2c6cc52027b99548a9ce938"
@@ -176,13 +177,13 @@ val ROOT_APP_STORE_PREVIEW_ENTRIES get() = listOf(
         name = tr(R.string.rasu2_swift_backup),
         packageName = "org.swiftapps.swiftbackup",
         developer = "SwiftApps",
-        license = "Proprietary",
-        versionLabel = "Available from Google Play",
-        rootNote = "Premium backup. Sovereign links out and never redistributes paid apps.",
+        license = tr(R.string.ras_proprietary),
+        versionLabel = tr(R.string.rasb_available_from_google_play),
+        rootNote = tr(R.string.ras_premium_backup_sovereign_links_out_and),
         sourceLabel = "Google Play",
         availability = RootAppStoreAvailability.PLAY_LINK,
-        sha256Label = "Not applicable — Play link only",
-        certificateLabel = "Not applicable — Play link only"
+        sha256Label = tr(R.string.ras_not_applicable_play_link_only),
+        certificateLabel = tr(R.string.ras_not_applicable_play_link_only)
     )
 )
 
@@ -221,7 +222,7 @@ private fun RootAppStoreBadge(
             .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Text(
+        FitText(
             text,
             color = color,
             fontSize = 11.sp,
@@ -311,8 +312,8 @@ private fun RootAppStoreFilterChip(
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
-        Text(
-            filter.label,
+        FitText(
+            locStatus(LocalContext.current, filter.label),
             color = Color.White,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
@@ -369,7 +370,7 @@ fun RootAppStoreDetailPanel(
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            entry.rootNote,
+            autoTranslated(entry.rootNote),
             color = Color(0xFFD1D5DB),
             fontSize = 14.sp,
             lineHeight = 20.sp
@@ -466,7 +467,7 @@ private fun RootAppStoreRow(
                     fontSize = 12.sp
                 )
                 Text(
-                    entry.rootNote,
+                    autoTranslated(entry.rootNote),
                     color = Color(0xFFD1D5DB),
                     fontSize = 12.sp,
                     lineHeight = 17.sp
@@ -584,6 +585,8 @@ fun RootAppStoreContent(
                 stringResource(R.string.refresh),
                 color = accent,
                 fontSize = 13.sp,
+                softWrap = false,
+                maxLines = 1,
                 modifier = Modifier.clickable { onRefreshClick() }
             )
         }

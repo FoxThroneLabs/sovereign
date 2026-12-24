@@ -40,7 +40,7 @@ data class BetaEggCandidate(
     val title: String,
     val correct: Boolean = false,
     val accent: Long = 0xFFF97316,
-    val wrongLine: String = "Hollow. The fox was here, the egg was not.",
+    val wrongLine: String = tr(R.string.egg_hollow_the_fox_was_here_the),
     /** TabHeader title that hides this door, if it lives in a header. */
     val headerTitle: String? = null,
     /** Taps needed to open this door (0 = not a tap door). */

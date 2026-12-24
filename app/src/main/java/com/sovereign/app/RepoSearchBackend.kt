@@ -51,24 +51,24 @@ data class RepoSource(
         if (path.startsWith("/")) fileBaseUrl + path else "$fileBaseUrl/$path"
 }
 
-val FDROID_REPO = RepoSource(
+val FDROID_REPO get() = RepoSource(
     id = "fdroid",
     displayName = "F-Droid",
     indexUrl = "https://f-droid.org/repo/index-v2.json",
     fileBaseUrl = "https://f-droid.org/repo",
-    verificationLabel = "F-Droid — hash verified against the repo index"
+    verificationLabel = tr(R.string.rs_f_droid_hash_verified_against_the)
 )
 
-val IZZY_REPO = RepoSource(
+val IZZY_REPO get() = RepoSource(
     id = "izzyondroid",
     displayName = "IzzyOnDroid",
     indexUrl = "https://apt.izzysoft.de/fdroid/repo/index-v2.json",
     fileBaseUrl = "https://apt.izzysoft.de/fdroid/repo",
-    verificationLabel = "IzzyOnDroid — hash verified against the repo index"
+    verificationLabel = tr(R.string.rs_izzyondroid_hash_verified_against_the_repo)
 )
 
 /** Search order is also display order: F-Droid first, then IzzyOnDroid. */
-val REPO_SOURCES: List<RepoSource> = listOf(FDROID_REPO, IZZY_REPO)
+val REPO_SOURCES: List<RepoSource> get() = listOf(FDROID_REPO, IZZY_REPO)
 
 fun repoSourceById(id: String): RepoSource? = REPO_SOURCES.firstOrNull { it.id == id }
 

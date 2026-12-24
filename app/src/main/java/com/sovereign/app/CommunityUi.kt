@@ -1,5 +1,8 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+
 import androidx.compose.ui.res.stringResource
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -151,8 +154,8 @@ val HOME_CARD_OPTIONS: List<Pair<String, String>> get() = listOf(
     "system_status" to tr(R.string.lbl_system_status),
     "alpha_core" to tr(R.string.lbl_alpha_core),
     "spirit_link" to tr(R.string.lbl_spirit_link),
-    "battery" to "Battery",
-    "community" to "Community"
+    "battery" to tr(R.string.battery),
+    "community" to tr(R.string.lbl_community)
 )
 
 object CustomUiStore {
@@ -294,7 +297,7 @@ object UiPackGallery {
                 out.add(
                     GalleryWallpaper(
                         o.optString("id", ""),
-                        o.optString("name", "Untitled"),
+                        o.optString("name", tr(R.string.cu_untitled)),
                         o.optString("author", ""),
                         o.optString("url", "")
                     )
@@ -557,7 +560,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.card_corners), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
-                    listOf(0 to "Sharp", 8 to "Soft", 16 to "Round", 24 to "Pillowy").forEach { (r, label) ->
+                    listOf(0 to tr(R.string.cu_sharp), 8 to tr(R.string.cu_soft), 16 to tr(R.string.cu_round), 24 to tr(R.string.cu_pillowy)).forEach { (r, label) ->
                         val selected = radius == r
                         Box(
                             modifier = Modifier
@@ -598,7 +601,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.text_size), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
-                    listOf(0.9f to "Compact", 1.0f to "Normal", 1.15f to "Large", 1.3f to "Extra large").forEach { (scale, label) ->
+                    listOf(0.9f to tr(R.string.cu_compact), 1.0f to tr(R.string.cu_normal), 1.15f to tr(R.string.cu_large), 1.3f to tr(R.string.cu_extra_large)).forEach { (scale, label) ->
                         val selected = textScale == scale
                         Box(
                             modifier = Modifier
@@ -698,7 +701,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                     Text(stringResource(R.string.apply_my_ui), color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Row {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         val cm = context.getSystemService(ClipboardManager::class.java)
                         cm?.setPrimaryClip(ClipData.newPlainText("Sovereign UI Pack", editorPack().toJson().toString()))
@@ -715,12 +718,11 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.tap_use_to_wear_a_pack_long_press_a_pack_in_the), color = Color.Gray, fontSize = 11.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 (CustomUiStore.builtIns + packList).forEach { pack ->
-                    Row(
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                        itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
@@ -792,12 +794,11 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                     Text(stringResource(R.string.no_packs_in_the_gallery_yet_yours_could_be_the_f), color = Color.Gray, fontSize = 12.sp)
                 } else {
                     galleryPacks!!.forEach { pack ->
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                            itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(
                                 modifier = Modifier
                                     .size(30.dp)

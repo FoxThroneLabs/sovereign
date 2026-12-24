@@ -92,6 +92,10 @@ android {
             // absolute path (System.load), which fails when the .so
             // stays compressed inside the APK.
             useLegacyPackaging = true
+            // ML Kit's translation engine is ~16 MB per ABI. Ship it for arm64
+            // phones only (plus x86_64 in debug, for the emulator); on other ABIs
+            // AutoTranslate.available() is false and the picker hides the section.
+            excludes += setOf("lib/x86/libtranslate_jni.so", "lib/armeabi-v7a/libtranslate_jni.so")
             // The Magisk binaries are prebuilt, already-stripped ELF
             // executables shipped under the lib*.so name. They must reach
             // the device byte-for-byte: never run AGP's strip over them, or
@@ -142,7 +146,15 @@ dependencies {
     // Stage 3 - Shizuku compatibility (vendored contract module + server deps)
     implementation(project(":shizuku-compat"))
     implementation("com.google.code.gson:gson:2.13.1")
+    // On-device translation for languages we don't ship (AutoTranslate.kt)
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("dev.rikka.rikkax.parcelablelist:parcelablelist:2.0.1")
     compileOnly("dev.rikka.hidden:stub:4.4.0")
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("lib/x86_64/libtranslate_jni.so")
+    }
 }

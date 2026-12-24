@@ -1,5 +1,8 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+
 import androidx.compose.ui.res.stringResource
 // Toolbox II (Dec 4, 2026): seven more app-layer tools in one hub, built to
 // the same pattern as ToolboxFeatures.kt. Everything here rides pure Android
@@ -709,7 +712,7 @@ private fun T2WifiAnalyzer() {
             @Suppress("DEPRECATION")
             val info = wm.connectionInfo
             if (info == null || (info.networkId == -1 && info.bssid == null)) {
-                out.add("Status" to "Wi-Fi not connected")
+                out.add(tr(R.string.tf2_l_status) to tr(R.string.tf2_wifi_not_connected))
             } else {
                 val rawSsid = info.ssid?.trim('"') ?: ""
                 out.add("SSID" to when {
@@ -724,15 +727,15 @@ private fun T2WifiAnalyzer() {
                     else -> bssid
                 })
                 if (Build.VERSION.SDK_INT >= 21 && info.frequency > 0) {
-                    out.add("Frequency" to "${info.frequency} MHz (${wifiBand(info.frequency)})")
-                    out.add("Channel" to wifiChannel(info.frequency))
+                    out.add(tr(R.string.tf2_l_frequency) to "${info.frequency} MHz (${wifiBand(info.frequency)})")
+                    out.add(tr(R.string.tf2_l_channel) to wifiChannel(info.frequency))
                 }
-                out.add("Link speed" to if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else "Unknown")
-                out.add("Signal" to "${info.rssi} dBm (${rssiLabel(info.rssi)})")
-                out.add("IP address" to if (info.ipAddress != 0) t2IntToIpv4(info.ipAddress) else "Unknown")
+                out.add(tr(R.string.tf2_l_link_speed) to if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else tr(R.string.sv_unknown))
+                out.add(tr(R.string.tf2_l_signal) to "${info.rssi} dBm (${rssiLabel(info.rssi)})")
+                out.add(tr(R.string.tf2_l_ip_address) to if (info.ipAddress != 0) t2IntToIpv4(info.ipAddress) else tr(R.string.sv_unknown))
             }
         } catch (e: Exception) {
-            out.add("Status" to "Unavailable: ${e.message}")
+            out.add(tr(R.string.tf2_l_status) to tr(R.string.tf2_unavailable_reason, e.message ?: ""))
         }
         // Gateway + DNS from link properties of the active network.
         try {
@@ -743,9 +746,9 @@ private fun T2WifiAnalyzer() {
                 val dhcp = wm.dhcpInfo
                 if (dhcp != null && dhcp.gateway != 0) t2IntToIpv4(dhcp.gateway) else null
             } catch (e: Exception) { null }
-            out.add("Gateway" to (gateway ?: "Unknown"))
+            out.add(tr(R.string.tf2_l_gateway) to (gateway ?: tr(R.string.sv_unknown)))
             val dns = lp?.dnsServers?.mapNotNull { it.hostAddress } ?: emptyList()
-            out.add("DNS servers" to if (dns.isEmpty()) "None reported" else dns.joinToString(", "))
+            out.add(tr(R.string.tf2_l_dns_servers) to if (dns.isEmpty()) tr(R.string.tf2_none_reported) else dns.joinToString(", "))
         } catch (e: Exception) { }
         // Estimated up/down bandwidth from NetworkCapabilities (Wi-Fi only).
         // These are Android's own estimates of what the connection can carry,
@@ -754,15 +757,15 @@ private fun T2WifiAnalyzer() {
             val network = cm.activeNetwork
             val caps = if (network != null) cm.getNetworkCapabilities(network) else null
             if (caps == null) {
-                out.add("Est. download (Android estimate)" to "Unavailable")
-                out.add("Est. upload (Android estimate)" to "Unavailable")
+                out.add(tr(R.string.tf2_l_est_download) to tr(R.string.rc_unavailable))
+                out.add(tr(R.string.tf2_l_est_upload) to tr(R.string.rc_unavailable))
             } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                out.add("Est. download (Android estimate)" to t2FormatBandwidth(caps.linkDownstreamBandwidthKbps))
-                out.add("Est. upload (Android estimate)" to t2FormatBandwidth(caps.linkUpstreamBandwidthKbps))
+                out.add(tr(R.string.tf2_l_est_download) to t2FormatBandwidth(caps.linkDownstreamBandwidthKbps))
+                out.add(tr(R.string.tf2_l_est_upload) to t2FormatBandwidth(caps.linkUpstreamBandwidthKbps))
             }
         } catch (e: Exception) {
-            out.add("Est. download (Android estimate)" to "Unavailable")
-            out.add("Est. upload (Android estimate)" to "Unavailable")
+            out.add(tr(R.string.tf2_l_est_download) to tr(R.string.rc_unavailable))
+            out.add(tr(R.string.tf2_l_est_upload) to tr(R.string.rc_unavailable))
         }
         out
     }
@@ -817,7 +820,7 @@ private fun T2ClipboardStudio() {
             placeholder = { Text(stringResource(R.string.clipboard_text), color = T2_GRAY, fontSize = 13.sp) }
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T2Button(tr(R.string.tf_reload)) {
                 editor = readClipboard()
                 status = if (editor.isEmpty()) tr(R.string.tf_clipboard_is_empty_or_holds_no) else tr(R.string.tf_reloaded_from_the_clipboard)
@@ -880,7 +883,7 @@ private fun T2TextToolkit() {
         T2Row(tr(R.string.tf_words), words.toString())
         T2Row(tr(R.string.tf_lines), lines.toString())
         Spacer(modifier = Modifier.height(10.dp))
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T2Button(tr(R.string.tf_base64_encode)) {
                 output = try {
                     Base64.encodeToString(input.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
@@ -903,7 +906,7 @@ private fun T2TextToolkit() {
             T2Button(tr(R.string.tf_reverse)) { output = input.reversed(); note = null }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T2Button("UPPER") { output = input.uppercase(); note = null }
             Spacer(modifier = Modifier.width(8.dp))
             T2Button("lower") { output = input.lowercase(); note = null }
@@ -925,7 +928,7 @@ private fun T2TextToolkit() {
                 .padding(10.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T2Button(tr(R.string.tf_copy_output), enabled = output.isNotEmpty()) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Sovereign text", output))
@@ -1055,7 +1058,7 @@ private fun T2ScreenLab() {
             Spacer(modifier = Modifier.height(8.dp))
             T2Row(tr(R.string.tw_screen_timeout), timeoutLabel(timeoutMs))
             Spacer(modifier = Modifier.height(4.dp))
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 T2Button("30 sec") { writeTimeout(30_000) }
                 Spacer(modifier = Modifier.width(8.dp))
                 T2Button("1 min") { writeTimeout(60_000) }
@@ -1063,7 +1066,7 @@ private fun T2ScreenLab() {
                 T2Button("5 min") { writeTimeout(300_000) }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Row {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 T2Button("10 min") { writeTimeout(600_000) }
                 Spacer(modifier = Modifier.width(8.dp))
                 T2Button("30 min") { writeTimeout(1_800_000) }

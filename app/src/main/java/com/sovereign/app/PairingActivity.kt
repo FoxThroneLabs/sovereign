@@ -1,5 +1,7 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -119,11 +121,10 @@ class PairingActivity : ComponentActivity() {
                         Text(text = stringResource(R.string.paired), color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                        itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { finish() }, enabled = !busy) {
                             Text(stringResource(R.string.cancel), color = Color.Gray)
                         }

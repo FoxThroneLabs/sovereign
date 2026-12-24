@@ -1,5 +1,7 @@
 package com.sovereign.app.shizuku
 
+import com.sovereign.app.R
+import com.sovereign.app.tr
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -88,7 +90,7 @@ object Stage3Shizuku {
     private fun formatDuration(ms: Long): String {
         val mins = ms / 60000
         return when {
-            mins < 1 -> "just now"
+            mins < 1 -> tr(R.string.s3_just_now)
             mins < 60 -> mins.toString() + "m"
             else -> (mins / 60).toString() + "h " + (mins % 60).toString() + "m"
         }
@@ -220,7 +222,7 @@ object Stage3Shizuku {
         noteDead()
         delay(700)
         ensureStarted(context)
-        return if (isServerAlive()) "Server restarted." else "Restart underway - the watchdog will finish it."
+        return if (isServerAlive()) tr(R.string.s3_server_restarted) else tr(R.string.s3_restart_underway_the_watchdog_will_finish)
     }
 
     /**
@@ -244,7 +246,7 @@ object Stage3Shizuku {
      * down the PID reads "not running" instead of the line failing.
      */
     suspend fun serverInfoText(): String {
-        if (!isServerAlive()) return "Server PID: not running"
+        if (!isServerAlive()) return tr(R.string.s3_server_pid_not_running)
         val pid = serverPid()
         val version = try {
             Shizuku.getVersion()

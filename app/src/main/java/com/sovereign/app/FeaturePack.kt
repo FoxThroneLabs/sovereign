@@ -1,5 +1,7 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
@@ -569,10 +571,9 @@ fun CorpseFinderCard() {
             } else {
                 Text(stringResource(R.string.fmt_leftover_folders, corpses!!.size), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for ((path, size) in corpses!!) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(path.substringAfterLast('/'), color = theme.bodyText, fontSize = 13.sp)
                             Text("$path · $size", color = theme.mutedText, fontSize = 11.sp)
@@ -696,7 +697,7 @@ fun RootProfilesCard() {
                         Text(stringResource(R.string.lockdown_revoke_all_grants), color = FP_RED, fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = {
                             scope.launch {
                                 var n = 0
@@ -914,7 +915,7 @@ fun RootFileManagerCard() {
         stringResource(R.string.fp_rootfm_title),
         stringResource(R.string.fp_rootfm_desc)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = {
                 val parent = path.trimEnd('/').substringBeforeLast('/', "")
                 path = if (parent.isEmpty()) "/" else parent
@@ -931,7 +932,7 @@ fun RootFileManagerCard() {
                 stringResource(R.string.fp_cp_mv_prompt, if (op == "cp") stringResource(R.string.fp_copying) else stringResource(R.string.fp_moving), srcName),
                 color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(onClick = {
                     scope.launch {
                         var destName = srcName
@@ -956,10 +957,9 @@ fun RootFileManagerCard() {
         }
         if (entries != null) {
             for (e in entries!!.take(80)) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (e.isDir) {
                         TextButton(onClick = { path = if (path == "/") "/${e.name}" else "$path/${e.name}" }) {
                             Text("📁 ${e.name}", color = theme.accent, fontSize = 13.sp)
@@ -989,7 +989,7 @@ fun RootFileManagerCard() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = {
                                 val newName = renameText.trim()
                                 if (newName.isEmpty() || newName.contains('/') || newName == e.name) {
@@ -1013,7 +1013,7 @@ fun RootFileManagerCard() {
                             TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.cancel), color = theme.mutedText) }
                         }
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = {
                                 pendingOp = fullPath to "cp"
                                 actionFor = null

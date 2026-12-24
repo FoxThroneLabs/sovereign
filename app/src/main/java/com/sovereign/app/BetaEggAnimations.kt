@@ -213,9 +213,9 @@ fun TerminalFoxEggScene(onDismiss: () -> Unit, claimNext: Boolean = true) {
     // Typed boot sequence: characters land one by one over the first third.
     val script = listOf(
         "$ fox",
-        "shell: command refused. this one is not yours to run.",
-        "unfurling tails ......... 9/9",
-        "sovereign detected."
+        tr(R.string.egg_shell_command_refused_this_one_is),
+        tr(R.string.egg_unfurling_tails_9_9),
+        tr(R.string.egg_sovereign_detected)
     )
     val totalChars = script.sumOf { it.length }
     var budget = (phase(p, 0.02f, 0.38f) * totalChars).toInt()
@@ -289,7 +289,7 @@ fun TerminalFoxEggScene(onDismiss: () -> Unit, claimNext: Boolean = true) {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.fox_logo),
-                    contentDescription = "The nine-tailed Terminal Fox",
+                    contentDescription = tr(R.string.egg_the_nine_tailed_terminal_fox),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(290.dp)
@@ -492,7 +492,7 @@ fun MarginFoxEggScene(onDismiss: () -> Unit) {
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.fox_logo),
-                            contentDescription = "The Margin Fox, illustrated",
+                            contentDescription = tr(R.string.egg_the_margin_fox_illustrated),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(252.dp).clip(RoundedCornerShape(4.dp))
                         )
@@ -604,7 +604,7 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                 if (burst > 0f) {
                     Image(
                         painter = painterResource(id = R.drawable.fox_logo),
-                        contentDescription = "The nine-tailed fox, unlisted",
+                        contentDescription = tr(R.string.egg_the_nine_tailed_fox_unlisted),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(308.dp)
@@ -648,9 +648,9 @@ fun CatalogFoxEggScene(onDismiss: () -> Unit) {
                             Spacer(Modifier.height(14.dp))
                             Text(
                                 text = when {
-                                    crack > 0.4f -> "F-Droid ✗   IzzyOnDroid ✗   containment ✗"
-                                    search > 0.6f -> "F-Droid ✗   IzzyOnDroid ✗   …wait."
-                                    else -> "checking F-Droid + IzzyOnDroid indexes…"
+                                    crack > 0.4f -> tr(R.string.egg_f_droid_izzyondroid_containment)
+                                    search > 0.6f -> tr(R.string.egg_f_droid_izzyondroid_wait)
+                                    else -> tr(R.string.egg_checking_f_droid_izzyondroid_indexes)
                                 },
                                 color = if (crack > 0.4f) EggEmber
                                 else Color.White.copy(alpha = 0.65f),
@@ -809,7 +809,7 @@ fun DecoyEggScene(title: String, wrongLine: String, accent: Color, onDismiss: ()
                     if (peek > 0f) {
                         Image(
                             painter = painterResource(id = R.drawable.fox_logo),
-                            contentDescription = "The fox, shaking his head",
+                            contentDescription = tr(R.string.egg_the_fox_shaking_his_head),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 // Taller/wider than the arch and
@@ -960,7 +960,7 @@ private fun DecoyFrame(
 }
 
 @Composable
-private fun HollowStamp(accent: Color, t: Float, text: String = " HOLLOW DOOR ") {
+private fun HollowStamp(accent: Color, t: Float, text: String = tr(R.string.hollow_door)) {
     if (t <= 0f) return
     Text(
         text = text, color = accent, fontFamily = FontFamily.Monospace,
@@ -981,13 +981,13 @@ fun OverTappedEggScene(title: String, wrongLine: String, accent: Color, onDismis
         Canvas(Modifier.fillMaxSize()) { drawEmbers(drift, easeOut(snap), count = 20) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (snap > 0f) "taps: TOO MANY" else "taps: ${(wiggle * 19).toInt() + 1}",
+                text = if (snap > 0f) tr(R.string.egg_taps_too_many) else "taps: ${(wiggle * 19).toInt() + 1}",
                 color = accent, fontFamily = FontFamily.Monospace, fontSize = 13.sp
             )
             Spacer(Modifier.height(18.dp))
             Image(
                 painter = painterResource(id = R.drawable.fox_logo),
-                contentDescription = "The fox, out of patience",
+                contentDescription = tr(R.string.egg_the_fox_out_of_patience),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(280.dp)
                     .offset(x = (sin(p * 70f) * 10f * wiggle * (1f - snap)).dp)
@@ -1050,7 +1050,7 @@ fun LateNightEggScene(title: String, wrongLine: String, accent: Color, onDismiss
                 )
                 if (fox > 0f) Image(
                     painter = painterResource(id = R.drawable.fox_logo),
-                    contentDescription = "The fox, up too late",
+                    contentDescription = tr(R.string.egg_the_fox_up_too_late),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(280.dp).alpha(easeOut(fox))
                         .scale(0.92f + 0.08f * easeOut(fox)).clip(RoundedCornerShape(18.dp))
@@ -1101,16 +1101,16 @@ fun IdleStareEggScene(title: String, wrongLine: String, accent: Color, onDismiss
             Text(
                 text = when {
                     pop > 0f -> "…boo."
-                    turn > 0f -> "he is turning around."
-                    notice > 0.4f -> "he blinked."
-                    else -> "you stopped moving."
+                    turn > 0f -> tr(R.string.egg_he_is_turning_around)
+                    notice > 0.4f -> tr(R.string.egg_he_blinked)
+                    else -> tr(R.string.egg_you_stopped_moving)
                 },
                 color = accent, fontFamily = FontFamily.Monospace, fontSize = 13.sp
             )
             Spacer(Modifier.height(20.dp))
             Image(
                 painter = painterResource(id = R.drawable.fox_logo),
-                contentDescription = "The fox, staring back",
+                contentDescription = tr(R.string.egg_the_fox_staring_back),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(290.dp)
                     .graphicsLayer {

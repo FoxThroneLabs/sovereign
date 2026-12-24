@@ -1,5 +1,7 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.ui.res.stringResource
 // App Guardian (Dec 4, 2026): a permission & risk audit for installed
 // apps. Report-only and honest by design: every flag comes from
@@ -550,7 +552,7 @@ fun GuardianScreen(onBack: () -> Unit) {
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     GdButton(stringResource(R.string.gd_app_settings)) {
                                         try {
                                             context.startActivity(

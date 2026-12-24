@@ -110,20 +110,25 @@ object BetaEggBoardRules {
     const val HUNT_YEAR = 2026
     /** 1-12, like a calendar on a wall. */
     const val HUNT_MONTH = 12
-    const val HUNT_MONTH_LABEL = "December"
+    /** Month name in the app's language (standalone form, e.g. "December", "Dezember", "декабрь"). */
+    val HUNT_MONTH_LABEL: String get() {
+        val loc = L10n.context()?.resources?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
+        val cal = java.util.Calendar.getInstance().apply { set(HUNT_YEAR, HUNT_MONTH - 1, 1) }
+        return java.text.SimpleDateFormat("LLLL", loc).format(cal.time)
+    }
 
     // Founder bug 2026-12-10: "it never said it was the correct one."
     // Decoys say HOLLOW DOOR; the real egg says this, just as plainly.
-    const val REAL_EGG_HEADLINE = "REAL EGG FOUND"
-    const val REAL_EGG_LINE =
-        "You found the one real egg. The other 14 doors are hollow."
-    const val REAL_EGG_CLAIM_NEXT =
-        "Tap anywhere to claim your leaderboard spot."
-    const val REAL_EGG_ALREADY_FOUND =
-        "Already found on this phone — your hunt card is in Events."
+    val REAL_EGG_HEADLINE get() = tr(R.string.egg_real_egg_found)
+    val REAL_EGG_LINE get() =
+        tr(R.string.egg_you_found_the_one_real_egg)
+    val REAL_EGG_CLAIM_NEXT get() =
+        tr(R.string.egg_tap_anywhere_to_claim_your_leaderboard)
+    val REAL_EGG_ALREADY_FOUND get() =
+        tr(R.string.egg_already_found_on_this_phone_your)
 
-    const val DEBUG_CLAIMS_OFF =
-        "Debug build — claims off so testing never pollutes the leaderboard."
+    val DEBUG_CLAIMS_OFF get() =
+        tr(R.string.egg_debug_build_claims_off_so_testing)
 
     /** Tester (release) beta claims; Debug and public never do. */
     fun claimsEnabled(channel: String, debug: Boolean): Boolean =
@@ -192,27 +197,23 @@ object BetaEggBoardRules {
         return name
     }
 
-    const val USERNAME_LOCAL_ONLY =
-        "Saved on this phone only. This is not an account, and the name is " +
-            "not verified or reserved — it is just the Discord name a claim " +
-            "would use."
+    val USERNAME_LOCAL_ONLY get() =
+        tr(R.string.egg_saved_on_this_phone_only_this)
 
-    const val USERNAME_CLAIM_ALREADY_SUBMITTED =
-        "Your claim for this hunt was already submitted. Changing the name " +
-            "here only changes this phone — it does not change the name " +
-            "already sent to the leaderboard."
+    val USERNAME_CLAIM_ALREADY_SUBMITTED get() =
+        tr(R.string.egg_your_claim_for_this_hunt_was)
 
     /** Helpful picker/claim error, using the same shape the Worker accepts. */
     fun discordUsernameError(input: String): String? {
         if (cleanDiscordUsername(input) != null) return null
         val name = input.trim().replace(Regex("^@+"), "").lowercase(Locale.US)
         return when {
-            name.isEmpty() -> "Enter your Discord username."
-            name.length < 2 -> "Too short — use at least 2 characters."
-            name.length > 32 -> "Too long — use 32 characters or fewer."
+            name.isEmpty() -> tr(R.string.egg_enter_your_discord_username)
+            name.length < 2 -> tr(R.string.egg_too_short_use_at_least_2)
+            name.length > 32 -> tr(R.string.egg_too_long_use_32_characters_or)
             name.contains("..") || name.startsWith(".") || name.endsWith(".") ->
-                "Dots cannot be doubled or sit at the start or end."
-            else -> "Use only letters, numbers, dots, underscores or hyphens — no spaces."
+                tr(R.string.egg_dots_cannot_be_doubled_or_sit)
+            else -> tr(R.string.egg_use_only_letters_numbers_dots_underscores)
         }
     }
 
@@ -233,7 +234,7 @@ object BetaEggBoardRules {
         }
         val answeredSet = root.optString("setId", "").trim()
         if (answeredSet.isNotEmpty() && answeredSet != SET_ID) {
-            return BetaEggBoardResult.Failed("The leaderboard answered for a different hunt.")
+            return BetaEggBoardResult.Failed(tr(R.string.egg_the_leaderboard_answered_for_a_different))
         }
         val arr = root.optJSONArray("winners") ?: return BetaEggBoardResult.NotLive
         val winners = mutableListOf<BetaEggWinner>()
@@ -260,14 +261,14 @@ object BetaEggBoardRules {
             null
         } ?: return BetaEggClaimResult(
             ok = false,
-            message = "Leaderboard isn't live yet — your find is saved on this phone."
+            message = tr(R.string.egg_leaderboard_isn_t_live_yet_your)
         )
         val message = root.optString("message", "").trim()
         if (status !in 200..299 || !root.optBoolean("ok", false)) {
             return BetaEggClaimResult(
                 ok = false,
                 message = message.ifEmpty {
-                    "Leaderboard isn't live yet — your find is saved on this phone."
+                    tr(R.string.egg_leaderboard_isn_t_live_yet_your)
                 }
             )
         }
@@ -280,7 +281,7 @@ object BetaEggBoardRules {
             alreadyClaimed = root.optBoolean("alreadyClaimed", false),
             podiumFull = root.optBoolean("podiumFull", false),
             claimedAt = root.optString("claimedAt", "").trim().ifEmpty { null },
-            message = message.ifEmpty { "Claim recorded." }
+            message = message.ifEmpty { tr(R.string.egg_claim_recorded) }
         )
     }
 
@@ -367,7 +368,7 @@ object BetaEggBoardClient {
         val username = BetaEggBoardRules.cleanDiscordUsername(rawUsername)
             ?: return BetaEggClaimResult(
                 ok = false,
-                message = "Enter your Discord username (2-32 letters, numbers, dots, underscores or hyphens)."
+                message = tr(R.string.egg_enter_your_discord_username_2_32)
             )
         return withContext(Dispatchers.IO) {
             try {
@@ -390,7 +391,7 @@ object BetaEggBoardClient {
                         .let {
                             if (it.ok) BetaEggClaimResult(
                                 ok = false,
-                                message = "Leaderboard isn't live yet — your find is saved on this phone."
+                                message = tr(R.string.egg_leaderboard_isn_t_live_yet_your)
                             ) else it
                         }
                 }
@@ -410,12 +411,12 @@ object BetaEggBoardClient {
             } catch (e: IOException) {
                 BetaEggClaimResult(
                     ok = false,
-                    message = "Couldn't reach the leaderboard — your find is saved on this phone. Try again when you're back online."
+                    message = tr(R.string.egg_couldn_t_reach_the_leaderboard_your)
                 )
             } catch (e: Exception) {
                 BetaEggClaimResult(
                     ok = false,
-                    message = "Couldn't reach the leaderboard — your find is saved on this phone. Try again when you're back online."
+                    message = tr(R.string.egg_couldn_t_reach_the_leaderboard_your)
                 )
             }
         }
@@ -493,7 +494,7 @@ fun BetaEggHuntProgressCard() {
     val claimed = prefs.getBoolean(betaEggClaimedPref(), false)
     val claimMessage = prefs.getString(betaEggClaimMessagePref(), "") ?: ""
 
-    InfoCard("🥚 ${BetaEggBoardRules.HUNT_MONTH_LABEL} Egg Hunt") {
+    InfoCard(tr(R.string.egg_egg_hunt, BetaEggBoardRules.HUNT_MONTH_LABEL)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BetaEggAnimatedNumber(progress.left, 56, theme.accent)
             Column(modifier = Modifier.padding(start = 12.dp)) {
@@ -502,7 +503,7 @@ fun BetaEggHuntProgressCard() {
                     color = theme.bodyText, fontSize = 17.sp, fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "${progress.checked} of ${BetaEggHunt.candidates.size} checked on this phone",
+                    tr(R.string.egg_of_checked_on_this_phone, progress.checked, BetaEggHunt.candidates.size),
                     color = theme.mutedText, fontSize = 13.sp
                 )
             }
@@ -527,7 +528,7 @@ fun BetaEggHuntProgressCard() {
         Spacer(modifier = Modifier.height(12.dp))
         if (countdown.closed) {
             Text(
-                "The ${BetaEggBoardRules.HUNT_MONTH_LABEL} hunt is closed.",
+                tr(R.string.egg_the_hunt_is_closed, BetaEggBoardRules.HUNT_MONTH_LABEL),
                 color = theme.bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold
             )
             Text(
@@ -536,7 +537,7 @@ fun BetaEggHuntProgressCard() {
             )
         } else {
             Text(
-                "${BetaEggBoardRules.HUNT_MONTH_LABEL} hunt ends in",
+                tr(R.string.egg_hunt_ends_in, BetaEggBoardRules.HUNT_MONTH_LABEL),
                 color = theme.mutedText, fontSize = 12.sp, fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -547,8 +548,7 @@ fun BetaEggHuntProgressCard() {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                "Ends at the end of ${BetaEggBoardRules.HUNT_MONTH_LABEL} 31, " +
-                    "${BetaEggBoardRules.HUNT_YEAR}, local time.",
+                tr(R.string.egg_ends_at_the_end_of_31, BetaEggBoardRules.HUNT_MONTH_LABEL, BetaEggBoardRules.HUNT_YEAR),
                 color = theme.mutedText, fontSize = 12.sp
             )
         }
@@ -573,7 +573,7 @@ fun BetaEggHuntProgressCard() {
                 }
             }
             else -> Text(
-                "Only one of the ${BetaEggHunt.candidates.size} doors hides the real egg.",
+                tr(R.string.egg_only_one_of_the_doors_hides, BetaEggHunt.candidates.size),
                 color = theme.mutedText, fontSize = 13.sp
             )
         }
@@ -645,13 +645,13 @@ fun BetaEggUsernameCard() {
                     val error = BetaEggBoardRules.discordUsernameError(draft)
                     val clean = BetaEggBoardRules.cleanDiscordUsername(draft)
                     if (error != null || clean == null) {
-                        fieldError = error ?: "Enter your Discord username."
+                        fieldError = error ?: tr(R.string.egg_enter_your_discord_username)
                     } else {
                         prefs.edit().putString(BETA_EGG_USERNAME_PREF, clean).apply()
                         saved = clean
                         draft = clean
                         fieldError = null
-                        note = "Saved on this phone as @${clean}."
+                        note = tr(R.string.egg_saved_on_this_phone_as, clean)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
@@ -662,7 +662,7 @@ fun BetaEggUsernameCard() {
                     saved = null
                     draft = ""
                     fieldError = null
-                    note = "Username cleared from this phone."
+                    note = tr(R.string.egg_username_cleared_from_this_phone)
                 }) { Text(stringResource(R.string.clear)) }
             }
         }
@@ -717,9 +717,9 @@ fun BetaEggLeaderboardCard() {
                 if (board.winners.isEmpty()) {
                     Text(
                         when {
-                            board.live -> "No one has found it yet."
-                            closed -> "This hunt is closed, and no winners are on the board."
-                            else -> "Leaderboard isn't live yet."
+                            board.live -> tr(R.string.egg_no_one_has_found_it_yet)
+                            closed -> tr(R.string.egg_this_hunt_is_closed_and_no)
+                            else -> tr(R.string.leaderboard_isn_t_live_yet)
                         },
                         color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold
                     )
@@ -835,13 +835,11 @@ fun BetaEggClaimDialog(onDismiss: () -> Unit, onClaimed: () -> Unit = {}) {
                         )
                     }
                     closed -> Text(
-                        "The ${BetaEggBoardRules.HUNT_MONTH_LABEL} hunt is closed, " +
-                            "so claims are closed too. The find still counts on this phone."
+                        tr(R.string.egg_the_hunt_is_closed_so_claims, BetaEggBoardRules.HUNT_MONTH_LABEL)
                     )
                     else -> {
                         Text(
-                            stringResource(R.string.put_your_discord_username_on_the_leaderboard) +
-                                "First finder takes the crown."
+                            tr(R.string.egg_put_your_discord_username_on_the)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedTextField(
@@ -856,10 +854,10 @@ fun BetaEggClaimDialog(onDismiss: () -> Unit, onClaimed: () -> Unit = {}) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             if (savedUsername != null) {
-                                "Using your saved username — you can change it here before claiming. "
+                                tr(R.string.egg_using_your_saved_username_you_can)
                             } else {
                                 ""
-                            } + "Only your Discord username and this app's random install ID are sent.",
+                            } + tr(R.string.egg_only_your_discord_username_and_this),
                             fontSize = 12.sp
                         )
                         if (!claimsOn) {
@@ -896,7 +894,7 @@ fun BetaEggClaimDialog(onDismiss: () -> Unit, onClaimed: () -> Unit = {}) {
                             }
                         }
                     }
-                ) { Text(if (busy) "Claiming…" else "Claim my spot") }
+                ) { Text(if (busy) tr(R.string.egg_claiming) else tr(R.string.egg_claim_my_spot)) }
             }
         },
         dismissButton = {

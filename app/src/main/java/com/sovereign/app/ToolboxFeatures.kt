@@ -1,5 +1,7 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.ui.res.stringResource
 // Toolbox (Dec 3, 2026, overnight build): seven app-layer tools in one hub.
 // Five ride pure Android APIs (no permissions beyond what each API needs);
@@ -466,7 +468,7 @@ private fun TbAppExplorer() {
                         }
                         if (selected == app.packageName) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TbButton(tr(R.string.gd_app_settings)) {
                                     try {
                                         context.startActivity(
@@ -600,7 +602,7 @@ private fun TbNetworkDoctor() {
     val context = LocalContext.current
     var tick by remember { mutableStateOf(0) }
     var dnsResults by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var gatewayResult by remember { mutableStateOf("Not checked yet") }
+    var gatewayResult by remember { mutableStateOf(tr(R.string.st_not_checked_yet)) }
     var checking by remember { mutableStateOf(false) }
 
     val interfaces = remember(tick) { readInterfaces() }
@@ -622,9 +624,9 @@ private fun TbNetworkDoctor() {
                     NetworkCapabilities.TRANSPORT_BLUETOOTH to tr(R.string.tw_bluetooth)
                 ).filter { caps.hasTransport(it.first) }.map { it.second }
                 buildString {
-                    append("Transport: ").append(if (transports.isEmpty()) "Unknown" else transports.joinToString(", "))
-                    append("\nInternet capability: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) "Yes" else "No")
-                    append("\nValidated internet: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "Yes" else "No")
+                    append("Transport: ").append(if (transports.isEmpty()) tr(R.string.sv_unknown) else transports.joinToString(", "))
+                    append("\nInternet capability: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) tr(R.string.yes) else "No")
+                    append("\nValidated internet: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) tr(R.string.yes) else "No")
                     append("\nBandwidth: down ~${caps.linkDownstreamBandwidthKbps} kbps, up ~${caps.linkUpstreamBandwidthKbps} kbps")
                 }
             }
@@ -646,9 +648,9 @@ private fun TbNetworkDoctor() {
                 }
                 buildString {
                     append("SSID: ").append(ssid)
-                    append("\nLink speed: ").append(if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else "Unknown")
+                    append("\nLink speed: ").append(if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else tr(R.string.sv_unknown))
                     if (Build.VERSION.SDK_INT >= 21) {
-                        append("\nFrequency: ").append(if (info.frequency > 0) "${info.frequency} MHz" else "Unknown")
+                        append("\nFrequency: ").append(if (info.frequency > 0) "${info.frequency} MHz" else tr(R.string.sv_unknown))
                     }
                     append("\nIP address: ").append(if (info.ipAddress != 0) intToIpv4(info.ipAddress) else "Unknown")
                 }
@@ -704,7 +706,7 @@ private fun TbNetworkDoctor() {
                 val resolved = withTimeoutOrNull(4000) {
                     try { InetAddress.getByName(host).hostAddress } catch (e: Exception) { null }
                 }
-                host to (resolved ?: "Failed to resolve")
+                host to (resolved ?: tr(R.string.tb_failed_to_resolve))
             }
         }
         dnsResults = results
@@ -714,7 +716,7 @@ private fun TbNetworkDoctor() {
                 val ok = withTimeoutOrNull(4000) {
                     try { InetAddress.getByName(gw).isReachable(2000) } catch (e: Exception) { false }
                 } ?: false
-                "$gw - " + if (ok) "Reachable" else tr(R.string.tf_no_reply)
+                "$gw - " + if (ok) tr(R.string.st_reachable) else tr(R.string.tf_no_reply)
             }
         }
         checking = false
@@ -974,7 +976,7 @@ private fun TbLogViewer() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TbButton(if (busy) "Reading..." else tr(R.string.refresh), enabled = !busy) { refresh() }
             TbButton(tr(R.string.save), enabled = log.isNotBlank() && !busy) {
                 scope.launch {
@@ -1058,13 +1060,13 @@ private fun TbCapture() {
         TbButton(if (busy) "Working..." else tr(R.string.tf_take_screenshot), enabled = !busy) {
             val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val path = "$dirPath/shot-$ts.png"
-            runCapture("screencap -p '$path'", "Capturing screenshot...", path)
+            runCapture("screencap -p '$path'", tr(R.string.tb_capturing_screenshot), path)
         }
         Spacer(modifier = Modifier.height(8.dp))
         TbButton(if (busy) "Working..." else tr(R.string.tf_record_screen_10s), enabled = !busy) {
             val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val path = "$dirPath/rec-$ts.mp4"
-            runCapture("screenrecord --time-limit 10 '$path'", "Recording for 10 seconds...", path)
+            runCapture("screenrecord --time-limit 10 '$path'", tr(R.string.tb_recording_for_10_seconds), path)
         }
         status?.let {
             Spacer(modifier = Modifier.height(12.dp))

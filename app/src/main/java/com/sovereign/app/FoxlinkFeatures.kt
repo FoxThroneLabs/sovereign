@@ -98,7 +98,7 @@ fun FoxlinkToolsScreen(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val names = listOf("Terminal", "Permissions", "Installer", "Monitor")
+                val names = listOf(tr(R.string.fx_terminal), tr(R.string.fx_permissions), tr(R.string.fx_installer), tr(R.string.fx_monitor))
                 names.forEachIndexed { i, name ->
                     Button(
                         onClick = { section = i },
@@ -242,7 +242,7 @@ private fun FoxlinkTerminal() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { run(input); input = "" },
                 enabled = !busy && input.isNotBlank(),
@@ -380,10 +380,9 @@ private fun FoxlinkPermissions() {
             }
             Spacer(modifier = Modifier.height(10.dp))
             FL_OPS.forEach { op ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                ) {
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(op, fontSize = 11.sp, color = Color.White, fontFamily = FontFamily.Monospace,
                         modifier = Modifier.weight(1f))
                     Button(
@@ -467,7 +466,7 @@ private fun FoxlinkInstaller() {
             val out = StringBuilder()
             try {
                 val files = withContext(Dispatchers.IO) { stageApks(context, picked) }
-                out.append("Staged ${files.size} file(s).\n")
+                out.append(tr(R.string.fx_staged_file_s_n, files.size))
                 val flags = buildString {
                     append("-r")
                     if (allowDowngrade) append(" -d")
@@ -482,7 +481,7 @@ private fun FoxlinkInstaller() {
                     out.append(create).append("\n")
                     val sessionId = Regex("\\[(\\d+)]").find(create)?.groupValues?.get(1)
                     if (sessionId == null) {
-                        out.append("Could not create an install session - splits not installed.\n")
+                        out.append(tr(R.string.fx_could_not_create_an_install_session))
                     } else {
                         for (f in files) {
                             val w = RootShell.executeWithErr(
@@ -602,7 +601,7 @@ private fun FoxlinkMonitor() {
         Text(stringResource(R.string.lane), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            stringResource(R.string.foxlink_lane) + if (FoxlinkLane.isConnected()) "Connected"
+            stringResource(R.string.foxlink_lane) + if (FoxlinkLane.isConnected()) tr(R.string.sv_connected)
                 else if (FoxlinkLane.hasEndpoint()) tr(R.string.fz_endpoint_known_not_connected)
                 else tr(R.string.fz_not_connected),
             fontSize = 12.sp,
@@ -611,7 +610,7 @@ private fun FoxlinkMonitor() {
         Spacer(modifier = Modifier.height(12.dp))
         Text(stringResource(R.string.shizuku_server_stage_3), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(serverStatus, fontSize = 12.sp, color = Color.White)
+        Text(locStatus(LocalContext.current, serverStatus), fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -89,7 +89,7 @@ object SageAlerts {
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Sage Alerts",
+                    tr(R.string.sa_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
                 channel.description = tr(R.string.sa_sage_taps_your_shoulder_when_something)
@@ -126,7 +126,7 @@ object SageAlerts {
         postAlert(
             context,
             ID_TEST,
-            "Sage Alerts are on. I'll tap your shoulder when something needs you. 🧙"
+            tr(R.string.sa_alerts_on)
         )
     }
 
@@ -160,13 +160,13 @@ object SageAlerts {
                 if (level >= 0 && scale > 0) {
                     val pct = level * 100 / scale
                     if (!charging && pct <= 25 && !sentToday(context, "battery")) {
-                        postAlert(context, ID_BATTERY, "Battery at " + pct + "% and not charging — plug in when you can.")
+                        postAlert(context, ID_BATTERY, tr(R.string.sa_battery_low, pct))
                         stampToday(context, "battery")
                     }
                     // Battery Coach: the other end of the charge window. Sitting
                     // at 100% plugged in wears the battery; nudge at 85%+ (once a day).
                     if (charging && pct >= 85 && !sentToday(context, "batteryfull")) {
-                        postAlert(context, ID_BATTERYFULL, "Battery at " + pct + "% and still plugged in — the gentle zone for this battery is roughly 20-85%, so unplug when you can.")
+                        postAlert(context, ID_BATTERYFULL, tr(R.string.sa_battery_full, pct))
                         stampToday(context, "batteryfull")
                     }
                 }
@@ -189,7 +189,7 @@ object SageAlerts {
                 postAlert(
                     context,
                     ID_CRASH,
-                    "Sovereign crashed — a report is waiting. Open Sovereign to review and send it."
+                    tr(R.string.sa_crash_waiting)
                 )
                 stampToday(context, "crash")
             }
@@ -203,7 +203,7 @@ object SageAlerts {
             val freeGb = stat.availableBytes / 1_000_000_000.0
             if (freeGb < 2.0 && !sentToday(context, "storage")) {
                 val freeText = String.format("%.1f", freeGb)
-                postAlert(context, ID_STORAGE, "Storage is low: " + freeText + " GB left on this phone.")
+                postAlert(context, ID_STORAGE, tr(R.string.sa_storage_low, freeText))
                 stampToday(context, "storage")
             }
         } catch (e: Exception) {

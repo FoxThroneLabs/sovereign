@@ -105,7 +105,7 @@ object BetaHuntKey {
                     title = o.optString("title", o.getString("id")),
                     correct = o.optBoolean("correct", false),
                     accent = o.optString("accent", "0xFFF97316").removePrefix("0x").toLong(16),
-                    wrongLine = o.optString("wrongLine", "Hollow. The fox was here, the egg was not."),
+                    wrongLine = o.optString("wrongLine", tr(R.string.egg_hollow_the_fox_was_here_the)),
                     headerTitle = if (o.isNull("headerTitle")) null else o.optString("headerTitle", "").ifEmpty { null },
                     taps = o.optInt("taps", 0),
                     gesture = if (o.isNull("gesture")) null else o.optString("gesture", "").ifEmpty { null },
