@@ -1096,7 +1096,7 @@
     <string name="lbl_patrons">Unterstützer</string>
     <string name="lbl_permission_auditor">Berechtigungsprüfer</string>
     <string name="lbl_pick_a_color">Farbe wählen</string>
-    <string name="lbl_pixel_rom_hub">Pixel-ROM-Hub</string>
+    <string name="lbl_pixel_rom_hub">ROM-Hub</string>
     <string name="lbl_power_menu">Ein/Aus-Menü</string>
     <string name="lbl_power_menu_experimental">Ein/Aus-Menü (experimentell)</string>
     <string name="lbl_power_menu_items">Einträge im Ein/Aus-Menü</string>

@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * entry before reporting success. No links out, no catalog browsing.
  * NO flashing -- download + verify only.
  *
- * Drop RomHubContent() inside the "Pixel ROM Hub" InfoCard in the Tools tab.
+ * Drop RomHubContent() inside the "ROM Hub" InfoCard in the Tools tab.
  */
 @Composable
 fun RomHubContent() {

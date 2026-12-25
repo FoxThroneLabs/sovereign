@@ -1096,7 +1096,7 @@
     <string name="lbl_patrons">Patrons</string>
     <string name="lbl_permission_auditor">Permission Auditor</string>
     <string name="lbl_pick_a_color">Pick a Color</string>
-    <string name="lbl_pixel_rom_hub">Pixel ROM Hub</string>
+    <string name="lbl_pixel_rom_hub">ROM Hub</string>
     <string name="lbl_power_menu">Power Menu</string>
     <string name="lbl_power_menu_experimental">Power menu (experimental)</string>
     <string name="lbl_power_menu_items">Power-menu items</string>
