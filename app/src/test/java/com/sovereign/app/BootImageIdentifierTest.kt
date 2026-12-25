@@ -67,7 +67,7 @@ class BootImageIdentifierTest {
     @Test fun detectRom_auroraIsNotLabelledLineage() {
         val (name, version) = BootImageIdentifier.detectRom(auroraProps, fingerprint = "")
         assertEquals("AuroraOSP", name)
-        assertEquals("1-20261208-OFFICIAL-GMS-panther", version)
+        assertEquals("1.1", version)
     }
 
     @Test fun romDetect_auroraReportsBaseAndMaintainer() {

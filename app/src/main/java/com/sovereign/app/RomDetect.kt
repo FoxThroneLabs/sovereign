@@ -62,11 +62,12 @@ object RomDetect {
             listOf("ro.arrow.version", "ro.arrow.build.version")),
         Sig("LineageOS",
             listOf("ro.lineage.version", "ro.lineage.build.version", "ro.cm.version"),
-            listOf("ro.lineage.display.version", "ro.lineage.version", "ro.lineage.build.version", "ro.cm.version")),
+            listOf("ro.lineage.build.version", "ro.lineage.version", "ro.lineage.display.version", "ro.cm.version")),
     )
 
     private val LINEAGE_KEYS = listOf("ro.lineage.version", "ro.lineage.build.version", "ro.cm.version")
-    private val LINEAGE_VERSION_KEYS = listOf("ro.lineage.display.version", "ro.lineage.version")
+    // Short form first ("1.1", "22.1"): the long display strings wrap badly on screen.
+    private val LINEAGE_VERSION_KEYS = listOf("ro.lineage.build.version", "ro.lineage.version", "ro.lineage.display.version")
 
     /** The custom ROM these props describe, or null when none is recognised. */
     fun detect(props: Map<String, String>): Rom? {

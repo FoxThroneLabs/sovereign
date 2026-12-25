@@ -205,9 +205,10 @@ fun CustomRomHub(rom: RomDetect.Rom) {
         Text(stringResource(R.string.hub_rom_files, rom.name), color = currentTheme().bodyText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         builds.forEach { b ->
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(b.fileName, color = currentTheme().bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Zero-width spaces let a long zip name wrap at its hyphens, not mid-word.
+                    Text(b.fileName.replace("-", "-\u200B"), color = currentTheme().bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     val bits = listOfNotNull(
                         b.version.takeIf { it.isNotBlank() },
                         buildDate(b.datetime).takeIf { it.isNotBlank() },
@@ -216,8 +217,9 @@ fun CustomRomHub(rom: RomDetect.Rom) {
                     )
                     Text(bits.joinToString(" · "), color = if (isRunning(b)) Color(0xFF34D399) else Color.Gray, fontSize = 12.sp)
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Button(
+                    modifier = Modifier.align(Alignment.End),
                     onClick = {
                         scope.launch {
                             downloading = b.fileName
