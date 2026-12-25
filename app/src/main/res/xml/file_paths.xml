@@ -2,4 +2,6 @@
 <paths>
     <cache-path name="support_bundles" path="support-bundles/" />
     <cache-path name="updates" path="updates/" />
+    <!-- Files tool: "Open with" for files in your storage (per-file grants only). -->
+    <external-path name="storage" path="." />
 </paths>

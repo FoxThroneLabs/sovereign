@@ -16107,7 +16107,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             TabHeader("🔧", "TOOLS", tr(R.string.sv_power_tools_for_power_users))
             ShellConsoleCard()
             LogcatCard()
-            RootFileManagerCard()
+            FilesToolCard()
             SideloadTrackerCard()
             WhenDoCard()
             InfoCard(stringResource(R.string.lbl_root_check)) {
