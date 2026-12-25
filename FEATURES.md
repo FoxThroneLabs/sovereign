@@ -64,8 +64,9 @@ locked phones. Open source under GPL-3.0.
 - ROM hub with a ROM downloader. On a custom ROM it detects which ROM you
   run (for example AuroraOSP, crDroid, /e/OS, LineageOS) and lists that
   ROM's official zips, checksum-verified (new in 1.1.37)
-- Custom ROM updates installed inside Sovereign, keeping root (new in
-  1.1.37; needs root and a ROM that publishes an update feed)
+- Custom ROM updates installed inside Sovereign (new in 1.1.37; needs
+  root and a ROM that publishes an update feed). With the Magisk engine
+  it re-roots the updated slot before you restart
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
