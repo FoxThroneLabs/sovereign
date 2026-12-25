@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Настройка рута завершена</string>
     <string name="magisk_env_ready_text">Перезагрузи телефон один раз, чтобы другие приложения нашли рут.</string>
     <string name="su_grant_hour">1 час</string>
+    <string name="su_popup_command">Команда: %1$s</string>
+    <string name="su_popup_retry">Если оно всё ещё пишет, что рута нет, открой его снова.</string>
     <string name="grant_expiry_hint">Переключатель разрешает рут навсегда. Нажми ⏱, чтобы разрешить его на время.</string>
     <string name="grant_expires_in">Истекает через %1$s</string>
     <string name="grant_expiry_title">Разрешить рут для %1$s на…</string>

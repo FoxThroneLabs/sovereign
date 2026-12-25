@@ -16,6 +16,8 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Root prompt shown on screen (SuPromptOverlay); switched on with root. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_WIPE_DATA" />
     <!-- Declared so Android will offer the cross-profile consent screen:
          the grant itself comes from the user's one-time OK (or a profile

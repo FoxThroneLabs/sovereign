@@ -26,7 +26,9 @@ import kotlinx.coroutines.withContext
  *   1. enableWatch() turns on magiskd's notify callback for installed apps.
  *   2. When such an app asks for root, magiskd calls SovereignMagiskProvider,
  *      which routes here (onEngineCallback).
- *   3. We raise a high-priority notification "App X wants root — Grant?".
+ *   3. We raise a high-priority notification "App X wants root — Grant?",
+ *      and, when the phone is unlocked, the same question on screen
+ *      (SuPromptOverlay).
  *   4. The Grant button (SuAccessReceiver) writes the Allow policy, so the app
  *      works on its NEXT launch. (It is not a blocking dialog — the engine does
  *      not support one — but most root apps re-check on resume.)
@@ -97,6 +99,8 @@ object SuAccess {
             // without it magiskd aborts post-fs-data and never puts `su` on PATH,
             // so no other app could find root no matter what we grant.
             MagiskEnv.ensure(app)
+            // Lets the root prompt appear on screen, not only as a notification.
+            SuPromptOverlay.ensureAllowed(app)
             MagiskGrants.enableWatch(userAppUids(app))
         } else {
             false
@@ -129,7 +133,10 @@ object SuAccess {
         // (policy >= ALLOW) needs nothing from us.
         val policy = data.intOf("policy", MagiskGrants.ALLOW)
         if (policy >= MagiskGrants.ALLOW) return
-        postPrompt(context.applicationContext, fromUid)
+        val app = context.applicationContext
+        postPrompt(app, fromUid)
+        // And on screen when the phone is in use (the notification stays as backup).
+        SuPromptOverlay.show(app, fromUid, labelAndPkg(app, fromUid).first, data.getString("command") ?: "")
     }
 
     private fun labelAndPkg(context: Context, uid: Int): Pair<String, String> {

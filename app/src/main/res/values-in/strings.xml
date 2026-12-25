@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Penyiapan root selesai</string>
     <string name="magisk_env_ready_text">Mulai ulang ponselmu sekali agar aplikasi lain bisa menemukan root.</string>
     <string name="su_grant_hour">1 jam</string>
+    <string name="su_popup_command">Perintah: %1$s</string>
+    <string name="su_popup_retry">Jika masih bilang tidak ada root, buka lagi aplikasinya.</string>
     <string name="grant_expiry_hint">Sakelar mengizinkan root selamanya. Ketuk ⏱ untuk mengizinkannya sementara saja.</string>
     <string name="grant_expires_in">Berakhir dalam %1$s</string>
     <string name="grant_expiry_title">Izinkan root untuk %1$s selama…</string>
