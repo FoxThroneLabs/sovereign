@@ -2856,4 +2856,11 @@
     <string name="ota_err_signature">la actualización no está firmada por tu ROM</string>
     <string name="hub_changelog_show">Ver cambios</string>
     <string name="hub_changelog_hide">Ocultar cambios</string>
+    <string name="bg_explain_autounroot">Quitar root automáticamente: si el teléfono sigue sin arrancar %1$d veces más con los módulos desactivados, Sovereign vuelve a poner tu imagen de arranque de fábrica y reinicia sin root. Una copia de tu imagen con root queda en Sovereign/backups para que puedas flashearla de nuevo.</string>
+    <string name="bg_autounroot_on">Activado · tras %1$d arranques fallidos</string>
+    <string name="bg_autounroot_off">Desactivado</string>
+    <string name="bg_autounroot_preparing">Preparando…</string>
+    <string name="bg_autounroot_unavailable">No disponible con esta imagen</string>
+    <string name="bg_unrooted_title">Sovereign quitó el root de tu teléfono</string>
+    <string name="bg_unrooted_body">Tu teléfono seguía sin arrancar, así que Sovereign volvió a poner el %1$s de fábrica y reinició. El root está desactivado por ahora. Para volver a rootear, flashea Sovereign/backups/%2$s desde recovery o fastboot.</string>
 </resources>

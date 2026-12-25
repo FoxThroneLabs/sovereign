@@ -2847,4 +2847,11 @@
     <string name="ota_err_signature">güncelleme ROM\'un tarafından imzalanmamış</string>
     <string name="hub_changelog_show">Değişiklikleri göster</string>
     <string name="hub_changelog_hide">Değişiklikleri gizle</string>
+    <string name="bg_explain_autounroot">Otomatik unroot: Telefon modüller kapalıyken %1$d kez daha açılamazsa Sovereign stok açılış görüntünü geri yükler ve rootsuz yeniden başlatır. Root\'lu görüntünün bir kopyası tekrar yükleyebilmen için Sovereign/backups içinde kalır.</string>
+    <string name="bg_autounroot_on">Açık · %1$d başarısız açılıştan sonra</string>
+    <string name="bg_autounroot_off">Kapalı</string>
+    <string name="bg_autounroot_preparing">Hazırlanıyor…</string>
+    <string name="bg_autounroot_unavailable">Bu görüntüde kullanılamaz</string>
+    <string name="bg_unrooted_title">Sovereign telefonunun root\'unu kaldırdı</string>
+    <string name="bg_unrooted_body">Telefonun açılamamaya devam etti, bu yüzden Sovereign stok %1$s görüntüsünü geri yükleyip yeniden başlattı. Root şimdilik kapalı. Tekrar root için Sovereign/backups/%2$s dosyasını recovery veya fastboot ile yükle.</string>
 </resources>

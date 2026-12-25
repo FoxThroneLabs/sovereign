@@ -2847,4 +2847,11 @@
     <string name="ota_err_signature">pembaruan tidak ditandatangani oleh ROM-mu</string>
     <string name="hub_changelog_show">Lihat perubahan</string>
     <string name="hub_changelog_hide">Sembunyikan perubahan</string>
+    <string name="bg_explain_autounroot">Unroot otomatis: jika ponsel masih gagal boot %1$d kali lagi dengan modul mati, Sovereign mengembalikan image boot stok dan memulai ulang tanpa root. Salinan image yang di-root tetap ada di Sovereign/backups agar kamu bisa mem-flash-nya lagi.</string>
+    <string name="bg_autounroot_on">Aktif · setelah %1$d boot gagal</string>
+    <string name="bg_autounroot_off">Mati</string>
+    <string name="bg_autounroot_preparing">Menyiapkan…</string>
+    <string name="bg_autounroot_unavailable">Tidak tersedia untuk image ini</string>
+    <string name="bg_unrooted_title">Sovereign menghapus root ponselmu</string>
+    <string name="bg_unrooted_body">Ponselmu terus gagal boot, jadi Sovereign mengembalikan %1$s stok dan memulai ulang. Root mati untuk sementara. Untuk root lagi, flash Sovereign/backups/%2$s dari recovery atau fastboot.</string>
 </resources>

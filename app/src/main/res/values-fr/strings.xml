@@ -2847,4 +2847,11 @@
     <string name="ota_err_signature">la mise à jour n\'est pas signée par votre ROM</string>
     <string name="hub_changelog_show">Voir les changements</string>
     <string name="hub_changelog_hide">Masquer les changements</string>
+    <string name="bg_explain_autounroot">Unroot auto : si le téléphone échoue encore %1$d fois à démarrer avec les modules désactivés, Sovereign remet votre image de démarrage d\'origine et redémarre sans root. Une copie de votre image rootée reste dans Sovereign/backups pour que vous puissiez la reflasher.</string>
+    <string name="bg_autounroot_on">Activé · après %1$d démarrages ratés</string>
+    <string name="bg_autounroot_off">Désactivé</string>
+    <string name="bg_autounroot_preparing">Préparation…</string>
+    <string name="bg_autounroot_unavailable">Indisponible avec cette image</string>
+    <string name="bg_unrooted_title">Sovereign a retiré le root</string>
+    <string name="bg_unrooted_body">Votre téléphone n\'arrivait plus à démarrer, alors Sovereign a remis le %1$s d\'origine et redémarré. Le root est désactivé pour l\'instant. Pour rooter à nouveau, flashez Sovereign/backups/%2$s depuis le recovery ou fastboot.</string>
 </resources>
