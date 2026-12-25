@@ -1,5 +1,5 @@
 diff --git a/native/src/core/Cargo.toml b/native/src/core/Cargo.toml
-index b5acb6d6..55b11e2c 100644
+index b5acb6d62..55b11e2c1 100644
 --- a/native/src/core/Cargo.toml
 +++ b/native/src/core/Cargo.toml
 @@ -8,7 +8,7 @@ crate-type = ["staticlib"]
@@ -11,8 +11,176 @@ index b5acb6d6..55b11e2c 100644
  
  # Disable these features for easier debugging during development
  check-signature = []
+diff --git a/native/src/core/su/connect.rs b/native/src/core/su/connect.rs
+index 0ccd3fc7b..91925dd44 100644
+--- a/native/src/core/su/connect.rs
++++ b/native/src/core/su/connect.rs
+@@ -10,7 +10,12 @@ use num_traits::AsPrimitive;
+ use std::fmt::Write;
+ use std::os::unix::net::UCred;
+ use std::os::unix::process::CommandExt;
+-use std::process::{Command, exit};
++use std::process::{Command, Stdio, exit};
++use std::time::{Duration, Instant};
++
++/// Sovereign: how long an app's su call is held while the user decides. The
++/// app answers within 55 s itself; this is the hard stop if it never does.
++const REQUEST_TIMEOUT: Duration = Duration::from_secs(65);
+ 
+ fn app_process() -> Command {
+     let mut cmd = Command::new("/system/bin/app_process");
+@@ -72,7 +77,7 @@ impl Extra<'_> {
+ }
+ 
+ impl MagiskD {
+-    fn exec_cmd(&self, user: &str, action: &'static str, extras: &[Extra]) {
++    fn content_cmd(&self, user: &str, action: &'static str, extras: &[Extra]) -> Command {
+         let mut cmd = app_process();
+         cmd.args([
+             "/system/bin",
+@@ -91,7 +96,11 @@ impl MagiskD {
+             extras.iter().for_each(|e| e.add_bind_legacy(&mut cmd))
+         }
+         cmd.env("CLASSPATH", "/system/framework/content.jar");
++        cmd
++    }
+ 
++    fn exec_cmd(&self, user: &str, action: &'static str, extras: &[Extra]) {
++        let mut cmd = self.content_cmd(user, action, extras);
+         match cmd.output() {
+             Ok(output) => {
+                 if output.stderr.contains(b"Error") || output.stdout.contains(b"Error") {
+@@ -108,6 +117,12 @@ impl MagiskD {
+     }
+ 
+     fn app_notify(&self, cred: &UCred, info: &SuInfo, request: &SuRequest) {
++        let command = Self::command_text(request);
++        let extras = Self::request_extras(cred, info, request, &command.0, command.1);
++        self.exec_cmd(&Self::app_user(info), "notify", &extras);
++    }
++
++    fn command_text(request: &SuRequest) -> (String, bool) {
+         let mut command = request.command.join(" ");
+         let mut legacy_cmd = false;
+         if request.command.len() >= 4
+@@ -117,7 +132,17 @@ impl MagiskD {
+             command = format!("(Syntax Error) {}", command);
+             legacy_cmd = true;
+         }
+-        let extras = [
++        (command, legacy_cmd)
++    }
++
++    fn request_extras<'a>(
++        cred: &UCred,
++        info: &'a SuInfo,
++        request: &'a SuRequest,
++        command: &'a str,
++        legacy_cmd: bool,
++    ) -> [Extra<'a>; 11] {
++        [
+             Extra {
+                 key: "from.uid",
+                 value: Int(cred.uid.as_()),
+@@ -148,7 +173,7 @@ impl MagiskD {
+             },
+             Extra {
+                 key: "command",
+-                value: Str(&command),
++                value: Str(command),
+             },
+             Extra {
+                 key: "legacy_cmd",
+@@ -162,15 +187,55 @@ impl MagiskD {
+                 key: "log",
+                 value: Bool(info.settings.log),
+             },
+-        ];
+-        let user_id;
+-        let user = if to_app_id(info.eval_uid) < AID_APP_START {
+-            "current"
++        ]
++    }
++
++    fn app_user(info: &SuInfo) -> String {
++        if to_app_id(info.eval_uid) < AID_APP_START {
++            "current".to_string()
+         } else {
+-            user_id = to_user_id(info.eval_uid).to_string();
+-            &user_id
++            to_user_id(info.eval_uid).to_string()
++        }
++    }
++
++    /// Sovereign: ask the manager about an app that has no decision yet and
++    /// wait for the user's answer (the manager shows Allow / 1 hour / Deny and
++    /// stores it). Returns true when the manager answered; the caller then
++    /// re-reads the stored policy. False (old manager without this method, no
++    /// manager, or no answer in time) leaves the request to be refused as before.
++    pub(super) fn app_request(&self, cred: &UCred, info: &SuInfo, request: &SuRequest) -> bool {
++        let command = Self::command_text(request);
++        let extras = Self::request_extras(cred, info, request, &command.0, command.1);
++        let mut cmd = self.content_cmd(&Self::app_user(info), "request", &extras);
++        cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
++        let mut child = match cmd.spawn() {
++            Ok(c) => c,
++            Err(e) => {
++                error!("su: request call failed: {e}");
++                return false;
++            }
+         };
+-        self.exec_cmd(user, "notify", &extras);
++        let start = Instant::now();
++        loop {
++            match child.try_wait() {
++                Ok(Some(_)) => break,
++                Ok(None) if start.elapsed() < REQUEST_TIMEOUT => {
++                    std::thread::sleep(Duration::from_millis(100))
++                }
++                _ => {
++                    child.kill().ok();
++                    child.wait().ok();
++                    return false;
++                }
++            }
++        }
++        let mut out = Vec::new();
++        if let Some(mut so) = child.stdout.take() {
++            use std::io::Read;
++            so.read_to_end(&mut out).ok();
++        }
++        // `content call` prints the returned Bundle, e.g. "Result: Bundle[{policy=2}]".
++        out.contains(b"policy=")
+     }
+ 
+     pub(super) fn notify_app(&self, cred: &UCred, info: &SuInfo, request: &SuRequest) {
+diff --git a/native/src/core/su/daemon.rs b/native/src/core/su/daemon.rs
+index 7e9d85930..df7e697f0 100644
+--- a/native/src/core/su/daemon.rs
++++ b/native/src/core/su/daemon.rs
+@@ -97,7 +97,19 @@ impl MagiskD {
+             }
+         };
+ 
+-        let info = self.get_su_info(cred.uid as i32);
++        let mut info = self.get_su_info(cred.uid as i32);
++
++        // Sovereign: no decision stored yet -> ask the manager and wait for the
++        // user, instead of refusing at once. The manager stores the answer in the
++        // policy db, so read it back fresh afterwards.
++        if info.settings.policy == SuPolicy::Query
++            && info.uid != AID_ROOT
++            && self.app_request(&cred, &info, &req)
++        {
++            let fresh = self.build_su_info(cred.uid as i32);
++            self.cached_su_info.store(fresh.clone());
++            info = fresh;
++        }
+ 
+         // Talk to su manager
+         self.notify_app(&cred, &info, &req);
 diff --git a/native/src/include/consts.hpp b/native/src/include/consts.hpp
-index 9259e91d..d0e9aa91 100644
+index 9259e91d3..d0e9aa918 100644
 --- a/native/src/include/consts.hpp
 +++ b/native/src/include/consts.hpp
 @@ -1,6 +1,6 @@
@@ -24,7 +192,7 @@ index 9259e91d..d0e9aa91 100644
  #define SECURE_DIR      "/data/adb"
  #define MODULEROOT      SECURE_DIR "/modules"
 diff --git a/native/src/include/consts.rs b/native/src/include/consts.rs
-index f6b77e63..ee5eda59 100644
+index f6b77e633..ee5eda59d 100644
 --- a/native/src/include/consts.rs
 +++ b/native/src/include/consts.rs
 @@ -4,7 +4,7 @@ use base::const_format::concatcp;

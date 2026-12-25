@@ -45,6 +45,20 @@ object SuAccess {
 
     @Volatile private var setupDone = false
 
+    /** How long a waiting app is held while the user decides (the engine waits a bit longer). */
+    const val REQUEST_WAIT_SEC = 55L
+
+    /** Requests the engine is holding open, by uid: answered by grant()/deny(). */
+    private val waiting = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.CountDownLatch>()
+
+    /** Let a waiting app go with whatever is stored now (used when the prompt is closed unanswered). */
+    fun release(uid: Int) {
+        waiting.remove(uid)?.countDown()
+    }
+
+    /** True while the engine is holding [uid]'s su call open for an answer. */
+    fun isWaiting(uid: Int): Boolean = waiting.containsKey(uid)
+
     /** magiskd may encode an int extra as Int, Long, or (pre-SDK-30) String. */
     private fun Bundle.intOf(key: String, def: Int): Int = when (val v = get(key)) {
         is Int -> v
@@ -139,6 +153,29 @@ object SuAccess {
         SuPromptOverlay.show(app, fromUid, labelAndPkg(app, fromUid).first, data.getString("command") ?: "")
     }
 
+    /**
+     * The engine is holding [data]'s app until we answer (method "request").
+     * Show the prompt, wait for the user, and return the policy now stored
+     * (ALLOW, or DENY when they said no, ignored it, or the phone was locked
+     * and nobody answered in time). Runs on a binder thread, never the main one.
+     */
+    fun onEngineRequest(context: Context, data: Bundle): Int {
+        val uid = data.intOf("from.uid", -1)
+        if (uid < 0 || uid == Process.myUid()) return MagiskGrants.DENY
+        val app = context.applicationContext
+        // Just closed unanswered: say no now rather than hold the app for a minute.
+        if (SuPromptOverlay.isSnoozed(uid)) return MagiskGrants.DENY
+        // Several su calls from one app share one prompt and one answer.
+        val latch = waiting.computeIfAbsent(uid) { java.util.concurrent.CountDownLatch(1) }
+        postPrompt(app, uid)
+        SuPromptOverlay.show(app, uid, labelAndPkg(app, uid).first, data.getString("command") ?: "", waiting = true)
+        latch.await(REQUEST_WAIT_SEC, java.util.concurrent.TimeUnit.SECONDS)
+        waiting.remove(uid, latch)
+        return runCatching {
+            kotlinx.coroutines.runBlocking { MagiskGrants.allPolicies()[uid] }
+        }.getOrNull() ?: MagiskGrants.DENY
+    }
+
     private fun labelAndPkg(context: Context, uid: Int): Pair<String, String> {
         val pm = context.packageManager
         val pkg = try { pm.getPackagesForUid(uid)?.firstOrNull() } catch (e: Exception) { null }
@@ -189,7 +226,10 @@ object SuAccess {
     suspend fun grant(context: Context, uid: Int, untilSec: Long = 0L): Boolean = withContext(Dispatchers.IO) {
         val ok = MagiskGrants.setPolicy(uid, MagiskGrants.ALLOW, untilSec)
         NotificationManagerCompat.from(context).cancel(uid)
-        if (ok) {
+        // A waiting app carries on by itself, so no "reopen it" toast then.
+        val wasWaiting = isWaiting(uid)
+        release(uid)
+        if (ok && !wasWaiting) {
             val (label, _) = labelAndPkg(context, uid)
             withContext(Dispatchers.Main) {
                 Toast.makeText(
@@ -206,6 +246,7 @@ object SuAccess {
         // Deny and stop the engine nagging us about this app (flags off).
         val ok = MagiskGrants.setPolicyFull(uid, MagiskGrants.DENY, logging = false, notification = false)
         NotificationManagerCompat.from(context).cancel(uid)
+        release(uid)
         ok
     }
 

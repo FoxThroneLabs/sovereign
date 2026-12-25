@@ -28,6 +28,12 @@ superuser manager (no separate Magisk Manager app is required):
        JAVA_PACKAGE_NAME "com.topjohnwu.magisk" -> "com.sovereign.app"
   3. native/src/core/Cargo.toml
        default features: removed "check-signature"
+  4. native/src/core/su/daemon.rs, native/src/core/su/connect.rs
+       When an app with no stored decision ("ask") requests root, the su
+       daemon calls the manager's provider with a new method "request" and
+       waits (up to 65 s) for the user's answer, then re-reads the stored
+       policy, instead of refusing at once. With an older manager that has no
+       such method the request is refused as before.
 
 The exact unified diff of these changes is included with this app as:
 
