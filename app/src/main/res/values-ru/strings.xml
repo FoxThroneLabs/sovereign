@@ -2954,4 +2954,16 @@
     <string name="ba_err_bad_desc">В этой анимации загрузки испорчен desc.txt.</string>
     <string name="ba_err_missing_part">В этой анимации загрузки нет картинок для %1$s.</string>
     <string name="files_item_one">Элементов: 1</string>
+    <string name="sh_title">Бессистемный hosts</string>
+    <string name="sh_desc">Позволяет блокировщику рекламы менять файл hosts, не трогая систему. Sovereign хранит свою копию с сохранёнными записями твоей прошивки и накладывает её поверх настоящей при каждой загрузке. Блокировщик рекламы включает это сам, когда нужно.</string>
+    <string name="sh_needs_root">Нужен рут. Файл hosts лежит на системном разделе только для чтения, который Shizuku и Foxlink изменить не могут.</string>
+    <string name="sh_magisk_module">Включён собственный модуль бессистемного hosts от Magisk, поэтому блокировщик рекламы использует его.</string>
+    <string name="sh_off">Выключено: телефон использует свой файл hosts.</string>
+    <string name="sh_on">Включено</string>
+    <string name="sh_on_blocking">Включено · блокируется сайтов: %1$d</string>
+    <string name="sh_turn_on">Включить</string>
+    <string name="sh_turn_off">Выключить</string>
+    <string name="sh_turned_on">Бессистемный hosts включён.</string>
+    <string name="sh_turned_off">Бессистемный hosts выключен. Родной файл hosts телефона вернулся.</string>
+    <string name="sh_failed">Не получилось. Проверь, что у Sovereign есть рут.</string>
 </resources>

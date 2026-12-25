@@ -2954,4 +2954,16 @@
     <string name="ba_err_bad_desc">Le desc.txt de cette animation de démarrage est cassé.</string>
     <string name="ba_err_missing_part">Il manque les images de %1$s dans cette animation de démarrage.</string>
     <string name="files_item_one">1 élément</string>
+    <string name="sh_title">Hosts sans système</string>
+    <string name="sh_desc">Permet au bloqueur de pubs de modifier le fichier hosts sans toucher au système. Sovereign garde sa propre copie, en conservant les entrées de ta ROM, et la place par-dessus l\'original à chaque démarrage. Le bloqueur de pubs l\'active tout seul si besoin.</string>
+    <string name="sh_needs_root">Nécessite le root. Le fichier hosts se trouve sur une partition système en lecture seule que Shizuku et Foxlink ne peuvent pas modifier.</string>
+    <string name="sh_magisk_module">Le module hosts sans système de Magisk est activé, donc le bloqueur de pubs utilise celui-là.</string>
+    <string name="sh_off">Désactivé : le téléphone utilise son propre fichier hosts.</string>
+    <string name="sh_on">Activé</string>
+    <string name="sh_on_blocking">Activé · %1$d sites bloqués</string>
+    <string name="sh_turn_on">Activer</string>
+    <string name="sh_turn_off">Désactiver</string>
+    <string name="sh_turned_on">Hosts sans système activé.</string>
+    <string name="sh_turned_off">Hosts sans système désactivé. Le fichier hosts d\'origine est de retour.</string>
+    <string name="sh_failed">Ça n\'a pas marché. Vérifie que Sovereign a le root.</string>
 </resources>

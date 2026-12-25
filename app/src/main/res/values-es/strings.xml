@@ -2963,4 +2963,16 @@
     <string name="ba_err_bad_desc">El desc.txt de esta animación de arranque está dañado.</string>
     <string name="ba_err_missing_part">A esta animación de arranque le faltan las imágenes de %1$s.</string>
     <string name="files_item_one">1 elemento</string>
+    <string name="sh_title">Hosts sin sistema</string>
+    <string name="sh_desc">Permite que el bloqueo de anuncios cambie el archivo hosts sin tocar el sistema. Sovereign guarda su propia copia, conservando las entradas de tu ROM, y la pone encima del original en cada arranque. Bloqueo de anuncios lo activa solo cuando hace falta.</string>
+    <string name="sh_needs_root">Necesita root. El archivo hosts está en una partición del sistema de solo lectura que Shizuku y Foxlink no pueden cambiar.</string>
+    <string name="sh_magisk_module">El módulo de hosts sin sistema de Magisk está activado, así que el bloqueo de anuncios usa ese.</string>
+    <string name="sh_off">Desactivado: el teléfono usa su propio archivo hosts.</string>
+    <string name="sh_on">Activado</string>
+    <string name="sh_on_blocking">Activado · bloqueando %1$d sitios</string>
+    <string name="sh_turn_on">Activar</string>
+    <string name="sh_turn_off">Desactivar</string>
+    <string name="sh_turned_on">Hosts sin sistema activado.</string>
+    <string name="sh_turned_off">Hosts sin sistema desactivado. Vuelve el archivo hosts original del teléfono.</string>
+    <string name="sh_failed">No funcionó. Comprueba que Sovereign tenga root.</string>
 </resources>

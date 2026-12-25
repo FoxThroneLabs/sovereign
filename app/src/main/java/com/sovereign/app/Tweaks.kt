@@ -296,6 +296,7 @@ fun SovereignTweaks() {
             }
         }
 
+        SystemlessHostsCard()
         BootAnimationCard()
     }
 }

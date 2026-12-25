@@ -2954,4 +2954,16 @@
     <string name="ba_err_bad_desc">Die desc.txt dieser Bootanimation ist fehlerhaft.</string>
     <string name="ba_err_missing_part">Dieser Bootanimation fehlen die Bilder für %1$s.</string>
     <string name="files_item_one">1 Eintrag</string>
+    <string name="sh_title">Systemlose Hosts</string>
+    <string name="sh_desc">Lässt den Werbeblocker die hosts-Datei ändern, ohne das System anzufassen. Sovereign hält eine eigene Kopie, mit den Einträgen deines ROMs, und legt sie bei jedem Start über die echte. Werbeblocker schaltet das bei Bedarf selbst ein.</string>
+    <string name="sh_needs_root">Braucht Root. Die hosts-Datei liegt auf einer schreibgeschützten Systempartition, die Shizuku und Foxlink nicht ändern können.</string>
+    <string name="sh_magisk_module">Magisks eigenes Modul für systemlose Hosts ist an, also nutzt der Werbeblocker dieses.</string>
+    <string name="sh_off">Aus: Das Handy nutzt seine eigene hosts-Datei.</string>
+    <string name="sh_on">An</string>
+    <string name="sh_on_blocking">An · blockiert %1$d Seiten</string>
+    <string name="sh_turn_on">Einschalten</string>
+    <string name="sh_turn_off">Ausschalten</string>
+    <string name="sh_turned_on">Systemlose Hosts sind an.</string>
+    <string name="sh_turned_off">Systemlose Hosts sind aus. Die eigene hosts-Datei des Handys ist zurück.</string>
+    <string name="sh_failed">Das hat nicht geklappt. Prüfe, ob Sovereign Root hat.</string>
 </resources>

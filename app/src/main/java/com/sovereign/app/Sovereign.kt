@@ -546,46 +546,70 @@ suspend fun readCpuTempC(): Int? {
     return temps.maxOrNull()?.toInt()
 }
 
-suspend fun adBlockModuleExists(): Boolean =
-    RootShell.execute("test -d /data/adb/modules/hosts && echo yes").contains("yes")
+/**
+ * True when ad blocking has somewhere to write: Magisk's own hosts module, or
+ * Sovereign's systemless hosts (turned on here when the root engine can run its
+ * boot script; see SystemlessHosts.kt). Blocking; call from IO.
+ */
+suspend fun adBlockModuleExists(): Boolean = SystemlessHosts.adTarget() != null
+
+private fun downloadAdBlockList(): java.io.File {
+    // java.io.tmpdir is this app's own cache folder on Android: no storage permission needed.
+    val tmp = java.io.File.createTempFile("adblock", ".hosts")
+    val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
+    val connection = url.openConnection() as java.net.HttpURLConnection
+    connection.connectTimeout = 15000
+    connection.readTimeout = 15000
+    connection.inputStream.use { input -> tmp.outputStream().use { output -> input.copyTo(output) } }
+    tmp.setReadable(true, false)
+    return tmp
+}
 
 /**
- * Downloads the StevenBlack hosts file and installs it into the systemless
- * hosts module. Blocking; call from IO. Returns true on success.
+ * Downloads the StevenBlack hosts list and puts it in place. Sovereign's
+ * systemless hosts keeps the ROM's own entries and adds the list after them
+ * (live at once); Magisk's hosts module gets the list as before. Blocking; call
+ * from IO. Returns true on success.
  */
 suspend fun installAdBlockHosts(): Boolean {
     return try {
-        RootShell.execute("mkdir -p /data/media/0/Sovereign")
-        val dir = java.io.File("/data/media/0/Sovereign")
-        if (!dir.exists()) dir.mkdirs()
-        val targetFile = java.io.File(dir, "adblock-hosts")
-        val url = java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")
-        val connection = url.openConnection() as java.net.HttpURLConnection
-        connection.connectTimeout = 15000
-        connection.readTimeout = 15000
-        connection.inputStream.use { input ->
-            targetFile.outputStream().use { output -> input.copyTo(output) }
+        val target = SystemlessHosts.adTarget() ?: return false
+        val tmp = downloadAdBlockList()
+        try {
+            if (target == "ours") {
+                SystemlessHosts.writeAds(tmp.absolutePath)
+            } else {
+                val cp = RootShell.execute(
+                    "mkdir -p ${HostsCore.MAGISK_MODULE}/system/etc && cp ${SovBind.q(tmp.absolutePath)} ${HostsCore.MAGISK_MODULE}/system/etc/hosts"
+                )
+                !cp.startsWith("Error")
+            }
+        } finally {
+            tmp.delete()
         }
-        RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-        val cpRes = RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-        !cpRes.startsWith("Error")
     } catch (e: Exception) {
         e.printStackTrace()
         false
     }
 }
 
-/** Installs the minimal localhost-only hosts file (ad block off). Blocking; call from IO. */
+/**
+ * Ad block off. Sovereign's systemless hosts goes back to exactly the ROM's own
+ * entries; Magisk's hosts module gets the minimal localhost file as before.
+ * Blocking; call from IO.
+ */
 suspend fun clearAdBlockHosts(): Boolean {
     return try {
-        RootShell.execute("mkdir -p /data/media/0/Sovereign")
-        val dir = java.io.File("/data/media/0/Sovereign")
-        if (!dir.exists()) dir.mkdirs()
-        val targetFile = java.io.File(dir, "adblock-hosts")
-        targetFile.writeText("127.0.0.1 localhost\n::1 ip6-localhost\n")
-        RootShell.execute("mkdir -p /data/adb/modules/hosts/system/etc")
-        val cp = RootShell.execute("cp /data/media/0/Sovereign/adblock-hosts /data/adb/modules/hosts/system/etc/hosts")
-        !cp.startsWith("Error")
+        when (SystemlessHosts.adTarget()) {
+            "ours" -> SystemlessHosts.clearAds()
+            "module" -> {
+                val cp = RootShell.execute(
+                    "mkdir -p ${HostsCore.MAGISK_MODULE}/system/etc && printf '127.0.0.1 localhost\\n::1 ip6-localhost\\n' > ${HostsCore.MAGISK_MODULE}/system/etc/hosts && echo ok"
+                )
+                cp.trim().endsWith("ok")
+            }
+            else -> false
+        }
     } catch (e: Exception) {
         false
     }

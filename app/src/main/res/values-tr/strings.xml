@@ -2954,4 +2954,16 @@
     <string name="ba_err_bad_desc">Bu açılış animasyonunun desc.txt dosyası bozuk.</string>
     <string name="ba_err_missing_part">Bu açılış animasyonunda %1$s için resimler eksik.</string>
     <string name="files_item_one">1 öge</string>
+    <string name="sh_title">Sistemsiz hosts</string>
+    <string name="sh_desc">Reklam engelleyicinin hosts dosyasını sisteme dokunmadan değiştirmesini sağlar. Sovereign, ROM\'unun girdilerini koruyarak kendi kopyasını tutar ve her açılışta gerçek dosyanın üzerine koyar. Reklam engelleyici gerektiğinde bunu kendisi açar.</string>
+    <string name="sh_needs_root">Root gerekir. hosts dosyası, Shizuku ve Foxlink\'in değiştiremediği salt okunur bir sistem bölümündedir.</string>
+    <string name="sh_magisk_module">Magisk\'in kendi sistemsiz hosts modülü açık, bu yüzden reklam engelleyici onu kullanıyor.</string>
+    <string name="sh_off">Kapalı: telefon kendi hosts dosyasını kullanıyor.</string>
+    <string name="sh_on">Açık</string>
+    <string name="sh_on_blocking">Açık · %1$d site engelleniyor</string>
+    <string name="sh_turn_on">Aç</string>
+    <string name="sh_turn_off">Kapat</string>
+    <string name="sh_turned_on">Sistemsiz hosts açıldı.</string>
+    <string name="sh_turned_off">Sistemsiz hosts kapatıldı. Telefonun kendi hosts dosyası geri geldi.</string>
+    <string name="sh_failed">Olmadı. Sovereign\'in root yetkisi olduğundan emin ol.</string>
 </resources>

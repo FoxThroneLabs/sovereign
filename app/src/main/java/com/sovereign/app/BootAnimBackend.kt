@@ -117,20 +117,10 @@ object BootAnimCore {
         return names.filter { it.startsWith(p) && isImage(it) && !isJunk(it) }.minOrNull()
     }
 
-    private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+    private fun q(s: String) = SovBind.q(s)
 
     /** Unmount every bind of ours, then bind the file over each real target. */
-    private val BIND_BODY = """
-        |F=$FILE
-        |for t in ${TARGETS.joinToString(" ")}; do
-        |    while grep -qF " ${'$'}t " /proc/self/mountinfo; do umount -l "${'$'}t" 2>/dev/null || break; done
-        |done
-        |[ -f "${'$'}F" ] || exit 0
-        |for t in ${TARGETS.joinToString(" ")}; do
-        |    [ -f "${'$'}t" ] && [ ! -L "${'$'}t" ] || continue
-        |    mount -o bind "${'$'}F" "${'$'}t"
-        |done
-        |""".trimMargin()
+    private val BIND_BODY = SovBind.body(FILE, TARGETS)
 
     /** The boot script (post-fs-data.d). */
     val PFD_SCRIPT = """
@@ -143,13 +133,10 @@ object BootAnimCore {
         |[ -f $GUARD_TRIPPED ] && exit 0
         |""".trimMargin() + "\n" + BIND_BODY + "exit 0\n"
 
-    private fun b64(s: String): String = java.util.Base64.getEncoder().encodeToString(s.toByteArray())
+    private fun b64(s: String): String = SovBind.b64(s)
 
     /** Run [body] in the system's mount namespace (where the animation runs). */
-    fun inSystemNs(body: String): String =
-        "mkdir -p $DIR; echo ${b64(body)} | base64 -d > $DIR/.run.sh; " +
-            "if command -v nsenter >/dev/null 2>&1; then nsenter -t 1 -m -- sh $DIR/.run.sh; else sh $DIR/.run.sh; fi; " +
-            "rm -f $DIR/.run.sh"
+    fun inSystemNs(body: String): String = SovBind.inSystemNs(DIR, body)
 
     /** Copy [src] in, write the boot script, and apply it now. Ends with "@@OK". */
     fun installCommand(src: String): String {
