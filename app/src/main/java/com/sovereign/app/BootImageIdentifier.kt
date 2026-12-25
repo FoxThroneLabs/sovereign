@@ -156,33 +156,10 @@ object BootImageIdentifier {
 
     // ---- ROM detection ---------------------------------------------------
 
-    // Signature props that name a custom ROM, in priority order. First present
-    // key wins. Value is the display name; the version comes from a matching
-    // *.version / *.build.version prop or the build display id.
-    private val ROM_SIGNATURES: List<Pair<String, List<String>>> = listOf(
-        "LineageOS" to listOf("ro.lineage.version", "ro.lineage.build.version", "ro.cm.version"),
-        "crDroid" to listOf("ro.crdroid.version", "ro.crdroid.build.version", "ro.crdroid.display.version"),
-        "Pixel Experience" to listOf("ro.pixelexperience.version", "org.pixelexperience.version", "ro.pe.version"),
-        "Paranoid Android" to listOf("ro.aospa.version", "ro.pa.version"),
-        "Evolution X" to listOf("ro.evolution.version", "ro.evolutionx.version"),
-        "RisingOS" to listOf("ro.rising.version"),
-        "DerpFest" to listOf("ro.derp.version"),
-        "OmniROM" to listOf("ro.omni.version"),
-        "Dirty Unicorns" to listOf("ro.du.version"),
-        "PotatoOS" to listOf("ro.potato.version"),
-        "ArrowOS" to listOf("ro.arrow.version", "ro.arrow.build.version"),
-        "/e/OS" to listOf("ro.lineage.releasetype.eos", "ro.eelo.version")
-    )
-
     internal fun detectRom(props: Map<String, String>, fingerprint: String): Pair<String, String> {
-        for ((name, keys) in ROM_SIGNATURES) {
-            for (k in keys) {
-                val v = props[k]
-                if (!v.isNullOrBlank()) return name to v
-            }
-        }
-        // Generic custom-ROM marker without a named signature.
-        props["ro.modversion"]?.takeIf { it.isNotBlank() }?.let { return "Custom ROM" to it }
+        // Custom ROMs: RomDetect checks each ROM's own props before the
+        // LineageOS base most of them share.
+        RomDetect.detect(props)?.let { return it.name to it.version }
 
         // No custom markers: classify stock by fingerprint.
         val displayId = props.firstOf("ro.build.display.id", "ro.build.id", "ro.system.build.id")
