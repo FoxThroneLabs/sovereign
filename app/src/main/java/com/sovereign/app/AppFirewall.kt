@@ -110,8 +110,16 @@ object FirewallCore {
         |if [ -f "${'$'}R" ]; then
         |  while read -r pkg wifi data; do
         |    case "${'$'}pkg" in ''|\#*) continue ;; esac
-        |    uid=${'$'}(stat -c %u "/data/data/${'$'}pkg" 2>/dev/null) ||
-        |      uid=${'$'}(cmd package list packages -U 2>/dev/null | grep "^package:${'$'}pkg uid:" | sed 's/.* uid://; s/,.*//')
+        |    # packages.list first: it can be read at boot before the phone is
+        |    # unlocked, when each app's own data folder is still locked away.
+        |    uid=""
+        |    if [ -r /data/system/packages.list ]; then
+        |      while read -r n u rest; do
+        |        [ "${'$'}n" = "${'$'}pkg" ] && { uid="${'$'}u"; break; }
+        |      done < /data/system/packages.list
+        |    fi
+        |    [ -n "${'$'}uid" ] || uid=${'$'}(stat -c %u "/data/data/${'$'}pkg" 2>/dev/null)
+        |    [ -n "${'$'}uid" ] || uid=${'$'}(cmd package list packages -U 2>/dev/null | grep "^package:${'$'}pkg uid:" | sed 's/.* uid://; s/,.*//')
         |    [ -n "${'$'}uid" ] || continue
         |    [ "${'$'}uid" -ge 10000 ] 2>/dev/null || continue
         |    if [ "${'$'}wifi" = 1 ] && [ "${'$'}data" = 1 ]; then
@@ -153,7 +161,7 @@ object FirewallCore {
         |  iptables -w -S fw_OUTPUT >/dev/null 2>&1 && break
         |  sleep 2; i=${'$'}((i + 1))
         |done
-        |sh $APPLY >/dev/null 2>&1
+        |sh $APPLY >$DIR/boot.log 2>&1
         |exit 0
         |""".trimMargin() + "\n"
 

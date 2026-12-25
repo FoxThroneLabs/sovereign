@@ -90,6 +90,11 @@ class NewToolsCoreTest {
         assertTrue(a.contains("-restore -w --noflush"))
         assertTrue(a.contains("wlan+"))
         assertTrue(a.contains("rmnet+"))
+        // At boot, before the first unlock, /data/data is locked: the uid
+        // must come from packages.list first (found on the phone, 2026-12-25).
+        val list = a.indexOf("/data/system/packages.list")
+        assertTrue(list >= 0)
+        assertTrue(list < a.indexOf("stat -c %u"))
         shParses(a)
         val b = FirewallCore.BOOT_SCRIPT
         assertTrue(b.contains("iptables -w -S fw_OUTPUT"))
