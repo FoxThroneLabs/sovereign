@@ -75,6 +75,12 @@ class BootAnimCoreTest {
         assertTrue(s.contains("[ -f ${BootAnimCore.GUARD_TRIPPED} ] && exit 0"))
         assertTrue(s.contains("mount -o bind \"\$F\" \"\$t\""))
         assertTrue(s.contains("[ ! -L \"\$t\" ]"))
+        // LineageOS-based ROMs play /data/misc/bootanim first: covered, and checked first.
+        assertEquals("/data/misc/bootanim/bootanimation.zip", BootAnimCore.TARGETS.first())
+        assertTrue(s.contains("for t in /data/misc/bootanim/bootanimation.zip /product/media/bootanimation.zip"))
+        // Restarts an animation that already started (it opens its file once), never after boot.
+        assertTrue(s.contains("[ \"\$(getprop service.bootanim.exit)\" != 1 ]"))
+        assertTrue(s.indexOf("stop bootanim") > s.indexOf("mount -o bind"))
         assertTrue(s.trimEnd().endsWith("exit 0"))
         // Paths with a quote are quoted safely.
         assertTrue(BootAnimCore.installCommand("/data/x'y.zip").contains("cp '/data/x'\\''y.zip' "))

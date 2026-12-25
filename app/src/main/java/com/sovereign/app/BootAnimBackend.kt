@@ -33,8 +33,14 @@ object BootAnimCore {
     const val SCRIPT_TAG = "Sovereign Boot Animation v1"
     const val GUARD_TRIPPED = "/data/adb/sovereign/bootguard/tripped"
 
-    /** Where Android looks for the animation (AOSP BootAnimation.cpp), real files only. */
+    /**
+     * Where the animation is looked for, real files only. LineageOS-based ROMs
+     * (Aurora, crDroid, ...) play a custom one from /data/misc/bootanim first,
+     * so ours is laid over that too when it exists (the user's file stays as it
+     * is underneath and comes back with Back to stock). Then AOSP's places.
+     */
     val TARGETS = listOf(
+        "/data/misc/bootanim/bootanimation.zip",
         "/product/media/bootanimation.zip",
         "/product/media/bootanimation-dark.zip",
         "/oem/media/bootanimation.zip",
@@ -122,6 +128,19 @@ object BootAnimCore {
     /** Unmount every bind of ours, then bind the file over each real target. */
     private val BIND_BODY = SovBind.body(FILE, TARGETS)
 
+    /**
+     * On recent Android the animation starts a moment before root's boot scripts
+     * run, and it opens its file once at start. So when it is already playing,
+     * restart it: it reopens the file and plays ours for the rest of the boot.
+     * Never once boot has finished (exit=1).
+     */
+    private val RESTART_IF_PLAYING = """
+        |if [ "${'$'}(getprop init.svc.bootanim)" = running ] && [ "${'$'}(getprop service.bootanim.exit)" != 1 ]; then
+        |    stop bootanim
+        |    start bootanim
+        |fi
+        |""".trimMargin() + "\n"
+
     /** The boot script (post-fs-data.d). */
     val PFD_SCRIPT = """
         |#!/system/bin/sh
@@ -131,7 +150,7 @@ object BootAnimCore {
         |# changed. Delete this file and $DIR to go back to the stock animation.
         |# Skipped while Sovereign's Bootloop Guard has turned modules off.
         |[ -f $GUARD_TRIPPED ] && exit 0
-        |""".trimMargin() + "\n" + BIND_BODY + "exit 0\n"
+        |""".trimMargin() + "\n" + BIND_BODY + RESTART_IF_PLAYING + "exit 0\n"
 
     private fun b64(s: String): String = SovBind.b64(s)
 
