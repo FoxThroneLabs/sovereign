@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Root-Einrichtung abgeschlossen</string>
     <string name="magisk_env_ready_text">Starte dein Telefon einmal neu, damit andere Apps Root finden.</string>
     <string name="su_grant_hour">1 Stunde</string>
+    <string name="su_popup_command">Befehl: %1$s</string>
+    <string name="su_popup_retry">Wenn sie weiter „kein Root“ meldet, öffne sie erneut.</string>
     <string name="grant_expiry_hint">Der Schalter erlaubt Root dauerhaft. Tippe auf ⏱, um es stattdessen befristet zu erlauben.</string>
     <string name="grant_expires_in">Läuft ab in %1$s</string>
     <string name="grant_expiry_title">Root für %1$s erlauben für…</string>

@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Root setup finished</string>
     <string name="magisk_env_ready_text">Restart your phone once so other apps can find root.</string>
     <string name="su_grant_hour">1 hour</string>
+    <string name="su_popup_command">Command: %1$s</string>
+    <string name="su_popup_retry">If it still says there is no root, open it again.</string>
     <string name="grant_expiry_hint">The switch grants root forever. Tap ⏱ to grant it for a limited time instead.</string>
     <string name="grant_expires_in">Expires in %1$s</string>
     <string name="grant_expiry_title">Grant root to %1$s for…</string>

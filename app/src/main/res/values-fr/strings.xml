@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Configuration root terminée</string>
     <string name="magisk_env_ready_text">Redémarrez votre téléphone une fois pour que les autres apps trouvent le root.</string>
     <string name="su_grant_hour">1 heure</string>
+    <string name="su_popup_command">Commande : %1$s</string>
+    <string name="su_popup_retry">Si elle indique toujours l\'absence de root, rouvrez-la.</string>
     <string name="grant_expiry_hint">L\'interrupteur autorise le root sans limite. Touchez ⏱ pour l\'autoriser pour une durée limitée.</string>
     <string name="grant_expires_in">Expire dans %1$s</string>
     <string name="grant_expiry_title">Autoriser le root pour %1$s pendant…</string>

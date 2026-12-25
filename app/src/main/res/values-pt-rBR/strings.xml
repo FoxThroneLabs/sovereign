@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Configuração do root concluída</string>
     <string name="magisk_env_ready_text">Reinicie o celular uma vez para que outros apps encontrem o root.</string>
     <string name="su_grant_hour">1 hora</string>
+    <string name="su_popup_command">Comando: %1$s</string>
+    <string name="su_popup_retry">Se ainda disser que não há root, abra o app de novo.</string>
     <string name="grant_expiry_hint">O botão permite o root para sempre. Toque em ⏱ para permitir só por um tempo.</string>
     <string name="grant_expires_in">Expira em %1$s</string>
     <string name="grant_expiry_title">Permitir root para %1$s por…</string>
