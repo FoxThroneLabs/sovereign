@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Konten, die dieser Schlüssel schützt (eines pro Zeile)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">Aktionen laufen über die Lane oder Root, sie brauchen also eine verbundene Foxlink oder ein gerootetes Telefon, wenn sie ausgelöst werden.</string>
     <string name="active_network">Aktives Netzwerk</string>
-    <string name="ad_block_applied_reboot_to_activate">Werbeblocker angewendet — Neustart zur Aktivierung</string>
-    <string name="ad_block_removed_reboot_to_apply">Werbeblocker entfernt — Neustart zum Anwenden</string>
+    <string name="ad_block_applied_reboot_to_activate">Werbeblocker an. Falls noch Werbung erscheint, starte das Handy neu.</string>
+    <string name="ad_block_removed_reboot_to_apply">Werbeblocker aus. Falls noch etwas blockiert ist, starte das Handy neu.</string>
     <string name="add">Hinzufügen</string>
     <string name="add_a_25th_word_optional">Ein 25. Wort hinzufügen (optional)</string>
     <string name="add_card">+ Karte hinzufügen</string>

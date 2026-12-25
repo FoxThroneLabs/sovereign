@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Accounts this key protects (one per line)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">Actions run through the lane or root, so they need Foxlink connected or a rooted phone when they fire.</string>
     <string name="active_network">Active network</string>
-    <string name="ad_block_applied_reboot_to_activate">Ad block applied — reboot to activate</string>
-    <string name="ad_block_removed_reboot_to_apply">Ad block removed — reboot to apply</string>
+    <string name="ad_block_applied_reboot_to_activate">Ad block on. If some ads still show, restart the phone.</string>
+    <string name="ad_block_removed_reboot_to_apply">Ad block off. If something stays blocked, restart the phone.</string>
     <string name="add">Add</string>
     <string name="add_a_25th_word_optional">Add a 25th word (optional)</string>
     <string name="add_card">+ Add Card</string>

@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Аккаунты, которые защищает этот ключ (по одному на строку)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">Действия выполняются через канал или рут, поэтому в момент срабатывания им нужен подключённый Foxlink или телефон с рутом.</string>
     <string name="active_network">Активная сеть</string>
-    <string name="ad_block_applied_reboot_to_activate">Блокировка рекламы применена — перезагрузись для активации</string>
-    <string name="ad_block_removed_reboot_to_apply">Блокировка рекламы удалена — перезагрузись для применения</string>
+    <string name="ad_block_applied_reboot_to_activate">Блокировка рекламы включена. Если реклама ещё видна, перезагрузи телефон.</string>
+    <string name="ad_block_removed_reboot_to_apply">Блокировка рекламы выключена. Если что-то всё ещё заблокировано, перезагрузи телефон.</string>
     <string name="add">Добавить</string>
     <string name="add_a_25th_word_optional">Добавить 25-е слово (необязательно)</string>
     <string name="add_card">+ Добавить карту</string>

@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Contas que esta chave protege (uma por linha)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">As ações são executadas pela via ou pelo root, então precisam do Foxlink conectado ou de um telefone com root quando forem disparadas.</string>
     <string name="active_network">Rede ativa</string>
-    <string name="ad_block_applied_reboot_to_activate">Bloqueio de anúncios aplicado — reinicie para ativar</string>
-    <string name="ad_block_removed_reboot_to_apply">Bloqueio de anúncios removido — reinicie para aplicar</string>
+    <string name="ad_block_applied_reboot_to_activate">Bloqueio de anúncios ligado. Se ainda aparecerem anúncios, reinicie o celular.</string>
+    <string name="ad_block_removed_reboot_to_apply">Bloqueio de anúncios desligado. Se algo continuar bloqueado, reinicie o celular.</string>
     <string name="add">Adicionar</string>
     <string name="add_a_25th_word_optional">Adicionar uma 25ª palavra (opcional)</string>
     <string name="add_card">+ Adicionar cartão</string>

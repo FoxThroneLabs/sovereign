@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Bu anahtarın koruduğu hesaplar (her satıra bir tane)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">Eylemler hat ya da root üzerinden çalışır, bu yüzden tetiklendiklerinde Foxlink bağlı ya da rootlu bir telefon gerekir.</string>
     <string name="active_network">Aktif ağ</string>
-    <string name="ad_block_applied_reboot_to_activate">Reklam engelleme uygulandı — etkinleştirmek için yeniden başlat</string>
-    <string name="ad_block_removed_reboot_to_apply">Reklam engelleme kaldırıldı — uygulamak için yeniden başlat</string>
+    <string name="ad_block_applied_reboot_to_activate">Reklam engelleme açık. Hâlâ reklam görürsen telefonu yeniden başlat.</string>
+    <string name="ad_block_removed_reboot_to_apply">Reklam engelleme kapalı. Hâlâ engellenen bir şey varsa telefonu yeniden başlat.</string>
     <string name="add">Ekle</string>
     <string name="add_a_25th_word_optional">25. bir kelime ekle (isteğe bağlı)</string>
     <string name="add_card">+ Kart Ekle</string>

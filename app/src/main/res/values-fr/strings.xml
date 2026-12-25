@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Comptes protégés par cette clé (un par ligne)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">Les actions passent par la voie ou par le root, elles ont donc besoin de Foxlink connecté ou d\'un téléphone rooté au moment où elles se déclenchent.</string>
     <string name="active_network">Réseau actif</string>
-    <string name="ad_block_applied_reboot_to_activate">Blocage des pubs appliqué — redémarrez pour l\'activer</string>
-    <string name="ad_block_removed_reboot_to_apply">Blocage des pubs retiré — redémarrez pour appliquer</string>
+    <string name="ad_block_applied_reboot_to_activate">Blocage des pubs activé. S\'il reste des pubs, redémarre le téléphone.</string>
+    <string name="ad_block_removed_reboot_to_apply">Blocage des pubs désactivé. Si quelque chose reste bloqué, redémarre le téléphone.</string>
     <string name="add">Ajouter</string>
     <string name="add_a_25th_word_optional">Ajouter un 25e mot (facultatif)</string>
     <string name="add_card">+ Ajouter une carte</string>

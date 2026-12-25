@@ -27,8 +27,8 @@
     <string name="accounts_this_key_protects_one_per_line">Akun yang dilindungi kunci ini (satu per baris)</string>
     <string name="actions_run_through_the_lane_or_root_so_they_nee">Tindakan berjalan melalui jalur atau root, jadi tindakan itu memerlukan Foxlink terhubung atau ponsel yang di-root saat dijalankan.</string>
     <string name="active_network">Jaringan aktif</string>
-    <string name="ad_block_applied_reboot_to_activate">Pemblokiran iklan diterapkan — mulai ulang untuk mengaktifkan</string>
-    <string name="ad_block_removed_reboot_to_apply">Pemblokiran iklan dihapus — mulai ulang untuk menerapkan</string>
+    <string name="ad_block_applied_reboot_to_activate">Pemblokir iklan aktif. Kalau masih ada iklan, restart ponsel.</string>
+    <string name="ad_block_removed_reboot_to_apply">Pemblokir iklan mati. Kalau masih ada yang terblokir, restart ponsel.</string>
     <string name="add">Tambah</string>
     <string name="add_a_25th_word_optional">Tambahkan kata ke-25 (opsional)</string>
     <string name="add_card">+ Tambah Kartu</string>
