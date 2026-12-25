@@ -1096,7 +1096,7 @@
     <string name="lbl_patrons">Mécènes</string>
     <string name="lbl_permission_auditor">Auditeur d\'autorisations</string>
     <string name="lbl_pick_a_color">Choisir une couleur</string>
-    <string name="lbl_pixel_rom_hub">Hub des ROM Pixel</string>
+    <string name="lbl_pixel_rom_hub">Hub des ROM</string>
     <string name="lbl_power_menu">Menu marche/arrêt</string>
     <string name="lbl_power_menu_experimental">Menu marche/arrêt (expérimental)</string>
     <string name="lbl_power_menu_items">Éléments du menu marche/arrêt</string>
