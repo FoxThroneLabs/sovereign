@@ -993,6 +993,8 @@ fun RootSnapshotCard() {
         }
     }
 
+    if (rooted == true) ScheduledBackupCard()
+
     pending?.let { action ->
         ConfirmActionDialog(
             title = "Full root snapshot",

@@ -1282,6 +1282,7 @@ class MainActivity : ComponentActivity() {
         }
         StorageForecast.schedule(applicationContext)
         StorageForecast.recordSnapshot(applicationContext)
+        if (ModuleUpdates.notifyOn(applicationContext)) ModuleUpdates.schedule(applicationContext)
         captureWidgetIntent(intent)
         Stage3Shizuku.onAppLaunch(applicationContext)
         // Arm the Magisk su-request watcher on launch (no-op off the Magisk
@@ -2926,6 +2927,7 @@ fun StandardModules() {
     ) {
         TabHeader("📦", "MODULES", tr(R.string.sv_extend_your_phone_s_powers))
         ModuleXRayCard()
+        ModuleUpdatesCard()
 
         OutlinedTextField(
             value = searchQuery,
@@ -9209,6 +9211,7 @@ fun SovereignModules() {
     ) {
         TabHeader("📦", "MODULES", tr(R.string.sv_extend_your_phone_s_powers))
         ModuleXRayCard()
+        ModuleUpdatesCard()
         InfoCard(stringResource(R.string.lbl_virtual_spaces)) {
             Row(
                 modifier = Modifier

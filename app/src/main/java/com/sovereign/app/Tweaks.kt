@@ -298,6 +298,9 @@ fun SovereignTweaks() {
 
         SystemlessHostsCard()
         BootAnimationCard()
+        SystemFontCard()
+        AppFirewallCard()
+        DeviceInfoCard()
     }
 }
 
