@@ -36,6 +36,9 @@ locked phones. Open source under GPL-3.0.
 - Virtual spaces: switch between module sets to find which module is
   causing a conflict
 - WebUI support for modules that use it
+- Module update alerts: checks your modules for newer versions once a day,
+  tells you, and updates one with a tap. The download has to be the same
+  module before it installs (new in 1.1.39)
 
 ## Safety
 
@@ -59,6 +62,9 @@ locked phones. Open source under GPL-3.0.
 - Sovereign Backup: backs up your apps (APKs) and files you pick; restore
   can install all missing apps in one go
 - Settings backup
+- Scheduled backups (root): runs the full root snapshot on its own while
+  the phone charges, into a folder you pick, and keeps the newest few.
+  Snapshots you make by hand are never deleted (new in 1.1.39)
 
 ## Tools
 
@@ -79,6 +85,12 @@ locked phones. Open source under GPL-3.0.
   1.1.38)
 - Systemless hosts (root): ad block without a module, working at once with
   no restart; turning it off brings back the exact original (new in 1.1.38)
+- System font changer (root): pick your own font file for the phone's text
+  and emoji, or go back to the phone's own. No module needed (new in 1.1.39)
+- Per-app internet blocker (root): cut any app off from Wi-Fi, mobile data
+  or both. Blocks stay after a restart, and no VPN is used (new in 1.1.39)
+- Device name editor (root): change the model, brand and maker name that
+  apps see, with a button to go back to the original (new in 1.1.39)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
