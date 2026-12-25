@@ -955,9 +955,9 @@ fun getCachedCommunityStats(context: Context): CommunityStats? {
 suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext(Dispatchers.IO) {
     try {
         val repos = listOf(
-            "biohazard12/sovereign-apps",
-            "biohazard12/sovereign-modules",
-            "biohazard12/sovereign-roms"
+            "FoxThroneLabs/sovereign-apps",
+            "FoxThroneLabs/sovereign-modules",
+            "FoxThroneLabs/sovereign-roms"
         )
 
         var totalStars = 0

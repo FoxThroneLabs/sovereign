@@ -166,9 +166,9 @@ object ModuleRevocation {
 object ModuleRevocationClient {
 
     private const val LIST_URL =
-        "https://raw.githubusercontent.com/biohazard12/sovereign-modules/main/revocations.json"
+        "https://raw.githubusercontent.com/FoxThroneLabs/sovereign-modules/main/revocations.json"
     private const val SIG_URL =
-        "https://raw.githubusercontent.com/biohazard12/sovereign-modules/main/revocations.json.sig"
+        "https://raw.githubusercontent.com/FoxThroneLabs/sovereign-modules/main/revocations.json.sig"
     private const val CACHE_LIST_NAME = "revocations.json"
     private const val CACHE_SIG_NAME = "revocations.json.sig"
 

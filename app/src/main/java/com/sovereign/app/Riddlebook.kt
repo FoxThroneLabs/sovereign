@@ -244,7 +244,7 @@ object RiddlebookProgress {
  *  cache, then the bundled pack. */
 object RiddlebookRepository {
     private const val CATALOG_URL =
-        "https://raw.githubusercontent.com/biohazard12/sovereign-modules/main/repo.json"
+        "https://raw.githubusercontent.com/FoxThroneLabs/sovereign-modules/main/repo.json"
     private const val MODULE_ID = "riddlebook"
     private const val CACHE_FILE = "riddlebook-pack-cache.json"
 

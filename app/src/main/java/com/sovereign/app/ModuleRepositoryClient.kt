@@ -28,7 +28,7 @@ data class RemoteModule(
 
 object ModuleRepositoryClient {
     private const val MODULES_API_URL =
-        "https://raw.githubusercontent.com/biohazard12/sovereign-modules/main/repo.json"
+        "https://raw.githubusercontent.com/FoxThroneLabs/sovereign-modules/main/repo.json"
 
     suspend fun fetchAvailableModules(): List<RemoteModule> = withContext(Dispatchers.IO) {
         try {

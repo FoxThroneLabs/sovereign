@@ -10,7 +10,7 @@ package com.sovereign.app
 //
 // The trust rules from root-app-store-design.md are enforced here, not
 // just displayed:
-// - Catalog entries come only from biohazard12/sovereign-apps/apps.json.
+// - Catalog entries come only from FoxThroneLabs/sovereign-apps/apps.json.
 // - An entry is installable ONLY when it carries a direct official
 //   apk_url AND a sha256 AND a cert_sha256 recorded after Sovereign
 //   downloaded that exact APK from the developer's official source and
@@ -101,7 +101,7 @@ data class RemoteRootApp(
 
 object RootAppRepositoryClient {
     private const val APPS_API_URL =
-        "https://raw.githubusercontent.com/biohazard12/sovereign-apps/main/apps.json"
+        "https://raw.githubusercontent.com/FoxThroneLabs/sovereign-apps/main/apps.json"
 
     /** Fetch the curated root-app catalog. Empty list on any failure —
      * the UI shows its empty state rather than partial, untrusted data. */

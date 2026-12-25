@@ -28,7 +28,7 @@ data class RemoteRom(
 
 object RomRepositoryClient {
     private const val ROMS_API_URL =
-        "https://raw.githubusercontent.com/biohazard12/sovereign-roms/main/roms.json"
+        "https://raw.githubusercontent.com/FoxThroneLabs/sovereign-roms/main/roms.json"
 
     /** Every curated ROM in the catalog. */
     suspend fun fetchAllRoms(): List<RemoteRom> = withContext(Dispatchers.IO) {
