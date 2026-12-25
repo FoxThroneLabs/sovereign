@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">yeterli boş alan yok</string>
     <string name="ota_err_canceled">iptal edildi</string>
     <string name="ota_err_signature">güncelleme ROM\'un tarafından imzalanmamış</string>
+    <string name="hub_changelog_show">Değişiklikleri göster</string>
+    <string name="hub_changelog_hide">Değişiklikleri gizle</string>
 </resources>

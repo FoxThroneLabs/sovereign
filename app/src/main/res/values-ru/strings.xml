@@ -316,7 +316,7 @@
     <string name="flash_the_backed_up_patched_image_this_will_re_r">Прошить сохранённый пропатченный образ? Это вернёт рут на твоё устройство.</string>
     <string name="flat_editorial_sections_with_rules_like_newsprin">Плоские редакционные разделы с линейками, как газетная бумага.</string>
     <string name="floating_pill_navigation_instead_of_the_classic">Плавающая навигация-таблетка вместо классической панели.</string>
-    <string name="force_doze_now">Принудительно включить Doze сейчас</string>
+    <string name="force_doze_now">Включить Doze</string>
     <string name="force_stop">Остановить принудительно</string>
     <string name="forget">Забыть</string>
     <string name="forgot_password">Забыл пароль?</string>
@@ -421,7 +421,7 @@
     <string name="looking_for_the_paired_phone_s_connect_service_i">Ищу сервис подключения сопряжённого телефона. Он появляется, когда на том телефоне ВКЛЮЧЕНА беспроводная отладка и он в этой сети Wi-Fi \u2014 для этого телефона это переключатель Шага 1.</string>
     <string name="magisk_format_modules_partial_compatibility_sove">"Модули формата Magisk — частичная совместимость. Движок Sovereign выполняет "</string>
     <string name="magisk_is_the_proven_recommended_engine_sovereig">"Magisk — проверенный и рекомендуемый движок: Sovereign патчит твой "</string>
-    <string name="make_doze_aggressive">Сделать Doze агрессивным</string>
+    <string name="make_doze_aggressive">Агрессивный Doze</string>
     <string name="manage_root_permissions_logging_and_settings_for">Управляй разрешениями рута, журналированием и настройками для приложений, которым нужен доступ суперпользователя.</string>
     <string name="manual_entry_fallback">Запасной вариант ручного ввода</string>
     <string name="mark_all_as_seen">Отметить всё как просмотренное</string>
@@ -626,7 +626,7 @@
     <string name="reset">Сбросить</string>
     <string name="reset_all">Сбросить всё</string>
     <string name="reset_count">Сбросить счёт</string>
-    <string name="reset_doze_to_stock">Сбросить Doze к стоковому</string>
+    <string name="reset_doze_to_stock">Сбросить Doze</string>
     <string name="reset_vault">Сбросить сейф</string>
     <string name="reset_vault_2">Сбросить сейф?</string>
     <string name="restart_server">Перезапустить сервер</string>
@@ -870,7 +870,7 @@
     <string name="turn_on_wipe">Включить стирание?</string>
     <string name="turn_on_wipe_2">Включить стирание</string>
     <string name="type">Тип</string>
-    <string name="type_instead">Ввести вместо этого</string>
+    <string name="type_instead">Ввести вручную</string>
     <string name="type_or_paste_text_here">Введи или вставь текст сюда</string>
     <string name="unlock_with_biometrics">Разблокировать по биометрии</string>
     <string name="unroot">УДАЛИТЬ РУТ</string>
@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">недостаточно свободного места</string>
     <string name="ota_err_canceled">отменено</string>
     <string name="ota_err_signature">обновление не подписано твоей прошивкой</string>
+    <string name="hub_changelog_show">Список изменений</string>
+    <string name="hub_changelog_hide">Скрыть изменения</string>
 </resources>

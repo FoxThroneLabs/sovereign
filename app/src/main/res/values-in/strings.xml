@@ -316,7 +316,7 @@
     <string name="flash_the_backed_up_patched_image_this_will_re_r">Flash image cadangan yang sudah dipatch? Ini akan me-root ulang perangkat kamu.</string>
     <string name="flat_editorial_sections_with_rules_like_newsprin">Bagian editorial datar dengan garis, seperti Newsprint.</string>
     <string name="floating_pill_navigation_instead_of_the_classic">Navigasi pil mengambang, bukan bilah klasik.</string>
-    <string name="force_doze_now">Paksa Doze sekarang</string>
+    <string name="force_doze_now">Paksa Doze</string>
     <string name="force_stop">Paksa berhenti</string>
     <string name="forget">Lupakan</string>
     <string name="forgot_password">Lupa kata sandi?</string>
@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">ruang kosong tidak cukup</string>
     <string name="ota_err_canceled">dibatalkan</string>
     <string name="ota_err_signature">pembaruan tidak ditandatangani oleh ROM-mu</string>
+    <string name="hub_changelog_show">Lihat perubahan</string>
+    <string name="hub_changelog_hide">Sembunyikan perubahan</string>
 </resources>

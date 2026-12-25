@@ -54,4 +54,27 @@ class RomFeedTest {
         val m = RomFeed.parsePropertyFiles("payload.bin:1:2,broken,x:y:z, metadata:3:4")
         assertEquals(mapOf("payload.bin" to (1L to 2L), "metadata" to (3L to 4L)), m)
     }
+
+    @Test fun parse_crdroidEvolutionShape_downloadAndTimestamp() {
+        val json = """{"response":[{"filename":"crDroidAndroid-17.0-20261127-panther-v13.1.zip",
+            "download":"https://sourceforge.net/projects/crdroid/files/panther/13.x/crDroidAndroid-17.0-20261127-panther-v13.1.zip/download",
+            "timestamp":1795798497,"sha256":"21c957220aad64931e544dac144f24f8cc7e94094bd47f8efa79c1498d692f47",
+            "size":1910248290,"version":"13.1","os_patch_level":"2026-11-01","os_sdk_level":37}]}"""
+        val b = RomFeed.parse(json, sdk = 37).single()
+        assertEquals("crDroidAndroid-17.0-20261127-panther-v13.1.zip", b.fileName)
+        assertTrue(b.url.startsWith("https://sourceforge.net/"))
+        assertEquals(1795798497L, b.datetime)
+        assertEquals("13.1", b.version)
+        assertEquals("2026-11-01", b.osPatchLevel)
+    }
+
+    @Test fun parse_skipsBuildsForAnotherAndroidVersion() {
+        val json = """{"response":[
+            {"filename":"e-4.5.2-a15-official-panther.zip","url":"https://ota.ecloud.global/a15.zip","timestamp":1797446677,"api_level":"35","changes":"Fixes"},
+            {"filename":"e-4.5.1-a16-official-panther.zip","url":"https://ota.ecloud.global/a16.zip","timestamp":1795000000,"api_level":"36","changes":"Android 16 notes"}]}"""
+        val b = RomFeed.parse(json, sdk = 36).single()
+        assertEquals("e-4.5.1-a16-official-panther.zip", b.fileName)
+        assertEquals("Android 16 notes", b.changes)
+        assertEquals(2, RomFeed.parse(json).size)   // no filter without a known SDK
+    }
 }

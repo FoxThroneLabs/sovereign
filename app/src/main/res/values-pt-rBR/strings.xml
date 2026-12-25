@@ -316,7 +316,7 @@
     <string name="flash_the_backed_up_patched_image_this_will_re_r">Instalar a imagem corrigida do backup? Isso fará root novamente no seu aparelho.</string>
     <string name="flat_editorial_sections_with_rules_like_newsprin">Seções editoriais planas com linhas, como papel de jornal.</string>
     <string name="floating_pill_navigation_instead_of_the_classic">Navegação em pílula flutuante em vez da barra clássica.</string>
-    <string name="force_doze_now">Forçar o Doze agora</string>
+    <string name="force_doze_now">Forçar Doze</string>
     <string name="force_stop">Forçar parada</string>
     <string name="forget">Esquecer</string>
     <string name="forgot_password">Esqueceu a senha?</string>
@@ -421,7 +421,7 @@
     <string name="looking_for_the_paired_phone_s_connect_service_i">Procurando o serviço de conexão do telefone pareado. Ele aparece quando a Depuração sem fio desse telefone está ATIVADA e ele está neste Wi-Fi \u2014 para este telefone, esse é o interruptor da Etapa 1.</string>
     <string name="magisk_format_modules_partial_compatibility_sove">"Módulos no formato Magisk — compatibilidade parcial. O mecanismo do Sovereign executa o "</string>
     <string name="magisk_is_the_proven_recommended_engine_sovereig">"O Magisk é o mecanismo comprovado e recomendado: o Sovereign corrige o seu "</string>
-    <string name="make_doze_aggressive">Tornar o Doze agressivo</string>
+    <string name="make_doze_aggressive">Doze agressivo</string>
     <string name="manage_root_permissions_logging_and_settings_for">Gerencie permissões de root, registros e configurações para apps que exigem acesso de superusuário.</string>
     <string name="manual_entry_fallback">Alternativa de entrada manual</string>
     <string name="mark_all_as_seen">Marcar tudo como visto</string>
@@ -626,7 +626,7 @@
     <string name="reset">Redefinir</string>
     <string name="reset_all">Redefinir tudo</string>
     <string name="reset_count">Redefinir contagem</string>
-    <string name="reset_doze_to_stock">Redefinir o Doze para o original</string>
+    <string name="reset_doze_to_stock">Doze original</string>
     <string name="reset_vault">Redefinir cofre</string>
     <string name="reset_vault_2">Redefinir cofre?</string>
     <string name="restart_server">Reiniciar servidor</string>
@@ -870,7 +870,7 @@
     <string name="turn_on_wipe">Ativar a limpeza?</string>
     <string name="turn_on_wipe_2">Ativar Limpeza</string>
     <string name="type">Tipo</string>
-    <string name="type_instead">Digitar em vez disso</string>
+    <string name="type_instead">Digitar</string>
     <string name="type_or_paste_text_here">Digite ou cole o texto aqui</string>
     <string name="unlock_with_biometrics">Desbloquear com biometria</string>
     <string name="unroot">REMOVER ROOT</string>
@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">não há espaço livre suficiente</string>
     <string name="ota_err_canceled">cancelada</string>
     <string name="ota_err_signature">a atualização não é assinada pela sua ROM</string>
+    <string name="hub_changelog_show">Ver mudanças</string>
+    <string name="hub_changelog_hide">Ocultar mudanças</string>
 </resources>

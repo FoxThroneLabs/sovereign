@@ -49,6 +49,10 @@ object OtaInstaller {
     private val _builds = MutableStateFlow<List<RomFeed.Build>>(emptyList())
     val builds: StateFlow<List<RomFeed.Build>> = _builds
 
+    /** The ROM's changelog for this device (or the newest build's notes), when published. */
+    private val _changelog = MutableStateFlow<String?>(null)
+    val changelog: StateFlow<String?> = _changelog
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
@@ -75,6 +79,8 @@ object OtaInstaller {
                 _state.value = State.CheckFailed(tr(R.string.ota_feed_error)); return@launch
             }
             _builds.value = list
+            _changelog.value = RomFeed.changelogUrl(app, props)?.let { RomFeed.fetchText(it) }
+                ?: list.firstOrNull()?.changes
             val current = props["ro.build.date.utc"]?.toLongOrNull() ?: 0L
             val newest = list.firstOrNull { !it.isIncremental || it.sourceIncremental == props["ro.build.version.incremental"] }
             _state.value = if (newest != null && newest.datetime > current) State.Available(newest)

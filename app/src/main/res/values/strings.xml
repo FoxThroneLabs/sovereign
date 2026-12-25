@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">not enough free space</string>
     <string name="ota_err_canceled">canceled</string>
     <string name="ota_err_signature">the update isn\'t signed by your ROM</string>
+    <string name="hub_changelog_show">Show changelog</string>
+    <string name="hub_changelog_hide">Hide changelog</string>
 </resources>

@@ -316,7 +316,7 @@
     <string name="flash_the_backed_up_patched_image_this_will_re_r">Flasher l\'image patchée sauvegardée ? Cela re-rootera votre appareil.</string>
     <string name="flat_editorial_sections_with_rules_like_newsprin">Sections éditoriales plates avec des filets, comme Newsprint.</string>
     <string name="floating_pill_navigation_instead_of_the_classic">Navigation en pilule flottante au lieu de la barre classique.</string>
-    <string name="force_doze_now">Forcer Doze maintenant</string>
+    <string name="force_doze_now">Forcer Doze</string>
     <string name="force_stop">Forcer l\'arrêt</string>
     <string name="forget">Oublier</string>
     <string name="forgot_password">Mot de passe oublié ?</string>
@@ -625,8 +625,8 @@
     <string name="rescue_mode_arrives_with_the_root_modules_nothin">Le mode Secours arrive avec les modules root. Rien ici ne fonctionne encore, et cette carte le dit.</string>
     <string name="reset">Réinitialiser</string>
     <string name="reset_all">Tout réinitialiser</string>
-    <string name="reset_count">Réinitialiser le compteur</string>
-    <string name="reset_doze_to_stock">Réinitialiser Doze aux valeurs d\'origine</string>
+    <string name="reset_count">Remettre à zéro</string>
+    <string name="reset_doze_to_stock">Doze d\'origine</string>
     <string name="reset_vault">Réinitialiser le Vault</string>
     <string name="reset_vault_2">Réinitialiser le Vault ?</string>
     <string name="restart_server">Redémarrer le serveur</string>
@@ -678,7 +678,7 @@
     <string name="save_name">Nom d\'enregistrement</string>
     <string name="save_patched_image">Enregistrer l\'image patchée</string>
     <string name="save_sovereign_s_own_setup_theme_style_packs_tog">Enregistrez la propre configuration de Sovereign - thème, packs de style, interrupteurs et paramètres des cartes - dans un seul fichier, et récupérez-la après une réinstallation ou un effacement. Les clés API de Sage ne sont pas dans ce fichier : elles voyagent dans la sauvegarde chiffrée du Vault (Vault - Paramètres - Sauvegarde). L\'état de la période bêta n\'est jamais inclus, et le Vault lui-même est distinct et intact.</string>
-    <string name="save_to_downloads">Enregistrer dans Téléchargements</string>
+    <string name="save_to_downloads">Enregistrer</string>
     <string name="save_your_apps_and_files_restore_them_on_any_rom">Sauvegardez vos applications et fichiers, restaurez-les sur n\'importe quelle ROM</string>
     <string name="saved">"Enregistré : "</string>
     <string name="scan_did_not_finish_try_again">L\'analyse ne s\'est pas terminée - réessayez.</string>
@@ -870,7 +870,7 @@
     <string name="turn_on_wipe">Activer l\'effacement ?</string>
     <string name="turn_on_wipe_2">Activer l\'effacement</string>
     <string name="type">Type</string>
-    <string name="type_instead">Taper à la place</string>
+    <string name="type_instead">Saisir</string>
     <string name="type_or_paste_text_here">Tapez ou collez du texte ici</string>
     <string name="unlock_with_biometrics">Déverrouiller avec la biométrie</string>
     <string name="unroot">RETIRER LE ROOT</string>
@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">pas assez d\'espace libre</string>
     <string name="ota_err_canceled">annulée</string>
     <string name="ota_err_signature">la mise à jour n\'est pas signée par votre ROM</string>
+    <string name="hub_changelog_show">Voir les changements</string>
+    <string name="hub_changelog_hide">Masquer les changements</string>
 </resources>

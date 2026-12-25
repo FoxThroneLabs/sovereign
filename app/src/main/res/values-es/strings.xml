@@ -630,7 +630,7 @@
     <string name="rescue_mode_arrives_with_the_root_modules_nothin">El Modo Rescate llega con los módulos de root. Nada de aquí está funcionando aún, así que esta tarjeta lo dice claramente.</string>
     <string name="reset">Restablecer</string>
     <string name="reset_all">Restablecer todo</string>
-    <string name="reset_count">Restablecer el conteo</string>
+    <string name="reset_count">Reiniciar conteo</string>
     <string name="reset_doze_to_stock">Restablecer Doze a stock</string>
     <string name="reset_vault">Restablecer la bóveda</string>
     <string name="reset_vault_2">¿Restablecer la bóveda?</string>
@@ -877,7 +877,7 @@
     <string name="turn_on_wipe">¿Activar el borrado?</string>
     <string name="turn_on_wipe_2">Activar el borrado</string>
     <string name="type">Tipo</string>
-    <string name="type_instead">Escribir en su lugar</string>
+    <string name="type_instead">Escribir</string>
     <string name="type_or_paste_text_here">Escribe o pega texto aquí</string>
     <string name="unlock_with_biometrics">Desbloquear con biometría</string>
     <string name="unroot">DESROOTEAR</string>
@@ -2854,4 +2854,6 @@
     <string name="ota_err_space">no hay espacio libre suficiente</string>
     <string name="ota_err_canceled">cancelada</string>
     <string name="ota_err_signature">la actualización no está firmada por tu ROM</string>
+    <string name="hub_changelog_show">Ver cambios</string>
+    <string name="hub_changelog_hide">Ocultar cambios</string>
 </resources>

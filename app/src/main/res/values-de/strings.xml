@@ -316,7 +316,7 @@
     <string name="flash_the_backed_up_patched_image_this_will_re_r">Das gesicherte gepatchte Image flashen? Das wird dein Gerät erneut rooten.</string>
     <string name="flat_editorial_sections_with_rules_like_newsprin">Flache redaktionelle Abschnitte mit Linien, wie Zeitungspapier.</string>
     <string name="floating_pill_navigation_instead_of_the_classic">Schwebende Pillen-Navigation statt der klassischen Leiste.</string>
-    <string name="force_doze_now">Doze jetzt erzwingen</string>
+    <string name="force_doze_now">Doze erzwingen</string>
     <string name="force_stop">Stopp erzwingen</string>
     <string name="forget">Vergessen</string>
     <string name="forgot_password">Passwort vergessen?</string>
@@ -626,7 +626,7 @@
     <string name="reset">Zurücksetzen</string>
     <string name="reset_all">Alles zurücksetzen</string>
     <string name="reset_count">Zähler zurücksetzen</string>
-    <string name="reset_doze_to_stock">Doze auf Stock zurücksetzen</string>
+    <string name="reset_doze_to_stock">Doze zurücksetzen</string>
     <string name="reset_vault">Vault zurücksetzen</string>
     <string name="reset_vault_2">Vault zurücksetzen?</string>
     <string name="restart_server">Server neu starten</string>
@@ -870,7 +870,7 @@
     <string name="turn_on_wipe">Löschung einschalten?</string>
     <string name="turn_on_wipe_2">Löschung einschalten</string>
     <string name="type">Typ</string>
-    <string name="type_instead">Stattdessen tippen</string>
+    <string name="type_instead">Eintippen</string>
     <string name="type_or_paste_text_here">Text hier eingeben oder einfügen</string>
     <string name="unlock_with_biometrics">Mit Biometrie entsperren</string>
     <string name="unroot">UNROOT</string>
@@ -2845,4 +2845,6 @@
     <string name="ota_err_space">nicht genug freier Speicher</string>
     <string name="ota_err_canceled">abgebrochen</string>
     <string name="ota_err_signature">das Update ist nicht von deinem ROM signiert</string>
+    <string name="hub_changelog_show">Änderungen zeigen</string>
+    <string name="hub_changelog_hide">Änderungen ausblenden</string>
 </resources>

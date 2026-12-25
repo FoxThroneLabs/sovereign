@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,6 +111,7 @@ fun RomOtaSection(rom: RomDetect.Rom) {
             StatusRow(stringResource(R.string.lbl_ota_new_build), "${b.version} · ${buildDate(b.datetime)}", true)
             b.osPatchLevel?.let { StatusRow(stringResource(R.string.lbl_security_patch_2), it, true) }
             StatusRow(stringResource(R.string.lbl_ota_size), Formatter.formatFileSize(context, b.size), true)
+            RomChangelog()
             Spacer(modifier = Modifier.height(8.dp))
             CardButton(stringResource(R.string.ota_install_update)) { confirm = b }
         }
@@ -252,7 +256,36 @@ fun CustomRomHub(rom: RomDetect.Rom) {
             Spacer(modifier = Modifier.height(8.dp))
         }
         message?.let { Text(it, color = Color.Gray, fontSize = 13.sp) }
+        RomChangelog()
     }
     Spacer(modifier = Modifier.height(4.dp))
     Text(stringResource(R.string.hub_stock_hidden, rom.name), color = Color.Gray, fontSize = 12.sp)
+}
+
+/**
+ * "Changelog" row that opens the ROM's published notes for this device (fetched
+ * with the feed). Shows nothing when the ROM publishes none.
+ */
+@Composable
+internal fun RomChangelog() {
+    val text by OtaInstaller.changelog.collectAsState()
+    val notes = text ?: return
+    var open by remember { mutableStateOf(false) }
+    Spacer(modifier = Modifier.height(4.dp))
+    androidx.compose.material3.TextButton(onClick = { open = !open }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+        Text(
+            stringResource(if (open) R.string.hub_changelog_hide else R.string.hub_changelog_show),
+            color = Orange, fontSize = 14.sp, fontWeight = FontWeight.Bold
+        )
+    }
+    if (open) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 320.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(notes, color = currentTheme().bodyText, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
 }
