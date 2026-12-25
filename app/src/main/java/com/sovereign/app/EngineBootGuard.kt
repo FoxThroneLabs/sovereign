@@ -13,17 +13,20 @@ import kotlinx.coroutines.withContext
  * Sovereign's own daemon has its tiered guard (BootloopGuard / rescue.rs). This
  * object covers the engines a phone actually runs today:
  *
- *  - MAGISK (Sovereign's bundled engine or a normal Magisk): Magisk v31.1 already
- *    guards itself (core/bootstages.rs post_fs_data): it counts boots that never
- *    reach boot-complete and, on the third start in a row (2 failed boots), turns
- *    off every module and Zygisk. It does that silently and turns off modules the
- *    user had off on purpose too. So Sovereign keeps a snapshot of which modules
- *    (and whether Zygisk) were on after each healthy boot, notices when Magisk's
- *    safe mode fired, tells the user, and turns back on exactly what was on.
+ *  - MAGISK (Sovereign's bundled engine or a normal Magisk): Magisk v31.1 has its
+ *    own counter (core/bootstages.rs post_fs_data): on the third start in a row
+ *    (2 failed boots) it turns off every module and Zygisk - and from then on it
+ *    skips every boot script, so nothing could act on a phone that still fails.
+ *    So on Magisk Sovereign's own guard script pair takes over: it keeps Magisk's
+ *    count at 0, does the same stage 1 itself (remembering exactly what it turned
+ *    off), and adds stage 2, Auto-Unroot (AutoUnroot.kt): after
+ *    [UNROOT_FAILED_BOOTS] failed boots it puts the stock image back. With the
+ *    scripts gone (or broken), Magisk's own counter works as before. Magisk's
+ *    volume-key safe mode is still noticed through its log line and the snapshot.
  *
  *  - KERNELSU / APATCH: they run /data/adb/post-fs-data.d + service.d scripts but
- *    have no automatic counter (only a volume-key safe mode). Sovereign installs
- *    its own small guard script pair there (see PFD_SCRIPT / SVC_SCRIPT).
+ *    have no automatic counter (only a volume-key safe mode). The same guard
+ *    script pair, stage 1 only (no stock rebuild for these engines).
  *
  *  - KERNEL_PATCH (Sovereign's kernel method): KernelPatch has no module system,
  *    so there is nothing to turn off. KernelPatch's safe mode (volume-down while
@@ -39,10 +42,13 @@ object EngineBootGuard {
     private const val GUARD_DIR = "/data/adb/sovereign/bootguard"
     private const val PFD_PATH = "/data/adb/post-fs-data.d/sovereign_bootguard.sh"
     private const val SVC_PATH = "/data/adb/service.d/sovereign_bootguard_ok.sh"
-    private const val SCRIPT_TAG = "Sovereign Bootloop Guard v1"
+    private const val SCRIPT_TAG = "Sovereign Bootloop Guard v2"
 
-    /** Failed boots in a row before the script guard turns modules off. */
-    const val SCRIPT_FAILED_BOOTS = 3
+    /** Failed boots in a row before the script guard turns modules off (Magisk's own number). */
+    const val SCRIPT_FAILED_BOOTS = 2
+
+    /** Failed boots in a row before Auto-Unroot puts the stock image back (2 more with modules off). */
+    const val UNROOT_FAILED_BOOTS = 4
 
     private const val PREFS = "sovereign_prefs"
     private const val SNAP_MODULES = "bootguard_magisk_enabled_modules"
@@ -53,26 +59,66 @@ object EngineBootGuard {
     private val PFD_SCRIPT = """
         |#!/system/bin/sh
         |# $SCRIPT_TAG - installed by the Sovereign app.
-        |# Runs early in every boot. Counts boots that never finish; after
-        |# $SCRIPT_FAILED_BOOTS failed boots in a row it turns off every enabled module and
-        |# remembers which, so Sovereign can turn exactly those back on. Its partner
-        |# in service.d resets the count once a boot completes. Delete both files
-        |# to remove the guard.
+        |# Runs early in every boot and counts boots that never finish. After
+        |# $SCRIPT_FAILED_BOOTS failed boots in a row it turns off every enabled module (and Zygisk
+        |# on Magisk) and remembers which, so Sovereign can turn exactly those back on.
+        |# On Magisk, after $UNROOT_FAILED_BOOTS it puts the stock boot image Sovereign prepared
+        |# back and restarts without root (Auto-Unroot). Its partner in service.d
+        |# resets the count once a boot completes. Delete both files to remove the
+        |# guard (Magisk's own counter then works again).
+        |umask 077
         |D=$GUARD_DIR
         |mkdir -p "${'$'}D" || exit 0
         |n=${'$'}(cat "${'$'}D/count" 2>/dev/null)
         |case "${'$'}n" in ''|*[!0-9]*) n=0 ;; esac
         |echo ${'$'}((n + 1)) > "${'$'}D/count"
+        |MG=
+        |command -v magisk >/dev/null 2>&1 && MG=1
+        |# Magisk stops running boot scripts once its own counter trips; keep it at 0
+        |# so this guard keeps running. (It reads the count before scripts run.)
+        |[ -n "${'$'}MG" ] && magisk --sqlite "REPLACE INTO settings (key,value) VALUES('bootloop',0)" >/dev/null 2>&1
         |sync
-        |[ "${'$'}n" -ge $SCRIPT_FAILED_BOOTS ] || exit 0
-        |[ -f "${'$'}D/tripped" ] && exit 0
-        |for m in /data/adb/modules/*; do
-        |    [ -d "${'$'}m" ] || continue
-        |    [ -f "${'$'}m/disable" ] && continue
-        |    touch "${'$'}m/disable" && echo "${'$'}{m##*/}" >> "${'$'}D/disabled"
-        |done
-        |date +%s > "${'$'}D/tripped"
+        |# Stage 1: modules off (Magisk: Zygisk too). Applies to this boot already.
+        |if [ "${'$'}n" -ge $SCRIPT_FAILED_BOOTS ] && [ ! -f "${'$'}D/tripped" ]; then
+        |    for m in /data/adb/modules/*; do
+        |        [ -d "${'$'}m" ] || continue
+        |        [ -f "${'$'}m/disable" ] && continue
+        |        touch "${'$'}m/disable" && echo "${'$'}{m##*/}" >> "${'$'}D/disabled"
+        |    done
+        |    if [ -n "${'$'}MG" ]; then
+        |        case "${'$'}(magisk --sqlite "SELECT value FROM settings WHERE key='zygisk'" 2>/dev/null)" in
+        |            *value=1*) echo 1 > "${'$'}D/zygisk_was_on"
+        |                magisk --sqlite "REPLACE INTO settings (key,value) VALUES('zygisk',0)" >/dev/null 2>&1 ;;
+        |        esac
+        |    fi
+        |    date +%s > "${'$'}D/tripped"
+        |    sync
+        |fi
+        |# Stage 2 (Auto-Unroot, Magisk): only with an image the app prepared, on the
+        |# same slot, while the partition still holds exactly the prepared image.
+        |[ "${'$'}n" -ge $UNROOT_FAILED_BOOTS ] || exit 0
+        |[ -f "${'$'}D/unroot.conf" ] && [ ! -f "${'$'}D/unrooted" ] || exit 0
+        |. "${'$'}D/unroot.conf"
+        |[ "${'$'}ENABLED" = 1 ] || exit 0
+        |[ "${'$'}(getprop ro.boot.slot_suffix)" = "${'$'}SLOT" ] || exit 0
+        |[ -e "${'$'}PART" ] || exit 0
+        |[ "${'$'}(sha256sum "${'$'}PART" | cut -d' ' -f1)" = "${'$'}PATCHED_SHA" ] || { date +%s > "${'$'}D/unroot_skipped"; exit 0; }
+        |[ "${'$'}(sha256sum "${'$'}D/stock.img" | cut -d' ' -f1)" = "${'$'}STOCK_SHA" ] || exit 0
+        |dd if="${'$'}D/stock.img" of="${'$'}PART" bs=4M conv=fsync 2>/dev/null
         |sync
+        |if [ "${'$'}(head -c "${'$'}STOCK_LEN" "${'$'}PART" | sha256sum | cut -d' ' -f1)" != "${'$'}STOCK_SHA" ]; then
+        |    dd if="${'$'}D/patched.img" of="${'$'}PART" bs=4M conv=fsync 2>/dev/null
+        |    sync
+        |    date +%s > "${'$'}D/unroot_failed"
+        |    exit 0
+        |fi
+        |date +%s > "${'$'}D/unrooted"
+        |echo 0 > "${'$'}D/count"
+        |if [ -n "${'$'}MARK" ]; then
+        |    echo "${'$'}(date +%s) ${'$'}n ${'$'}NAME" > "${'$'}MARK" && chown "${'$'}MARK_UID:${'$'}MARK_UID" "${'$'}MARK" && chmod 0600 "${'$'}MARK" && chcon "${'$'}MARK_CTX" "${'$'}MARK"
+        |fi
+        |sync
+        |/system/bin/reboot || setprop sys.powerctl reboot
         |exit 0
         |""".trimMargin()
 
@@ -135,12 +181,14 @@ object EngineBootGuard {
                     Status(engine, scriptTripped())
                 }
                 Engine.MAGISK -> {
-                    removeScripts()   // Magisk guards itself; ours would only double-count
+                    ensureScripts()   // takes over from Magisk's counter (see header)
                     if (atBoot && magiskSafeModeThisBoot()) {
                         prefs(context).edit().putBoolean(TRIPPED_MAGISK, true).apply()
                     }
-                    val tripped = prefs(context).getBoolean(TRIPPED_MAGISK, false)
+                    val tripped = scriptTripped() || prefs(context).getBoolean(TRIPPED_MAGISK, false)
                     if (!tripped) snapshotMagisk(context)
+                    // Even with modules still off: a re-root must re-arm stage 2.
+                    AutoUnroot.arm(context)
                     Status(engine, tripped)
                 }
                 else -> Status(engine, false)
@@ -166,11 +214,6 @@ object EngineBootGuard {
                 "chmod 0755 $PFD_PATH $SVC_PATH && chmod 0700 $GUARD_DIR && echo ok"
         )
         Log.i(TAG, "guard scripts installed: ${r?.output?.trim() == "ok"}")
-    }
-
-    private suspend fun removeScripts() {
-        root("grep -q '$SCRIPT_TAG' $PFD_PATH 2>/dev/null && rm -f $PFD_PATH; " +
-            "grep -q '$SCRIPT_TAG' $SVC_PATH 2>/dev/null && rm -f $SVC_PATH; true")
     }
 
     private suspend fun scriptTripped(): Boolean =
@@ -222,6 +265,18 @@ object EngineBootGuard {
                 r?.output?.trim()?.endsWith("ok") == true
             }
             Engine.MAGISK -> {
+                if (scriptTripped()) {
+                    val r = root(
+                        "D=$GUARD_DIR; if [ -f \$D/disabled ]; then while read -r id; do " +
+                            "case \"\$id\" in ''|*/*|.*) continue ;; esac; " +
+                            "rm -f \"/data/adb/modules/\$id/disable\"; done < \$D/disabled; fi; " +
+                            "[ -f \$D/zygisk_was_on ] && magisk --sqlite \"REPLACE INTO settings (key,value) VALUES('zygisk',1)\" >/dev/null; " +
+                            "rm -f \$D/disabled \$D/tripped \$D/zygisk_was_on; echo 0 > \$D/count; sync; echo ok"
+                    )
+                    val ok = r?.output?.trim()?.endsWith("ok") == true
+                    if (ok) prefs(context).edit().putBoolean(TRIPPED_MAGISK, false).apply()
+                    return@withContext ok
+                }
                 val p = prefs(context)
                 val ids = p.getStringSet(SNAP_MODULES, emptySet()).orEmpty().filter { validId(it) }
                 val rm = ids.joinToString(" ") { "\"/data/adb/modules/$it/disable\"" }

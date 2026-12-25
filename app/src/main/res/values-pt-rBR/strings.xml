@@ -2845,4 +2845,11 @@
     <string name="ota_err_space">não há espaço livre suficiente</string>
     <string name="ota_err_canceled">cancelada</string>
     <string name="ota_err_signature">a atualização não é assinada pela sua ROM</string>
+    <string name="bg_explain_autounroot">Unroot automático: se o celular ainda falhar ao iniciar mais %1$d vezes com os módulos desligados, o Sovereign volta a imagem de inicialização original e reinicia sem root. Uma cópia da sua imagem com root fica em Sovereign/backups para você gravar de novo.</string>
+    <string name="bg_autounroot_on">Ligado · após %1$d falhas de inicialização</string>
+    <string name="bg_autounroot_off">Desligado</string>
+    <string name="bg_autounroot_preparing">Preparando…</string>
+    <string name="bg_autounroot_unavailable">Indisponível com esta imagem</string>
+    <string name="bg_unrooted_title">O Sovereign removeu o root</string>
+    <string name="bg_unrooted_body">Seu celular continuava falhando ao iniciar, então o Sovereign voltou o %1$s original e reiniciou. O root está desligado por enquanto. Para fazer root de novo, grave Sovereign/backups/%2$s pelo recovery ou fastboot.</string>
 </resources>

@@ -2845,4 +2845,11 @@
     <string name="ota_err_space">not enough free space</string>
     <string name="ota_err_canceled">canceled</string>
     <string name="ota_err_signature">the update isn\'t signed by your ROM</string>
+    <string name="bg_explain_autounroot">Auto-Unroot: if the phone still fails to boot %1$d more times with modules off, Sovereign puts your stock boot image back and restarts without root. A copy of your rooted image stays in Sovereign/backups so you can flash it again.</string>
+    <string name="bg_autounroot_on">On · after %1$d failed boots</string>
+    <string name="bg_autounroot_off">Off</string>
+    <string name="bg_autounroot_preparing">Getting ready…</string>
+    <string name="bg_autounroot_unavailable">Not available on this image</string>
+    <string name="bg_unrooted_title">Sovereign unrooted your phone</string>
+    <string name="bg_unrooted_body">Your phone kept failing to boot, so Sovereign put the stock %1$s back and restarted. Root is off for now. To root again, flash Sovereign/backups/%2$s from recovery or fastboot.</string>
 </resources>

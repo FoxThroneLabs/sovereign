@@ -2845,4 +2845,11 @@
     <string name="ota_err_space">недостаточно свободного места</string>
     <string name="ota_err_canceled">отменено</string>
     <string name="ota_err_signature">обновление не подписано твоей прошивкой</string>
+    <string name="bg_explain_autounroot">Авто-unroot: если телефон ещё %1$d раза не загрузится с выключенными модулями, Sovereign вернёт стоковый загрузочный образ и перезагрузит телефон без рута. Копия образа с рутом остаётся в Sovereign/backups — его можно прошить снова.</string>
+    <string name="bg_autounroot_on">Вкл · после %1$d неудачных загрузок</string>
+    <string name="bg_autounroot_off">Выкл</string>
+    <string name="bg_autounroot_preparing">Подготовка…</string>
+    <string name="bg_autounroot_unavailable">Недоступно для этого образа</string>
+    <string name="bg_unrooted_title">Sovereign убрал рут</string>
+    <string name="bg_unrooted_body">Телефон раз за разом не загружался, поэтому Sovereign вернул стоковый %1$s и перезагрузил его. Рут пока выключен. Чтобы снова получить рут, прошей Sovereign/backups/%2$s из рекавери или через fastboot.</string>
 </resources>

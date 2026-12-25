@@ -174,6 +174,7 @@ class BootloopGuardReceiver : BroadcastReceiver() {
         Thread {
             try {
                 BootloopGuard.maybeNotify(appContext)
+                AutoUnroot.notifyIfUnrooted(appContext)
             } catch (_: Throwable) {
                 // Recovery UI is also reachable in-app; never crash the boot receiver.
             } finally {
@@ -286,27 +287,79 @@ fun BootGuardStatus() {
     val (guard, guardOn) = when (e) {
         null -> "\u2026" to false
         EngineBootGuard.Engine.DAEMON -> tr(R.string.bg_guard_on_daemon) to true
-        EngineBootGuard.Engine.MAGISK -> tr(R.string.bg_guard_on_magisk) to true
+        EngineBootGuard.Engine.MAGISK -> tr(R.string.bg_guard_on_script) to true
         EngineBootGuard.Engine.KERNELSU, EngineBootGuard.Engine.APATCH -> tr(R.string.bg_guard_on_script) to true
         EngineBootGuard.Engine.KERNEL_PATCH -> tr(R.string.bg_guard_not_needed) to true
         EngineBootGuard.Engine.NONE -> tr(R.string.sv_not_active) to false
     }
     StatusRow(stringResource(R.string.lbl_bootloop_guard), guard, guardOn)
     val daemon = e == EngineBootGuard.Engine.DAEMON
-    StatusRow(
-        stringResource(R.string.lbl_auto_unroot_on_error),
-        if (daemon) tr(R.string.bg_guard_on_daemon) else tr(R.string.sv_not_active),
-        daemon
-    )
+    if (e == EngineBootGuard.Engine.MAGISK) {
+        AutoUnrootRow()
+    } else {
+        StatusRow(
+            stringResource(R.string.lbl_auto_unroot_on_error),
+            if (daemon) tr(R.string.bg_guard_on_daemon) else tr(R.string.sv_not_active),
+            daemon
+        )
+    }
     Spacer(modifier = Modifier.height(4.dp))
     val explain = when (e) {
         null -> ""
         EngineBootGuard.Engine.DAEMON -> tr(R.string.bg_explain_daemon)
-        EngineBootGuard.Engine.MAGISK -> tr(R.string.bg_explain_magisk)
+        EngineBootGuard.Engine.MAGISK ->
+            tr(R.string.bg_explain_script, EngineBootGuard.SCRIPT_FAILED_BOOTS) + " " +
+                tr(R.string.bg_explain_autounroot, EngineBootGuard.UNROOT_FAILED_BOOTS - EngineBootGuard.SCRIPT_FAILED_BOOTS)
         EngineBootGuard.Engine.KERNELSU, EngineBootGuard.Engine.APATCH ->
             tr(R.string.bg_explain_script, EngineBootGuard.SCRIPT_FAILED_BOOTS)
         EngineBootGuard.Engine.KERNEL_PATCH -> tr(R.string.bg_explain_kernel)
         EngineBootGuard.Engine.NONE -> tr(R.string.bg_explain_none)
     }
     if (explain.isNotEmpty()) Text(explain, color = Color(0xFF9CA3AF), fontSize = 12.sp)
+}
+
+/**
+ * Auto-Unroot switch (Magisk engine): on by default. Turning it on prepares the
+ * stock image for the running slot (AutoUnroot.arm); off removes it.
+ */
+@Composable
+private fun AutoUnrootRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(AutoUnroot.isEnabled(context)) }
+    var armed by remember { mutableStateOf<AutoUnroot.Armed?>(null) }
+    LaunchedEffect(on) {
+        armed = null
+        armed = if (on) AutoUnroot.arm(context) else AutoUnroot.Armed.OFF
+    }
+    val (text, good) = when (armed) {
+        null -> tr(R.string.bg_autounroot_preparing) to true
+        AutoUnroot.Armed.ON -> tr(R.string.bg_autounroot_on, EngineBootGuard.UNROOT_FAILED_BOOTS) to true
+        AutoUnroot.Armed.OFF -> tr(R.string.bg_autounroot_off) to false
+        AutoUnroot.Armed.UNAVAILABLE -> tr(R.string.bg_autounroot_unavailable) to false
+    }
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.lbl_auto_unroot_on_error), color = Color.Gray, fontSize = 14.sp)
+            Text(
+                text,
+                color = if (good) Color(0xFF4ADE80) else Color(0xFFF87171),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        androidx.compose.material3.Switch(
+            checked = on,
+            enabled = armed != null,
+            onCheckedChange = { v ->
+                scope.launch {
+                    AutoUnroot.setEnabled(context, v)
+                    on = v
+                }
+            }
+        )
+    }
 }
