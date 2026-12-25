@@ -44,6 +44,12 @@ class SovereignMagiskProvider : ContentProvider() {
         val data = extras ?: return Bundle.EMPTY
         when (method) {
             "notify", "log" -> SuAccess.onEngineCallback(ctx, data)
+            // Sovereign's engine (not stock Magisk) asks here for an app with no
+            // decision yet and waits for the answer: we block this binder thread
+            // until the user taps Allow / 1 hour / Deny, or the wait runs out.
+            "request" -> return Bundle().apply {
+                putInt("policy", SuAccess.onEngineRequest(ctx, data))
+            }
         }
         return Bundle.EMPTY
     }
