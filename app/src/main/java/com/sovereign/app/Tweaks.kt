@@ -295,6 +295,8 @@ fun SovereignTweaks() {
                 }
             }
         }
+
+        BootAnimationCard()
     }
 }
 

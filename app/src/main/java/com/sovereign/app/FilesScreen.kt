@@ -364,7 +364,7 @@ fun FilesDialog(onDismiss: () -> Unit) {
                                 )
                             } else LazyColumn(modifier = Modifier.fillMaxSize()) {
                                 item {
-                                    Text(tr(R.string.files_items, shown.size), color = theme.mutedText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
+                                    Text(if (shown.size == 1) tr(R.string.files_item_one) else tr(R.string.files_items, shown.size), color = theme.mutedText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
                                 }
                                 items(shown, key = { it.name }) { e ->
                                     val full = FilesCore.join(path, e.name)
