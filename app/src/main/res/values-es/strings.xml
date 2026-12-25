@@ -1494,6 +1494,8 @@
     <string name="magisk_env_ready_title">Configuración de root terminada</string>
     <string name="magisk_env_ready_text">Reinicia el teléfono una vez para que otras apps encuentren el root.</string>
     <string name="su_grant_hour">1 hora</string>
+    <string name="su_popup_command">Comando: %1$s</string>
+    <string name="su_popup_retry">Si sigue diciendo que no hay root, vuelve a abrirla.</string>
     <string name="grant_expiry_hint">El interruptor concede root para siempre. Toca ⏱ para concederlo solo por un tiempo.</string>
     <string name="grant_expires_in">Caduca en %1$s</string>
     <string name="grant_expiry_title">Conceder root a %1$s durante…</string>

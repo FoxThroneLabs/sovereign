@@ -1485,6 +1485,8 @@
     <string name="magisk_env_ready_title">Root kurulumu tamamlandı</string>
     <string name="magisk_env_ready_text">Diğer uygulamaların root\'u bulabilmesi için telefonunu bir kez yeniden başlat.</string>
     <string name="su_grant_hour">1 saat</string>
+    <string name="su_popup_command">Komut: %1$s</string>
+    <string name="su_popup_retry">Hâlâ root yok diyorsa uygulamayı yeniden aç.</string>
     <string name="grant_expiry_hint">Anahtar root iznini süresiz verir. Sınırlı süre için vermek istersen ⏱ simgesine dokun.</string>
     <string name="grant_expires_in">%1$s içinde sona eriyor</string>
     <string name="grant_expiry_title">%1$s için root iznini ver…</string>
