@@ -41,6 +41,9 @@ locked phones. Open source under GPL-3.0.
 
 - Bootloop Guard: watches for a bad boot and recovers — restores only what
   was on, instead of leaving you stuck in a bootloop
+- Auto-Unroot for the Magisk engine: if the phone keeps failing to start
+  after rooting, Sovereign takes root off so it boots again, and tells you
+  (new in 1.1.38)
 - Advanced tools stay behind a deliberate confirmation, not one stray tap
 
 ## Vault (local only — nothing leaves your phone)
@@ -63,10 +66,19 @@ locked phones. Open source under GPL-3.0.
 - Wireless ADB / wireless debugging manager
 - ROM hub with a ROM downloader. On a custom ROM it detects which ROM you
   run (for example AuroraOSP, crDroid, /e/OS, LineageOS) and lists that
-  ROM's official zips, checksum-verified (new in 1.1.37)
+  ROM's official zips, checksum-verified (new in 1.1.37). Now also
+  Evolution X, with each build's changelog (new in 1.1.38)
 - Custom ROM updates installed inside Sovereign (new in 1.1.37; needs
   root and a ROM that publishes an update feed). With the Magisk engine
   it re-roots the updated slot before you restart
+- Files: a full file browser — copy, move, rename, delete, look inside and
+  extract zips, read text files. With root it can open system areas, and
+  asks first before changing one (new in 1.1.38)
+- Boot animation changer (root): pick any boot animation zip, preview it,
+  play it straight away, or go back to stock. No module needed (new in
+  1.1.38)
+- Systemless hosts (root): ad block without a module, working at once with
+  no restart; turning it off brings back the exact original (new in 1.1.38)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
