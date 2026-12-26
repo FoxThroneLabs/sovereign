@@ -3202,5 +3202,6 @@
     <string name="bp_checking_image">İmaj kontrol ediliyor…</string>
     <string name="bp_build_differs">Bu imaj telefonundakinden farklı bir yapıya ait (imaj / telefon: %1$s), bu yüzden Sovereign onu yamalamaz. Telefonunda şu an çalışan yapının imajını kullan.</string>
     <string name="bp_flash_this_phone_only">Bu dosyayı sadece bu telefona yükle. Bir telefon için yamalanmış dosya başka bir telefonu kullanılmaz hale getirebilir.</string>
-    <string name="bp_cant_identify">Sovereign bu imajın hangi telefon için olduğunu anlayamıyor, bu yüzden onu yamalamaz.</string>
+    <string name="bp_cant_identify">Sovereign bu imajın hangi telefon için olduğunu anlayamıyor ve hash\'i bu telefonun imajlarıyla eşleşmiyor (bu kontrol root ister), bu yüzden onu yamalamaz.</string>
+    <string name="bp_hash_match">Hash kontrolü geçti: bu tam olarak bu telefona ait bir imaj.</string>
 </resources>

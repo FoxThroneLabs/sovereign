@@ -3201,5 +3201,6 @@
     <string name="bp_checking_image">Memeriksa image…</string>
     <string name="bp_build_differs">Image ini dari build yang berbeda dengan ponselmu (image / ponsel: %1$s), jadi Sovereign tidak akan mem-patch-nya. Pakai image dari build yang sedang berjalan di ponselmu.</string>
     <string name="bp_flash_this_phone_only">Flash file ini hanya di ponsel ini. File yang di-patch untuk satu ponsel bisa merusak ponsel lain.</string>
-    <string name="bp_cant_identify">Sovereign tidak bisa tahu image ini untuk ponsel apa, jadi tidak akan mem-patch-nya.</string>
+    <string name="bp_cant_identify">Sovereign tidak bisa tahu image ini untuk ponsel apa, dan hash-nya tidak cocok dengan image ponsel ini (cek itu butuh root), jadi tidak akan mem-patch-nya.</string>
+    <string name="bp_hash_match">Cek hash lolos: ini persis image dari ponsel ini.</string>
 </resources>

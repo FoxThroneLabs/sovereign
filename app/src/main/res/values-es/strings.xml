@@ -3212,5 +3212,6 @@
     <string name="bp_checking_image">Comprobando la imagen…</string>
     <string name="bp_build_differs">Esta imagen es de otra compilación distinta a la de tu teléfono (imagen / teléfono: %1$s), así que Sovereign no la parcheará. Usa la imagen de la compilación que tu teléfono tiene ahora.</string>
     <string name="bp_flash_this_phone_only">Flashea este archivo solo en este teléfono. Un archivo parcheado para un teléfono puede dejar inservible otro.</string>
-    <string name="bp_cant_identify">Sovereign no puede saber para qué teléfono es esta imagen, así que no la parcheará.</string>
+    <string name="bp_cant_identify">Sovereign no puede saber para qué teléfono es esta imagen y no coincide por hash con las imágenes de este teléfono (esa comprobación necesita root), así que no la parcheará.</string>
+    <string name="bp_hash_match">Comprobación de hash superada: es exactamente una imagen de este teléfono.</string>
 </resources>

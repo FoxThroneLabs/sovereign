@@ -3202,5 +3202,6 @@
     <string name="bp_checking_image">Image wird geprüft…</string>
     <string name="bp_build_differs">Dieses Image stammt aus einem anderen Build als dein Telefon (Image / Telefon: %1$s), deshalb patcht Sovereign es nicht. Nimm das Image des Builds, der gerade auf deinem Telefon läuft.</string>
     <string name="bp_flash_this_phone_only">Flashe diese Datei nur auf diesem Telefon. Eine für ein Telefon gepatchte Datei kann ein anderes unbrauchbar machen.</string>
-    <string name="bp_cant_identify">Sovereign kann nicht erkennen, für welches Telefon dieses Image ist, deshalb patcht es das Image nicht.</string>
+    <string name="bp_cant_identify">Sovereign kann nicht erkennen, für welches Telefon dieses Image ist, und es stimmt per Hash mit keinem Image dieses Telefons überein (dafür braucht es Root), deshalb patcht es das Image nicht.</string>
+    <string name="bp_hash_match">Hash-Prüfung bestanden: Das ist genau ein Image von diesem Telefon.</string>
 </resources>

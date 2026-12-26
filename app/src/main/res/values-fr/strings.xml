@@ -3203,5 +3203,6 @@
     <string name="bp_checking_image">Vérification de l\'image…</string>
     <string name="bp_build_differs">Cette image vient d\'une autre version que celle de ton téléphone (image / téléphone : %1$s), donc Sovereign ne la patchera pas. Utilise l\'image de la version installée sur ton téléphone.</string>
     <string name="bp_flash_this_phone_only">Flashe ce fichier uniquement sur ce téléphone. Un fichier patché pour un téléphone peut bloquer un autre.</string>
-    <string name="bp_cant_identify">Sovereign ne peut pas savoir à quel téléphone cette image est destinée, donc il ne la patchera pas.</string>
+    <string name="bp_cant_identify">Sovereign ne peut pas savoir à quel téléphone cette image est destinée, et son hash ne correspond à aucune image de ce téléphone (cette vérification demande le root), donc il ne la patchera pas.</string>
+    <string name="bp_hash_match">Vérification du hash réussie : c\'est exactement une image de ce téléphone.</string>
 </resources>

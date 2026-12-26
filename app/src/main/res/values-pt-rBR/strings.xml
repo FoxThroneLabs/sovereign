@@ -3203,5 +3203,6 @@
     <string name="bp_checking_image">Verificando a imagem…</string>
     <string name="bp_build_differs">Esta imagem é de uma versão diferente da do seu celular (imagem / celular: %1$s), então o Sovereign não vai fazer o patch. Use a imagem da versão que está no seu celular agora.</string>
     <string name="bp_flash_this_phone_only">Grave este arquivo só neste celular. Um arquivo com patch para um celular pode inutilizar outro.</string>
-    <string name="bp_cant_identify">O Sovereign não consegue saber para qual celular é esta imagem, então não vai fazer o patch.</string>
+    <string name="bp_cant_identify">O Sovereign não consegue saber para qual celular é esta imagem, e o hash dela não bate com as imagens deste celular (essa verificação precisa de root), então não vai fazer o patch.</string>
+    <string name="bp_hash_match">Verificação de hash aprovada: esta é exatamente uma imagem deste celular.</string>
 </resources>

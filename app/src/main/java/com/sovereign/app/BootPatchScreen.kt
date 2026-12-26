@@ -82,6 +82,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var analyzing by remember { mutableStateOf(false) }
     // The check finished but can't tie the image to a phone (or couldn't read it): refused.
     var unidentified by remember { mutableStateOf(false) }
+    // Where a hash match proved an unnamed image is this phone's own (rooted phones), or null.
+    var hashMatch by remember { mutableStateOf<String?>(null) }
     var useMagiskEngine by remember { mutableStateOf(true) }
     // Kernel patch (KernelPatch/APatch): patches boot.img, not init_boot.
     var useKernelMethod by remember { mutableStateOf(false) }
@@ -93,7 +95,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
             selectedUri = uri
             selectedName = uri.lastPathSegment
             resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
-            providerScan = null; imageId = null; mismatch = null; buildDiff = null; unidentified = false
+            providerScan = null; imageId = null; mismatch = null; buildDiff = null; unidentified = false; hashMatch = null
             analyzing = true
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
@@ -108,7 +110,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
             // Android version, a device-MISMATCH safety check — and (b) scan for a
             // root provider that already patched it. Informational only; never blocks.
             scope.launch {
-                val analysis: Pair<RootProviderScanner.ScanResult?, BootImageIdentifier.Identity?>? =
+                val runningKernel = "Linux version " + (System.getProperty("os.version") ?: "")
+                val analysis: Triple<RootProviderScanner.ScanResult?, BootImageIdentifier.Identity?, String?>? =
                     withContext(Dispatchers.IO) {
                         try {
                             // One exact-size read: readBytes() grows a buffer and copies it,
@@ -118,7 +121,12 @@ fun BootPatchScreen(onBack: () -> Unit) {
                             // and the kernel (KernelSU/APatch) are both scanned, whatever was picked.
                             val scan = try { RootProviderScanner.scan(bytes, bytes) } catch (e: Exception) { null }
                             val id = BootImageIdentifier.identify(bytes)
-                            scan to id
+                            // No phone name to go by: try to prove it by hash against this
+                            // phone's own images (root only).
+                            val match = if (id.ok && !BootImageIdentifier.identifiesPhone(id, runningKernel))
+                                try { GenuineImageCheck.matchesThisPhone(context, bytes) } catch (e: Throwable) { null }
+                            else null
+                            Triple(scan, id, match)
                         } catch (e: Throwable) {
                             // Informational only: out of memory or a bad read skips the check.
                             null
@@ -136,8 +144,9 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         "Linux version " + (System.getProperty("os.version") ?: "")
                     )
                 else null
-                val runningKernel = "Linux version " + (System.getProperty("os.version") ?: "")
-                unidentified = id == null || (id.ok && !BootImageIdentifier.identifiesPhone(id, runningKernel))
+                hashMatch = analysis?.third
+                unidentified = id == null ||
+                    (id.ok && !BootImageIdentifier.identifiesPhone(id, runningKernel) && hashMatch == null)
                 analyzing = false
             }
         }
@@ -391,6 +400,10 @@ fun BootPatchScreen(onBack: () -> Unit) {
             if (analyzing) {
                 Spacer(Modifier.height(8.dp))
                 Text(tr(R.string.bp_checking_image), color = Color.Gray, fontSize = 12.sp)
+            }
+            if (!analyzing && !blocked && hashMatch != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(tr(R.string.bp_hash_match), color = Color(0xFF66BB6A), fontSize = 12.sp)
             }
 
             if (blocked && blockReason != null) {
