@@ -29,8 +29,9 @@ never hidden.
   image. Other phones are untested until people test them and report back.
 - **The forked Magisk engine is temporary.** Our own root method is the
   goal; until it's stable, the fork is disclosed here rather than hidden.
-- **Current public build: 1.1.11.** One channel — there is no separate
-  beta anymore. Monthly updates are the plan.
+- **One channel** — there is no separate beta anymore. The latest public
+  build is always on the releases page:
+  https://github.com/FoxThroneLabs/sovereign-releases/releases
 - Rooting always carries risk. Back up first. If you don't know what a
   boot image is yet, learn that before using this.
 
