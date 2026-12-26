@@ -3064,6 +3064,7 @@
     <string name="al_need_screen_lock">Önce bir ekran kilidi ayarla (PIN, desen veya şifre). Uygulama Kilidi uygulamalarının kilidini onunla açar.</string>
     <string name="al_open_security">Güvenlik ayarlarını aç</string>
     <string name="al_needs_access">Uygulama Kilidi\'nin hangi uygulamanın açıldığını görmesi için Android\'in erişilebilirlik iznine ihtiyacı var. Root ya da Shizuku varsa Sovereign bunu senin için açar.</string>
+    <string name="al_not_running">Uygulama Kilidi açık ama Android henüz başlatmadı. Başlatmak için düğmeye dokun.</string>
     <string name="al_turn_on">Uygulama Kilidi\'ni aç</string>
     <string name="al_turned_on">Uygulama Kilidi açık.</string>
     <string name="al_turn_on_manually">Listede Sovereign Uygulama Kilidi\'ni bul ve aç.</string>

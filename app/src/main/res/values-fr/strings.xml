@@ -3065,6 +3065,7 @@
     <string name="al_need_screen_lock">Configure d\'abord un verrouillage d\'écran (code, schéma ou mot de passe). Le verrouillage d\'applis s\'en sert pour déverrouiller tes applis.</string>
     <string name="al_open_security">Ouvrir les paramètres de sécurité</string>
     <string name="al_needs_access">Le verrouillage d\'applis a besoin de l\'autorisation d\'accessibilité d\'Android pour voir quelle appli s\'ouvre. Avec root ou Shizuku, Sovereign l\'active pour toi.</string>
+    <string name="al_not_running">Le verrouillage d\'applis est activé, mais Android ne l\'a pas encore démarré. Touche le bouton pour le démarrer.</string>
     <string name="al_turn_on">Activer le verrouillage d\'applis</string>
     <string name="al_turned_on">Le verrouillage d\'applis est activé.</string>
     <string name="al_turn_on_manually">Trouve Verrouillage d\'applis Sovereign dans la liste et active-le.</string>

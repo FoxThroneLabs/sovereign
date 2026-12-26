@@ -172,6 +172,8 @@ object AppLock {
 
     /** The package the lock screen is covering right now, if any. */
     @Volatile var showingFor: String? = null
+    /** The package whose cover is actually on screen (between the cover's onResume and onPause). */
+    @Volatile var coverResumedFor: String? = null
     /** True while Android's fingerprint / PIN prompt is up, so its windows don't relock anything. */
     @Volatile var authInProgress = false
 
@@ -216,6 +218,13 @@ object AppLock {
 
     fun screenOff() = synchronized(state) { AppLockCore.onScreenOff(state) }
 
+    /** [pkg] is the app in front, is locked, and hasn't been unlocked. Read-only. */
+    fun stillNeedsCover(c: Context, pkg: String): Boolean {
+        val cfg = config(c)
+        if (!cfg.enabled || pkg !in cfg.locked) return false
+        return synchronized(state) { state.current == pkg && !state.unlocked.containsKey(pkg) }
+    }
+
     fun component(c: Context) = ComponentName(c.packageName, AppLockService::class.java.name)
 
     /** True when the App Lock service is switched on in Android's accessibility settings. */
@@ -223,6 +232,19 @@ object AppLock {
         val mine = component(c)
         val list = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
         return list.split(':').any { ComponentName.unflattenFromString(it.trim()) == mine }
+    }
+
+    /**
+     * True when Android has actually started the service, not just switched it on in
+     * settings. The two can differ for a moment after an app update.
+     */
+    fun isServiceRunning(c: Context): Boolean = try {
+        val mine = component(c)
+        (c.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager)
+            .getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.resolveInfo?.serviceInfo?.let { si -> ComponentName(si.packageName, si.name) } == mine }
+    } catch (e: Exception) {
+        false
     }
 
     /** A PIN, pattern or password is set, so there is something to unlock with. */
@@ -243,7 +265,7 @@ object AppLock {
         val script = """
             cur=${'$'}(settings get secure enabled_accessibility_services)
             case ":${'$'}cur:" in
-              *":$cn:"*) ;;
+              *":$cn:"*) settings put secure enabled_accessibility_services "${'$'}cur" ;;
               ":null:"|"::") settings put secure enabled_accessibility_services '$cn' ;;
               *) settings put secure enabled_accessibility_services "${'$'}cur:$cn" ;;
             esac
@@ -254,8 +276,8 @@ object AppLock {
         val viaRoot = RootShell.isRooted() && !RootShell.execute(script).startsWith("Error:")
         if (!viaRoot && shizukuUsable()) shizukuExec(script)
         // Android binds the service a moment after the setting changes.
-        repeat(10) {
-            if (isServiceEnabled(c)) return@withContext true
+        repeat(15) {
+            if (isServiceRunning(c)) return@withContext true
             Thread.sleep(200)
         }
         false
@@ -320,6 +342,7 @@ class AppLockService : AccessibilityService() {
     private val activityCache = HashMap<String, Boolean>()
     private var imes: Set<String> = emptySet()
     private var lastLaunch = 0L
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -357,22 +380,47 @@ class AppLockService : AccessibilityService() {
         }
     }
 
+    /**
+     * Does this window event mean [pkg] came to the front? A real activity always does.
+     * An app brought back from the background is often reported only as its bare window
+     * ("android.widget.FrameLayout", seen on Android 17), so that counts too. Sovereign's
+     * own windows count only as its real screens: the lock cover never changes which app
+     * is current, but going to the rest of Sovereign is leaving the locked app.
+     */
+    private fun isForeground(pkg: String, cls: String): Boolean {
+        if (pkg == packageName) return cls != AppLockActivity::class.java.name && isActivity(pkg, cls)
+        return isActivity(pkg, cls) || cls == "android.widget.FrameLayout"
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString() ?: return
+        if (BuildConfig.DEBUG) android.util.Log.d("SovAppLock", "window $pkg/$cls activity=${isActivity(pkg, cls)} auth=${AppLock.authInProgress}")
         // While Android's prompt is up its own screens must not count as leaving the app.
         if (AppLock.authInProgress) return
-        // The lock cover itself never changes which app is current; the rest of Sovereign
-        // does (it is never locked, but going to it is leaving the locked app).
-        if (pkg == packageName && cls == AppLockActivity::class.java.name) return
         if (pkg in AppLockCore.TRANSIENT || pkg in imes) return
-        if (!isActivity(pkg, cls)) return
+        if (!isForeground(pkg, cls)) return
         if (!AppLock.needsLock(this, pkg)) return
+        cover(pkg, retries = 3)
+    }
+
+    /**
+     * Puts the cover over [pkg]. An app that is still opening can land on top of the
+     * cover a moment later (its own launch finishing), which closes the cover; so look
+     * again shortly after and cover it again if it is still in front and still locked.
+     */
+    private fun cover(pkg: String, retries: Int) {
+        if (AppLock.coverResumedFor == pkg || AppLock.authInProgress) return
         val now = SystemClock.elapsedRealtime()
-        if (AppLock.showingFor == pkg && now - lastLaunch < 1500) return
+        if (AppLock.showingFor == pkg && now - lastLaunch < 400) return
         lastLaunch = now
         AppLock.showingFor = pkg
+        if (retries > 0) {
+            handler.postDelayed({
+                if (AppLock.stillNeedsCover(this, pkg)) cover(pkg, retries - 1)
+            }, 900)
+        }
         try {
             startActivity(
                 Intent(this, AppLockActivity::class.java)
@@ -500,6 +548,16 @@ class AppLockActivity : ComponentActivity() {
         if (confirmMode) finish() else finishAndRemoveTask()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!confirmMode) AppLock.coverResumedFor = target
+    }
+
+    override fun onPause() {
+        if (!confirmMode && AppLock.coverResumedFor == target) AppLock.coverResumedFor = null
+        super.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         // Pressed Home or switched away while covered: drop the cover. The app stays
@@ -565,7 +623,8 @@ fun AppLockCard() {
     }
 
     val cfg = remember(tick) { AppLock.config(context) }
-    val serviceOn = remember(tick) { AppLock.isServiceEnabled(context) }
+    val serviceOn = remember(tick) { AppLock.isServiceRunning(context) }
+    val switchedOn = remember(tick) { AppLock.isServiceEnabled(context) }
     val secure = remember(tick) { AppLock.hasScreenLock(context) }
 
     val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -602,7 +661,7 @@ fun AppLockCard() {
         }
 
         if (!serviceOn) {
-            Text(tr(R.string.al_needs_access), color = theme.bodyText, fontSize = 13.sp)
+            Text(tr(if (switchedOn) R.string.al_not_running else R.string.al_needs_access), color = theme.bodyText, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Button(
                 onClick = {

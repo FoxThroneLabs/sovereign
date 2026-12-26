@@ -3064,6 +3064,7 @@
     <string name="al_need_screen_lock">Set a screen lock (PIN, pattern or password) first. App Lock uses it to unlock your apps.</string>
     <string name="al_open_security">Open security settings</string>
     <string name="al_needs_access">App Lock needs Android\'s accessibility permission to see which app opens. With root or Shizuku, Sovereign turns it on for you.</string>
+    <string name="al_not_running">App Lock is switched on, but Android hasn\'t started it yet. Tap the button to start it.</string>
     <string name="al_turn_on">Turn on App Lock</string>
     <string name="al_turned_on">App Lock is on.</string>
     <string name="al_turn_on_manually">Find Sovereign App Lock in the list and turn it on.</string>

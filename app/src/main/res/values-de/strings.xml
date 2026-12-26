@@ -3064,6 +3064,7 @@
     <string name="al_need_screen_lock">Richte zuerst eine Displaysperre ein (PIN, Muster oder Passwort). Die App-Sperre entsperrt deine Apps damit.</string>
     <string name="al_open_security">Sicherheitseinstellungen öffnen</string>
     <string name="al_needs_access">Die App-Sperre braucht die Bedienungshilfen-Berechtigung von Android, um zu sehen, welche App sich öffnet. Mit Root oder Shizuku schaltet Sovereign sie für dich ein.</string>
+    <string name="al_not_running">Die App-Sperre ist eingeschaltet, aber Android hat sie noch nicht gestartet. Tippe auf die Schaltfläche, um sie zu starten.</string>
     <string name="al_turn_on">App-Sperre einschalten</string>
     <string name="al_turned_on">Die App-Sperre ist an.</string>
     <string name="al_turn_on_manually">Suche Sovereign App-Sperre in der Liste und schalte sie ein.</string>

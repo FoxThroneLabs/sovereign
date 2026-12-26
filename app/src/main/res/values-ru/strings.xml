@@ -3066,6 +3066,7 @@
     <string name="al_need_screen_lock">Сначала включи блокировку экрана (PIN-код, графический ключ или пароль). Блокировка приложений использует её для разблокировки.</string>
     <string name="al_open_security">Открыть настройки безопасности</string>
     <string name="al_needs_access">Блокировке приложений нужно разрешение специальных возможностей Android, чтобы видеть, какое приложение открывается. С рутом или Shizuku Sovereign включит его сам.</string>
+    <string name="al_not_running">Блокировка приложений включена, но Android её ещё не запустил. Нажми кнопку, чтобы запустить.</string>
     <string name="al_turn_on">Включить блокировку приложений</string>
     <string name="al_turned_on">Блокировка приложений включена.</string>
     <string name="al_turn_on_manually">Найди в списке «Блокировка приложений Sovereign» и включи её.</string>

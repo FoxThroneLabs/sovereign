@@ -3074,6 +3074,7 @@
     <string name="al_need_screen_lock">Primero configura un bloqueo de pantalla (PIN, patrón o contraseña). El bloqueo de apps lo usa para desbloquear tus apps.</string>
     <string name="al_open_security">Abrir ajustes de seguridad</string>
     <string name="al_needs_access">El bloqueo de apps necesita el permiso de accesibilidad de Android para ver qué app se abre. Con root o Shizuku, Sovereign lo activa por ti.</string>
+    <string name="al_not_running">El bloqueo de apps está activado, pero Android aún no lo ha iniciado. Toca el botón para iniciarlo.</string>
     <string name="al_turn_on">Activar bloqueo de apps</string>
     <string name="al_turned_on">El bloqueo de apps está activado.</string>
     <string name="al_turn_on_manually">Busca Bloqueo de apps de Sovereign en la lista y actívalo.</string>

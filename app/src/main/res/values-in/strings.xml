@@ -3063,6 +3063,7 @@
     <string name="al_need_screen_lock">Atur dulu kunci layar (PIN, pola, atau sandi). Kunci Aplikasi memakainya untuk membuka aplikasimu.</string>
     <string name="al_open_security">Buka setelan keamanan</string>
     <string name="al_needs_access">Kunci Aplikasi butuh izin aksesibilitas Android untuk melihat aplikasi mana yang dibuka. Dengan root atau Shizuku, Sovereign menyalakannya untukmu.</string>
+    <string name="al_not_running">Kunci Aplikasi sudah dinyalakan, tapi Android belum menjalankannya. Ketuk tombol untuk menjalankannya.</string>
     <string name="al_turn_on">Nyalakan Kunci Aplikasi</string>
     <string name="al_turned_on">Kunci Aplikasi menyala.</string>
     <string name="al_turn_on_manually">Cari Kunci Aplikasi Sovereign di daftar lalu nyalakan.</string>
