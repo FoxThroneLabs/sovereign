@@ -3115,4 +3115,31 @@
     <string name="stb_choose">Escolher</string>
     <string name="stb_percent">Porcentagem da bateria</string>
     <string name="stb_note">Estas são as configurações da barra de status da sua ROM. As mudanças aparecem na hora.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Editar blocos</string>
+    <string name="qs_editor_title">Editar blocos das configurações rápidas</string>
+    <string name="qs_hint">Mova, remova ou adicione blocos. Nada muda até você salvar; depois suas configurações rápidas atualizam na hora.</string>
+    <string name="qs_in_use">Seus blocos (%1$d)</string>
+    <string name="qs_move_up">Mover para cima</string>
+    <string name="qs_move_down">Mover para baixo</string>
+    <string name="qs_remove">Remover</string>
+    <string name="qs_add">Adicionar um bloco</string>
+    <string name="qs_save">Salvar</string>
+    <string name="qs_saved">Blocos salvos.</string>
+    <string name="qs_none_left">Todos os blocos já estão em uso.</string>
+    <string name="qs_list_note">Seus blocos atuais, em ordem, lidos ao vivo deste celular.</string>
+    <string name="qst_internet">Internet</string>
+    <string name="qst_modes_dnd">Modos</string>
+    <string name="qst_record_issue">Gravar problema</string>
+    <string name="qst_hearing_devices">Aparelhos auditivos</string>
+    <string name="qst_notes">Anotações</string>
+    <string name="qst_desktopeffects">Efeitos da área de trabalho</string>
+    <string name="qst_ambient_display">Tela ambiente</string>
+    <string name="qst_aod">Tela sempre ativada</string>
+    <string name="qst_caffeine">Cafeína</string>
+    <string name="qst_heads_up">Notificações flutuantes</string>
+    <string name="qst_profiles">Perfis</string>
+    <string name="qst_reading_mode">Modo leitura</string>
+    <string name="qst_usb_tether">Tethering USB</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

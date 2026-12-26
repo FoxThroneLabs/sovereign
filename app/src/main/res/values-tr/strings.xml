@@ -3114,4 +3114,31 @@
     <string name="stb_choose">Seç</string>
     <string name="stb_percent">Pil yüzdesi</string>
     <string name="stb_note">Bunlar ROM\'unun kendi durum çubuğu ayarları. Değişiklikler hemen görünür.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Kutucukları düzenle</string>
+    <string name="qs_editor_title">Hızlı ayar kutucuklarını düzenle</string>
+    <string name="qs_hint">Kutucukları taşı, kaldır veya ekle. Kaydedene kadar hiçbir şey değişmez, sonra hızlı ayarların hemen güncellenir.</string>
+    <string name="qs_in_use">Kutucukların (%1$d)</string>
+    <string name="qs_move_up">Yukarı taşı</string>
+    <string name="qs_move_down">Aşağı taşı</string>
+    <string name="qs_remove">Kaldır</string>
+    <string name="qs_add">Kutucuk ekle</string>
+    <string name="qs_save">Kaydet</string>
+    <string name="qs_saved">Kutucuklar kaydedildi.</string>
+    <string name="qs_none_left">Tüm kutucuklar zaten kullanımda.</string>
+    <string name="qs_list_note">Mevcut kutucukların, sırasıyla, bu telefondan canlı okundu.</string>
+    <string name="qst_internet">İnternet</string>
+    <string name="qst_modes_dnd">Modlar</string>
+    <string name="qst_record_issue">Sorun kaydet</string>
+    <string name="qst_hearing_devices">İşitme cihazları</string>
+    <string name="qst_notes">Not alma</string>
+    <string name="qst_desktopeffects">Masaüstü efektleri</string>
+    <string name="qst_ambient_display">Ortam ekranı</string>
+    <string name="qst_aod">Her zaman açık ekran</string>
+    <string name="qst_caffeine">Kafein</string>
+    <string name="qst_heads_up">Açılır bildirimler</string>
+    <string name="qst_profiles">Profiller</string>
+    <string name="qst_reading_mode">Okuma modu</string>
+    <string name="qst_usb_tether">USB tethering</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

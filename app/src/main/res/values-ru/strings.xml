@@ -3116,4 +3116,31 @@
     <string name="stb_choose">Выбрать</string>
     <string name="stb_percent">Процент заряда</string>
     <string name="stb_note">Это собственные настройки строки состояния твоей прошивки. Изменения видны сразу.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Изменить плитки</string>
+    <string name="qs_editor_title">Плитки быстрых настроек</string>
+    <string name="qs_hint">Перемещай, убирай или добавляй плитки. Ничего не меняется, пока не сохранишь, потом быстрые настройки обновятся сразу.</string>
+    <string name="qs_in_use">Твои плитки (%1$d)</string>
+    <string name="qs_move_up">Выше</string>
+    <string name="qs_move_down">Ниже</string>
+    <string name="qs_remove">Убрать</string>
+    <string name="qs_add">Добавить плитку</string>
+    <string name="qs_save">Сохранить</string>
+    <string name="qs_saved">Плитки сохранены.</string>
+    <string name="qs_none_left">Все плитки уже используются.</string>
+    <string name="qs_list_note">Твои текущие плитки по порядку, прочитаны с телефона прямо сейчас.</string>
+    <string name="qst_internet">Интернет</string>
+    <string name="qst_modes_dnd">Режимы</string>
+    <string name="qst_record_issue">Записать проблему</string>
+    <string name="qst_hearing_devices">Слуховые аппараты</string>
+    <string name="qst_notes">Заметки</string>
+    <string name="qst_desktopeffects">Эффекты рабочего стола</string>
+    <string name="qst_ambient_display">Автовключение экрана</string>
+    <string name="qst_aod">Всегда включённый экран</string>
+    <string name="qst_caffeine">Кофеин</string>
+    <string name="qst_heads_up">Всплывающие уведомления</string>
+    <string name="qst_profiles">Профили</string>
+    <string name="qst_reading_mode">Режим чтения</string>
+    <string name="qst_usb_tether">USB-модем</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

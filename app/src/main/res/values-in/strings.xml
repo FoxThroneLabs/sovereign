@@ -3113,4 +3113,31 @@
     <string name="stb_choose">Pilih</string>
     <string name="stb_percent">Persentase baterai</string>
     <string name="stb_note">Ini setelan bilah status milik ROM kamu. Perubahan langsung terlihat.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Edit kotak</string>
+    <string name="qs_editor_title">Edit kotak setelan cepat</string>
+    <string name="qs_hint">Pindahkan, hapus, atau tambah kotak. Tidak ada yang berubah sampai kamu simpan, lalu setelan cepat langsung diperbarui.</string>
+    <string name="qs_in_use">Kotak kamu (%1$d)</string>
+    <string name="qs_move_up">Naikkan</string>
+    <string name="qs_move_down">Turunkan</string>
+    <string name="qs_remove">Hapus</string>
+    <string name="qs_add">Tambah kotak</string>
+    <string name="qs_save">Simpan</string>
+    <string name="qs_saved">Kotak disimpan.</string>
+    <string name="qs_none_left">Semua kotak sudah dipakai.</string>
+    <string name="qs_list_note">Kotak kamu saat ini, berurutan, dibaca langsung dari ponsel ini.</string>
+    <string name="qst_internet">Internet</string>
+    <string name="qst_modes_dnd">Mode</string>
+    <string name="qst_record_issue">Rekam masalah</string>
+    <string name="qst_hearing_devices">Alat bantu dengar</string>
+    <string name="qst_notes">Pencatatan</string>
+    <string name="qst_desktopeffects">Efek desktop</string>
+    <string name="qst_ambient_display">Tampilan standby</string>
+    <string name="qst_aod">Layar selalu aktif</string>
+    <string name="qst_caffeine">Kafein</string>
+    <string name="qst_heads_up">Notifikasi pop-up</string>
+    <string name="qst_profiles">Profil</string>
+    <string name="qst_reading_mode">Mode baca</string>
+    <string name="qst_usb_tether">Tethering USB</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

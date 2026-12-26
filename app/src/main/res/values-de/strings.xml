@@ -3114,4 +3114,31 @@
     <string name="stb_choose">Auswählen</string>
     <string name="stb_percent">Akkuprozent</string>
     <string name="stb_note">Das sind die Statusleisten-Einstellungen deines ROMs. Änderungen sieht man sofort.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Kacheln bearbeiten</string>
+    <string name="qs_editor_title">Schnelleinstellungs-Kacheln bearbeiten</string>
+    <string name="qs_hint">Kacheln verschieben, entfernen oder hinzufügen. Erst beim Speichern ändert sich etwas, dann sofort in deinen Schnelleinstellungen.</string>
+    <string name="qs_in_use">Deine Kacheln (%1$d)</string>
+    <string name="qs_move_up">Nach oben</string>
+    <string name="qs_move_down">Nach unten</string>
+    <string name="qs_remove">Entfernen</string>
+    <string name="qs_add">Kachel hinzufügen</string>
+    <string name="qs_save">Speichern</string>
+    <string name="qs_saved">Kacheln gespeichert.</string>
+    <string name="qs_none_left">Alle Kacheln sind schon in Gebrauch.</string>
+    <string name="qs_list_note">Deine aktuellen Kacheln in Reihenfolge, live von diesem Handy gelesen.</string>
+    <string name="qst_internet">Internet</string>
+    <string name="qst_modes_dnd">Modi</string>
+    <string name="qst_record_issue">Problem aufzeichnen</string>
+    <string name="qst_hearing_devices">Hörgeräte</string>
+    <string name="qst_notes">Notizen</string>
+    <string name="qst_desktopeffects">Desktop-Effekte</string>
+    <string name="qst_ambient_display">Inaktivitätsdisplay</string>
+    <string name="qst_aod">Always-on-Display</string>
+    <string name="qst_caffeine">Koffein</string>
+    <string name="qst_heads_up">Pop-up-Benachrichtigungen</string>
+    <string name="qst_profiles">Profile</string>
+    <string name="qst_reading_mode">Lesemodus</string>
+    <string name="qst_usb_tether">USB-Tethering</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

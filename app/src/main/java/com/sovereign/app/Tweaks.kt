@@ -32,7 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * ROM Tweaks tab (v60). The tab-wide rule, founder-set 2026-12-01: every
@@ -56,6 +58,17 @@ fun SovereignTweaks() {
     var dt2w by remember { mutableStateOf<Boolean?>(null) }
     var qsTiles by remember { mutableStateOf<String?>(null) }
     var qsLabels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var qsEditing by remember { mutableStateOf(false) }
+    var qsStock by remember { mutableStateOf<List<String>>(emptyList()) }
+    var qsCustom by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    fun qsLabelOf(spec: String): String = qsCustom[spec] ?: qsTileLabel(spec) { pkg ->
+        try {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            null
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
 
@@ -265,11 +278,20 @@ fun SovereignTweaks() {
                             }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            stringResource(R.string.your_current_tiles_in_order_read_live_from_this),
-                            color = theme.mutedText,
-                            fontSize = 12.sp
-                        )
+                        Text(tr(R.string.qs_list_note), color = theme.mutedText, fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        M3Button(
+                            onClick = {
+                                scope.launch {
+                                    qsStock = QsTiles.stock(context)
+                                    qsCustom = withContext(Dispatchers.IO) { QsTiles.custom(context) }
+                                    qsEditing = true
+                                }
+                            },
+                            enabled = !busy,
+                            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = Color.White),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(tr(R.string.qs_edit), fontWeight = FontWeight.Bold) }
                     } else {
                         Text(
                             stringResource(R.string.couldn_t_read_your_tile_list),
@@ -294,10 +316,46 @@ fun SovereignTweaks() {
         AppFirewallCard()
         DeviceInfoCard()
     }
+
+    if (qsEditing) {
+        val current = QsCore.parse(qsTiles)
+        fun save(tiles: List<String>, restoring: Boolean) {
+            scope.launch {
+                val ok = QsTiles.write(context, current, tiles)
+                if (ok && restoring) QsTiles.forgetOriginal(context)
+                android.widget.Toast.makeText(context, tr(if (ok) R.string.qs_saved else R.string.dt_failed), android.widget.Toast.LENGTH_SHORT).show()
+                if (ok) qsEditing = false
+                readAll()
+            }
+        }
+        QsTileEditorDialog(
+            current = current,
+            addable = QsCore.addable(current, qsStock, qsCustom.keys.toList()),
+            labelOf = ::qsLabelOf,
+            canRestore = QsTiles.original(context)?.let { it != current } == true,
+            onSave = { save(it, restoring = false) },
+            onRestore = { QsTiles.original(context)?.let { save(it, restoring = true) } },
+            onDismiss = { qsEditing = false },
+        )
+    }
 }
 
 private val QS_TILE_LABELS: Map<String, String> get() = mapOf(
     "wifi" to "Wi-Fi",
+    "internet" to tr(R.string.qst_internet),
+    "modes_dnd" to tr(R.string.qst_modes_dnd),
+    "record_issue" to tr(R.string.qst_record_issue),
+    "hearing_devices" to tr(R.string.qst_hearing_devices),
+    "notes" to tr(R.string.qst_notes),
+    "desktopeffects" to tr(R.string.qst_desktopeffects),
+    "ambient_display" to tr(R.string.qst_ambient_display),
+    "aod" to tr(R.string.qst_aod),
+    "caffeine" to tr(R.string.qst_caffeine),
+    "heads_up" to tr(R.string.qst_heads_up),
+    "profiles" to tr(R.string.qst_profiles),
+    "reading_mode" to tr(R.string.qst_reading_mode),
+    "usb_tether" to tr(R.string.qst_usb_tether),
+    "vpn" to tr(R.string.qst_vpn),
     "cell" to tr(R.string.tw_mobile_data),
     "bt" to tr(R.string.tw_bluetooth),
     "dnd" to tr(R.string.tw_do_not_disturb),

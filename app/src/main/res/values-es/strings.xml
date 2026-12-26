@@ -3124,4 +3124,31 @@
     <string name="stb_choose">Elegir</string>
     <string name="stb_percent">Porcentaje de batería</string>
     <string name="stb_note">Son los ajustes de la barra de estado de tu ROM. Los cambios se ven al instante.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Editar iconos</string>
+    <string name="qs_editor_title">Editar iconos de ajustes rápidos</string>
+    <string name="qs_hint">Mueve, quita o añade iconos. No cambia nada hasta que guardes; después tus ajustes rápidos se actualizan al instante.</string>
+    <string name="qs_in_use">Tus iconos (%1$d)</string>
+    <string name="qs_move_up">Subir</string>
+    <string name="qs_move_down">Bajar</string>
+    <string name="qs_remove">Quitar</string>
+    <string name="qs_add">Añadir un icono</string>
+    <string name="qs_save">Guardar</string>
+    <string name="qs_saved">Iconos guardados.</string>
+    <string name="qs_none_left">Ya usas todos los iconos.</string>
+    <string name="qs_list_note">Tus iconos actuales, en orden, leídos en directo de este teléfono.</string>
+    <string name="qst_internet">Internet</string>
+    <string name="qst_modes_dnd">Modos</string>
+    <string name="qst_record_issue">Informar de un problema</string>
+    <string name="qst_hearing_devices">Dispositivos auditivos</string>
+    <string name="qst_notes">Notas</string>
+    <string name="qst_desktopeffects">Efectos de escritorio</string>
+    <string name="qst_ambient_display">Pantalla ambiente</string>
+    <string name="qst_aod">Pantalla siempre activa</string>
+    <string name="qst_caffeine">Cafeína</string>
+    <string name="qst_heads_up">Notificaciones emergentes</string>
+    <string name="qst_profiles">Perfiles</string>
+    <string name="qst_reading_mode">Modo lectura</string>
+    <string name="qst_usb_tether">Compartir por USB</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

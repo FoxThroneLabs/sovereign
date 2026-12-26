@@ -3114,4 +3114,31 @@
     <string name="stb_choose">Choose</string>
     <string name="stb_percent">Battery percentage</string>
     <string name="stb_note">These are your ROM\'s own status bar settings. Changes show at once.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Edit tiles</string>
+    <string name="qs_editor_title">Edit quick settings tiles</string>
+    <string name="qs_hint">Move, remove or add tiles. Nothing changes until you save, then your quick settings update at once.</string>
+    <string name="qs_in_use">Your tiles (%1$d)</string>
+    <string name="qs_move_up">Move up</string>
+    <string name="qs_move_down">Move down</string>
+    <string name="qs_remove">Remove</string>
+    <string name="qs_add">Add a tile</string>
+    <string name="qs_save">Save</string>
+    <string name="qs_saved">Tiles saved.</string>
+    <string name="qs_none_left">Every tile is already in use.</string>
+    <string name="qs_list_note">Your current tiles, in order, read live from this phone.</string>
+    <string name="qst_internet">Internet</string>
+    <string name="qst_modes_dnd">Modes</string>
+    <string name="qst_record_issue">Record issue</string>
+    <string name="qst_hearing_devices">Hearing devices</string>
+    <string name="qst_notes">Note-taking</string>
+    <string name="qst_desktopeffects">Desktop effects</string>
+    <string name="qst_ambient_display">Ambient display</string>
+    <string name="qst_aod">Always-on display</string>
+    <string name="qst_caffeine">Caffeine</string>
+    <string name="qst_heads_up">Heads-up notifications</string>
+    <string name="qst_profiles">Profiles</string>
+    <string name="qst_reading_mode">Reading mode</string>
+    <string name="qst_usb_tether">USB tethering</string>
+    <string name="qst_vpn">VPN</string>
 </resources>

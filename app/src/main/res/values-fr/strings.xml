@@ -3115,4 +3115,31 @@
     <string name="stb_choose">Choisir</string>
     <string name="stb_percent">Pourcentage de batterie</string>
     <string name="stb_note">Ce sont les réglages de barre d\'état de ta ROM. Les changements s\'affichent tout de suite.</string>
+    <!-- Quick settings tile editor -->
+    <string name="qs_edit">Modifier les tuiles</string>
+    <string name="qs_editor_title">Modifier les tuiles des réglages rapides</string>
+    <string name="qs_hint">Déplace, retire ou ajoute des tuiles. Rien ne change avant d\'enregistrer ; ensuite tes réglages rapides se mettent à jour tout de suite.</string>
+    <string name="qs_in_use">Tes tuiles (%1$d)</string>
+    <string name="qs_move_up">Monter</string>
+    <string name="qs_move_down">Descendre</string>
+    <string name="qs_remove">Retirer</string>
+    <string name="qs_add">Ajouter une tuile</string>
+    <string name="qs_save">Enregistrer</string>
+    <string name="qs_saved">Tuiles enregistrées.</string>
+    <string name="qs_none_left">Toutes les tuiles sont déjà utilisées.</string>
+    <string name="qs_list_note">Tes tuiles actuelles, dans l\'ordre, lues en direct sur ce téléphone.</string>
+    <string name="qst_internet">Internet</string>
+    <string name="qst_modes_dnd">Modes</string>
+    <string name="qst_record_issue">Signaler un problème</string>
+    <string name="qst_hearing_devices">Appareils auditifs</string>
+    <string name="qst_notes">Notes</string>
+    <string name="qst_desktopeffects">Effets du bureau</string>
+    <string name="qst_ambient_display">Affichage en veille</string>
+    <string name="qst_aod">Écran toujours allumé</string>
+    <string name="qst_caffeine">Caféine</string>
+    <string name="qst_heads_up">Notifications prioritaires</string>
+    <string name="qst_profiles">Profils</string>
+    <string name="qst_reading_mode">Mode lecture</string>
+    <string name="qst_usb_tether">Partage via USB</string>
+    <string name="qst_vpn">VPN</string>
 </resources>
