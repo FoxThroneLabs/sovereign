@@ -53,7 +53,9 @@ data class PowerMenuPreset(
     val background: Color,
     val accent: Color,
     val secondary: Color,
-    val ring: Color
+    val ring: Color,
+    // Ring layout: round buttons around the fox, with falling petals.
+    val wheel: Boolean = false
 )
 
 object PowerMenuPresets {
@@ -65,7 +67,8 @@ object PowerMenuPresets {
             background = Color(0xFF0B0B10),
             accent = Color(0xFFD92338),
             secondary = Color(0xFFF2A7C3),
-            ring = Color(0xFFE8B34B)
+            ring = Color(0xFFE8B34B),
+            wheel = true
         ),
         PowerMenuPreset(
             id = "vulpine_pink",
@@ -74,7 +77,8 @@ object PowerMenuPresets {
             background = Color(0xFF17101A),
             accent = Color(0xFFFF69B4),
             secondary = Color(0xFFFFB3D9),
-            ring = Color(0xFFFF69B4)
+            ring = Color(0xFFFF69B4),
+            wheel = true
         ),
         PowerMenuPreset(
             id = "throne_room",

@@ -3970,6 +3970,8 @@ internal fun FoxgateSession(
             fxRunes = fxRunes,
             fxOrbs = fxOrbs,
             fxTeleport = fxTeleport,
+            wheel = design?.wheel == true,
+            backdrop = if (design?.wheel == true) design.background else null,
             isSafeModeChecked = isSafeModeChecked,
             onSafeModeToggle = { newChecked ->
                 if (locked) pendingSafeMode = newChecked else setSafeMode(newChecked)
@@ -4109,7 +4111,8 @@ private fun FoxgateTeleportLayer(
     accentColor: Color,
     secondaryColor: Color,
     screenWidth: Dp,
-    screenHeight: Dp
+    screenHeight: Dp,
+    seatY: Dp? = null
 ) {
     val p = progress.coerceIn(0f, 1f)
 
@@ -4117,7 +4120,7 @@ private fun FoxgateTeleportLayer(
     // opens at the top, and the wheel's fox seat is where Anon lands.
     val bottomY = screenHeight - 70.dp
     val topY = 96.dp
-    val seatY = (screenHeight - 310.dp) / 2 + 41.dp
+    val seatY = seatY ?: ((screenHeight - 310.dp) / 2 + 41.dp)
     val centerX = screenWidth / 2
 
     // Chloe crosses with Anon: beside him at the bottom, out through the
@@ -4296,8 +4299,20 @@ internal fun FoxgatePortalOverlay(
     onSelectSpell: (String, String) -> Unit,
     onDismiss: () -> Unit,
     spellsBefore: List<FoxgateSpellData> = emptyList(),
-    spellsAfter: List<FoxgateSpellData> = emptyList()
+    spellsAfter: List<FoxgateSpellData> = emptyList(),
+    // A design's ring layout (Vulpine Pink, Kitsune): round buttons around the fox.
+    wheel: Boolean = false,
+    backdrop: Color? = null
 ) {
+    val spells = remember(fxDanger, spellsBefore, spellsAfter) {
+        spellsBefore + listOf(
+            FoxgateSpellData(tr(R.string.reboot), "reboot", "🔄", accentColor, isDanger = false),
+            FoxgateSpellData(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false),
+            FoxgateSpellData(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false),
+            FoxgateSpellData(tr(R.string.sv_reboot_to_download), "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger),
+            FoxgateSpellData(tr(R.string.sv_reboot_to_edl), "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger)
+        ) + spellsAfter
+    }
     var isClosing by remember { mutableStateOf(false) }
     val portalScaleAnim = remember { Animatable(0f) }
     val teleportAnim = remember { Animatable(0f) }
@@ -4343,12 +4358,29 @@ internal fun FoxgatePortalOverlay(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f))
+                .background(backdrop?.copy(alpha = 0.96f) ?: Color.Black.copy(alpha = 0.55f))
                 .clickable { animateClose(onDismiss) },
             contentAlignment = Alignment.Center
         ) {
             val currentScale = portalScaleAnim.value
 
+            if (wheel) {
+                FoxgateWheel(
+                    scale = currentScale,
+                    spells = spells,
+                    accentColor = accentColor,
+                    secondaryColor = secondaryColor,
+                    fxTails = fxTails,
+                    fxRunes = fxRunes,
+                    fxOrbs = fxOrbs,
+                    fxEyeFlare = fxEyeFlare,
+                    foxHidden = fxTeleport && teleportAnim.value < 0.99f,
+                    isSafeModeChecked = isSafeModeChecked,
+                    onSafeModeToggle = onSafeModeToggle,
+                    onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
+                    onClose = { animateClose(onDismiss) }
+                )
+            } else
             Box(
                 modifier = Modifier
                     .size(310.dp)
@@ -4406,16 +4438,6 @@ internal fun FoxgatePortalOverlay(
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    val spells = remember(fxDanger, spellsBefore, spellsAfter) {
-                        spellsBefore + listOf(
-                            FoxgateSpellData(tr(R.string.reboot), "reboot", "🔄", if (fxDanger) accentColor else accentColor, isDanger = false),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_download), "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_edl), "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger)
-                        ) + spellsAfter
-                    }
 
                     spells.forEachIndexed { index, spell ->
                         val delayMs = index * 60
@@ -4569,7 +4591,8 @@ internal fun FoxgatePortalOverlay(
                     accentColor = accentColor,
                     secondaryColor = secondaryColor,
                     screenWidth = maxWidth,
-                    screenHeight = maxHeight
+                    screenHeight = maxHeight,
+                    seatY = if (wheel) maxHeight / 2 else null
                 )
             }
         }
@@ -4577,7 +4600,7 @@ internal fun FoxgatePortalOverlay(
 }
 
 @Composable
-private fun PortalRings(
+internal fun PortalRings(
     accentColor: Color,
     secondaryColor: Color,
     holdProgress: Float,
