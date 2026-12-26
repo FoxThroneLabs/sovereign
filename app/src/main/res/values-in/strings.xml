@@ -3153,4 +3153,18 @@
     <string name="wn_card">Yang baru</string>
     <string name="wn_newer_out">Versi %1$s sudah keluar.</string>
     <string name="cm_latest">terbaru %1$s</string>
+    <string name="pm_power_off_now">Matikan sekarang</string>
+    <string name="pm_phone_menu">Menu ponsel</string>
+    <string name="pmf_title">Menu daya Foxgate</string>
+    <string name="pmf_desc">Tahan tombol daya dan Foxgate terbuka, bukan menu ponsel. Saat ponsel terkunci, menu bawaannya tetap muncul. Berjalan di dalam UI Sistem lewat modul milik Sovereign sendiri.</string>
+    <string name="pmf_switch">Buka Foxgate saat aku menahan tombol daya</string>
+    <string name="pmf_needs_zygisk">Nyalakan Zygisk dulu (kartu di atas), lalu mulai ulang ponsel.</string>
+    <string name="pmf_setup">Siapkan</string>
+    <string name="pmf_update">Perbarui modul</string>
+    <string name="pmf_restart">Mulai ulang ponsel sekali untuk menyelesaikan penyiapan.</string>
+    <string name="pmf_tripped">UI Sistem terus memulai ulang, jadi menu daya Foxgate mematikan dirinya sendiri.</string>
+    <string name="pmf_rearm">Nyalakan lagi</string>
+    <string name="pmf_remove">Hapus modul</string>
+    <string name="pmf_removing">Modul akan dihapus saat mulai ulang berikutnya.</string>
+    <string name="pmf_confirm">Ini menambahkan modul Sovereign ke UI Sistem, bagian Android yang menggambar menu daya. Jika UI Sistem terus memulai ulang, modul mematikan dirinya sendiri. Kamu bisa menghapusnya di sini kapan saja.</string>
 </resources>

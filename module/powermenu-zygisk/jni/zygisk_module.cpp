@@ -1,350 +1,187 @@
-// Sovereign Power-Menu — Zygisk module (self-contained, no LSPosed).
+// Sovereign Power Menu — Zygisk module: Sovereign's own System UI hook.
 //
-// Loaded by the device's Zygisk (Magisk/ZygiskNext) into every app process; we
-// act only inside SystemUI. There we init LSPlant (ART Java-method hooking),
-// load our helper dex, and hook the global-actions dialog's createActionItems().
-// After it runs, PowerMenuInjector.install(dialog) appends Reboot-to-recovery /
-// bootloader, which reboot through SystemUI's own PowerManager.
+// Loaded by Magisk's Zygisk into app processes; it acts only in System UI. There it
+// loads a small Java helper (classes.dex, FoxgateHook) that puts the Foxgate in front
+// of Android's power menu. No ART method hooking, no LSPlant/ShadowHook/LSPosed: the
+// helper only swaps one object inside System UI for a wrapper, using plain Java
+// reflection, so a mismatch on another ROM means "stock menu", not a crash.
 //
-// Hooking stack (matches LSPlant's own reference setup):
-//   - ShadowHook : inline hook backend (shadowhook_hook_sym_addr / _unhook)
-//   - xDL        : libart symbol resolution incl. .symtab (xdl_sym / xdl_dsym),
-//                  which is what LSPlant needs beyond the dynamic table
-//   - LSPlant    : the Java-method hook itself
-//
-// STILL UNPROVEN until Cuttlefish: a wrong hook bootloops SystemUI. The flag
-// gate + crash-guard below are the safety net.
+// Files (in the module's own dir, read through Zygisk's module-dir fd while we still
+// have zygote's rights, in preAppSpecialize):
+//   classes.dex   the helper
+//   target        optional: the activity to open, "pkg/class"; default Sovereign's
+// Crash guard, in /data/adb/sovereign/powermenu (Magisk labels the module dir read-only
+// for zygote, so the guard can't write there):
+//   sysui_starts  when System UI starts the 4th time inside 5 minutes, the hook stays
+//   tripped       out (and writes 'tripped') until Sovereign clears it.
 
 #include <android/log.h>
-#include <android/dlext.h>
 #include <jni.h>
-#include <sys/stat.h>
-#include <sys/mman.h>
-#include <sys/syscall.h>
-#include <linux/memfd.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <dlfcn.h>
-#include <cerrno>
+#include <sys/stat.h>
+#include <ctime>
 #include <cstring>
-
 #include <string>
 #include <vector>
-#include <unordered_map>
-#include <fstream>
 
 #include "zygisk.hpp"
-#include "lsplant.hpp"
-#include "shadowhook.h"
-extern "C" {
-#include "xdl/xdl.h"
-}
 
 #define LOG_TAG "SovereignPowerMenu"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 using zygisk::Api;
 using zygisk::AppSpecializeArgs;
 
 namespace {
 
-constexpr char SYSTEMUI[]  = "com.android.systemui";
-constexpr char SOV_DIR[]   = "/data/adb/sovereign";
-constexpr char FLAG_ON[]   = "/data/adb/sovereign/powermenu_on";
-constexpr char FLAG_OFF[]  = "/data/adb/sovereign/powermenu_disabled";
-// Probe mode: run the whole stack (dlopen deps, lsplant::Init, dex load, class +
-// method resolution) and LOG each step, but stop short of lsplant::Hook so the
-// power menu is never actually touched. The safe first proof on real hardware:
-// if logcat shows "PROBE: ready", everything but the final hook is confirmed.
-constexpr char FLAG_PROBE[] = "/data/adb/sovereign/powermenu_probe";
-constexpr char DEX_PATH[]  = "/data/adb/modules/sovereign_powermenu/powermenu_injector.dex";
+constexpr char SYSTEMUI[] = "com.android.systemui";
+constexpr char DEFAULT_TARGET[] = "com.sovereign.app/com.sovereign.app.PowerMenuActivity";
+constexpr char GUARD_DIR[] = "/data/adb/sovereign/powermenu";
+constexpr char HOOK_CLASS[] = "com.sovereign.powermenu.FoxgateHook";
+constexpr int GUARD_STARTS = 3;        // earlier starts tolerated inside the window
+constexpr long GUARD_WINDOW = 300;     // seconds
 
-constexpr char INJECTOR[]  = "com.sovereign.powermenu.PowerMenuInjector";
-constexpr char HOOKER[]    = "com.sovereign.powermenu.PowerMenuInjector$Hooker";
-
-// Candidate global-actions dialog classes across versions/skins.
-const char *kDialogClasses[] = {
-    "com.android.systemui.globalactions.GlobalActionsDialogLite",
-    "com.android.systemui.globalactions.GlobalActionsDialog",
-};
-
-bool fileExists(const char *p) { struct stat st{}; return ::stat(p, &st) == 0; }
-
-// ShadowHook's unhook needs the stub it returned; LSPlant's unhooker is handed
-// the hooked function address. Keep a small map so unhook (rarely called) works.
-std::unordered_map<void *, void *> &hookStubs() {
-    static std::unordered_map<void *, void *> m;
-    return m;
-}
-
-bool gLsplantReady = false;
-
-// --- Runtime loader for the hook libs ------------------------------------
-// Zygisk loads exactly ONE module .so, from memory (no $ORIGIN), so any
-// DT_NEEDED on liblsplant/libshadowhook would never resolve in the target
-// process. Instead the module .so links neither; it dlopen()s them from its
-// own install dir at runtime and resolves the handful of symbols it uses.
-// Both libs are self-contained (only system deps), so plain dlopen suffices.
-int (*p_shadowhook_init)(shadowhook_mode_t, bool) = nullptr;
-void *(*p_shadowhook_hook_sym_addr)(void *, void *, void **) = nullptr;
-int (*p_shadowhook_unhook)(void *) = nullptr;
-bool (*p_lsplant_Init)(JNIEnv *, const lsplant::InitInfo &) = nullptr;
-jobject (*p_lsplant_Hook)(JNIEnv *, jobject, jobject, jobject) = nullptr;
-
-#if defined(__aarch64__)
-constexpr char HOOK_LIB_DIR[] = "/data/adb/modules/sovereign_powermenu/lib/arm64-v8a";
-#else
-constexpr char HOOK_LIB_DIR[] = "/data/adb/modules/sovereign_powermenu/lib/armeabi-v7a";
-#endif
-
-bool gHookLibsReady = false;
-
-// SystemUI's linker namespace refuses to dlopen a .so by path from /data/adb
-// (permitted_paths is /system, /vendor, ...), so a plain dlopen of our install
-// dir fails with "not found" even though the file is readable. Load instead
-// from an in-memory copy via android_dlopen_ext(USE_LIBRARY_FD): the linker
-// trusts the fd and skips the path check. This is exactly how Zygisk itself
-// loaded this module .so from the same dir. Both libs are self-contained (only
-// system DT_NEEDED), so their deps still resolve in the host namespace.
-void *dlopenFromFile(const char *path) {
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) { LOGE("open(%s): %s", path, strerror(errno)); return nullptr; }
-    int mfd = (int)syscall(__NR_memfd_create, "sovhook", MFD_CLOEXEC);
-    if (mfd < 0) { LOGE("memfd_create: %s", strerror(errno)); close(fd); return nullptr; }
+bool readAll(int dirfd, const char *name, std::vector<char> &out) {
+    int fd = openat(dirfd, name, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
     char buf[1 << 16];
     ssize_t n;
-    while ((n = read(fd, buf, sizeof(buf))) > 0) {
-        ssize_t off = 0;
-        while (off < n) {
-            ssize_t w = write(mfd, buf + off, n - off);
-            if (w <= 0) { LOGE("write memfd(%s): %s", path, strerror(errno)); close(fd); close(mfd); return nullptr; }
-            off += w;
-        }
-    }
+    out.clear();
+    while ((n = read(fd, buf, sizeof(buf))) > 0) out.insert(out.end(), buf, buf + n);
     close(fd);
-    android_dlextinfo info{};
-    info.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
-    info.library_fd = mfd;
-    void *h = android_dlopen_ext(path, RTLD_NOW, &info);
-    close(mfd);
-    if (h == nullptr) LOGE("android_dlopen_ext(%s): %s", path, dlerror());
-    return h;
+    return n == 0;
 }
 
-bool loadHookLibs() {
-    if (gHookLibsReady) return true;
-    std::string sh = std::string(HOOK_LIB_DIR) + "/libshadowhook.so";
-    std::string lp = std::string(HOOK_LIB_DIR) + "/liblsplant.so";
+bool writeAll(int dirfd, const char *name, const std::string &s) {
+    int fd = openat(dirfd, name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) return false;
+    bool ok = write(fd, s.data(), s.size()) == (ssize_t)s.size();
+    close(fd);
+    return ok;
+}
 
-    void *hsh = dlopenFromFile(sh.c_str());
-    if (hsh == nullptr) { LOGE("load shadowhook failed"); return false; }
-    void *hlp = dlopenFromFile(lp.c_str());
-    if (hlp == nullptr) { LOGE("load lsplant failed"); return false; }
+bool exists(int dirfd, const char *name) {
+    struct stat st{};
+    return fstatat(dirfd, name, &st, 0) == 0;
+}
 
-    p_shadowhook_init = reinterpret_cast<decltype(p_shadowhook_init)>(dlsym(hsh, "shadowhook_init"));
-    p_shadowhook_hook_sym_addr = reinterpret_cast<decltype(p_shadowhook_hook_sym_addr)>(dlsym(hsh, "shadowhook_hook_sym_addr"));
-    p_shadowhook_unhook = reinterpret_cast<decltype(p_shadowhook_unhook)>(dlsym(hsh, "shadowhook_unhook"));
-    // lsplant exports C++ symbols in inline namespace v2 (mangled).
-    p_lsplant_Init = reinterpret_cast<decltype(p_lsplant_Init)>(dlsym(hlp, "_ZN7lsplant2v24InitEP7_JNIEnvRKNS0_8InitInfoE"));
-    p_lsplant_Hook = reinterpret_cast<decltype(p_lsplant_Hook)>(dlsym(hlp, "_ZN7lsplant2v24HookEP7_JNIEnvP8_jobjectS4_S4_"));
-
-    if (!p_shadowhook_init || !p_shadowhook_hook_sym_addr || !p_shadowhook_unhook ||
-        !p_lsplant_Init || !p_lsplant_Hook) {
-        LOGE("dlsym missing: sh_init=%p hook=%p unhook=%p lp_init=%p lp_hook=%p",
-             (void *)p_shadowhook_init, (void *)p_shadowhook_hook_sym_addr,
-             (void *)p_shadowhook_unhook, (void *)p_lsplant_Init, (void *)p_lsplant_Hook);
+// Records this System UI start; false when System UI keeps restarting (the guard trips).
+bool guardAllows(int dirfd) {
+    if (exists(dirfd, "tripped")) return false;
+    long now = (long)time(nullptr);
+    std::vector<char> raw;
+    std::vector<long> recent;
+    if (readAll(dirfd, "sysui_starts", raw)) {
+        std::string s(raw.begin(), raw.end());
+        size_t pos = 0;
+        while (pos < s.size()) {
+            size_t nl = s.find('\n', pos);
+            std::string line = s.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+            long t = atol(line.c_str());
+            if (t > 0 && now - t >= 0 && now - t < GUARD_WINDOW) recent.push_back(t);
+            if (nl == std::string::npos) break;
+            pos = nl + 1;
+        }
+    }
+    if ((int)recent.size() >= GUARD_STARTS) {
+        writeAll(dirfd, "tripped", std::to_string(now) + "\n");
+        LOGW("System UI restarted %zu times in %lds: staying out until Sovereign re-arms",
+             recent.size() + 1, GUARD_WINDOW);
         return false;
     }
-    gHookLibsReady = true;
-    LOGI("hook libs loaded from %s", HOOK_LIB_DIR);
+    recent.push_back(now);
+    std::string out;
+    for (long t : recent) out += std::to_string(t) + "\n";
+    writeAll(dirfd, "sysui_starts", out);
     return true;
 }
 
-bool initLsplant(JNIEnv *env) {
-    if (gLsplantReady) return true;
-    if (!loadHookLibs()) { LOGE("hook libs not available"); return false; }
-
-    if (p_shadowhook_init(SHADOWHOOK_MODE_UNIQUE, false) != 0) {
-        LOGE("shadowhook_init failed");
-        return false;
-    }
-    void *art = xdl_open("libart.so", XDL_DEFAULT);
-    if (art == nullptr) {
-        LOGE("xdl_open(libart.so) failed");
-        return false;
-    }
-
-    lsplant::InitInfo info{
-        .inline_hooker = [](void *target, void *hooker) -> void * {
-            void *orig = nullptr;
-            void *stub = p_shadowhook_hook_sym_addr(target, hooker, &orig);
-            if (stub == nullptr) return nullptr;
-            hookStubs()[orig] = stub;   // map backup -> stub for unhook
-            return orig;
-        },
-        .inline_unhooker = [](void *func) -> bool {
-            auto &m = hookStubs();
-            auto it = m.find(func);
-            if (it == m.end()) return false;
-            bool ok = p_shadowhook_unhook(it->second) == 0;
-            m.erase(it);
-            return ok;
-        },
-        .art_symbol_resolver = [art](std::string_view name) -> void * {
-            void *s = xdl_sym(art, name.data(), nullptr);
-            return s ? s : xdl_dsym(art, name.data(), nullptr);
-        },
-        .art_symbol_prefix_resolver = [art](std::string_view name) -> void * {
-            // Best-effort: exact first (covers most). Prefix-only symbols are
-            // resolved on the device build; flagged as the live risk.
-            void *s = xdl_sym(art, name.data(), nullptr);
-            return s ? s : xdl_dsym(art, name.data(), nullptr);
-        },
-    };
-    gLsplantReady = p_lsplant_Init(env, info);
-    LOGI("lsplant::Init -> %d", gLsplantReady);
-    return gLsplantReady;
+// Hidden-API exemption for our helper (System UI is platform-signed, so this is
+// normally a no-op; it keeps a ROM that signs System UI differently working).
+void exemptHiddenApis(JNIEnv *env) {
+    jclass vmr = env->FindClass("dalvik/system/VMRuntime");
+    if (!vmr) { env->ExceptionClear(); return; }
+    jmethodID getRt = env->GetStaticMethodID(vmr, "getRuntime", "()Ldalvik/system/VMRuntime;");
+    jmethodID setEx = env->GetMethodID(vmr, "setHiddenApiExemptions", "([Ljava/lang/String;)V");
+    if (!getRt || !setEx) { env->ExceptionClear(); return; }
+    jobject rt = env->CallStaticObjectMethod(vmr, getRt);
+    jobjectArray arr = env->NewObjectArray(1, env->FindClass("java/lang/String"), env->NewStringUTF("L"));
+    if (rt && arr) env->CallVoidMethod(rt, setEx, arr);
+    env->ExceptionClear();
 }
 
-// Build an InMemoryDexClassLoader over our helper dex, parented to SystemUI's
-// own classloader so the injector can see SystemUI classes.
-jobject loadInjectorLoader(JNIEnv *env, jobject parentLoader) {
-    std::ifstream f(DEX_PATH, std::ios::binary | std::ios::ate);
-    if (!f) { LOGE("dex not found: %s", DEX_PATH); return nullptr; }
-    std::streamsize n = f.tellg();
-    f.seekg(0);
-    std::vector<char> buf(n);
-    if (!f.read(buf.data(), n)) { LOGE("dex read failed"); return nullptr; }
-
-    jobject bb = env->NewDirectByteBuffer(buf.data(), n);
-    jclass cl = env->FindClass("dalvik/system/InMemoryDexClassLoader");
-    if (cl == nullptr) { env->ExceptionClear(); LOGE("no InMemoryDexClassLoader"); return nullptr; }
-    jmethodID ctor = env->GetMethodID(cl, "<init>",
-        "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V");
-    jobject loader = env->NewObject(cl, ctor, bb, parentLoader);
-    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
-    return loader ? env->NewGlobalRef(loader) : nullptr;
-}
-
-jclass loadClass(JNIEnv *env, jobject loader, const char *dottedName) {
-    jclass lcl = env->GetObjectClass(loader);
-    jmethodID loadM = env->GetMethodID(lcl, "loadClass",
-        "(Ljava/lang/String;)Ljava/lang/Class;");
-    jstring jn = env->NewStringUTF(dottedName);
-    jobject c = env->CallObjectMethod(loader, loadM, jn);
-    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
-    return reinterpret_cast<jclass>(c);
-}
-
-// Resolve a java.lang.reflect.Method for a no-arg declared method by name.
-jobject declaredMethod(JNIEnv *env, jclass clazz, const char *name,
-                       jobjectArray paramTypes) {
-    jclass clsClass = env->FindClass("java/lang/Class");
-    jmethodID getM = env->GetMethodID(clsClass, "getDeclaredMethod",
-        "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;");
-    jstring jn = env->NewStringUTF(name);
-    jobject m = env->CallObjectMethod(clazz, getM, jn, paramTypes);
-    if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
-    if (m) {
-        jclass me = env->GetObjectClass(m);
-        jmethodID setAcc = env->GetMethodID(me, "setAccessible", "(Z)V");
-        env->CallVoidMethod(m, setAcc, JNI_TRUE);
-        env->ExceptionClear();
-    }
-    return m;
-}
-
-void installHook(JNIEnv *env) {
-    if (!initLsplant(env)) return;
-
-    // Resolve the dialog class via the app (SystemUI) classloader.
-    jclass dialog = nullptr;
-    for (auto name : kDialogClasses) {
-        std::string slashed(name);
-        for (auto &c : slashed) if (c == '.') c = '/';
-        dialog = env->FindClass(slashed.c_str());
-        if (env->ExceptionCheck()) { env->ExceptionClear(); dialog = nullptr; }
-        if (dialog) { LOGI("dialog class: %s", name); break; }
-    }
-    if (!dialog) { LOGW("no global-actions dialog class found"); return; }
-
-    jobject sysuiLoader = nullptr;
-    {
-        jclass clsClass = env->GetObjectClass(dialog);
-        jmethodID getCl = env->GetMethodID(clsClass, "getClassLoader",
-            "()Ljava/lang/ClassLoader;");
-        sysuiLoader = env->CallObjectMethod(dialog, getCl);
-        env->ExceptionClear();
-    }
-
-    jobject loader = loadInjectorLoader(env, sysuiLoader);
-    if (!loader) { LOGW("injector dex load failed"); return; }
-
-    jclass hookerCls = loadClass(env, loader, HOOKER);
-    if (!hookerCls) { LOGW("Hooker class not found"); return; }
-
-    // target: createActionItems() — no params.
-    jobjectArray noParams = env->NewObjectArray(0, env->FindClass("java/lang/Class"), nullptr);
-    jobject target = declaredMethod(env, dialog, "createActionItems", noParams);
-    if (!target) { LOGW("createActionItems() not found on this build"); return; }
-
-    // hooker instance + its callback(Object[]) method.
-    jmethodID hookerCtor = env->GetMethodID(hookerCls, "<init>", "()V");
-    jobject hooker = env->NewObject(hookerCls, hookerCtor);
-    jobjectArray objArr1 = env->NewObjectArray(1, env->FindClass("java/lang/Class"),
-        env->FindClass("[Ljava/lang/Object;"));
-    jobject callback = declaredMethod(env, hookerCls, "callback", objArr1);
-    if (!callback) { LOGW("Hooker.callback not found"); return; }
-
-    // Staged proof: in probe mode everything above is confirmed; stop before the
-    // ART hook so the menu is untouched and SystemUI can't bootloop from it.
-    if (fileExists(FLAG_PROBE)) {
-        LOGI("PROBE: ready — lsplant init + dex + dialog class + createActionItems all resolved; skipping lsplant::Hook");
-        return;
-    }
-
-    jobject backup = p_lsplant_Hook(env, target, hooker, callback);
-    if (!backup) { LOGW("lsplant::Hook returned null"); return; }
-
-    // Store backup into hooker.backup so the callback can call the original.
-    jfieldID backupF = env->GetFieldID(hookerCls, "backup", "Ljava/lang/reflect/Method;");
-    if (backupF) env->SetObjectField(hooker, backupF, backup);
-    env->NewGlobalRef(hooker);  // keep the hooker alive for the process lifetime
-
-    LOGI("createActionItems hooked");
+void startHook(JNIEnv *env, std::vector<char> &dex, const std::string &target) {
+    exemptHiddenApis(env);
+    jobject bb = env->NewDirectByteBuffer(dex.data(), (jlong)dex.size());
+    jclass clCls = env->FindClass("java/lang/ClassLoader");
+    jmethodID sysCl = env->GetStaticMethodID(clCls, "getSystemClassLoader", "()Ljava/lang/ClassLoader;");
+    jobject parent = env->CallStaticObjectMethod(clCls, sysCl);
+    jclass imCls = env->FindClass("dalvik/system/InMemoryDexClassLoader");
+    if (!bb || !parent || !imCls) { env->ExceptionClear(); LOGW("no class loader"); return; }
+    jmethodID ctor = env->GetMethodID(imCls, "<init>", "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V");
+    jobject loader = env->NewObject(imCls, ctor, bb, parent);
+    if (env->ExceptionCheck() || !loader) { env->ExceptionClear(); LOGW("dex load failed"); return; }
+    jmethodID loadClass = env->GetMethodID(clCls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+    auto hook = (jclass)env->CallObjectMethod(loader, loadClass, env->NewStringUTF(HOOK_CLASS));
+    if (env->ExceptionCheck() || !hook) { env->ExceptionClear(); LOGW("FoxgateHook missing"); return; }
+    jmethodID start = env->GetStaticMethodID(hook, "start", "(Ljava/lang/String;)V");
+    if (!start) { env->ExceptionClear(); LOGW("FoxgateHook.start missing"); return; }
+    env->CallStaticVoidMethod(hook, start, env->NewStringUTF(target.c_str()));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); LOGW("FoxgateHook.start threw"); return; }
+    LOGI("hook started, target %s", target.c_str());
 }
 
 } // namespace
 
 class PowerMenuModule : public zygisk::ModuleBase {
 public:
-    void onLoad(Api *api, JNIEnv *env) override { this->api = api; this->env = env; }
+    void onLoad(Api *a, JNIEnv *e) override { api = a; env = e; }
 
     void preAppSpecialize(AppSpecializeArgs *args) override {
-        isTarget = false;
-        if (args->nice_name != nullptr) {
+        active = false;
+        bool sysui = false;
+        if (args->nice_name) {
             const char *name = env->GetStringUTFChars(args->nice_name, nullptr);
-            if (name) {
-                isTarget = (std::string(name) == SYSTEMUI);
-                env->ReleaseStringUTFChars(args->nice_name, name);
+            if (name) { sysui = strcmp(name, SYSTEMUI) == 0; env->ReleaseStringUTFChars(args->nice_name, name); }
+        }
+        if (sysui) {
+            int dirfd = api->getModuleDir();
+            LOGI("System UI starting (module dir fd %d)", dirfd);
+            if (dirfd >= 0) {
+                int gfd = open(GUARD_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+                bool allowed = gfd < 0 || guardAllows(gfd);   // no guard dir: no guard
+                if (gfd < 0) LOGW("no crash-guard dir %s (%s)", GUARD_DIR, strerror(errno));
+                else close(gfd);
+                if (allowed && readAll(dirfd, "classes.dex", dex) && !dex.empty()) {
+                    std::vector<char> t;
+                    target = DEFAULT_TARGET;
+                    if (readAll(dirfd, "target", t) && !t.empty()) {
+                        std::string s(t.begin(), t.end());
+                        while (!s.empty() && (s.back() == '\n' || s.back() == ' ')) s.pop_back();
+                        if (!s.empty() && s.size() < 200 && s.find('/') != std::string::npos) target = s;
+                    }
+                    active = true;
+                } else {
+                    LOGW("not hooking: guard tripped or classes.dex unreadable (%s)", strerror(errno));
+                }
+                close(dirfd);
             }
         }
-        if (isTarget && (fileExists(FLAG_OFF) || !fileExists(FLAG_ON))) isTarget = false;
-        if (!isTarget) api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
+        if (!active) api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
     }
 
     void postAppSpecialize(const AppSpecializeArgs *) override {
-        if (!isTarget) return;
-        ::mkdir(SOV_DIR, 0700);   // crash-guard dir (counter managed app-side)
-        installHook(env);
+        if (active) startHook(env, dex, target);   // dex stays alive with the module
     }
 
 private:
     Api *api = nullptr;
     JNIEnv *env = nullptr;
-    bool isTarget = false;
+    bool active = false;
+    std::vector<char> dex;
+    std::string target;
 };
 
 REGISTER_ZYGISK_MODULE(PowerMenuModule)

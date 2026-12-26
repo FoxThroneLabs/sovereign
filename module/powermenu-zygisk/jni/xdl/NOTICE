@@ -1,3 +1,0 @@
-xDL — vendored from https://github.com/hexhacking/xDL (MIT License),
-© Kawaii Technologies and xDL contributors. Used for libart.so symbol
-resolution (.dynsym/.symtab) required by LSPlant. Unmodified.

@@ -1,128 +1,123 @@
 package com.sovereign.app
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import java.io.File
 
 /**
- * PowerMenuIntegration — the Sovereign-side glue for the power-menu feature.
+ * The app side of the Foxgate power menu.
  *
- * The actual power-menu items are added by an Xposed/LSPosed module that runs
- * inside SystemUI (see module/powermenu/). LSPosed is the host framework: it is
- * itself a Zygisk module that provides the Xposed hooking API, so it rides on
- * the phone's existing Magisk + Zygisk. This object is what the app uses to tell
- * the user where they are in the setup and to flip the feature on/off.
+ * Sovereign's own Zygisk module (module/powermenu-zygisk, bundled here as
+ * assets/powermenu/sovereign_powermenu.zip) runs a small hook inside System UI. When
+ * the power button is held on an unlocked phone, it opens PowerMenuActivity instead
+ * of Android's menu. If that activity can't open, Android's own menu shows.
  *
- * Why this is detect-and-guide, not one-tap auto-install:
- *   - LSPosed ships as a Zygisk module zip with a customize.sh installer.
- *     MagiskModuleEngine installs CORE-format modules only and refuses
- *     customize.sh/zygisk, so Sovereign cannot cleanly flash LSPosed itself yet
- *     (that needs the engine's Zygisk-support work — see the spec's dependency
- *     chain). Installing LSPosed is a one-tap Magisk-module install the user
- *     does in the Magisk app; we detect it and point them there.
- *   - Our module is a normal APK; LSPosed discovers it by its xposedmodule
- *     metadata once installed. Enabling it + scoping it to System UI is done in
- *     LSPosed Manager. Programmatic enable touches LSPosed's private config and
- *     is version-specific/unproven, so we guide rather than fake it.
- *
- * The one thing that is fully ours and reliable: the feature flag file the
- * module reads. Everything blocks on root — call off the main thread.
+ * Two switches:
+ *   - the module (installed through MagiskModuleEngine; takes effect after a restart);
+ *   - PowerMenuActivity's enabled state: the everyday on/off, instant, no restart.
+ * The module's crash guard writes 'tripped' when System UI keeps restarting; rearm()
+ * clears it.
  */
 object PowerMenuIntegration {
 
-    /** Package of the power-menu Xposed module (module/powermenu/). */
-    const val MODULE_PKG = "com.sovereign.powermenu"
-
-    /** Flag the in-SystemUI module checks; OFF unless this exists. */
-    private const val SOV_DIR = "/data/adb/sovereign"
-    private const val FLAG_ON = "$SOV_DIR/powermenu_on"
-    private const val FLAG_DISABLE = "$SOV_DIR/powermenu_disabled"
-
-    /** Where a flashed LSPosed (Zygisk flavour) lands, plus its manager app ids. */
-    private val LSPOSED_MODULE_DIRS = listOf(
-        "/data/adb/modules/zygisk_lsposed",
-        "/data/adb/modules/riru_lsposed",
-        "/data/adb/lspd"
-    )
-    private val LSPOSED_MANAGER_PKGS = listOf(
-        "org.lsposed.manager",         // bundled manager (no launcher icon)
-        "io.github.lsposed.manager",
-        "org.lsposed.lspd"
-    )
-
-    enum class Step { NEED_LSPOSED, NEED_MODULE, NEED_ENABLE_IN_MANAGER, READY }
+    const val MODULE_ID = "sovereign_powermenu"
+    /** versionCode of the module bundled in this build (module/powermenu-zygisk/module.prop). */
+    const val BUNDLED_VERSION = 2
+    const val STOCK_SPELL = "@stock"
+    private const val ACTION_STOCK = "com.sovereign.powermenu.SHOW_STOCK"
+    private const val ASSET = "powermenu/sovereign_powermenu.zip"
+    private const val DIR = "${MagiskModuleEngine.MODULES_DIR}/$MODULE_ID"
+    private const val STAGED = "/data/adb/modules_update/$MODULE_ID"
+    /** The module's crash-guard state (sysui_starts, tripped). */
+    private const val GUARD = "/data/adb/sovereign/powermenu"
 
     data class Status(
         val rooted: Boolean,
-        val lsposedPresent: Boolean,
-        val moduleInstalled: Boolean,
-        val featureOn: Boolean,
-        val hardDisabled: Boolean
+        val zygiskOn: Boolean,
+        val installedVersion: Int?,   // null: not installed
+        val waitingForRestart: Boolean,
+        val removing: Boolean,
+        val tripped: Boolean,
+        val foxgateOn: Boolean
     ) {
-        /** The next thing the user has to do. */
-        val step: Step
-            get() = when {
-                !lsposedPresent -> Step.NEED_LSPOSED
-                !moduleInstalled -> Step.NEED_MODULE
-                // We can't read LSPosed's own enable state reliably, so once the
-                // pieces are present we treat the scope-enable as the user's step
-                // and the flag file as the on/off they control from here.
-                !featureOn -> Step.NEED_ENABLE_IN_MANAGER
-                else -> Step.READY
-            }
+        val installed: Boolean get() = installedVersion != null && !removing
+        val outdated: Boolean get() = installedVersion != null && installedVersion < BUNDLED_VERSION
     }
 
-    /** Snapshot of the setup. Blocks (root checks); call on Dispatchers.IO. */
+    /** Snapshot of the setup. Uses root; call off the main thread. */
     suspend fun detect(context: Context): Status {
-        val rooted = RootShell.isRooted()
-        val lsposed = rooted && LSPOSED_MODULE_DIRS.any {
-            RootShell.execute("test -e \"$it\" && echo ok").contains("ok")
-        } || LSPOSED_MANAGER_PKGS.any { isInstalled(context, it) }
-        val module = isInstalled(context, MODULE_PKG)
-        val on = rooted && RootShell.execute("test -e \"$FLAG_ON\" && echo ok").contains("ok")
-        val hardOff = rooted && RootShell.execute("test -e \"$FLAG_DISABLE\" && echo ok").contains("ok")
+        val on = foxgateOn(context)
+        if (!RootShell.isRooted()) return Status(false, false, null, false, false, false, on)
+        val zygisk = try { ZygiskControl.detect().on } catch (e: Exception) { false }
+        val out = RootShell.execute(
+            "for d in $STAGED $DIR; do [ -f \$d/module.prop ] && grep '^versionCode=' \$d/module.prop | head -1; done; " +
+            "[ -d $STAGED ] || [ -f $DIR/update ] && echo WAIT; " +
+            "[ -f $DIR/remove ] && echo REMOVE; [ -f $GUARD/tripped ] && echo TRIPPED"
+        )
+        val version = Regex("versionCode=(\\d+)").find(out)?.groupValues?.get(1)?.toIntOrNull()
         return Status(
-            rooted = rooted,
-            lsposedPresent = lsposed,
-            moduleInstalled = module,
-            featureOn = on,
-            hardDisabled = hardOff
+            rooted = true,
+            zygiskOn = zygisk,
+            installedVersion = version,
+            waitingForRestart = out.contains("WAIT"),
+            removing = out.contains("REMOVE"),
+            tripped = out.contains("TRIPPED"),
+            foxgateOn = on
         )
     }
 
-    /**
-     * Turn the feature on/off via the flag file the module reads. Turning on also
-     * clears any hard-disable left by the crash guard (a deliberate user action
-     * re-arms it). Returns true on success.
-     */
-    suspend fun setFeatureEnabled(on: Boolean): Boolean {
-        if (!RootShell.isRooted()) return false
-        return if (on) {
-            RootShell.execute(
-                "mkdir -p \"$SOV_DIR\" && rm -f \"$FLAG_DISABLE\" && touch \"$FLAG_ON\" && echo ok"
-            ).contains("ok")
-        } else {
-            RootShell.execute("rm -f \"$FLAG_ON\" && echo ok").contains("ok")
+    /** Installs (or updates) the bundled module. Returns null on success, else the error. */
+    suspend fun install(context: Context): String? {
+        val zip = File(context.cacheDir, "sovereign_powermenu.zip")
+        try {
+            context.assets.open(ASSET).use { input -> zip.outputStream().use { input.copyTo(it) } }
+        } catch (e: Exception) {
+            return "Error: the module is missing from this build"
         }
+        val res = MagiskModuleEngine.installZip(context, zip)
+        zip.delete()
+        if (res != MODULE_ID) return res
+        // A build with another package name (the Debug app) points the hook at itself.
+        val target = "${context.packageName}/${PowerMenuActivity::class.java.name}"
+        val write = if (context.packageName == "com.sovereign.app") "rm -f \$d/target"
+            else "echo '$target' > \$d/target"
+        RootShell.execute(
+            "for d in $STAGED $DIR; do [ -d \$d ] && { $write; rm -f \$d/remove; }; done; " +
+            "mkdir -p $GUARD && rm -f $GUARD/tripped $GUARD/sysui_starts"
+        )
+        return null
     }
 
-    /** Human-readable next-step guidance for the Throne toggle UI. */
-    fun guidance(step: Step): String = when (step) {
-        Step.NEED_LSPOSED ->
-            tr(R.string.pmim_install_lsposed_first_open_magisk_u2192)
-        Step.NEED_MODULE ->
-            tr(R.string.pmi_install_the_sovereign_power_menu_module)
-        Step.NEED_ENABLE_IN_MANAGER ->
-            tr(R.string.pmim_in_lsposed_manager_enable_u201csovereign_power)
-        Step.READY ->
-            tr(R.string.pmim_active_long_press_power_u2192_you)
+    /** Takes the module out at the next restart; the Foxgate switch goes off now. */
+    suspend fun remove(context: Context) {
+        setFoxgate(context, false)
+        RootShell.execute("rm -rf $STAGED; [ -d $DIR ] && touch $DIR/remove")
     }
 
-    private fun isInstalled(context: Context, pkg: String): Boolean = try {
-        context.packageManager.getPackageInfo(pkg, 0)
-        true
-    } catch (e: PackageManager.NameNotFoundException) {
-        false
-    } catch (e: Exception) {
-        false
+    /** Clears the crash guard and restarts System UI so the hook comes back now. */
+    suspend fun rearm() {
+        RootShell.execute("rm -f $GUARD/tripped $GUARD/sysui_starts && killall com.android.systemui")
     }
+
+    fun foxgateOn(context: Context): Boolean =
+        context.packageManager.getComponentEnabledSetting(component(context)) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    /** The everyday switch: works at once, no restart. */
+    fun setFoxgate(context: Context, on: Boolean) {
+        context.packageManager.setComponentEnabledSetting(
+            component(context),
+            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            PackageManager.DONT_KILL_APP
+        )
+    }
+
+    /** Asks the hook for Android's own power menu, once. */
+    fun showStockMenu(context: Context) {
+        context.sendBroadcast(Intent(ACTION_STOCK).setPackage("com.android.systemui"))
+    }
+
+    private fun component(context: Context) = ComponentName(context, PowerMenuActivity::class.java)
 }

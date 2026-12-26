@@ -3155,4 +3155,18 @@
     <string name="wn_card">Nouveautés</string>
     <string name="wn_newer_out">La version %1$s est sortie.</string>
     <string name="cm_latest">dernière %1$s</string>
+    <string name="pm_power_off_now">Éteindre maintenant</string>
+    <string name="pm_phone_menu">Menu du téléphone</string>
+    <string name="pmf_title">Menu marche/arrêt Foxgate</string>
+    <string name="pmf_desc">Maintiens le bouton marche/arrêt et le Foxgate s\'ouvre à la place du menu du téléphone. Quand le téléphone est verrouillé, son propre menu s\'affiche toujours. Fonctionne dans l\'interface système grâce au module de Sovereign.</string>
+    <string name="pmf_switch">Ouvrir le Foxgate quand je maintiens le bouton marche/arrêt</string>
+    <string name="pmf_needs_zygisk">Active d\'abord Zygisk (la carte au-dessus), puis redémarre le téléphone.</string>
+    <string name="pmf_setup">Configurer</string>
+    <string name="pmf_update">Mettre à jour le module</string>
+    <string name="pmf_restart">Redémarre le téléphone une fois pour terminer la configuration.</string>
+    <string name="pmf_tripped">L\'interface système redémarrait sans arrêt, alors le menu Foxgate s\'est désactivé tout seul.</string>
+    <string name="pmf_rearm">Le réactiver</string>
+    <string name="pmf_remove">Retirer le module</string>
+    <string name="pmf_removing">Le module sera retiré au prochain redémarrage.</string>
+    <string name="pmf_confirm">Cela ajoute le module de Sovereign à l\'interface système, la partie d\'Android qui dessine le menu marche/arrêt. Si l\'interface système redémarre sans arrêt, le module se désactive tout seul. Tu peux le retirer ici à tout moment.</string>
 </resources>

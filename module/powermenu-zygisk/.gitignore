@@ -1,9 +1,2 @@
-# Regenerable build outputs (see build.sh)
 build/
-zygisk/*.so
-*.dex
-lib/            # prebuilt hook libs staged for the runtime dlopen (from prefab)
-dist/           # packaged flashable module zip
-
-# Local prefab staging for manual build.sh compile (fetched, not source)
-.prefab/
+out/

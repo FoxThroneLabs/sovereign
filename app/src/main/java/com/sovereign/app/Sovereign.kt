@@ -1269,15 +1269,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashReporter.installHandler(applicationContext)
         super.onCreate(savedInstanceState)
+        loadSavedLook(applicationContext)
         val prefs = getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-        val savedAccent = prefs.getString("custom_accent_hex", null)
-        if (!savedAccent.isNullOrBlank()) {
-            try {
-                sovereignAccent = Color(android.graphics.Color.parseColor(savedAccent))
-            } catch (e: Exception) {}
-        }
-        currentInterfaceStyle = prefs.getString("interface_style", "classic") ?: "classic"
-        CustomUiStore.load(applicationContext)
         if (getSharedPreferences("sovereign_prefs", MODE_PRIVATE).getBoolean("sage_alerts_enabled", true)) {
             SageAlerts.schedule(applicationContext)
         }
@@ -3833,25 +3826,10 @@ fun HomePowerButton(
     var isCasting by remember { mutableStateOf(false) }
     var castProgress by remember { mutableFloatStateOf(0f) }
 
-    var pendingRebootName by remember { mutableStateOf<String?>(null) }
-    var pendingRebootCommand by remember { mutableStateOf<String?>(null) }
-    var isSafeModeChecked by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
 
-    val fxTails = remember(isPortalOpen, isCasting) { prefs.getBoolean("foxgate_fx_tails", true) }
-    val fxDanger = remember(isPortalOpen, isCasting) { prefs.getBoolean("foxgate_fx_danger", true) }
-    val fxHold = remember(isPortalOpen, isCasting) { prefs.getBoolean("foxgate_fx_hold", true) }
     val fxEyeFlare = remember(isPortalOpen, isCasting) { prefs.getBoolean("foxgate_fx_eyeflare", true) }
-    val fxRunes = remember(isPortalOpen, isCasting) { prefs.getBoolean("foxgate_fx_runes", true) }
-    val fxOrbs = remember(isPortalOpen, isCasting) { prefs.getBoolean("foxgate_fx_orbs", true) }
-
-    LaunchedEffect(isPortalOpen) {
-        if (isPortalOpen) {
-            val prop = RootShell.execute("getprop persist.sys.safe_mode")
-            isSafeModeChecked = prop.trim() == "1"
-        }
-    }
 
     fun startCastAndOpenPortal() {
         if (isCasting || isPortalOpen) return
@@ -3920,9 +3898,53 @@ fun HomePowerButton(
     }
 
     if (isPortalOpen) {
-        FoxgatePortalOverlay(
+        FoxgateSession(
             accentColor = effectiveAccent,
             secondaryColor = effectiveSecondary,
+            onClose = { isPortalOpen = false }
+        )
+    }
+}
+
+/**
+ * The Foxgate and its "Cast …?" confirm. Opened by the fox on Home, and by holding
+ * the power button once the Foxgate power menu is on (PowerMenuActivity). Spells in
+ * spellsBefore / spellsAfter join the reboots; one whose command starts with "@" is
+ * handed to onSpecial instead of being run. onClose runs when the gate closes,
+ * whether a spell was cast or not.
+ */
+@Composable
+internal fun FoxgateSession(
+    accentColor: Color,
+    secondaryColor: Color,
+    onClose: () -> Unit,
+    spellsBefore: List<FoxgateSpellData> = emptyList(),
+    spellsAfter: List<FoxgateSpellData> = emptyList(),
+    onSpecial: (String) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    val coroutineScope = rememberCoroutineScope()
+    var isPortalOpen by remember { mutableStateOf(true) }
+    var pendingRebootName by remember { mutableStateOf<String?>(null) }
+    var pendingRebootCommand by remember { mutableStateOf<String?>(null) }
+    var isSafeModeChecked by remember { mutableStateOf(false) }
+    val fxTails = remember { prefs.getBoolean("foxgate_fx_tails", true) }
+    val fxDanger = remember { prefs.getBoolean("foxgate_fx_danger", true) }
+    val fxHold = remember { prefs.getBoolean("foxgate_fx_hold", true) }
+    val fxEyeFlare = remember { prefs.getBoolean("foxgate_fx_eyeflare", true) }
+    val fxRunes = remember { prefs.getBoolean("foxgate_fx_runes", true) }
+    val fxOrbs = remember { prefs.getBoolean("foxgate_fx_orbs", true) }
+
+    LaunchedEffect(Unit) {
+        val prop = RootShell.execute("getprop persist.sys.safe_mode")
+        isSafeModeChecked = prop.trim() == "1"
+    }
+
+    if (isPortalOpen) {
+        FoxgatePortalOverlay(
+            accentColor = accentColor,
+            secondaryColor = secondaryColor,
             fxTails = fxTails,
             fxDanger = fxDanger,
             fxHold = fxHold,
@@ -3938,21 +3960,28 @@ fun HomePowerButton(
             },
             onSelectSpell = { label, cmd ->
                 isPortalOpen = false
-                pendingRebootName = label
-                pendingRebootCommand = cmd
+                if (cmd.startsWith("@")) {
+                    onSpecial(cmd)
+                } else {
+                    pendingRebootName = label
+                    pendingRebootCommand = cmd
+                }
             },
             onDismiss = {
                 isPortalOpen = false
-            }
+                onClose()
+            },
+            spellsBefore = spellsBefore,
+            spellsAfter = spellsAfter
         )
     }
-
     if (pendingRebootName != null && pendingRebootCommand != null) {
         val spellTitle = pendingRebootName!!
         AlertDialog(
             onDismissRequest = {
                 pendingRebootName = null
                 pendingRebootCommand = null
+                onClose()
             },
             title = {
                 M3Text(
@@ -3978,10 +4007,14 @@ fun HomePowerButton(
                         pendingRebootCommand = null
                         coroutineScope.launch {
                             RootShell.execute(cmd)
+                            onClose()
                         }
                     }
                 ) {
-                    M3Text(tr(R.string.reboot_now), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    M3Text(
+                        tr(if (pendingRebootCommand == "reboot -p") R.string.pm_power_off_now else R.string.reboot_now),
+                        color = Color(0xFFEF4444), fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -3989,6 +4022,7 @@ fun HomePowerButton(
                     onClick = {
                         pendingRebootName = null
                         pendingRebootCommand = null
+                        onClose()
                     }
                 ) {
                     M3Text(tr(R.string.cancel), color = Color.Gray)
@@ -4029,7 +4063,7 @@ private fun FoxgateParticles(
 }
 
 @Composable
-private fun FoxgatePortalOverlay(
+internal fun FoxgatePortalOverlay(
     accentColor: Color,
     secondaryColor: Color,
     fxTails: Boolean,
@@ -4041,7 +4075,9 @@ private fun FoxgatePortalOverlay(
     isSafeModeChecked: Boolean,
     onSafeModeToggle: (Boolean) -> Unit,
     onSelectSpell: (String, String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    spellsBefore: List<FoxgateSpellData> = emptyList(),
+    spellsAfter: List<FoxgateSpellData> = emptyList()
 ) {
     var isClosing by remember { mutableStateOf(false) }
     val portalScaleAnim = remember { Animatable(0f) }
@@ -4143,14 +4179,14 @@ private fun FoxgatePortalOverlay(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    val spells = remember(fxDanger, fxHold) {
-                        listOf(
+                    val spells = remember(fxDanger, fxHold, spellsBefore, spellsAfter) {
+                        spellsBefore + listOf(
                             FoxgateSpellData(tr(R.string.reboot), "reboot", "🔄", if (fxDanger) accentColor else accentColor, isDanger = false, isHold = false),
                             FoxgateSpellData(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
                             FoxgateSpellData(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
                             FoxgateSpellData(tr(R.string.sv_reboot_to_download), "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold),
                             FoxgateSpellData(tr(R.string.sv_reboot_to_edl), "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold)
-                        )
+                        ) + spellsAfter
                     }
 
                     spells.forEachIndexed { index, spell ->
@@ -11589,79 +11625,89 @@ private fun PowerMenuCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<PowerMenuIntegration.Status?>(null) }
-    var pendingEnable by remember { mutableStateOf(false) }
+    var confirmInstall by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
 
     fun reload() {
-        scope.launch {
-            val s = withContext(Dispatchers.IO) { PowerMenuIntegration.detect(context) }
-            status = s
-        }
+        scope.launch { status = withContext(Dispatchers.IO) { PowerMenuIntegration.detect(context) } }
     }
     LaunchedEffect(Unit) { reload() }
+    fun work(block: suspend () -> Unit) {
+        busy = true
+        scope.launch {
+            withContext(Dispatchers.IO) { block() }
+            busy = false
+            reload()
+        }
+    }
 
-    InfoCard(stringResource(R.string.lbl_power_menu_experimental)) {
-        Text(
-            tr(R.string.svm_adds_reboot_to_recovery_bootloader_to),
-            color = Color.Gray, fontSize = 12.sp
-        )
+    InfoCard(tr(R.string.pmf_title)) {
+        Text(tr(R.string.pmf_desc), color = Color.Gray, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(10.dp))
         val s = status
+        val warn = Color(0xFFF2771A)
         when {
             s == null -> Text(stringResource(R.string.checking_u2026), color = Color.Gray, fontSize = 13.sp)
             !s.rooted -> Text(
                 stringResource(R.string.root_required_u2014_this_feature_runs_inside_sys),
                 color = Color(0xFFEF4444), fontSize = 13.sp
             )
+            !s.zygiskOn -> Text(tr(R.string.pmf_needs_zygisk), color = warn, fontSize = 13.sp)
+            !s.installed || s.outdated -> {
+                if (s.removing) Text(tr(R.string.pmf_removing), color = Color.Gray, fontSize = 12.sp)
+                Button(
+                    onClick = { confirmInstall = true },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent)
+                ) {
+                    Text(tr(if (s.outdated && !s.removing) R.string.pmf_update else R.string.pmf_setup), color = Color.White)
+                }
+            }
             else -> {
-                StatusRow(stringResource(R.string.lbl_lsposed), if (s.lsposedPresent) tr(R.string.sv_installed) else tr(R.string.sv_not_found), s.lsposedPresent)
-                StatusRow(stringResource(R.string.lbl_module_app), if (s.moduleInstalled) tr(R.string.sv_installed) else tr(R.string.sv_not_installed), s.moduleInstalled)
-                StatusRow(stringResource(R.string.lbl_power_menu_items), if (s.featureOn) "On" else "Off", s.featureOn)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(PowerMenuIntegration.guidance(s.step), color = Color(0xFFF2771A), fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(10.dp))
+                if (s.waitingForRestart) {
+                    Text(tr(R.string.pmf_restart), color = warn, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                if (s.tripped) {
+                    Text(tr(R.string.pmf_tripped), color = Color(0xFFEF4444), fontSize = 13.sp)
+                    TextButton(onClick = { work { PowerMenuIntegration.rearm() } }, enabled = !busy) {
+                        Text(tr(R.string.pmf_rearm), color = warn)
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.enable_power_menu_items),
-                        color = Color.White, fontSize = 14.sp,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Text(tr(R.string.pmf_switch), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     Switch(
-                        checked = s.featureOn,
+                        checked = s.foxgateOn,
                         enabled = !busy,
-                        onCheckedChange = { want ->
-                            if (want) {
-                                pendingEnable = true
-                            } else {
-                                busy = true
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { PowerMenuIntegration.setFeatureEnabled(false) }
-                                    busy = false
-                                    reload()
-                                }
-                            }
-                        }
+                        onCheckedChange = { want -> work { PowerMenuIntegration.setFoxgate(context, want) } }
                     )
+                }
+                TextButton(onClick = { work { PowerMenuIntegration.remove(context) } }, enabled = !busy) {
+                    Text(tr(R.string.pmf_remove), color = Color.Gray)
                 }
             }
         }
+        message?.let {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(it, color = Color(0xFFEF4444), fontSize = 12.sp)
+        }
     }
 
-    if (pendingEnable) {
+    if (confirmInstall) {
         ConfirmActionDialog(
-            title = tr(R.string.sv_enable_power_menu_items),
-            message = tr(R.string.svm_this_turns_on_an_experimental_systemui),
-            confirmText = tr(R.string.sv_enable),
+            title = tr(R.string.pmf_title),
+            message = tr(R.string.pmf_confirm),
+            confirmText = tr(R.string.pmf_setup),
             onConfirm = {
-                pendingEnable = false
-                busy = true
-                scope.launch {
-                    withContext(Dispatchers.IO) { PowerMenuIntegration.setFeatureEnabled(true) }
-                    busy = false
-                    reload()
+                confirmInstall = false
+                message = null
+                work {
+                    val err = PowerMenuIntegration.install(context)
+                    if (err == null) PowerMenuIntegration.setFoxgate(context, true) else message = err
                 }
             },
-            onDismiss = { pendingEnable = false }
+            onDismiss = { confirmInstall = false }
         )
     }
 }

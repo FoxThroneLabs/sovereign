@@ -3154,4 +3154,18 @@
     <string name="wn_card">Neuigkeiten</string>
     <string name="wn_newer_out">Version %1$s ist da.</string>
     <string name="cm_latest">neueste %1$s</string>
+    <string name="pm_power_off_now">Jetzt ausschalten</string>
+    <string name="pm_phone_menu">Telefonmenü</string>
+    <string name="pmf_title">Foxgate-Ein/Aus-Menü</string>
+    <string name="pmf_desc">Halte die Ein/Aus-Taste gedrückt und statt des Telefonmenüs öffnet sich das Foxgate. Bei gesperrtem Telefon erscheint weiter das eigene Menü. Läuft in der System-UI über Sovereigns eigenes Modul.</string>
+    <string name="pmf_switch">Foxgate öffnen, wenn ich die Ein/Aus-Taste halte</string>
+    <string name="pmf_needs_zygisk">Schalte zuerst Zygisk ein (Karte oben) und starte das Telefon neu.</string>
+    <string name="pmf_setup">Einrichten</string>
+    <string name="pmf_update">Modul aktualisieren</string>
+    <string name="pmf_restart">Starte das Telefon einmal neu, um die Einrichtung abzuschließen.</string>
+    <string name="pmf_tripped">Die System-UI ist immer wieder neu gestartet, darum hat sich das Foxgate-Menü selbst ausgeschaltet.</string>
+    <string name="pmf_rearm">Wieder einschalten</string>
+    <string name="pmf_remove">Modul entfernen</string>
+    <string name="pmf_removing">Das Modul wird beim nächsten Neustart entfernt.</string>
+    <string name="pmf_confirm">Damit kommt Sovereigns Modul in die System-UI, den Teil von Android, der das Ein/Aus-Menü zeichnet. Startet die System-UI immer wieder neu, schaltet sich das Modul selbst aus. Du kannst es hier jederzeit entfernen.</string>
 </resources>

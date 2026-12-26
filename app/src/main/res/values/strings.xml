@@ -3154,4 +3154,18 @@
     <string name="wn_card">What\'s new</string>
     <string name="wn_newer_out">Version %1$s is out.</string>
     <string name="cm_latest">latest %1$s</string>
+    <string name="pm_power_off_now">Power off now</string>
+    <string name="pm_phone_menu">Phone menu</string>
+    <string name="pmf_title">Foxgate power menu</string>
+    <string name="pmf_desc">Hold the power button and the Foxgate opens instead of the phone\'s menu. When the phone is locked, its own menu still shows. Runs inside System UI through Sovereign\'s own module.</string>
+    <string name="pmf_switch">Open the Foxgate when I hold power</string>
+    <string name="pmf_needs_zygisk">Turn on Zygisk first (the card above), then restart your phone.</string>
+    <string name="pmf_setup">Set up</string>
+    <string name="pmf_update">Update module</string>
+    <string name="pmf_restart">Restart your phone once to finish setting up.</string>
+    <string name="pmf_tripped">System UI kept restarting, so the Foxgate power menu turned itself off.</string>
+    <string name="pmf_rearm">Turn it back on</string>
+    <string name="pmf_remove">Remove module</string>
+    <string name="pmf_removing">The module goes away at the next restart.</string>
+    <string name="pmf_confirm">This adds Sovereign\'s module to System UI, the part of Android that draws the power menu. If System UI keeps restarting, the module turns itself off. You can remove it here at any time.</string>
 </resources>

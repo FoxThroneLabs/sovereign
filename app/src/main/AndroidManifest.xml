@@ -94,6 +94,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The Foxgate as the power menu. Opened by Sovereign's System UI hook; off
+             (disabled) until the user turns it on in Throne. -->
+        <activity
+            android:name=".PowerMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.powermenu"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".PairingActivity"
             android:exported="false"
