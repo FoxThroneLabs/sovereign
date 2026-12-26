@@ -14,6 +14,9 @@ locked phones. Open source under GPL-3.0.
   flashing it (forked Magisk engine, disclosed openly — temporary until our
   own engine is stable)
 - Identifies the exact boot image your phone's build needs before you patch
+- Refuses to patch an image made for another phone or another build (Android
+  version, security patch month, or kernel), with no override, so a wrong
+  file never gets made (new in 1.1.45)
 - Kernel root method (KernelPatch) — new in 1.1.36; root grants are manual
   for safety
 - Boot image backup before patching
@@ -133,6 +136,12 @@ locked phones. Open source under GPL-3.0.
   on boot images patched with 1.1.44 or later (Magisk engine, new in 1.1.44)
 - Community card on Home: live downloads, stars, patrons and contributors,
   and your version next to the latest one (new in 1.1.44)
+- Foxgate on the lock screen: behind a Sovereign lock code (fingerprint
+  optional), every button asks first and Emergency always works; without a
+  code the lock screen keeps the phone's own menu (new in 1.1.45)
+- Power Menu Designs tab: six colour designs for the Foxgate; Vulpine Pink
+  and Kitsune use a ring layout with falling petals (new in 1.1.45)
+- Fox Teleport effect for the Foxgate (new in 1.1.45)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
