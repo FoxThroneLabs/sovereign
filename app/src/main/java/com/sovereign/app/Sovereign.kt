@@ -980,9 +980,8 @@ fun getCachedCommunityStats(context: Context): CommunityStats? {
 suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext(Dispatchers.IO) {
     try {
         val repos = listOf(
-            "FoxThroneLabs/sovereign-apps",
-            "FoxThroneLabs/sovereign-modules",
-            "FoxThroneLabs/sovereign-roms"
+            "FoxThroneLabs/sovereign",
+            "FoxThroneLabs/sovereign-releases"
         )
 
         var totalStars = 0
@@ -1007,7 +1006,7 @@ suspend fun fetchCommunityStats(context: Context): CommunityStats? = withContext
             } catch (e: Exception) {}
 
             try {
-                val url = java.net.URL("https://api.github.com/repos/$repo/releases")
+                val url = java.net.URL("https://api.github.com/repos/$repo/releases?per_page=100")
                 val conn = url.openConnection() as java.net.HttpURLConnection
                 conn.requestMethod = "GET"
                 conn.setRequestProperty("User-Agent", "SovereignApp")
@@ -5375,6 +5374,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     var chargingState by remember { mutableStateOf(false) }
     var spiritLinkConnected by remember { mutableStateOf(false) }
     var communityStats by remember { mutableStateOf(getCachedCommunityStats(context)) }
+    var patronCount by remember { mutableStateOf<Int?>(null) }
 
     var zygiskText by remember { mutableStateOf("—") }
     var denylistText by remember { mutableStateOf("—") }
@@ -5471,6 +5471,10 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             val fetchedStats = fetchCommunityStats(context)
             if (fetchedStats != null) {
                 communityStats = fetchedStats
+            }
+            val wall = fetchPatrons()
+            if (wall != null) {
+                patronCount = wall.size
             }
         }
     }
@@ -5661,7 +5665,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
 
                 StatusRow(stringResource(R.string.lbl_downloads), downloadsStr, stats != null)
                 StatusRow(stringResource(R.string.lbl_github_stars), starsStr, stats != null)
-                StatusRow(stringResource(R.string.lbl_patrons), tr(R.string.sv_launches_with_beta), true)
+                StatusRow(stringResource(R.string.lbl_patrons), patronCount?.let { formatCompactCount(it) } ?: "—", patronCount != null)
                 StatusRow(stringResource(R.string.lbl_contributors), contribStr, stats != null)
                 StatusRow(stringResource(R.string.lbl_version), versionStr, true)
             }
