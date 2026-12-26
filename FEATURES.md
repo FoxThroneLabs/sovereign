@@ -101,6 +101,12 @@ locked phones. Open source under GPL-3.0.
   seconds to keep it, or it goes back by itself (new in 1.1.41)
 - Sovereign remembers where you left off: the tab you were on and how far
   you scrolled in each tab, also after closing the app (new in 1.1.41)
+- Status bar tweaks (root or Foxlink), in the Tweaks tab: clock position,
+  battery icon style and battery percentage, using your ROM's own choices.
+  Works on LineageOS-based ROMs (new in 1.1.42)
+- Quick settings tile editor (root or Foxlink), in the Tweaks tab: reorder,
+  add and remove your quick settings tiles, with a button to go back to how
+  they were (new in 1.1.42)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
