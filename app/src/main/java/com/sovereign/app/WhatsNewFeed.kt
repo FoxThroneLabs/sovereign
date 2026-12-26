@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,15 @@ object WhatsNewFeed {
     private const val PREFS = "sovereign_whats_new"
     private const val API = "https://api.github.com/repos/FoxThroneLabs/sovereign-releases/releases/tags/"
 
+    private const val HIDDEN = "hidden_tag"
+
+    /** "Got it" hides the card for this version only; the next update shows it again. */
+    fun isHidden(c: Context, tag: String) =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(HIDDEN, null) == tag
+
+    fun hide(c: Context, tag: String) =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(HIDDEN, tag).apply()
+
     fun cached(c: Context, tag: String): String? =
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("notes_$tag", null)
 
@@ -68,9 +78,10 @@ object WhatsNewFeed {
                 conn.disconnect()
                 val notes = org.json.JSONObject(body).optString("body").trim()
                 if (notes.isEmpty()) return@withContext null
-                c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .clear() // only the current version's notes are kept
-                    .putString("notes_$tag", notes).apply()
+                val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val e = p.edit()
+                p.all.keys.filter { it.startsWith("notes_") }.forEach { e.remove(it) } // only the current version's notes are kept
+                e.putString("notes_$tag", notes).apply()
                 notes
             } catch (e: Exception) {
                 null
@@ -88,6 +99,8 @@ fun WhatsNewFeedCard() {
     val tag = remember { WhatsNewCore.tagFor(BuildConfig.VERSION_NAME) }
     var notes by remember { mutableStateOf(WhatsNewFeed.cached(context, tag)) }
     var update by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var hidden by remember { mutableStateOf(WhatsNewFeed.isHidden(context, tag)) }
+    if (hidden) return
 
     LaunchedEffect(tag) {
         if (notes == null) notes = WhatsNewFeed.notes(context, tag)
@@ -125,6 +138,10 @@ fun WhatsNewFeedCard() {
                     fontWeight = FontWeight.Bold,
                 )
             }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        TextButton(onClick = { WhatsNewFeed.hide(context, tag); hidden = true }) {
+            Text(tr(R.string.got_it), color = theme.accent, fontWeight = FontWeight.Bold)
         }
     }
 }
