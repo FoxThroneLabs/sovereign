@@ -3197,7 +3197,6 @@
     <string name="bp_flash_this_phone_only">Flash this file only on this phone. A file patched for one phone can brick another.</string>
     <string name="bp_cant_identify">Sovereign can\'t tell which phone this image is for, and it doesn\'t match this phone\'s own images by hash (that check needs root), so it won\'t patch it.</string>
     <string name="bp_hash_match">Hash check passed: this is exactly an image from this phone.</string>
-</resources>
     <string name="sage_hunt_never_confirm">You know my rule, hunter. I never confirm a guess, and I never say real or decoy. That answer is the Court\'s to give, and it gives only one a month — name a door and ask me to consult the Court, if you are willing to spend it.</string>
     <string name="sage_hunt_already_traded">We have already traded today. One hint a day is my price — come back tomorrow, and I may speak plainer.</string>
     <string name="sage_hunt_closed">The hunt sleeps, hunter. When the doors open again, ask me — I trade one hint a day, and plainer as the month ages.</string>
