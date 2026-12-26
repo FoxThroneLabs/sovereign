@@ -3141,4 +3141,7 @@
     <string name="qst_reading_mode">Okuma modu</string>
     <string name="qst_usb_tether">USB tethering</string>
     <string name="qst_vpn">VPN</string>
+    <string name="stb_sec_clock">Saat</string>
+    <string name="stb_sec_battery">Pil</string>
+    <string name="stb_sec_traffic">Ağ hızı</string>
 </resources>

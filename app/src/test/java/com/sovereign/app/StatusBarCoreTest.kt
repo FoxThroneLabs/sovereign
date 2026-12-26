@@ -16,6 +16,20 @@ class StatusBarCoreTest {
     }
 
     @Test
+    fun readsAllThreeTablesWithDefaultsForUnsetOnes() {
+        val out = "Row: 1 name=status_bar_clock, value=2\nRow: 2 name=network_traffic_mode, value=3\n---sov---\n" +
+            "Row: 1 name=network_traffic_mode, value=1\nRow: 2 name=qs_show_brightness_slider, value=2\n---sov---\nclock_seconds=1\n"
+        val m = StatusBarCore.parseRead(out)
+        assertEquals("2", m[StatusBarCore.CLOCK])
+        assertEquals("1", m[StatusBarCore.TRAFFIC]) // from the ROM's secure table, not its system one
+        assertEquals("2", m[StatusBarCore.BRIGHTNESS])
+        assertEquals("1", m[StatusBarCore.CLOCK_SECONDS])
+        assertEquals("1", m[StatusBarCore.DOUBLE_TAP_SLEEP]) // never set -> ROM default
+        assertEquals("0", StatusBarCore.parseRead("---sov---\n---sov---\nclock_seconds=null")[StatusBarCore.CLOCK_SECONDS])
+        assertEquals(StatusBarCore.KEYS.size, m.size)
+    }
+
+    @Test
     fun optionsOnlyWhenTheRomListsLineUp() {
         assertEquals(2, StatusBarCore.options(listOf("Right", "Left"), listOf("0", "2")).size)
         assertTrue(StatusBarCore.options(listOf("Right"), listOf("0", "2")).isEmpty())
@@ -23,12 +37,18 @@ class StatusBarCoreTest {
     }
 
     @Test
-    fun writesOnlyKnownKeysAndNumbers() {
+    fun writesToTheRightTableAndOnlyNumbers() {
         assertEquals(
             "content insert --uri content://lineagesettings/system --bind name:s:status_bar_clock --bind value:s:0",
             StatusBarCore.writeCommand(StatusBarCore.CLOCK, "0"),
         )
+        assertEquals(
+            "content insert --uri content://lineagesettings/secure --bind name:s:network_traffic_mode --bind value:s:3",
+            StatusBarCore.writeCommand(StatusBarCore.TRAFFIC, "3"),
+        )
+        assertEquals("settings put secure clock_seconds 1", StatusBarCore.writeCommand(StatusBarCore.CLOCK_SECONDS, "1"))
         assertFalse(StatusBarCore.isSafeValue("0; reboot"))
-        assertTrue(runCatching { StatusBarCore.writeCommand("other_key", "1") }.isFailure)
+        val other = StatusBarCore.Key(StatusBarCore.Table.SECURE, "adb_enabled")
+        assertTrue(runCatching { StatusBarCore.writeCommand(other, "1") }.isFailure)
     }
 }

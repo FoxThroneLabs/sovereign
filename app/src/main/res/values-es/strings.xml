@@ -3151,4 +3151,7 @@
     <string name="qst_reading_mode">Modo lectura</string>
     <string name="qst_usb_tether">Compartir por USB</string>
     <string name="qst_vpn">VPN</string>
+    <string name="stb_sec_clock">Reloj</string>
+    <string name="stb_sec_battery">Batería</string>
+    <string name="stb_sec_traffic">Velocidad de red</string>
 </resources>
