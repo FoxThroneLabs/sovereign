@@ -15537,6 +15537,7 @@ fun SovereignSpiritLink() {
         ShizukuAppsCard()
 
         SpiritSectionHeader(tr(R.string.sv_privacy_security))
+        AppLockCard()
         PermissionAuditorCard()
         OpenDoorsCard()
         BreachWatchCard()

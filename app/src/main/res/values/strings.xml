@@ -3055,4 +3055,34 @@
     </plurals>
     <string name="fw_no_match">No apps match.</string>
     <string name="fw_no_user_apps">No installed apps use the internet. Turn on \"Show system apps\" to see the phone\'s own.</string>
+    <!-- App Lock -->
+    <string name="al_title">App Lock</string>
+    <string name="al_desc">Lock the apps you pick behind your fingerprint or screen lock. When a locked app opens, Sovereign covers it until you unlock it. Works without root.</string>
+    <string name="al_privacy">App Lock only sees which app comes to the front, never what\'s on the screen. Nothing leaves your phone. To stop someone turning App Lock off in Android\'s settings, lock the Settings app too.</string>
+    <string name="al_service_label">Sovereign App Lock</string>
+    <string name="al_service_desc">Lets Sovereign App Lock see which app opens, so it can cover locked apps until you unlock them. It can\'t read what\'s on the screen.</string>
+    <string name="al_need_screen_lock">Set a screen lock (PIN, pattern or password) first. App Lock uses it to unlock your apps.</string>
+    <string name="al_open_security">Open security settings</string>
+    <string name="al_needs_access">App Lock needs Android\'s accessibility permission to see which app opens. With root or Shizuku, Sovereign turns it on for you.</string>
+    <string name="al_turn_on">Turn on App Lock</string>
+    <string name="al_turned_on">App Lock is on.</string>
+    <string name="al_turn_on_manually">Find Sovereign App Lock in the list and turn it on.</string>
+    <string name="al_restricted_hint">If Android says it\'s a restricted setting: open App info, tap ⋮ in the top corner, choose Allow restricted settings, then try again.</string>
+    <string name="al_open_app_info">Open App info</string>
+    <string name="al_on">On</string>
+    <string name="al_paused">Paused</string>
+    <string name="al_lock_apps">Lock apps</string>
+    <string name="al_locked_count">Locked apps: %1$d</string>
+    <string name="al_choose">Choose apps</string>
+    <string name="al_relock">Lock again</string>
+    <string name="al_relock_leave">When I leave the app</string>
+    <string name="al_relock_5m">5 minutes after I leave</string>
+    <string name="al_relock_screen">When the screen turns off</string>
+    <string name="al_dialog_hint">Turn on the apps you want locked. Changes work right away.</string>
+    <string name="al_locked_title">%1$s is locked</string>
+    <string name="al_prompt_title">Unlock %1$s</string>
+    <string name="al_prompt_sub">Use your fingerprint or screen lock</string>
+    <string name="al_confirm_title">Confirm it\'s you</string>
+    <string name="al_confirm_sub">Needed to change App Lock</string>
+    <string name="al_unlock">Unlock</string>
 </resources>

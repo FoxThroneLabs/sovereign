@@ -3054,4 +3054,34 @@
     </plurals>
     <string name="fw_no_match">Tidak ada aplikasi yang cocok.</string>
     <string name="fw_no_user_apps">Tidak ada aplikasi terpasang yang memakai internet. Nyalakan \"Tampilkan aplikasi sistem\" untuk melihat aplikasi bawaan ponsel.</string>
+    <!-- App Lock -->
+    <string name="al_title">Kunci Aplikasi</string>
+    <string name="al_desc">Kunci aplikasi yang kamu pilih dengan sidik jari atau kunci layar. Saat aplikasi terkunci dibuka, Sovereign menutupinya sampai kamu membukanya. Berjalan tanpa root.</string>
+    <string name="al_privacy">Kunci Aplikasi hanya melihat aplikasi mana yang muncul di depan, tidak pernah isi layar. Tidak ada yang keluar dari ponselmu. Agar tidak ada yang mematikannya di setelan Android, kunci juga aplikasi Setelan.</string>
+    <string name="al_service_label">Kunci Aplikasi Sovereign</string>
+    <string name="al_service_desc">Memungkinkan Kunci Aplikasi Sovereign melihat aplikasi mana yang dibuka, agar bisa menutupi aplikasi terkunci sampai kamu membukanya. Tidak bisa membaca isi layar.</string>
+    <string name="al_need_screen_lock">Atur dulu kunci layar (PIN, pola, atau sandi). Kunci Aplikasi memakainya untuk membuka aplikasimu.</string>
+    <string name="al_open_security">Buka setelan keamanan</string>
+    <string name="al_needs_access">Kunci Aplikasi butuh izin aksesibilitas Android untuk melihat aplikasi mana yang dibuka. Dengan root atau Shizuku, Sovereign menyalakannya untukmu.</string>
+    <string name="al_turn_on">Nyalakan Kunci Aplikasi</string>
+    <string name="al_turned_on">Kunci Aplikasi menyala.</string>
+    <string name="al_turn_on_manually">Cari Kunci Aplikasi Sovereign di daftar lalu nyalakan.</string>
+    <string name="al_restricted_hint">Jika Android bilang ini setelan terbatas: buka Info aplikasi, ketuk ⋮ di pojok atas, pilih Izinkan setelan terbatas, lalu coba lagi.</string>
+    <string name="al_open_app_info">Buka Info aplikasi</string>
+    <string name="al_on">Menyala</string>
+    <string name="al_paused">Dijeda</string>
+    <string name="al_lock_apps">Kunci aplikasi</string>
+    <string name="al_locked_count">Aplikasi terkunci: %1$d</string>
+    <string name="al_choose">Pilih aplikasi</string>
+    <string name="al_relock">Kunci lagi</string>
+    <string name="al_relock_leave">Saat aku keluar dari aplikasi</string>
+    <string name="al_relock_5m">5 menit setelah keluar</string>
+    <string name="al_relock_screen">Saat layar mati</string>
+    <string name="al_dialog_hint">Nyalakan aplikasi yang ingin dikunci. Perubahan langsung berlaku.</string>
+    <string name="al_locked_title">%1$s terkunci</string>
+    <string name="al_prompt_title">Buka %1$s</string>
+    <string name="al_prompt_sub">Pakai sidik jari atau kunci layar</string>
+    <string name="al_confirm_title">Pastikan ini kamu</string>
+    <string name="al_confirm_sub">Diperlukan untuk mengubah Kunci Aplikasi</string>
+    <string name="al_unlock">Buka kunci</string>
 </resources>

@@ -3055,4 +3055,34 @@
     </plurals>
     <string name="fw_no_match">Keine passenden Apps.</string>
     <string name="fw_no_user_apps">Keine installierte App nutzt das Internet. Schalte „System-Apps zeigen“ ein, um die des Handys zu sehen.</string>
+    <!-- App Lock -->
+    <string name="al_title">App-Sperre</string>
+    <string name="al_desc">Sperre ausgewählte Apps mit deinem Fingerabdruck oder deiner Displaysperre. Öffnet sich eine gesperrte App, verdeckt Sovereign sie, bis du sie entsperrst. Funktioniert ohne Root.</string>
+    <string name="al_privacy">Die App-Sperre sieht nur, welche App in den Vordergrund kommt, nie den Bildschirminhalt. Nichts verlässt dein Handy. Damit niemand sie in den Android-Einstellungen ausschaltet, sperre auch die Einstellungen-App.</string>
+    <string name="al_service_label">Sovereign App-Sperre</string>
+    <string name="al_service_desc">Lässt die Sovereign App-Sperre sehen, welche App sich öffnet, damit sie gesperrte Apps bis zum Entsperren verdecken kann. Sie kann den Bildschirminhalt nicht lesen.</string>
+    <string name="al_need_screen_lock">Richte zuerst eine Displaysperre ein (PIN, Muster oder Passwort). Die App-Sperre entsperrt deine Apps damit.</string>
+    <string name="al_open_security">Sicherheitseinstellungen öffnen</string>
+    <string name="al_needs_access">Die App-Sperre braucht die Bedienungshilfen-Berechtigung von Android, um zu sehen, welche App sich öffnet. Mit Root oder Shizuku schaltet Sovereign sie für dich ein.</string>
+    <string name="al_turn_on">App-Sperre einschalten</string>
+    <string name="al_turned_on">Die App-Sperre ist an.</string>
+    <string name="al_turn_on_manually">Suche Sovereign App-Sperre in der Liste und schalte sie ein.</string>
+    <string name="al_restricted_hint">Wenn Android von einer eingeschränkten Einstellung spricht: Öffne die App-Info, tippe oben auf ⋮, wähle Eingeschränkte Einstellungen zulassen und versuche es erneut.</string>
+    <string name="al_open_app_info">App-Info öffnen</string>
+    <string name="al_on">An</string>
+    <string name="al_paused">Pausiert</string>
+    <string name="al_lock_apps">Apps sperren</string>
+    <string name="al_locked_count">Gesperrte Apps: %1$d</string>
+    <string name="al_choose">Apps auswählen</string>
+    <string name="al_relock">Wieder sperren</string>
+    <string name="al_relock_leave">Wenn ich die App verlasse</string>
+    <string name="al_relock_5m">5 Minuten nach dem Verlassen</string>
+    <string name="al_relock_screen">Wenn der Bildschirm ausgeht</string>
+    <string name="al_dialog_hint">Schalte die Apps ein, die gesperrt sein sollen. Änderungen gelten sofort.</string>
+    <string name="al_locked_title">%1$s ist gesperrt</string>
+    <string name="al_prompt_title">%1$s entsperren</string>
+    <string name="al_prompt_sub">Nutze deinen Fingerabdruck oder deine Displaysperre</string>
+    <string name="al_confirm_title">Bestätige, dass du es bist</string>
+    <string name="al_confirm_sub">Nötig, um die App-Sperre zu ändern</string>
+    <string name="al_unlock">Entsperren</string>
 </resources>

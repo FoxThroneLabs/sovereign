@@ -3056,4 +3056,34 @@
     </plurals>
     <string name="fw_no_match">Nenhum app corresponde.</string>
     <string name="fw_no_user_apps">Nenhum app instalado usa a internet. Ligue \"Mostrar apps do sistema\" para ver os do celular.</string>
+    <!-- App Lock -->
+    <string name="al_title">Bloqueio de apps</string>
+    <string name="al_desc">Bloqueie os apps que você escolher com sua digital ou o bloqueio de tela. Quando um app bloqueado abre, o Sovereign cobre ele até você desbloquear. Funciona sem root.</string>
+    <string name="al_privacy">O bloqueio de apps só vê qual app vem para a frente, nunca o que está na tela. Nada sai do seu celular. Para ninguém desligar ele nas configurações do Android, bloqueie também o app Configurações.</string>
+    <string name="al_service_label">Bloqueio de apps do Sovereign</string>
+    <string name="al_service_desc">Deixa o bloqueio de apps do Sovereign ver qual app abre, para cobrir os apps bloqueados até você desbloquear. Ele não consegue ler o que está na tela.</string>
+    <string name="al_need_screen_lock">Configure primeiro um bloqueio de tela (PIN, padrão ou senha). O bloqueio de apps usa ele para desbloquear seus apps.</string>
+    <string name="al_open_security">Abrir configurações de segurança</string>
+    <string name="al_needs_access">O bloqueio de apps precisa da permissão de acessibilidade do Android para ver qual app abre. Com root ou Shizuku, o Sovereign liga ela para você.</string>
+    <string name="al_turn_on">Ligar bloqueio de apps</string>
+    <string name="al_turned_on">O bloqueio de apps está ligado.</string>
+    <string name="al_turn_on_manually">Procure Bloqueio de apps do Sovereign na lista e ligue.</string>
+    <string name="al_restricted_hint">Se o Android disser que é uma configuração restrita: abra Informações do app, toque em ⋮ no canto de cima, escolha Permitir configurações restritas e tente de novo.</string>
+    <string name="al_open_app_info">Abrir Informações do app</string>
+    <string name="al_on">Ligado</string>
+    <string name="al_paused">Pausado</string>
+    <string name="al_lock_apps">Bloquear apps</string>
+    <string name="al_locked_count">Apps bloqueados: %1$d</string>
+    <string name="al_choose">Escolher apps</string>
+    <string name="al_relock">Bloquear de novo</string>
+    <string name="al_relock_leave">Quando eu sair do app</string>
+    <string name="al_relock_5m">5 minutos depois de sair</string>
+    <string name="al_relock_screen">Quando a tela desligar</string>
+    <string name="al_dialog_hint">Ligue os apps que você quer bloquear. As mudanças valem na hora.</string>
+    <string name="al_locked_title">%1$s está bloqueado</string>
+    <string name="al_prompt_title">Desbloquear %1$s</string>
+    <string name="al_prompt_sub">Use sua digital ou o bloqueio de tela</string>
+    <string name="al_confirm_title">Confirme que é você</string>
+    <string name="al_confirm_sub">Necessário para mudar o bloqueio de apps</string>
+    <string name="al_unlock">Desbloquear</string>
 </resources>

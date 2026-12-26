@@ -3055,4 +3055,34 @@
     </plurals>
     <string name="fw_no_match">Eşleşen uygulama yok.</string>
     <string name="fw_no_user_apps">Yüklü hiçbir uygulama interneti kullanmıyor. Telefonun kendi uygulamalarını görmek için \"Sistem uygulamalarını göster\"i aç.</string>
+    <!-- App Lock -->
+    <string name="al_title">Uygulama Kilidi</string>
+    <string name="al_desc">Seçtiğin uygulamaları parmak izin ya da ekran kilidinle kilitle. Kilitli bir uygulama açılınca Sovereign onu sen kilidi açana kadar örter. Root olmadan çalışır.</string>
+    <string name="al_privacy">Uygulama Kilidi yalnızca hangi uygulamanın öne geldiğini görür, ekranda ne olduğunu asla görmez. Hiçbir şey telefonundan çıkmaz. Kimse onu Android ayarlarından kapatamasın diye Ayarlar uygulamasını da kilitle.</string>
+    <string name="al_service_label">Sovereign Uygulama Kilidi</string>
+    <string name="al_service_desc">Sovereign Uygulama Kilidi\'nin hangi uygulamanın açıldığını görmesini sağlar, böylece kilitli uygulamaları sen kilidi açana kadar örtebilir. Ekranda ne olduğunu okuyamaz.</string>
+    <string name="al_need_screen_lock">Önce bir ekran kilidi ayarla (PIN, desen veya şifre). Uygulama Kilidi uygulamalarının kilidini onunla açar.</string>
+    <string name="al_open_security">Güvenlik ayarlarını aç</string>
+    <string name="al_needs_access">Uygulama Kilidi\'nin hangi uygulamanın açıldığını görmesi için Android\'in erişilebilirlik iznine ihtiyacı var. Root ya da Shizuku varsa Sovereign bunu senin için açar.</string>
+    <string name="al_turn_on">Uygulama Kilidi\'ni aç</string>
+    <string name="al_turned_on">Uygulama Kilidi açık.</string>
+    <string name="al_turn_on_manually">Listede Sovereign Uygulama Kilidi\'ni bul ve aç.</string>
+    <string name="al_restricted_hint">Android bunun kısıtlanmış bir ayar olduğunu söylerse: Uygulama bilgileri\'ni aç, üst köşedeki ⋮ simgesine dokun, Kısıtlanmış ayarlara izin ver\'i seç ve tekrar dene.</string>
+    <string name="al_open_app_info">Uygulama bilgileri\'ni aç</string>
+    <string name="al_on">Açık</string>
+    <string name="al_paused">Duraklatıldı</string>
+    <string name="al_lock_apps">Uygulamaları kilitle</string>
+    <string name="al_locked_count">Kilitli uygulamalar: %1$d</string>
+    <string name="al_choose">Uygulama seç</string>
+    <string name="al_relock">Yeniden kilitle</string>
+    <string name="al_relock_leave">Uygulamadan çıkınca</string>
+    <string name="al_relock_5m">Çıktıktan 5 dakika sonra</string>
+    <string name="al_relock_screen">Ekran kapanınca</string>
+    <string name="al_dialog_hint">Kilitlemek istediğin uygulamaları aç. Değişiklikler hemen işler.</string>
+    <string name="al_locked_title">%1$s kilitli</string>
+    <string name="al_prompt_title">%1$s kilidini aç</string>
+    <string name="al_prompt_sub">Parmak izini ya da ekran kilidini kullan</string>
+    <string name="al_confirm_title">Sen olduğunu doğrula</string>
+    <string name="al_confirm_sub">Uygulama Kilidi\'ni değiştirmek için gerekli</string>
+    <string name="al_unlock">Kilidi aç</string>
 </resources>

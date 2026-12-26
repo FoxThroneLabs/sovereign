@@ -3057,4 +3057,34 @@
     </plurals>
     <string name="fw_no_match">Подходящих приложений нет.</string>
     <string name="fw_no_user_apps">Ни одно установленное приложение не использует интернет. Включи «Показать системные приложения», чтобы увидеть приложения телефона.</string>
+    <!-- App Lock -->
+    <string name="al_title">Блокировка приложений</string>
+    <string name="al_desc">Заблокируй выбранные приложения отпечатком пальца или блокировкой экрана. Когда заблокированное приложение открывается, Sovereign закрывает его, пока ты его не разблокируешь. Работает без рута.</string>
+    <string name="al_privacy">Блокировка приложений видит только, какое приложение вышло на передний план, но не то, что на экране. Ничего не покидает телефон. Чтобы никто не выключил её в настройках Android, заблокируй и приложение «Настройки».</string>
+    <string name="al_service_label">Блокировка приложений Sovereign</string>
+    <string name="al_service_desc">Позволяет блокировке приложений Sovereign видеть, какое приложение открывается, чтобы закрывать заблокированные приложения до разблокировки. Она не может читать то, что на экране.</string>
+    <string name="al_need_screen_lock">Сначала включи блокировку экрана (PIN-код, графический ключ или пароль). Блокировка приложений использует её для разблокировки.</string>
+    <string name="al_open_security">Открыть настройки безопасности</string>
+    <string name="al_needs_access">Блокировке приложений нужно разрешение специальных возможностей Android, чтобы видеть, какое приложение открывается. С рутом или Shizuku Sovereign включит его сам.</string>
+    <string name="al_turn_on">Включить блокировку приложений</string>
+    <string name="al_turned_on">Блокировка приложений включена.</string>
+    <string name="al_turn_on_manually">Найди в списке «Блокировка приложений Sovereign» и включи её.</string>
+    <string name="al_restricted_hint">Если Android пишет, что настройка ограничена: открой «О приложении», нажми ⋮ в верхнем углу, выбери «Разрешить настройки с ограниченным доступом» и попробуй снова.</string>
+    <string name="al_open_app_info">Открыть «О приложении»</string>
+    <string name="al_on">Вкл.</string>
+    <string name="al_paused">На паузе</string>
+    <string name="al_lock_apps">Блокировать приложения</string>
+    <string name="al_locked_count">Заблокировано приложений: %1$d</string>
+    <string name="al_choose">Выбрать приложения</string>
+    <string name="al_relock">Блокировать снова</string>
+    <string name="al_relock_leave">Когда я выхожу из приложения</string>
+    <string name="al_relock_5m">Через 5 минут после выхода</string>
+    <string name="al_relock_screen">Когда гаснет экран</string>
+    <string name="al_dialog_hint">Включи приложения, которые нужно заблокировать. Изменения работают сразу.</string>
+    <string name="al_locked_title">%1$s заблокировано</string>
+    <string name="al_prompt_title">Разблокировать %1$s</string>
+    <string name="al_prompt_sub">Используй отпечаток пальца или блокировку экрана</string>
+    <string name="al_confirm_title">Подтверди, что это ты</string>
+    <string name="al_confirm_sub">Нужно, чтобы изменить блокировку приложений</string>
+    <string name="al_unlock">Разблокировать</string>
 </resources>
