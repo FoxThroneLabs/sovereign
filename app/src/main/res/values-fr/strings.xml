@@ -3109,4 +3109,10 @@
     <string name="dt_go_back">Revenir</string>
     <string name="dt_kept">Gardé.</string>
     <string name="dt_wait">Patiente %1$d s</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Barre d\'état</string>
+    <string name="stb_not_offered">Ta ROM n\'a pas ces réglages. Ils viennent avec les ROM basées sur LineageOS, comme AuroraOSP, crDroid et LineageOS.</string>
+    <string name="stb_choose">Choisir</string>
+    <string name="stb_percent">Pourcentage de batterie</string>
+    <string name="stb_note">Ce sont les réglages de barre d\'état de ta ROM. Les changements s\'affichent tout de suite.</string>
 </resources>

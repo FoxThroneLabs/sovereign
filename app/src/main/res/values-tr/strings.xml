@@ -3108,4 +3108,10 @@
     <string name="dt_go_back">Geri dön</string>
     <string name="dt_kept">Tutuldu.</string>
     <string name="dt_wait">%1$d sn bekle</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Durum çubuğu</string>
+    <string name="stb_not_offered">ROM\'unda bu ayarlar yok. AuroraOSP, crDroid ve LineageOS gibi LineageOS tabanlı ROM\'larda bulunur.</string>
+    <string name="stb_choose">Seç</string>
+    <string name="stb_percent">Pil yüzdesi</string>
+    <string name="stb_note">Bunlar ROM\'unun kendi durum çubuğu ayarları. Değişiklikler hemen görünür.</string>
 </resources>

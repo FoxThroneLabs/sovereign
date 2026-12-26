@@ -3107,4 +3107,10 @@
     <string name="dt_go_back">Kembalikan</string>
     <string name="dt_kept">Disimpan.</string>
     <string name="dt_wait">Tunggu %1$d dtk</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Bilah status</string>
+    <string name="stb_not_offered">ROM kamu tidak punya setelan ini. Setelan ini ada di ROM berbasis LineageOS seperti AuroraOSP, crDroid, dan LineageOS.</string>
+    <string name="stb_choose">Pilih</string>
+    <string name="stb_percent">Persentase baterai</string>
+    <string name="stb_note">Ini setelan bilah status milik ROM kamu. Perubahan langsung terlihat.</string>
 </resources>

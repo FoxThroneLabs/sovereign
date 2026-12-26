@@ -3109,4 +3109,10 @@
     <string name="dt_go_back">Voltar</string>
     <string name="dt_kept">Mantido.</string>
     <string name="dt_wait">Aguarde %1$d s</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Barra de status</string>
+    <string name="stb_not_offered">Sua ROM não tem essas configurações. Elas vêm com ROMs baseadas em LineageOS, como AuroraOSP, crDroid e LineageOS.</string>
+    <string name="stb_choose">Escolher</string>
+    <string name="stb_percent">Porcentagem da bateria</string>
+    <string name="stb_note">Estas são as configurações da barra de status da sua ROM. As mudanças aparecem na hora.</string>
 </resources>

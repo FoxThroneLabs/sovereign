@@ -240,7 +240,7 @@ object DisplayTweaks {
         RootShell.isRooted() || shizukuUsable() || FoxlinkLane.isConnected()
     }
 
-    private suspend fun sh(cmd: String): String = withContext(Dispatchers.IO) {
+    internal suspend fun sh(cmd: String): String = withContext(Dispatchers.IO) {
         when {
             RootShell.isRooted() -> RootShell.execute(cmd)
             shizukuUsable() -> shizukuExec(cmd)

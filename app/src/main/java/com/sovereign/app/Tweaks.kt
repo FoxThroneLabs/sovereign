@@ -279,16 +279,6 @@ fun SovereignTweaks() {
                     }
                 }
 
-                InfoCard(stringResource(R.string.lbl_root_only_tweaks)) {
-                    StatusRow(stringResource(R.string.lbl_clock_position), tr(R.string.tw_needs_root), false)
-                    StatusRow(stringResource(R.string.lbl_battery_icon_style), tr(R.string.tw_needs_root), false)
-                    Text(
-                        stringResource(R.string.these_live_in_systemui_overlays_they_unlock_when),
-                        color = theme.mutedText,
-                        fontSize = 12.sp
-                    )
-                }
-
                 if (note != null) {
                     Text(note!!, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -296,6 +286,7 @@ fun SovereignTweaks() {
             }
         }
 
+        StatusBarCard()
         DisplayTweaksCard()
         SystemlessHostsCard()
         BootAnimationCard()

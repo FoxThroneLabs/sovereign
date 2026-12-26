@@ -3110,4 +3110,10 @@
     <string name="dt_go_back">Вернуть</string>
     <string name="dt_kept">Оставлено.</string>
     <string name="dt_wait">Подожди %1$d с</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Строка состояния</string>
+    <string name="stb_not_offered">В твоей прошивке нет этих настроек. Они есть в прошивках на базе LineageOS, например AuroraOSP, crDroid и LineageOS.</string>
+    <string name="stb_choose">Выбрать</string>
+    <string name="stb_percent">Процент заряда</string>
+    <string name="stb_note">Это собственные настройки строки состояния твоей прошивки. Изменения видны сразу.</string>
 </resources>

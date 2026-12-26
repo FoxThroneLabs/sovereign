@@ -3108,4 +3108,10 @@
     <string name="dt_go_back">Go back</string>
     <string name="dt_kept">Kept.</string>
     <string name="dt_wait">Wait %1$d s</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Status bar</string>
+    <string name="stb_not_offered">Your ROM doesn\'t have these settings. They come with LineageOS-based ROMs such as AuroraOSP, crDroid and LineageOS.</string>
+    <string name="stb_choose">Choose</string>
+    <string name="stb_percent">Battery percentage</string>
+    <string name="stb_note">These are your ROM\'s own status bar settings. Changes show at once.</string>
 </resources>

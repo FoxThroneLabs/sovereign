@@ -3108,4 +3108,10 @@
     <string name="dt_go_back">Zurück</string>
     <string name="dt_kept">Behalten.</string>
     <string name="dt_wait">Warte %1$d s</string>
+    <!-- Status bar tweaks -->
+    <string name="stb_title">Statusleiste</string>
+    <string name="stb_not_offered">Dein ROM hat diese Einstellungen nicht. Es gibt sie bei ROMs auf LineageOS-Basis wie AuroraOSP, crDroid und LineageOS.</string>
+    <string name="stb_choose">Auswählen</string>
+    <string name="stb_percent">Akkuprozent</string>
+    <string name="stb_note">Das sind die Statusleisten-Einstellungen deines ROMs. Änderungen sieht man sofort.</string>
 </resources>
