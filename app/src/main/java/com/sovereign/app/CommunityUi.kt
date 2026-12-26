@@ -151,6 +151,7 @@ data class UiPack(
 
 /** Home cards a layout pack can hide (main Home layout, SovereignHomeContent). */
 val HOME_CARD_OPTIONS: List<Pair<String, String>> get() = listOf(
+    "whats_new" to tr(R.string.wn_card),
     "system_status" to tr(R.string.lbl_system_status),
     "alpha_core" to tr(R.string.lbl_alpha_core),
     "spirit_link" to tr(R.string.lbl_spirit_link),

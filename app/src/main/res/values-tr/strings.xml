@@ -3151,4 +3151,6 @@
     <string name="kl_desc">Telefonun çekirdeğinden mesajlar: donanım, sürücüler, pil ve açılışta olanlar. Root gerekir.</string>
     <string name="kl_needs_root">Çekirdek günlüğü root gerektirir. Foxlink bunu okuyamaz.</string>
     <string name="kl_copied">Günlük kopyalandı.</string>
+    <string name="wn_card">Yenilikler</string>
+    <string name="wn_newer_out">%1$s sürümü çıktı.</string>
 </resources>

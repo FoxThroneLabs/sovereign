@@ -3151,4 +3151,6 @@
     <string name="kl_desc">Meldungen vom Kernel des Handys: Hardware, Treiber, Akku und was beim Start passiert ist. Braucht Root.</string>
     <string name="kl_needs_root">Das Kernel-Protokoll braucht Root. Foxlink kann es nicht lesen.</string>
     <string name="kl_copied">Protokoll kopiert.</string>
+    <string name="wn_card">Neuigkeiten</string>
+    <string name="wn_newer_out">Version %1$s ist da.</string>
 </resources>

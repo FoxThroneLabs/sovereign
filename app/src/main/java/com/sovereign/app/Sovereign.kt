@@ -2655,7 +2655,7 @@ fun StandardHomeContent(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        WhatsNewCard()
+        WhatsNewFeedCard()
         InfoCard(stringResource(R.string.lbl_device_information)) {
             StatusRow(stringResource(R.string.lbl_device), "$modelName ($deviceCodename)", true)
             StatusRow(stringResource(R.string.lbl_android_version_2), androidVer, true)
@@ -5512,7 +5512,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                     )
                 }
             }
-            WhatsNewCard()
+            if ("whats_new" !in CustomUiStore.hiddenHomeCards) WhatsNewFeedCard()
             if ("system_status" !in CustomUiStore.hiddenHomeCards) InfoCard(stringResource(R.string.lbl_system_status)) {
                 StatusRow(stringResource(R.string.lbl_root_access), if (displayDetail.isNotEmpty()) "${locStatus(context, displayStatus)} · ${locStatus(context, displayDetail)}" else locStatus(context, displayStatus), rootGood || (rootStatus.equals("SOVEREINED", ignoreCase = true) || foxlinkLane))
                 StatusRow(stringResource(R.string.lbl_foxlink), locStatus(context, when (wirelessStatus) {

@@ -3152,4 +3152,6 @@
     <string name="kl_desc">Messages du noyau du téléphone : matériel, pilotes, batterie et ce qui s\'est passé au démarrage. Nécessite le root.</string>
     <string name="kl_needs_root">Le journal du noyau nécessite le root. Foxlink ne peut pas le lire.</string>
     <string name="kl_copied">Journal copié.</string>
+    <string name="wn_card">Nouveautés</string>
+    <string name="wn_newer_out">La version %1$s est sortie.</string>
 </resources>

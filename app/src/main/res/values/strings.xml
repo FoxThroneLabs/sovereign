@@ -3151,4 +3151,6 @@
     <string name="kl_desc">Messages from the phone\'s kernel: hardware, drivers, battery and what happened at boot. Needs root.</string>
     <string name="kl_needs_root">The kernel log needs root. Foxlink can\'t read it.</string>
     <string name="kl_copied">Log copied.</string>
+    <string name="wn_card">What\'s new</string>
+    <string name="wn_newer_out">Version %1$s is out.</string>
 </resources>

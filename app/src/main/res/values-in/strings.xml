@@ -3150,4 +3150,6 @@
     <string name="kl_desc">Pesan dari kernel ponsel: perangkat keras, driver, baterai, dan yang terjadi saat booting. Perlu root.</string>
     <string name="kl_needs_root">Log kernel perlu root. Foxlink tidak bisa membacanya.</string>
     <string name="kl_copied">Log disalin.</string>
+    <string name="wn_card">Yang baru</string>
+    <string name="wn_newer_out">Versi %1$s sudah keluar.</string>
 </resources>

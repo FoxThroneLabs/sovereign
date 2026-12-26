@@ -117,6 +117,9 @@ locked phones. Open source under GPL-3.0.
 - On-screen root prompt (Magisk engine): when an app asks for root, a box
   pops up over it with Grant, 1 hour or Deny. The notification stays as a
   backup (new in 1.1.43)
+- What's new card on Home: lists everything that's new in the version you
+  have, read from that release's notes, with the update button when a
+  newer version is out (new in 1.1.43)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
