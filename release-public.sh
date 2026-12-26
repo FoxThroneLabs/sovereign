@@ -33,6 +33,27 @@ if [ ! -f app/build.gradle.kts ]; then
   exit 1
 fi
 
+echo "== Step 0: power menu module note =="
+# The What's new card on Home shows these notes. When this release bundles a newer
+# Foxgate power menu module, the notes must say so (people have to tap Update module
+# in Throne and restart to get it), so the release stops if they don't mention it.
+PM_FILE=app/src/main/java/com/sovereign/app/PowerMenuIntegration.kt
+pm_version() { grep -oP 'BUNDLED_VERSION\s*=\s*\K[0-9]+' | head -1; }
+LAST_RELEASE=$(git log -1 --format=%H --grep='^Release [0-9]' -- app/build.gradle.kts || true)
+PM_NOW=$(pm_version < "$PM_FILE" || true)
+PM_THEN=""
+if [ -n "$LAST_RELEASE" ]; then PM_THEN=$(git show "$LAST_RELEASE:$PM_FILE" 2>/dev/null | pm_version || true); fi
+if [ -n "$PM_NOW" ] && [ -n "$PM_THEN" ] && [ "$PM_NOW" -gt "$PM_THEN" ]; then
+  if ! printf '%s' "$NOTES" | grep -qiE 'power menu module|Update module'; then
+    echo "STOP: this release updates the power menu module (v$PM_THEN -> v$PM_NOW), but the notes don't say so."
+    echo "Add a sentence like: \"The Foxgate power menu module is updated: tap Update module in Throne and restart once.\""
+    exit 1
+  fi
+  echo "Power menu module v$PM_THEN -> v$PM_NOW, and the notes mention it."
+else
+  echo "Power menu module unchanged (v${PM_NOW:-?})."
+fi
+
 echo "== Step 1: version bump =="
 if ! git diff --quiet -- app/build.gradle.kts; then
   echo "STOP: app/build.gradle.kts has uncommitted changes. Commit or stash them first — the script will not guess."
