@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -54,8 +56,8 @@ import kotlin.math.sin
  * The ring layout of the Foxgate, for the petal designs (Vulpine Pink, Kitsune):
  * round glowing buttons spaced around the fox, the first one at the top, petals
  * drifting down behind, and the Safe Mode Ward bar near the bottom of the screen.
- * Tap a button to cast it (the confirm or lock code still comes next); hold one to
- * see its name.
+ * Every button has its name under it. Tap a button to cast it (the confirm or
+ * lock code still comes next).
  */
 @Composable
 internal fun FoxgateWheel(
@@ -73,11 +75,11 @@ internal fun FoxgateWheel(
     onPick: (FoxgateSpellData) -> Unit,
     onClose: () -> Unit
 ) {
-    var hint by remember { mutableStateOf<String?>(null) }
-
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wheelSize = min(maxWidth.value - 16f, 380f).dp
         val buttonSize = 66.dp
+        val labelWidth = 92.dp
+        val labelHeight = 48.dp   // room for two lines at large system font sizes
         val orbit = wheelSize / 2 - buttonSize / 2 - 4.dp
         val foxSize = wheelSize * 0.36f
 
@@ -148,11 +150,7 @@ internal fun FoxgateWheel(
                         .offset(x = orbit * cos(angle).toFloat(), y = orbit * sin(angle).toFloat())
                         .size(buttonSize)
                         .pointerInput(spell.command) {
-                            detectTapGestures(
-                                onTap = { onPick(spell) },
-                                onLongPress = { hint = spell.label },
-                                onPress = { tryAwaitRelease(); hint = null }
-                            )
+                            detectTapGestures(onTap = { onPick(spell) })
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -170,23 +168,33 @@ internal fun FoxgateWheel(
                         Text(spell.icon, fontSize = 24.sp)
                     }
                 }
+                // The button's name, just under it, on a dark pill so it reads over
+                // the rings and petals. Two lines at most ("Reboot to / Recovery").
+                Box(
+                    modifier = Modifier
+                        .offset(
+                            x = orbit * cos(angle).toFloat(),
+                            y = orbit * sin(angle).toFloat() + buttonSize / 2 + labelHeight / 2
+                        )
+                        .size(width = labelWidth, height = labelHeight),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Text(
+                        spell.label,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
-        }
-
-        // A held button's name, just under the ring.
-        hint?.let {
-            Text(
-                it,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = wheelSize / 2 + 18.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            )
         }
 
         // Safe Mode Ward bar near the bottom.
