@@ -190,6 +190,7 @@ object SageAI {
         lastError = ""
         claudeOutOfCredits = false
         sovereignEggReply(prompt)?.let { return@withContext it }
+        sageHuntReply(context, prompt)?.let { return@withContext it }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
