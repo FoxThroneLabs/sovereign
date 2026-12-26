@@ -119,7 +119,20 @@ locked phones. Open source under GPL-3.0.
   backup (new in 1.1.43)
 - What's new card on Home: lists everything that's new in the version you
   have, read from that release's notes, with the update button when a
-  newer version is out (new in 1.1.43)
+  newer version is out (new in 1.1.43). A Got it button hides it until the
+  next update (new in 1.1.44)
+- Foxgate power menu (root with Zygisk): holding the power button opens the
+  Foxgate — Power off, every reboot, Safe Mode Ward, and Phone menu for the
+  phone's own menu. Sovereign's own System UI module, no LSPosed; set up and
+  switched on in Throne. A locked phone still gets the phone's own menu
+  (new in 1.1.44)
+- Phone's power menu card (Tweaks, LineageOS-based ROMs): pick which items
+  the ROM's power menu shows and turn Advanced restart on or off (new in
+  1.1.44)
+- The root prompt waits for your answer instead of refusing straight away,
+  on boot images patched with 1.1.44 or later (Magisk engine, new in 1.1.44)
+- Community card on Home: live downloads, stars, patrons and contributors,
+  and your version next to the latest one (new in 1.1.44)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
