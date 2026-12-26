@@ -3198,3 +3198,16 @@
     <string name="bp_cant_identify">Sovereign can\'t tell which phone this image is for, and it doesn\'t match this phone\'s own images by hash (that check needs root), so it won\'t patch it.</string>
     <string name="bp_hash_match">Hash check passed: this is exactly an image from this phone.</string>
 </resources>
+    <string name="sage_hunt_never_confirm">You know my rule, hunter. I never confirm a guess, and I never say real or decoy. That answer is the Court\'s to give, and it gives only one a month — name a door and ask me to consult the Court, if you are willing to spend it.</string>
+    <string name="sage_hunt_already_traded">We have already traded today. One hint a day is my price — come back tomorrow, and I may speak plainer.</string>
+    <string name="sage_hunt_closed">The hunt sleeps, hunter. When the doors open again, ask me — I trade one hint a day, and plainer as the month ages.</string>
+    <string name="sage_hunt_serve">Very well — today\'s hint, at the %1$s depth, concerning %2$s:\n\n%3$s\n\nThat is the whole of today\'s trade.</string>
+    <string name="sage_court_warn">Careful, hunter. The Court answers one question a month, plainly — real, or decoy — and its answer is never taken back. If I consult it on %1$s, the question is spent. Ask me again about that same door, and I will ask.</string>
+    <string name="sage_court_real">The Court has spoken, and the Court does not riddle: %1$s is REAL. The egg waits behind it, hunter — now go and take it.</string>
+    <string name="sage_court_decoy">The Court has spoken, and the Court does not riddle: %1$s is a decoy. Cross it off, and save your steps.</string>
+    <string name="sage_court_used">Your question for this hunt is already spent — you asked the Court about %1$s, and it answered: %2$s. There is no second asking.</string>
+    <string name="sage_court_silent">I reached for the Court and heard only silence — the road to it is down. Your question is NOT spent. Ask me again when the road is open.</string>
+    <string name="discord_card_title">Join the FoxThrone Discord</string>
+    <string name="discord_card_body">Get help fast, see updates first, vote on features, and climb the Egg Hunt leaderboard.</string>
+    <string name="discord_card_join">Join the server</string>
+</resources>

@@ -2248,7 +2248,12 @@ fun SovereignApp() {
                         ) { innerPadding ->
                             Box(modifier = Modifier.padding(innerPadding)) {
                                 when (standardSelectedTab) {
-                                    0 -> StandardHome(onNavigateToTab = { standardSelectedTab = it }, onOpenVault = { isVaultOpen = true })
+                                    0 -> Column(modifier = Modifier.fillMaxSize()) {
+                                        DiscordInviteCard()
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            StandardHome(onNavigateToTab = { standardSelectedTab = it }, onOpenVault = { isVaultOpen = true })
+                                        }
+                                    }
                                     1 -> StandardModules()
                                     2 -> SovereignSuperuser()
                                     3 -> SovereignSpiritLink()
@@ -3481,34 +3486,117 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
     }
 }
 
+
+@Composable
+fun DiscordInviteCard() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    val versionName = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+    var dismissedFor by remember { mutableStateOf(prefs.getString("discord_card_dismissed_for", "") ?: "") }
+    if (dismissedFor == versionName) return
+    val uriHandler = LocalUriHandler.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(Color(0xFF5865F2), Color(0xFF4752C4))
+                )
+            )
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "\u2715",
+            color = Color(0xFFC7CDFB),
+            fontSize = 15.sp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .clickable {
+                    prefs.edit().putString("discord_card_dismissed_for", versionName).apply()
+                    dismissedFor = versionName
+                }
+                .padding(4.dp)
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.discord_card_title),
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.discord_card_body),
+                color = Color(0xFFE0E3FC),
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
+                    .clickable {
+                        try {
+                            uriHandler.openUri("https://discord.gg/aVzGAb6dW9")
+                        } catch (e: Exception) {
+                        }
+                    }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.discord_card_join),
+                    color = Color(0xFF4752C4),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun SovereignHome(onNavigateToTab: (Int) -> Unit = {}) {
-    if (currentInterfaceStyle == "citadel") {
-        SovereignCitadelHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "citadel_secure_code") {
-        SovereignSecureCodeHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "awakened") {
-        SovereignAwakenedHome()
-    } else if (currentInterfaceStyle == "standard") {
-        StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
-    } else if (currentInterfaceStyle == "nightwire") {
-        SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "greenterminal") {
-        SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "crest") {
-        SovereignCrestHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "tactical") {
-        SovereignTacticalHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "netrunner") {
-        SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "sunset") {
-        SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "newsprint") {
-        SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
-    } else if (currentInterfaceStyle == "prism") {
-        SovereignPrismHome(onNavigateToTab = onNavigateToTab)
-    } else {
-        SovereignHomeContent(onNavigateToPatch = {})
+    Column(modifier = Modifier.fillMaxSize()) {
+        DiscordInviteCard()
+        Box(modifier = Modifier.weight(1f)) {
+        if (currentInterfaceStyle == "citadel") {
+            SovereignCitadelHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "citadel_secure_code") {
+            SovereignSecureCodeHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "awakened") {
+            SovereignAwakenedHome()
+        } else if (currentInterfaceStyle == "standard") {
+            StandardHome(onNavigateToTab = onNavigateToTab, onOpenVault = {})
+        } else if (currentInterfaceStyle == "nightwire") {
+            SovereignNightwireHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "greenterminal") {
+            SovereignGreenTerminalHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "crest") {
+            SovereignCrestHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "tactical") {
+            SovereignTacticalHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "netrunner") {
+            SovereignNetrunnerHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "sunset") {
+            SovereignSunsetHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "newsprint") {
+            SovereignNewsprintHome(onNavigateToTab = onNavigateToTab)
+        } else if (currentInterfaceStyle == "prism") {
+            SovereignPrismHome(onNavigateToTab = onNavigateToTab)
+        } else {
+            SovereignHomeContent(onNavigateToPatch = {})
+        }
+        }
     }
 }
 
