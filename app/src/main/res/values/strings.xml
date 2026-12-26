@@ -3210,4 +3210,9 @@
     <string name="discord_card_title">Join the FoxThrone Discord</string>
     <string name="discord_card_body">Get help fast, see updates first, vote on features, and climb the Egg Hunt leaderboard.</string>
     <string name="discord_card_join">Join the server</string>
+    <string name="report_label">Report</string>
+    <string name="report_sure">Sure?</string>
+    <string name="reported_label">Reported</string>
+    <string name="report_sent">Reported — the mod team will take a look.</string>
+    <string name="report_failed">Could not send that report.</string>
 </resources>

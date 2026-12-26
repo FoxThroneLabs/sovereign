@@ -321,6 +321,27 @@ object UiPackGallery {
         }
     }
 
+    // Users are judges too: report a live gallery pic. The worker counts
+    // one report per install; the mod team gets an alert with a Remove
+    // button in the review channel.
+    suspend fun reportWallpaper(context: Context, id: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL(GalleryStore.GALLERY_BASE + "/gallery/report").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Content-Type", "application/json")
+            val body = JSONObject()
+            body.put("id", id)
+            body.put("installId", GalleryStore.installId(context))
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     suspend fun submitPack(context: Context, pack: UiPack): Boolean = withContext(Dispatchers.IO) {
         try {
             val conn = URL(GalleryStore.GALLERY_BASE + "/gallery/submit-pack").openConnection() as HttpURLConnection
@@ -846,6 +867,8 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
     var wpName by remember { mutableStateOf("") }
     var wpAuthor by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var reportedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmReportId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(sharingOn) {
@@ -953,6 +976,32 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
                             busy = false
                         }
                     }) { Text(stringResource(R.string.use), color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                    if (reportedIds.contains(wp.id)) {
+                        Text(stringResource(R.string.reported_label), color = Color.Gray, fontSize = 12.sp)
+                    } else {
+                        TextButton(enabled = !busy, onClick = {
+                            if (confirmReportId == wp.id) {
+                                confirmReportId = null
+                                scope.launch {
+                                    val ok = UiPackGallery.reportWallpaper(context, wp.id)
+                                    if (ok) {
+                                        reportedIds = reportedIds + wp.id
+                                        Toast.makeText(context, context.getString(R.string.report_sent), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, context.getString(R.string.report_failed), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            } else {
+                                confirmReportId = wp.id
+                            }
+                        }) {
+                            Text(
+                                if (confirmReportId == wp.id) stringResource(R.string.report_sure) else stringResource(R.string.report_label),
+                                color = Color(0xFFF87171),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
