@@ -93,9 +93,14 @@ locked phones. Open source under GPL-3.0.
   apps see, with a button to go back to the original (new in 1.1.39)
 - App Lock: lock the apps you pick behind your fingerprint or screen lock.
   Choose when they lock again: when you leave, 5 minutes later, or when the
-  screen turns off. Works without root; with root or Shizuku it turns on in
+  screen turns off. Works without root; with root or Foxlink it turns on in
   one tap. It only sees which app opens, never what's on screen (new in
   1.1.40)
+- Display tweaks (root or Foxlink), in the Tweaks tab: change the display
+  size, screen resolution and refresh rate. After each change you get 15
+  seconds to keep it, or it goes back by itself (new in 1.1.41)
+- Sovereign remembers where you left off: the tab you were on and how far
+  you scrolled in each tab, also after closing the app (new in 1.1.41)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
