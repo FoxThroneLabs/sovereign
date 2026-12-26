@@ -35,7 +35,6 @@
     <string name="add_entry">+ Add Entry</string>
     <string name="add_rule">Add rule</string>
     <string name="add_security_key">+ Add Security Key</string>
-    <string name="adds_reboot_to_recovery_bootloader_to_android_s">"Adds Reboot to recovery / bootloader to Android\'s long-press power menu, "</string>
     <string name="adjourn">Adjourn</string>
     <string name="after_every_change_an_encrypted_backup_of_this_v">After every change, an encrypted backup of this vault is written to a folder you choose — no plaintext, ever.</string>
     <string name="ai_provider_selector">AI Provider Selector</string>
@@ -1098,7 +1097,6 @@
     <string name="lbl_pick_a_color">Pick a Color</string>
     <string name="lbl_pixel_rom_hub">ROM Hub</string>
     <string name="lbl_power_menu">Power Menu</string>
-    <string name="lbl_power_menu_experimental">Power menu (experimental)</string>
     <string name="lbl_power_menu_items">Power-menu items</string>
     <string name="lbl_power_tools">Power Tools</string>
     <string name="lbl_privacy_diary">Privacy Diary</string>
@@ -2023,7 +2021,6 @@
     <string name="sv_oct_24_2026_8_41_pm">Oct 24, 2026 · 8:41 PM</string>
     <string name="sv_check_connection">Check connection</string>
     <string name="sv_founder">Founder</string>
-    <string name="svm_adds_reboot_to_recovery_bootloader_to">Adds Reboot to recovery / bootloader to Android\'s long-press power menu, through an LSPosed module inside SystemUI. Experimental \u2014 not yet proven on this device.</string>
     <string name="svm_this_turns_on_an_experimental_systemui">This turns on an experimental SystemUI hook. It only takes effect once LSPosed and the module are installed and enabled. If the hook misbehaves, SystemUI may restart a few times before it self-disables. Continue?</string>
     <string name="svm_zygisk_lets_sovereign_load_its_modules">Zygisk lets Sovereign load its modules into other apps \u2014 the power menu, and more to come. It\'s part of your root (Magisk ships it, off by default), not a separate app.</string>
     <string name="svm_this_turns_on_magisk_s_zygisk">This turns on Magisk\'s Zygisk so Sovereign can load modules into other apps. It takes effect after you reboot. Continue?</string>
@@ -2309,10 +2306,6 @@
     <string name="rhc_downloaded_sha_256_could_not_be">Downloaded — SHA-256 could not be computed, so it is NOT verified</string>
     <string name="rhc_downloaded_sha_256_verified">Downloaded + SHA-256 verified ✓</string>
     <string name="rhc_downloaded_no_catalog_hash_to_verify">Downloaded (no catalog hash to verify against)</string>
-    <string name="pmi_install_the_sovereign_power_menu_module">Install the Sovereign Power Menu module app, then enable it in LSPosed.</string>
-    <string name="pmim_install_lsposed_first_open_magisk_u2192">Install LSPosed first: open Magisk \u2192 Modules \u2192 Install from storage, pick the LSPosed (Zygisk) zip, then reboot. It rides on the Zygisk you already have.</string>
-    <string name="pmim_in_lsposed_manager_enable_u201csovereign_power">In LSPosed Manager: enable \u201CSovereign Power Menu\u201D and tick its scope \u201CSystem UI\u201D, reboot, then turn this switch on.</string>
-    <string name="pmim_active_long_press_power_u2192_you">Active. Long-press Power \u2192 you\'ll see Reboot to recovery / bootloader. If SystemUI ever misbehaves, this switch (or deleting /data/adb/sovereign/powermenu_on) turns it off.</string>
     <string name="rps_no_known_root_provider_detected_image">No known root provider detected — image looks stock/unmodified.</string>
     <string name="rps_init_boot_not_a_readable_boot">init_boot: not a readable boot image (%1$s)</string>
     <string name="rps_boot_kernel_not_readable">boot: kernel not readable (%1$s)</string>

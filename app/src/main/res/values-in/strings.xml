@@ -35,7 +35,6 @@
     <string name="add_entry">+ Tambah Entri</string>
     <string name="add_rule">Tambah aturan</string>
     <string name="add_security_key">+ Tambah Kunci Keamanan</string>
-    <string name="adds_reboot_to_recovery_bootloader_to_android_s">"Menambahkan Mulai Ulang ke recovery / bootloader ke menu daya tekan lama Android, "</string>
     <string name="adjourn">Tunda</string>
     <string name="after_every_change_an_encrypted_backup_of_this_v">Setelah setiap perubahan, cadangan terenkripsi vault ini ditulis ke folder pilihan kamu — tidak pernah teks biasa.</string>
     <string name="ai_provider_selector">Pemilih Penyedia AI</string>
@@ -1098,7 +1097,6 @@
     <string name="lbl_pick_a_color">Pilih warna</string>
     <string name="lbl_pixel_rom_hub">Pusat ROM</string>
     <string name="lbl_power_menu">Menu daya</string>
-    <string name="lbl_power_menu_experimental">Menu daya (eksperimental)</string>
     <string name="lbl_power_menu_items">Item menu daya</string>
     <string name="lbl_power_tools">Alat lanjutan</string>
     <string name="lbl_privacy_diary">Buku harian privasi</string>
@@ -2015,7 +2013,6 @@
     <string name="sv_oct_24_2026_8_41_pm">24 Okt 2026 · 20.41</string>
     <string name="sv_check_connection">Periksa koneksi</string>
     <string name="sv_founder">Pendiri</string>
-    <string name="svm_adds_reboot_to_recovery_bootloader_to">Menambahkan Mulai ulang ke recovery / bootloader ke menu daya Android (tekan lama), melalui modul LSPosed di dalam SystemUI. Eksperimental: belum terbukti di perangkat ini.</string>
     <string name="svm_this_turns_on_an_experimental_systemui">Ini mengaktifkan hook SystemUI eksperimental. Hanya berfungsi setelah LSPosed dan modulnya terpasang dan diaktifkan. Jika hook bermasalah, SystemUI bisa dimulai ulang beberapa kali sebelum menonaktifkannya sendiri. Lanjutkan?</string>
     <string name="svm_zygisk_lets_sovereign_load_its_modules">Zygisk memungkinkan Sovereign memuat modulnya ke dalam aplikasi lain: menu daya, dan lainnya menyusul. Ini bagian dari root kamu (disertakan dengan Magisk, mati secara bawaan), bukan aplikasi terpisah.</string>
     <string name="svm_this_turns_on_magisk_s_zygisk">Ini mengaktifkan Zygisk milik Magisk agar Sovereign bisa memuat modul ke aplikasi lain. Berlaku setelah mulai ulang. Lanjutkan?</string>
@@ -2301,10 +2298,6 @@
     <string name="rhc_downloaded_sha_256_could_not_be">Diunduh: SHA-256 tidak bisa dihitung, jadi TIDAK diverifikasi</string>
     <string name="rhc_downloaded_sha_256_verified">Diunduh + SHA-256 terverifikasi ✓</string>
     <string name="rhc_downloaded_no_catalog_hash_to_verify">Diunduh (tidak ada hash katalog untuk verifikasi)</string>
-    <string name="pmi_install_the_sovereign_power_menu_module">Pasang aplikasi modul Sovereign Power Menu, lalu aktifkan di LSPosed.</string>
-    <string name="pmim_install_lsposed_first_open_magisk_u2192">Pasang LSPosed dulu: buka Magisk → Modul → Pasang dari penyimpanan, pilih zip LSPosed (Zygisk), lalu mulai ulang. Ia berjalan di atas Zygisk yang sudah kamu punya.</string>
-    <string name="pmim_in_lsposed_manager_enable_u201csovereign_power">Di LSPosed Manager: aktifkan “Sovereign Power Menu” dan centang cakupan “System UI”, mulai ulang, lalu nyalakan tombol ini.</string>
-    <string name="pmim_active_long_press_power_u2192_you">Aktif. Tekan lama tombol daya → kamu akan melihat Mulai ulang ke recovery / bootloader. Jika suatu saat SystemUI bermasalah, tombol ini (atau menghapus /data/adb/sovereign/powermenu_on) akan mematikannya.</string>
     <string name="rps_no_known_root_provider_detected_image">Tidak ada penyedia root dikenal yang terdeteksi: image tampak stok, tidak diubah.</string>
     <string name="rps_init_boot_not_a_readable_boot">init_boot: bukan image boot yang bisa dibaca (%1$s)</string>
     <string name="rps_boot_kernel_not_readable">boot: kernel tidak bisa dibaca (%1$s)</string>

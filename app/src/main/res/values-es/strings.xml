@@ -36,7 +36,6 @@
     <string name="add_entry">+ Añadir entrada</string>
     <string name="add_rule">Añadir regla</string>
     <string name="add_security_key">+ Añadir llave de seguridad</string>
-    <string name="adds_reboot_to_recovery_bootloader_to_android_s">"Añade Reiniciar en recovery / bootloader al menú de apagado de Android, "</string>
     <string name="adjourn">Levantar la sesión</string>
     <string name="after_every_change_an_encrypted_backup_of_this_v">Después de cada cambio, se escribe una copia cifrada de esta bóveda en una carpeta que tú eliges — nunca en texto plano, jamás.</string>
     <string name="ai_provider_selector">Selector de proveedor de IA</string>
@@ -1107,7 +1106,6 @@
     <string name="lbl_pick_a_color">Elige un color</string>
     <string name="lbl_pixel_rom_hub">Centro de ROM</string>
     <string name="lbl_power_menu">Menú de apagado</string>
-    <string name="lbl_power_menu_experimental">Menú de apagado (experimental)</string>
     <string name="lbl_power_menu_items">Elementos del menú de apagado</string>
     <string name="lbl_power_tools">Herramientas avanzadas</string>
     <string name="lbl_privacy_diary">Diario de privacidad</string>
@@ -2030,7 +2028,6 @@
     <string name="sv_oct_24_2026_8_41_pm">24 oct 2026 · 20:41</string>
     <string name="sv_check_connection">Comprobar conexión</string>
     <string name="sv_founder">Fundador</string>
-    <string name="svm_adds_reboot_to_recovery_bootloader_to">Añade Reiniciar en recovery / bootloader al menú de encendido de Android (pulsación larga), mediante un módulo LSPosed dentro de SystemUI. Experimental: todavía no probado en este dispositivo.</string>
     <string name="svm_this_turns_on_an_experimental_systemui">Esto activa un enganche experimental de SystemUI. Solo funciona cuando LSPosed y el módulo están instalados y activados. Si el enganche falla, SystemUI puede reiniciarse unas cuantas veces antes de desactivarse solo. ¿Continuar?</string>
     <string name="svm_zygisk_lets_sovereign_load_its_modules">Zygisk permite que Sovereign cargue sus módulos dentro de otras apps: el menú de encendido y más que vendrá. Es parte de tu root (Magisk lo incluye, desactivado por defecto), no una app aparte.</string>
     <string name="svm_this_turns_on_magisk_s_zygisk">Esto activa Zygisk de Magisk para que Sovereign pueda cargar módulos en otras apps. Se aplica después de reiniciar. ¿Continuar?</string>
@@ -2316,10 +2313,6 @@
     <string name="rhc_downloaded_sha_256_could_not_be">Descargado: no se pudo calcular el SHA-256, así que NO está verificado</string>
     <string name="rhc_downloaded_sha_256_verified">Descargado + SHA-256 verificado ✓</string>
     <string name="rhc_downloaded_no_catalog_hash_to_verify">Descargado (no hay hash del catálogo con el que verificarlo)</string>
-    <string name="pmi_install_the_sovereign_power_menu_module">Instala la app del módulo Sovereign Power Menu y actívalo en LSPosed.</string>
-    <string name="pmim_install_lsposed_first_open_magisk_u2192">Instala primero LSPosed: abre Magisk → Módulos → Instalar desde el almacenamiento, elige el zip de LSPosed (Zygisk) y reinicia. Funciona sobre el Zygisk que ya tienes.</string>
-    <string name="pmim_in_lsposed_manager_enable_u201csovereign_power">En LSPosed Manager: activa «Sovereign Power Menu» y marca su alcance «System UI», reinicia y luego activa este interruptor.</string>
-    <string name="pmim_active_long_press_power_u2192_you">Activo. Mantén pulsado el botón de encendido → verás Reiniciar en recovery / bootloader. Si SystemUI falla alguna vez, este interruptor (o borrar /data/adb/sovereign/powermenu_on) lo desactiva.</string>
     <string name="rps_no_known_root_provider_detected_image">No se detectó ningún proveedor de root conocido: la imagen parece original, sin modificar.</string>
     <string name="rps_init_boot_not_a_readable_boot">init_boot: no es una imagen de arranque legible (%1$s)</string>
     <string name="rps_boot_kernel_not_readable">boot: no se puede leer el kernel (%1$s)</string>

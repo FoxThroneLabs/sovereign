@@ -35,7 +35,6 @@
     <string name="add_entry">+ Ajouter une entrée</string>
     <string name="add_rule">Ajouter une règle</string>
     <string name="add_security_key">+ Ajouter une clé de sécurité</string>
-    <string name="adds_reboot_to_recovery_bootloader_to_android_s">"Ajoute Redémarrer en recovery / bootloader au menu d\'alimentation par appui long d\'Android, "</string>
     <string name="adjourn">Ajourner</string>
     <string name="after_every_change_an_encrypted_backup_of_this_v">Après chaque modification, une sauvegarde chiffrée de ce vault est écrite dans un dossier que vous choisissez — jamais de texte en clair.</string>
     <string name="ai_provider_selector">Sélecteur de fournisseur d\'IA</string>
@@ -1098,7 +1097,6 @@
     <string name="lbl_pick_a_color">Choisir une couleur</string>
     <string name="lbl_pixel_rom_hub">Hub des ROM</string>
     <string name="lbl_power_menu">Menu marche/arrêt</string>
-    <string name="lbl_power_menu_experimental">Menu marche/arrêt (expérimental)</string>
     <string name="lbl_power_menu_items">Éléments du menu marche/arrêt</string>
     <string name="lbl_power_tools">Outils avancés</string>
     <string name="lbl_privacy_diary">Journal de confidentialité</string>
@@ -2015,7 +2013,6 @@
     <string name="sv_oct_24_2026_8_41_pm">24 oct. 2026 · 20:41</string>
     <string name="sv_check_connection">Vérifier la connexion</string>
     <string name="sv_founder">Fondateur</string>
-    <string name="svm_adds_reboot_to_recovery_bootloader_to">Ajoute « Redémarrer en recovery / bootloader » au menu marche/arrêt d\'Android (appui long), via un module LSPosed dans SystemUI. Expérimental : pas encore prouvé sur cet appareil.</string>
     <string name="svm_this_turns_on_an_experimental_systemui">Ceci active un hook expérimental de SystemUI. Il ne prend effet qu\'une fois LSPosed et le module installés et activés. Si le hook dysfonctionne, SystemUI peut redémarrer quelques fois avant de se désactiver tout seul. Continuer ?</string>
     <string name="svm_zygisk_lets_sovereign_load_its_modules">Zygisk permet à Sovereign de charger ses modules dans d\'autres applications : le menu marche/arrêt, et plus à venir. Il fait partie de votre root (Magisk l\'inclut, désactivé par défaut), ce n\'est pas une application séparée.</string>
     <string name="svm_this_turns_on_magisk_s_zygisk">Ceci active le Zygisk de Magisk pour que Sovereign puisse charger des modules dans d\'autres applications. Il prend effet après un redémarrage. Continuer ?</string>
@@ -2301,10 +2298,6 @@
     <string name="rhc_downloaded_sha_256_could_not_be">Téléchargé : le SHA-256 n\'a pas pu être calculé, il n\'est donc PAS vérifié</string>
     <string name="rhc_downloaded_sha_256_verified">Téléchargé + SHA-256 vérifié ✓</string>
     <string name="rhc_downloaded_no_catalog_hash_to_verify">Téléchargé (aucun hash du catalogue pour vérifier)</string>
-    <string name="pmi_install_the_sovereign_power_menu_module">Installez l\'application du module Sovereign Power Menu, puis activez-la dans LSPosed.</string>
-    <string name="pmim_install_lsposed_first_open_magisk_u2192">Installez d\'abord LSPosed : ouvrez Magisk → Modules → Installer depuis le stockage, choisissez le zip LSPosed (Zygisk), puis redémarrez. Il s\'appuie sur le Zygisk que vous avez déjà.</string>
-    <string name="pmim_in_lsposed_manager_enable_u201csovereign_power">Dans LSPosed Manager : activez « Sovereign Power Menu » et cochez sa portée « System UI », redémarrez, puis activez cet interrupteur.</string>
-    <string name="pmim_active_long_press_power_u2192_you">Actif. Appui long sur marche/arrêt → vous verrez « Redémarrer en recovery / bootloader ». Si SystemUI dysfonctionne un jour, cet interrupteur (ou la suppression de /data/adb/sovereign/powermenu_on) le désactive.</string>
     <string name="rps_no_known_root_provider_detected_image">Aucun fournisseur de root connu détecté : l\'image semble d\'origine, non modifiée.</string>
     <string name="rps_init_boot_not_a_readable_boot">init_boot : image de boot illisible (%1$s)</string>
     <string name="rps_boot_kernel_not_readable">boot : noyau illisible (%1$s)</string>
