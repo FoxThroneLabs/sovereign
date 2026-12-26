@@ -73,4 +73,16 @@ class DisplayCoreTest {
         assertTrue(w.contains("= \"abc\" ] || {"))
         assertTrue(w.contains("rm -f /m \"\$0\""))
     }
+
+    @Test
+    fun resolutionChangesPauseOneHandedModeOnlyWhenTheSizeChanges() {
+        val same = DisplayCore.guardResize("wm density 400", null, null)
+        assertEquals("wm density 400", same)
+        val g = DisplayCore.guardResize("wm size reset", Size(810, 1800), null)
+        val lines = g.lines()
+        assertTrue(lines[1].contains("one_handed_mode_enabled 0"))
+        assertEquals("wm size reset", lines[2])
+        assertTrue(lines[3].contains("sleep 3; settings put secure one_handed_mode_enabled 1"))
+        assertTrue(lines.all { !it.contains("one_handed_mode_enabled 1") || it.startsWith("if [ \"\$sov_oh\" = 1 ]") })
+    }
 }

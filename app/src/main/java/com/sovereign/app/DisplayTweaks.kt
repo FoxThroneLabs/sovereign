@@ -161,6 +161,24 @@ object DisplayCore {
         return (same.ifEmpty { modes }).map { it.third.roundToInt() }.distinct().sorted()
     }
 
+    /**
+     * Android's one-handed mode crashes System UI when the resolution changes: the display
+     * change reaches it with an unknown rotation (-1), which it uses as an index
+     * (OneHandedController -> DisplayCutout.getSideOverride). It only runs while one-handed
+     * mode is on, so a resolution change switches it off for that moment and back on after,
+     * only if it was on. The switch back runs on its own, so it happens even if Sovereign
+     * is closed meanwhile.
+     */
+    fun guardResize(script: String, from: Size?, to: Size?): String {
+        if (from == to) return script
+        return listOf(
+            "sov_oh=${'$'}(settings get secure one_handed_mode_enabled)",
+            "if [ \"${'$'}sov_oh\" = 1 ]; then settings put secure one_handed_mode_enabled 0; fi",
+            script,
+            "if [ \"${'$'}sov_oh\" = 1 ]; then (sleep 3; settings put secure one_handed_mode_enabled 1) </dev/null >/dev/null 2>&1 & fi",
+        ).joinToString("\n")
+    }
+
     /** The watchdog: undoes the trial unless the marker still names another (newer) trial or was removed. */
     fun watchdogScript(marker: String, token: String, restore: String, seconds: Int): String = """
         sleep $seconds
@@ -287,13 +305,22 @@ object DisplayTweaks {
     suspend fun tryTarget(c: Context, s: DisplayCore.Snapshot, t: DisplayCore.Target): Boolean {
         saveOriginals(c, s)
         val orig = originals(c, s)
-        return startTrial(c, DisplayCore.restoreScript(s), DisplayCore.applyScript(s, t, orig.peak to orig.min))
+        val newSize = DisplayCore.sizeFor(s.physSize, t.resPct)
+        return startTrial(
+            c,
+            DisplayCore.guardResize(DisplayCore.restoreScript(s), newSize, s.size),
+            DisplayCore.guardResize(DisplayCore.applyScript(s, t, orig.peak to orig.min), s.size, newSize),
+        )
     }
 
     /** Puts back the settings from before Sovereign's first change, also as a trial. */
     suspend fun tryOriginals(c: Context, s: DisplayCore.Snapshot): Boolean {
         val orig = originals(c, s)
-        return startTrial(c, DisplayCore.restoreScript(s), DisplayCore.restoreScript(orig))
+        return startTrial(
+            c,
+            DisplayCore.guardResize(DisplayCore.restoreScript(s), orig.size, s.size),
+            DisplayCore.guardResize(DisplayCore.restoreScript(orig), s.size, orig.size),
+        )
     }
 
     private suspend fun startTrial(c: Context, restore: String, apply: String): Boolean {
