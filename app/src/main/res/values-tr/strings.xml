@@ -3153,4 +3153,5 @@
     <string name="kl_copied">Günlük kopyalandı.</string>
     <string name="wn_card">Yenilikler</string>
     <string name="wn_newer_out">%1$s sürümü çıktı.</string>
+    <string name="cm_latest">en son %1$s</string>
 </resources>

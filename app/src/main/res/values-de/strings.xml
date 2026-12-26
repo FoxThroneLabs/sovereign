@@ -3153,4 +3153,5 @@
     <string name="kl_copied">Protokoll kopiert.</string>
     <string name="wn_card">Neuigkeiten</string>
     <string name="wn_newer_out">Version %1$s ist da.</string>
+    <string name="cm_latest">neueste %1$s</string>
 </resources>

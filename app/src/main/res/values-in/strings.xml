@@ -3152,4 +3152,5 @@
     <string name="kl_copied">Log disalin.</string>
     <string name="wn_card">Yang baru</string>
     <string name="wn_newer_out">Versi %1$s sudah keluar.</string>
+    <string name="cm_latest">terbaru %1$s</string>
 </resources>

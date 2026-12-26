@@ -3163,4 +3163,5 @@
     <string name="kl_copied">Registro copiado.</string>
     <string name="wn_card">Novedades</string>
     <string name="wn_newer_out">Ya salió la versión %1$s.</string>
+    <string name="cm_latest">última %1$s</string>
 </resources>

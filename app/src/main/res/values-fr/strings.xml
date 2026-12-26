@@ -3154,4 +3154,5 @@
     <string name="kl_copied">Journal copié.</string>
     <string name="wn_card">Nouveautés</string>
     <string name="wn_newer_out">La version %1$s est sortie.</string>
+    <string name="cm_latest">dernière %1$s</string>
 </resources>

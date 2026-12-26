@@ -5375,6 +5375,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
     var spiritLinkConnected by remember { mutableStateOf(false) }
     var communityStats by remember { mutableStateOf(getCachedCommunityStats(context)) }
     var patronCount by remember { mutableStateOf<Int?>(null) }
+    var latestVersion by remember { mutableStateOf<String?>(null) }
 
     var zygiskText by remember { mutableStateOf("—") }
     var denylistText by remember { mutableStateOf("—") }
@@ -5472,6 +5473,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
             if (fetchedStats != null) {
                 communityStats = fetchedStats
             }
+            latestVersion = fetchAppUpdateInfo()?.versionName
             val wall = fetchPatrons()
             if (wall != null) {
                 patronCount = wall.size
@@ -5661,7 +5663,8 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 val downloadsStr = if (stats != null) formatCompactCount(stats.downloads) else "—"
                 val starsStr = if (stats != null) formatCompactCount(stats.stars) else "—"
                 val contribStr = if (stats != null) formatCompactCount(stats.contributors) else "—"
-                val versionStr = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                val versionStr = latestVersion?.let { "${BuildConfig.VERSION_NAME} · ${tr(R.string.cm_latest, it)}" }
+                    ?: BuildConfig.VERSION_NAME
 
                 StatusRow(stringResource(R.string.lbl_downloads), downloadsStr, stats != null)
                 StatusRow(stringResource(R.string.lbl_github_stars), starsStr, stats != null)

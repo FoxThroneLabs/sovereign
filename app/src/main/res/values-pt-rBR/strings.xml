@@ -3154,4 +3154,5 @@
     <string name="kl_copied">Log copiado.</string>
     <string name="wn_card">Novidades</string>
     <string name="wn_newer_out">A versão %1$s saiu.</string>
+    <string name="cm_latest">mais recente %1$s</string>
 </resources>
