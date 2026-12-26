@@ -107,6 +107,16 @@ locked phones. Open source under GPL-3.0.
 - Quick settings tile editor (root or Foxlink), in the Tweaks tab: reorder,
   add and remove your quick settings tiles, with a button to go back to how
   they were (new in 1.1.42)
+- More status bar options, using your ROM's own choices: clock seconds,
+  auto hide and AM/PM style; a network speed meter in the status bar;
+  quick pull-down, brightness slider and double-tap to sleep (new in
+  1.1.43)
+- Kernel log viewer (root): the Tools log viewer switches between the
+  system log and the kernel log, with a filter and a Copy button (new in
+  1.1.43)
+- On-screen root prompt (Magisk engine): when an app asks for root, a box
+  pops up over it with Grant, 1 hour or Deny. The notification stays as a
+  backup (new in 1.1.43)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
