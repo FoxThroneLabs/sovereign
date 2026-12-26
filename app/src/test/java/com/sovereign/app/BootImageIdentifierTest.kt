@@ -179,6 +179,15 @@ class BootImageIdentifierTest {
         assertNotNull(BootImageIdentifier.buildDifference(id, "17", "", ""))
     }
 
+    @Test fun identifiesPhone_byDeviceOrExactKernel() {
+        val named = identityWithDevice("panther")
+        assertTrue(BootImageIdentifier.identifiesPhone(named, ""))
+        val anon = identityWithDevice("").copy(kernelVersion = "6.1.162-android14-11-gabc-ab1")
+        assertTrue(BootImageIdentifier.identifiesPhone(anon, "Linux version 6.1.162-android14-11-gabc-ab1 (x)"))
+        org.junit.Assert.assertFalse(BootImageIdentifier.identifiesPhone(anon, "Linux version 6.1.162-android14-11-gdef-ab2 (x)"))
+        org.junit.Assert.assertFalse(BootImageIdentifier.identifiesPhone(identityWithDevice(""), "Linux version 6.1.1 (x)"))
+    }
+
     private fun identityWithDevice(device: String) = BootImageIdentifier.Identity(
         ok = true, imageType = "init_boot", headerVersion = 4, ramdiskFormat = "LZ4_LEGACY",
         androidVersion = "14", securityPatch = "2024-03", manufacturer = "Google",

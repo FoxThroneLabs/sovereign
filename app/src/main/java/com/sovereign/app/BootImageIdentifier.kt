@@ -169,6 +169,19 @@ object BootImageIdentifier {
         Regex("Linux version (\\S+)").find(text)?.groupValues?.get(1) ?: ""
 
     /**
+     * True when the image can be tied to a phone: it names its device, or (a Pixel-style
+     * boot.img, which names none) its kernel is exactly the one this phone is running,
+     * build number included. Anything else is refused by the patch screen: an image we
+     * can't place could be for any phone, and a wrong flash can brick.
+     */
+    fun identifiesPhone(id: Identity, runningKernel: String): Boolean {
+        if (!id.ok) return false
+        if (id.device.isNotBlank()) return true
+        val run = kernelVersionIn(runningKernel)
+        return id.kernelVersion.isNotBlank() && run.isNotBlank() && id.kernelVersion == run
+    }
+
+    /**
      * A softer check than the device one: the image is for this phone (or can't tell)
      * but from a DIFFERENT build: another Android version, security patch month, or
      * kernel than the phone runs now. The patch screen refuses these too, with no

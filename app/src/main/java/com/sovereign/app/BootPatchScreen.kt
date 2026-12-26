@@ -80,6 +80,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var buildDiff by remember { mutableStateOf<String?>(null) }
     // The image check runs in the background; Patch waits for it.
     var analyzing by remember { mutableStateOf(false) }
+    // The check finished but can't tie the image to a phone (or couldn't read it): refused.
+    var unidentified by remember { mutableStateOf(false) }
     var useMagiskEngine by remember { mutableStateOf(true) }
     // Kernel patch (KernelPatch/APatch): patches boot.img, not init_boot.
     var useKernelMethod by remember { mutableStateOf(false) }
@@ -91,7 +93,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
             selectedUri = uri
             selectedName = uri.lastPathSegment
             resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
-            providerScan = null; imageId = null; mismatch = null; buildDiff = null
+            providerScan = null; imageId = null; mismatch = null; buildDiff = null; unidentified = false
             analyzing = true
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
@@ -134,6 +136,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
                         "Linux version " + (System.getProperty("os.version") ?: "")
                     )
                 else null
+                val runningKernel = "Linux version " + (System.getProperty("os.version") ?: "")
+                unidentified = id == null || (id.ok && !BootImageIdentifier.identifiesPhone(id, runningKernel))
                 analyzing = false
             }
         }
@@ -343,6 +347,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     tr(R.string.bp_this_image_is_built_for_a)
                 buildDiff != null ->
                     tr(R.string.bp_build_differs, buildDiff!!)
+                unidentified ->
+                    tr(R.string.bp_cant_identify)
                 providerScan?.conflict == true ->
                     tr(R.string.bp_this_image_is_already_rooted_by)
                 // The kernel method patches the kernel, so the file must contain one:
