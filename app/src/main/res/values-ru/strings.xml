@@ -3156,4 +3156,6 @@
     <string name="wn_card">Что нового</string>
     <string name="wn_newer_out">Вышла версия %1$s.</string>
     <string name="cm_latest">последняя %1$s</string>
+    <string name="pmt_title">Меню питания телефона</string>
+    <string name="pmt_note">То, что ты видишь, когда держишь кнопку питания. «Перезапуск…» также показывает Recovery, Bootloader и Fastbootd, пока включён расширенный перезапуск. Изменения видны при следующем открытии.</string>
 </resources>

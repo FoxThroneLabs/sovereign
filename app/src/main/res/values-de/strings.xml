@@ -3154,4 +3154,6 @@
     <string name="wn_card">Neuigkeiten</string>
     <string name="wn_newer_out">Version %1$s ist da.</string>
     <string name="cm_latest">neueste %1$s</string>
+    <string name="pmt_title">Ein/Aus-Menü des Telefons</string>
+    <string name="pmt_note">Was du siehst, wenn du die Ein/Aus-Taste gedrückt hältst. Neu starten… zeigt auch Recovery, Bootloader und Fastbootd, solange Erweiterter Neustart an ist. Änderungen siehst du beim nächsten Öffnen.</string>
 </resources>

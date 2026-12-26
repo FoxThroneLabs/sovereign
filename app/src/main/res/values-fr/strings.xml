@@ -3155,4 +3155,6 @@
     <string name="wn_card">Nouveautés</string>
     <string name="wn_newer_out">La version %1$s est sortie.</string>
     <string name="cm_latest">dernière %1$s</string>
+    <string name="pmt_title">Menu Marche/Arrêt du téléphone</string>
+    <string name="pmt_note">Ce que vous voyez en maintenant le bouton Marche/Arrêt. Redémarrer… propose aussi Recovery, Bootloader et Fastbootd tant que le redémarrage avancé est activé. Les changements s\'affichent à la prochaine ouverture.</string>
 </resources>

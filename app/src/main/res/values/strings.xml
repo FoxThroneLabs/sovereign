@@ -3154,4 +3154,6 @@
     <string name="wn_card">What\'s new</string>
     <string name="wn_newer_out">Version %1$s is out.</string>
     <string name="cm_latest">latest %1$s</string>
+    <string name="pmt_title">Phone\'s power menu</string>
+    <string name="pmt_note">What you see when you hold the power button. Restart… also lists Recovery, Bootloader and Fastbootd while Advanced restart is on. Changes show the next time you open it.</string>
 </resources>

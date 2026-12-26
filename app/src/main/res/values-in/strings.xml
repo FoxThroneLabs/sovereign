@@ -3153,4 +3153,6 @@
     <string name="wn_card">Yang baru</string>
     <string name="wn_newer_out">Versi %1$s sudah keluar.</string>
     <string name="cm_latest">terbaru %1$s</string>
+    <string name="pmt_title">Menu daya ponsel</string>
+    <string name="pmt_note">Yang Anda lihat saat menahan tombol daya. Mulai ulang… juga menampilkan Recovery, Bootloader, dan Fastbootd selama Mulai ulang lanjutan aktif. Perubahan terlihat saat Anda membukanya lagi.</string>
 </resources>

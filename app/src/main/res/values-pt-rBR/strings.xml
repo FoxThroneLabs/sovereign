@@ -3155,4 +3155,6 @@
     <string name="wn_card">Novidades</string>
     <string name="wn_newer_out">A versão %1$s saiu.</string>
     <string name="cm_latest">mais recente %1$s</string>
+    <string name="pmt_title">Menu de energia do celular</string>
+    <string name="pmt_note">O que aparece quando você segura o botão liga/desliga. Reiniciar… também mostra Recovery, Bootloader e Fastbootd enquanto a reinicialização avançada estiver ativada. As mudanças aparecem na próxima vez que você abrir.</string>
 </resources>

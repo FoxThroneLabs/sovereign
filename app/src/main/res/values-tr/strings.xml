@@ -3154,4 +3154,6 @@
     <string name="wn_card">Yenilikler</string>
     <string name="wn_newer_out">%1$s sürümü çıktı.</string>
     <string name="cm_latest">en son %1$s</string>
+    <string name="pmt_title">Telefonun güç menüsü</string>
+    <string name="pmt_note">Güç tuşunu basılı tuttuğunuzda gördükleriniz. Gelişmiş yeniden başlatma açıkken Yeniden başlat… ayrıca Recovery, Bootloader ve Fastbootd seçeneklerini gösterir. Değişiklikler menüyü bir sonraki açışınızda görünür.</string>
 </resources>

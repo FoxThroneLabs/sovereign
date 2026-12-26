@@ -3164,4 +3164,6 @@
     <string name="wn_card">Novedades</string>
     <string name="wn_newer_out">Ya salió la versión %1$s.</string>
     <string name="cm_latest">última %1$s</string>
+    <string name="pmt_title">Menú de apagado del teléfono</string>
+    <string name="pmt_note">Lo que ves al mantener pulsado el botón de encendido. Reiniciar… también muestra Recovery, Bootloader y Fastbootd mientras Reinicio avanzado está activado. Los cambios se ven la próxima vez que lo abras.</string>
 </resources>
