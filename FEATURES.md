@@ -17,6 +17,10 @@ locked phones. Open source under GPL-3.0.
 - Refuses to patch an image made for another phone or another build (Android
   version, security patch month, or kernel), with no override, so a wrong
   file never gets made (new in 1.1.45)
+- Images that don't name their phone are refused too, unless a hash check
+  proves the file is this phone's own image (root): its own boot or init_boot
+  on either slot, or the stock image Magisk or the boot guard recorded
+  (new in 1.1.46)
 - Kernel root method (KernelPatch) — new in 1.1.36; root grants are manual
   for safety
 - Boot image backup before patching
