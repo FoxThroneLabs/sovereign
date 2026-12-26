@@ -38,6 +38,11 @@ object SuPromptOverlay {
     private val showing = HashSet<Int>()
     private val snoozedUntil = HashMap<Int, Long>()
 
+    /** True for a short while after the user closed the prompt for [uid] unanswered. */
+    fun isSnoozed(uid: Int): Boolean = synchronized(snoozedUntil) {
+        (snoozedUntil[uid] ?: 0L) > System.currentTimeMillis()
+    }
+
     /** True when the overlay can appear (allowance on, screen on, phone unlocked). */
     fun canShow(context: Context): Boolean {
         if (!Settings.canDrawOverlays(context)) return false
@@ -57,14 +62,14 @@ object SuPromptOverlay {
     }
 
     /** Show the prompt for [uid] unless one is up already or it was just dismissed. */
-    fun show(context: Context, uid: Int, label: String, command: String) {
+    fun show(context: Context, uid: Int, label: String, command: String, waiting: Boolean = false) {
         val app = context.applicationContext
         main.post {
             if (uid in showing) return@post
-            if ((snoozedUntil[uid] ?: 0L) > System.currentTimeMillis()) return@post
+            if (isSnoozed(uid)) return@post
             if (!canShow(app)) return@post
             try {
-                build(app, uid, label, command)
+                build(app, uid, label, command, waiting)
             } catch (e: Exception) {
                 // WindowManager refused the overlay: the notification still stands.
                 showing.remove(uid)
@@ -72,7 +77,7 @@ object SuPromptOverlay {
         }
     }
 
-    private fun build(app: Context, uid: Int, label: String, command: String) {
+    private fun build(app: Context, uid: Int, label: String, command: String, waiting: Boolean) {
         val themed = ContextThemeWrapper(app, android.R.style.Theme_DeviceDefault_Dialog_Alert)
         val scope = CoroutineScope(Dispatchers.Main)
         var answered = false
@@ -82,8 +87,11 @@ object SuPromptOverlay {
                 append("\n\n")
                 append(app.getString(R.string.su_popup_command, command.take(160)))
             }
-            append("\n\n")
-            append(app.getString(R.string.su_popup_retry))
+            // When the engine holds the app until we answer, it simply carries on.
+            if (!waiting) {
+                append("\n\n")
+                append(app.getString(R.string.su_popup_retry))
+            }
         }
         val icon = try {
             app.packageManager.getPackagesForUid(uid)?.firstOrNull()
@@ -114,7 +122,10 @@ object SuPromptOverlay {
             showing.remove(uid)
             // Closed without an answer (Back, or timed out): don't pop up again
             // straight away for the same app. The notification is still there.
-            if (!answered) snoozedUntil[uid] = System.currentTimeMillis() + SNOOZE_MS
+            if (!answered) {
+                synchronized(snoozedUntil) { snoozedUntil[uid] = System.currentTimeMillis() + SNOOZE_MS }
+                SuAccess.release(uid)
+            }
         }
         showing.add(uid)
         dialog.show()
