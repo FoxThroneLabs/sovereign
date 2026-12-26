@@ -85,6 +85,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1511,7 +1512,8 @@ fun SovereignApp() {
         stringResource(R.string.nav_spirit) to "✨",
         stringResource(R.string.nav_tools) to "🔧",
         stringResource(R.string.nav_settings) to "⚙️",
-        stringResource(R.string.nav_tweaks) to "🛠️"
+        stringResource(R.string.nav_tweaks) to "🛠️",
+        stringResource(R.string.nav_designs) to "🎨"
     )
 
     val wallpaperBitmap = remember(wallpaperUriStr) {
@@ -1893,6 +1895,7 @@ fun SovereignApp() {
                                             bgColorHex = prefs.getString("app_bg_color_hex", null)
                                         })
                                         7 -> SovereignTweaks()
+                                        8 -> PowerMenuDesignsScreen()
                                     }
                                 }
                             }
@@ -1913,6 +1916,7 @@ fun SovereignApp() {
                                                 bgColorHex = prefs.getString("app_bg_color_hex", null)
                                             })
                                             7 -> SovereignTweaks()
+                                            8 -> PowerMenuDesignsScreen()
                                         }
                                 }
                                 Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF070B1D))) {
@@ -1921,7 +1925,7 @@ fun SovereignApp() {
                                         modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS")
+                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS", "DESIGNS")
                                         tabs.forEachIndexed { index, (_, iconEmoji) ->
                                             val isSelected = selectedTab == index
                                             val cellMod = if (isSelected) {
@@ -2013,6 +2017,7 @@ fun SovereignApp() {
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
                                     7 -> SovereignTweaks()
+                                    8 -> PowerMenuDesignsScreen()
                                 }
                             }
                         }
@@ -2088,6 +2093,7 @@ fun SovereignApp() {
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
                                     7 -> SovereignTweaks()
+                                    8 -> PowerMenuDesignsScreen()
                                 }
                             }
                         }
@@ -2107,6 +2113,7 @@ fun SovereignApp() {
                                             bgColorHex = prefs.getString("app_bg_color_hex", null)
                                         })
                                         7 -> SovereignTweaks()
+                                        8 -> PowerMenuDesignsScreen()
                                     }
                                 }
                                 Column(modifier = Modifier.fillMaxWidth().background(Color(0xFFFFFFFF))) {
@@ -2115,7 +2122,7 @@ fun SovereignApp() {
                                         modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS")
+                                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS", "DESIGNS")
                                         tabs.forEachIndexed { index, (_, iconEmoji) ->
                                             val isSelected = selectedTab == index
                                             val cellMod = if (isSelected) {
@@ -2153,6 +2160,7 @@ fun SovereignApp() {
                             bgColorHex = prefs.getString("app_bg_color_hex", null)
                         })
                         7 -> SovereignTweaks()
+                        8 -> PowerMenuDesignsScreen()
                     }
                 }
                 Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF111110))) {
@@ -2161,7 +2169,7 @@ fun SovereignApp() {
                         modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS")
+                        val shortLabels = listOf("HOME", "BOOST", "MODULES", "THRONE", "SPIRIT", "TOOLS", "SETTINGS", "TWEAKS", "DESIGNS")
                         tabs.forEachIndexed { index, (_, iconEmoji) ->
                             val isSelected = selectedTab == index
                             val cellMod = if (isSelected) {
@@ -2334,6 +2342,7 @@ fun SovereignApp() {
                                         bgColorHex = prefs.getString("app_bg_color_hex", null)
                                     })
                                     7 -> SovereignTweaks()
+                                    8 -> PowerMenuDesignsScreen()
                                 }
                             }
                         }
@@ -3668,8 +3677,7 @@ data class FoxgateSpellData(
     val command: String,
     val icon: String,
     val color: Color,
-    val isDanger: Boolean,
-    val isHold: Boolean
+    val isDanger: Boolean
 )
 
 fun drawEyeFlareGlints(
@@ -3920,7 +3928,9 @@ internal fun FoxgateSession(
     onClose: () -> Unit,
     spellsBefore: List<FoxgateSpellData> = emptyList(),
     spellsAfter: List<FoxgateSpellData> = emptyList(),
-    onSpecial: (String) -> Unit = {}
+    onSpecial: (String) -> Unit = {},
+    // On the lock screen: every action asks for the Sovereign lock code first.
+    locked: Boolean = false
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
@@ -3931,10 +3941,19 @@ internal fun FoxgateSession(
     var isSafeModeChecked by remember { mutableStateOf(false) }
     val fxTails = remember { prefs.getBoolean("foxgate_fx_tails", true) }
     val fxDanger = remember { prefs.getBoolean("foxgate_fx_danger", true) }
-    val fxHold = remember { prefs.getBoolean("foxgate_fx_hold", true) }
+    val fxTeleport = remember { prefs.getBoolean("foxgate_fx_teleport", true) }
     val fxEyeFlare = remember { prefs.getBoolean("foxgate_fx_eyeflare", true) }
     val fxRunes = remember { prefs.getBoolean("foxgate_fx_runes", true) }
     val fxOrbs = remember { prefs.getBoolean("foxgate_fx_orbs", true) }
+    // A design picked in the Designs tab colours the Foxgate; none keeps the app's colours.
+    val design = remember { PowerMenuPresets.chosen(context) }
+    val accent = design?.accent ?: accentColor
+    val secondary = design?.secondary ?: secondaryColor
+    var pendingSafeMode by remember { mutableStateOf<Boolean?>(null) }
+    fun setSafeMode(on: Boolean) {
+        isSafeModeChecked = on
+        coroutineScope.launch { RootShell.execute("setprop persist.sys.safe_mode ${if (on) "1" else "0"}") }
+    }
 
     LaunchedEffect(Unit) {
         val prop = RootShell.execute("getprop persist.sys.safe_mode")
@@ -3943,20 +3962,17 @@ internal fun FoxgateSession(
 
     if (isPortalOpen) {
         FoxgatePortalOverlay(
-            accentColor = accentColor,
-            secondaryColor = secondaryColor,
+            accentColor = accent,
+            secondaryColor = secondary,
             fxTails = fxTails,
             fxDanger = fxDanger,
-            fxHold = fxHold,
             fxEyeFlare = fxEyeFlare,
             fxRunes = fxRunes,
             fxOrbs = fxOrbs,
+            fxTeleport = fxTeleport,
             isSafeModeChecked = isSafeModeChecked,
             onSafeModeToggle = { newChecked ->
-                isSafeModeChecked = newChecked
-                coroutineScope.launch {
-                    RootShell.execute("setprop persist.sys.safe_mode ${if (newChecked) "1" else "0"}")
-                }
+                if (locked) pendingSafeMode = newChecked else setSafeMode(newChecked)
             },
             onSelectSpell = { label, cmd ->
                 isPortalOpen = false
@@ -3975,7 +3991,32 @@ internal fun FoxgateSession(
             spellsAfter = spellsAfter
         )
     }
-    if (pendingRebootName != null && pendingRebootCommand != null) {
+    pendingSafeMode?.let { want ->
+        FoxgateLockDialog(
+            title = tr(R.string.sv_safe_mode_ward),
+            onPass = { pendingSafeMode = null; setSafeMode(want) },
+            onCancel = { pendingSafeMode = null }
+        )
+    }
+    if (locked && pendingRebootName != null && pendingRebootCommand != null) {
+        FoxgateLockDialog(
+            title = tr(R.string.sv_cast, pendingRebootName!!),
+            onPass = {
+                val cmd = pendingRebootCommand!!
+                pendingRebootName = null
+                pendingRebootCommand = null
+                coroutineScope.launch {
+                    RootShell.execute(cmd)
+                    onClose()
+                }
+            },
+            onCancel = {
+                pendingRebootName = null
+                pendingRebootCommand = null
+                onClose()
+            }
+        )
+    } else if (pendingRebootName != null && pendingRebootCommand != null) {
         val spellTitle = pendingRebootName!!
         AlertDialog(
             onDismissRequest = {
@@ -4063,15 +4104,193 @@ private fun FoxgateParticles(
 }
 
 @Composable
+private fun FoxgateTeleportLayer(
+    progress: Float,
+    accentColor: Color,
+    secondaryColor: Color,
+    screenWidth: Dp,
+    screenHeight: Dp
+) {
+    val p = progress.coerceIn(0f, 1f)
+
+    // Landmarks: the foxes wait at the bottom of the screen, the castle portal
+    // opens at the top, and the wheel's fox seat is where Anon lands.
+    val bottomY = screenHeight - 70.dp
+    val topY = 96.dp
+    val seatY = (screenHeight - 310.dp) / 2 + 41.dp
+    val centerX = screenWidth / 2
+
+    // Chloe crosses with Anon: beside him at the bottom, out through the
+    // same portal, and she stays up at the castle while he takes the seat.
+    val chloeCenterX: Dp
+    val chloeCenterY: Dp
+    val chloeScale: Float
+    val chloeAlpha: Float
+    when {
+        p < 0.30f -> {
+            chloeCenterX = centerX + 32.dp
+            chloeCenterY = bottomY
+            chloeScale = 1f
+            chloeAlpha = (p / 0.15f).coerceIn(0f, 1f) * 0.95f
+        }
+        p < 0.45f -> {
+            val t = (p - 0.30f) / 0.15f
+            chloeCenterX = centerX + 32.dp
+            chloeCenterY = bottomY
+            chloeScale = 1f - 0.8f * t
+            chloeAlpha = (1f - t) * 0.95f
+        }
+        p < 0.60f -> {
+            chloeCenterX = centerX + 36.dp
+            chloeCenterY = topY
+            chloeScale = 0.2f
+            chloeAlpha = 0f
+        }
+        p < 0.78f -> {
+            val t = (p - 0.60f) / 0.18f
+            chloeCenterX = centerX + 36.dp
+            chloeCenterY = topY
+            chloeScale = 0.2f + 0.8f * t
+            chloeAlpha = t * 0.95f
+        }
+        else -> {
+            chloeCenterX = centerX + 36.dp
+            chloeCenterY = topY
+            chloeScale = 1f
+            chloeAlpha = 0.95f
+        }
+    }
+
+    // Anon's path: idle at the bottom beside Chloe, blink out, reappear
+    // through the top portal, then glide down into the wheel seat.
+    val anonCenterX: Dp
+    val anonCenterY: Dp
+    val anonScale: Float
+    val anonAlpha: Float
+    when {
+        p < 0.30f -> {
+            anonCenterX = centerX - 32.dp
+            anonCenterY = bottomY
+            anonScale = 1f
+            anonAlpha = 1f
+        }
+        p < 0.45f -> {
+            val t = (p - 0.30f) / 0.15f
+            anonCenterX = centerX - 32.dp
+            anonCenterY = bottomY
+            anonScale = 1f - 0.8f * t
+            anonAlpha = 1f - t
+        }
+        p < 0.60f -> {
+            anonCenterX = centerX
+            anonCenterY = topY
+            anonScale = 0.2f
+            anonAlpha = 0f
+        }
+        p < 0.78f -> {
+            val t = (p - 0.60f) / 0.18f
+            anonCenterX = centerX
+            anonCenterY = topY
+            anonScale = 0.2f + 0.85f * t
+            anonAlpha = t
+        }
+        else -> {
+            val t = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
+            anonCenterX = centerX
+            anonCenterY = topY + (seatY - topY) * t
+            anonScale = 1.05f - 0.05f * t
+            anonAlpha = if (p < 0.97f) 1f else (1f - (p - 0.97f) / 0.03f).coerceIn(0f, 1f)
+        }
+    }
+
+    // The castle portal: twin rings that bloom at the top while Anon crosses.
+    val portalT = ((p - 0.40f) / 0.45f).coerceIn(0f, 1f)
+    val portalAlpha = if (portalT <= 0f || portalT >= 1f) 0f else kotlin.math.sin(portalT * Math.PI).toFloat() * 0.9f
+    val portalScale = 0.7f + 0.45f * portalT
+
+    // A burst ring at the bottom where Anon blinks out.
+    val burstT = ((p - 0.28f) / 0.22f).coerceIn(0f, 1f)
+    val burstAlpha = if (burstT <= 0f || burstT >= 1f) 0f else (1f - burstT) * 0.8f
+    val burstSize = 48.dp + 46.dp * burstT
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (burstAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .offset(x = centerX - 32.dp - burstSize / 2, y = bottomY - burstSize / 2)
+                    .size(burstSize)
+                    .border(2.dp, accentColor.copy(alpha = burstAlpha), CircleShape)
+            )
+        }
+
+        if (burstAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .offset(x = centerX + 32.dp - burstSize / 2, y = bottomY - burstSize / 2)
+                    .size(burstSize)
+                    .border(2.dp, secondaryColor.copy(alpha = burstAlpha), CircleShape)
+            )
+        }
+
+        if (portalAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .offset(x = centerX - 42.dp, y = topY - 42.dp)
+                    .size(84.dp)
+                    .graphicsLayer(scaleX = portalScale, scaleY = portalScale, alpha = portalAlpha)
+                    .border(3.dp, accentColor, CircleShape)
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = centerX - 30.dp, y = topY - 30.dp)
+                    .size(60.dp)
+                    .graphicsLayer(scaleX = portalScale, scaleY = portalScale, alpha = portalAlpha * 0.8f)
+                    .border(2.dp, secondaryColor, CircleShape)
+            )
+        }
+
+        // Chloe - smaller, secondary ring, lands at the top beside the portal.
+        if (chloeAlpha > 0f) {
+            Image(
+                painter = painterResource(id = R.drawable.fox_logo),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .offset(x = chloeCenterX - 17.dp, y = chloeCenterY - 17.dp)
+                    .size(34.dp)
+                    .graphicsLayer(scaleX = chloeScale, scaleY = chloeScale, alpha = chloeAlpha)
+                    .clip(CircleShape)
+                    .border(2.dp, secondaryColor, CircleShape)
+            )
+        }
+
+        // Anon - the traveler.
+        if (anonAlpha > 0f) {
+            Image(
+                painter = painterResource(id = R.drawable.fox_logo),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .offset(x = anonCenterX - 24.dp, y = anonCenterY - 24.dp)
+                    .size(48.dp)
+                    .graphicsLayer(scaleX = anonScale, scaleY = anonScale, alpha = anonAlpha)
+                    .clip(CircleShape)
+                    .border(2.dp, accentColor, CircleShape)
+            )
+        }
+    }
+}
+
+@Composable
 internal fun FoxgatePortalOverlay(
     accentColor: Color,
     secondaryColor: Color,
     fxTails: Boolean,
     fxDanger: Boolean,
-    fxHold: Boolean,
     fxEyeFlare: Boolean,
     fxRunes: Boolean,
     fxOrbs: Boolean,
+    fxTeleport: Boolean,
     isSafeModeChecked: Boolean,
     onSafeModeToggle: (Boolean) -> Unit,
     onSelectSpell: (String, String) -> Unit,
@@ -4081,12 +4300,20 @@ internal fun FoxgatePortalOverlay(
 ) {
     var isClosing by remember { mutableStateOf(false) }
     val portalScaleAnim = remember { Animatable(0f) }
+    val teleportAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
-    var activeHoldSpell by remember { mutableStateOf<String?>(null) }
-    var holdArcProgress by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
+        if (fxTeleport) {
+            launch {
+                teleportAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+                )
+            }
+            kotlinx.coroutines.delay(430)
+        }
         portalScaleAnim.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 330, easing = FastOutSlowInEasing)
@@ -4113,7 +4340,7 @@ internal fun FoxgatePortalOverlay(
             dismissOnClickOutside = true
         )
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.55f))
@@ -4140,7 +4367,7 @@ internal fun FoxgatePortalOverlay(
                 PortalRings(
                     accentColor = accentColor,
                     secondaryColor = secondaryColor,
-                    holdProgress = if (activeHoldSpell != null) holdArcProgress else 0f,
+                    holdProgress = 0f,
                     fxRunes = fxRunes,
                     fxOrbs = fxOrbs
                 )
@@ -4158,6 +4385,7 @@ internal fun FoxgatePortalOverlay(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
+                            .graphicsLayer(alpha = if (fxTeleport && teleportAnim.value < 0.99f) 0f else 1f)
                             .clickable { animateClose(onDismiss) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -4179,21 +4407,19 @@ internal fun FoxgatePortalOverlay(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    val spells = remember(fxDanger, fxHold, spellsBefore, spellsAfter) {
+                    val spells = remember(fxDanger, spellsBefore, spellsAfter) {
                         spellsBefore + listOf(
-                            FoxgateSpellData(tr(R.string.reboot), "reboot", "🔄", if (fxDanger) accentColor else accentColor, isDanger = false, isHold = false),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false, isHold = false),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_download), "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold),
-                            FoxgateSpellData(tr(R.string.sv_reboot_to_edl), "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger, isHold = fxHold)
+                            FoxgateSpellData(tr(R.string.reboot), "reboot", "🔄", if (fxDanger) accentColor else accentColor, isDanger = false),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_recovery), "reboot recovery", "🛠️", if (fxDanger) secondaryColor else accentColor, isDanger = false),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_bootloader), "reboot bootloader", "⚡", if (fxDanger) secondaryColor else accentColor, isDanger = false),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_download), "reboot download", "📥", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger),
+                            FoxgateSpellData(tr(R.string.sv_reboot_to_edl), "reboot edl", "🔒", if (fxDanger) Color(0xFFEF4444) else accentColor, isDanger = fxDanger)
                         ) + spellsAfter
                     }
 
                     spells.forEachIndexed { index, spell ->
                         val delayMs = index * 60
                         val rowProgress = remember { Animatable(0f) }
-                        var showHoldHint by remember { mutableStateOf(false) }
-                        var cardHoldProgress by remember { mutableFloatStateOf(0f) }
 
                         LaunchedEffect(Unit) {
                             kotlinx.coroutines.delay(delayMs.toLong() + 100)
@@ -4232,76 +4458,16 @@ internal fun FoxgatePortalOverlay(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(currentTheme().cardFill)
                                 .border(1.dp, spell.color.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                                .pointerInput(spell.isHold) {
-                                    if (spell.isHold) {
-                                        detectTapGestures(
-                                            onTap = {
-                                                showHoldHint = true
-                                                coroutineScope.launch {
-                                                    kotlinx.coroutines.delay(2000)
-                                                    showHoldHint = false
-                                                }
-                                            },
-                                            onPress = {
-                                                activeHoldSpell = spell.label
-                                                val startTime = System.currentTimeMillis()
-                                                var isCompleted = false
-                                                val holdJob = coroutineScope.launch {
-                                                    val duration = 1000f
-                                                    while (true) {
-                                                        val elapsed = System.currentTimeMillis() - startTime
-                                                        val p = (elapsed / duration).coerceIn(0f, 1f)
-                                                        cardHoldProgress = p
-                                                        holdArcProgress = p
-                                                        if (p >= 1f) {
-                                                            isCompleted = true
-                                                            break
-                                                        }
-                                                        kotlinx.coroutines.delay(16)
-                                                    }
-                                                }
-                                                tryAwaitRelease()
-                                                holdJob.cancel()
-                                                if (isCompleted) {
-                                                    animateClose {
-                                                        onSelectSpell(spell.label, spell.command)
-                                                    }
-                                                } else {
-                                                    coroutineScope.launch {
-                                                        val drainStart = cardHoldProgress
-                                                        val startDrainMs = System.currentTimeMillis()
-                                                        while (cardHoldProgress > 0f) {
-                                                            val elapsed = System.currentTimeMillis() - startDrainMs
-                                                            val p = (drainStart * (1f - elapsed / 150f)).coerceAtLeast(0f)
-                                                            cardHoldProgress = p
-                                                            holdArcProgress = p
-                                                            kotlinx.coroutines.delay(16)
-                                                        }
-                                                        activeHoldSpell = null
-                                                    }
-                                                }
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            animateClose {
+                                                onSelectSpell(spell.label, spell.command)
                                             }
-                                        )
-                                    } else {
-                                        detectTapGestures(
-                                            onTap = {
-                                                animateClose {
-                                                    onSelectSpell(spell.label, spell.command)
-                                                }
-                                            }
-                                        )
-                                    }
+                                        }
+                                    )
                                 }
                         ) {
-                            if (cardHoldProgress > 0f) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .fillMaxWidth(cardHoldProgress)
-                                        .background(Color(0xFFEF4444).copy(alpha = 0.18f))
-                                )
-                            }
-
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -4326,14 +4492,6 @@ internal fun FoxgatePortalOverlay(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    if (showHoldHint) {
-                                        M3Text(
-                                            text = tr(R.string.sv_hold_to_cast),
-                                            color = Color(0xFFEF4444),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -4403,6 +4561,16 @@ internal fun FoxgatePortalOverlay(
                         }
                     }
                 }
+            }
+
+            if (fxTeleport) {
+                FoxgateTeleportLayer(
+                    progress = teleportAnim.value,
+                    accentColor = accentColor,
+                    secondaryColor = secondaryColor,
+                    screenWidth = maxWidth,
+                    screenHeight = maxHeight
+                )
             }
         }
     }
@@ -11683,6 +11851,7 @@ private fun PowerMenuCard() {
                         onCheckedChange = { want -> work { PowerMenuIntegration.setFoxgate(context, want) } }
                     )
                 }
+                if (s.foxgateOn) PowerMenuLockSection()
                 TextButton(onClick = { work { PowerMenuIntegration.remove(context) } }, enabled = !busy) {
                     Text(tr(R.string.pmf_remove), color = Color.Gray)
                 }
@@ -18255,10 +18424,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         InfoCard(stringResource(R.string.lbl_foxgate_effects)) {
             var fxTails by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_tails", true)) }
             var fxDanger by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_danger", true)) }
-            var fxHold by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_hold", true)) }
             var fxEyeFlare by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_eyeflare", true)) }
             var fxRunes by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_runes", true)) }
             var fxOrbs by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_orbs", true)) }
+            var fxTeleport by remember { mutableStateOf(prefs.getBoolean("foxgate_fx_teleport", true)) }
 
             SwitchRow(tr(R.string.sv_nine_tails), fxTails) { newState ->
                 fxTails = newState
@@ -18267,10 +18436,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             SwitchRow(tr(R.string.sv_danger_colors), fxDanger) { newState ->
                 fxDanger = newState
                 prefs.edit().putBoolean("foxgate_fx_danger", newState).apply()
-            }
-            SwitchRow(tr(R.string.sv_hold_to_cast_download_edl), fxHold) { newState ->
-                fxHold = newState
-                prefs.edit().putBoolean("foxgate_fx_hold", newState).apply()
             }
             SwitchRow(tr(R.string.sv_eye_flare), fxEyeFlare) { newState ->
                 fxEyeFlare = newState
@@ -18283,6 +18448,10 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             SwitchRow(tr(R.string.sv_orbiting_orbs), fxOrbs) { newState ->
                 fxOrbs = newState
                 prefs.edit().putBoolean("foxgate_fx_orbs", newState).apply()
+            }
+            SwitchRow(tr(R.string.sv_fox_teleport), fxTeleport) { newState ->
+                fxTeleport = newState
+                prefs.edit().putBoolean("foxgate_fx_teleport", newState).apply()
             }
 
             Spacer(modifier = Modifier.height(4.dp))
