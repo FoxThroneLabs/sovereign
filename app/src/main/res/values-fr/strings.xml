@@ -3169,4 +3169,6 @@
     <string name="pmf_remove">Retirer le module</string>
     <string name="pmf_removing">Le module sera retiré au prochain redémarrage.</string>
     <string name="pmf_confirm">Cela ajoute le module de Sovereign à l\'interface système, la partie d\'Android qui dessine le menu marche/arrêt. Si l\'interface système redémarre sans arrêt, le module se désactive tout seul. Tu peux le retirer ici à tout moment.</string>
+    <string name="pmt_title">Menu Marche/Arrêt du téléphone</string>
+    <string name="pmt_note">Ce que vous voyez en maintenant le bouton Marche/Arrêt. Redémarrer… propose aussi Recovery, Bootloader et Fastbootd tant que le redémarrage avancé est activé. Les changements s\'affichent à la prochaine ouverture.</string>
 </resources>

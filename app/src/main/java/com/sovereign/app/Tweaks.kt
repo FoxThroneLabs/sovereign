@@ -309,6 +309,7 @@ fun SovereignTweaks() {
         }
 
         StatusBarCard()
+        PowerMenuTweaksCard()
         DisplayTweaksCard()
         SystemlessHostsCard()
         BootAnimationCard()

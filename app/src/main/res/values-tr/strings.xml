@@ -3168,4 +3168,6 @@
     <string name="pmf_remove">Modülü kaldır</string>
     <string name="pmf_removing">Modül bir sonraki yeniden başlatmada kaldırılır.</string>
     <string name="pmf_confirm">Bu, Sovereign\'ın modülünü Sistem Arayüzü\'ne, yani Android\'in güç menüsünü çizen kısmına ekler. Sistem Arayüzü sürekli yeniden başlarsa modül kendini kapatır. İstediğin zaman buradan kaldırabilirsin.</string>
+    <string name="pmt_title">Telefonun güç menüsü</string>
+    <string name="pmt_note">Güç tuşunu basılı tuttuğunuzda gördükleriniz. Gelişmiş yeniden başlatma açıkken Yeniden başlat… ayrıca Recovery, Bootloader ve Fastbootd seçeneklerini gösterir. Değişiklikler menüyü bir sonraki açışınızda görünür.</string>
 </resources>

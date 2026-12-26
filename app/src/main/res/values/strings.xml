@@ -3168,4 +3168,6 @@
     <string name="pmf_remove">Remove module</string>
     <string name="pmf_removing">The module goes away at the next restart.</string>
     <string name="pmf_confirm">This adds Sovereign\'s module to System UI, the part of Android that draws the power menu. If System UI keeps restarting, the module turns itself off. You can remove it here at any time.</string>
+    <string name="pmt_title">Phone\'s power menu</string>
+    <string name="pmt_note">What you see when you hold the power button. Restart… also lists Recovery, Bootloader and Fastbootd while Advanced restart is on. Changes show the next time you open it.</string>
 </resources>

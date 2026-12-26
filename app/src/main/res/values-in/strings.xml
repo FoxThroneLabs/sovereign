@@ -3167,4 +3167,6 @@
     <string name="pmf_remove">Hapus modul</string>
     <string name="pmf_removing">Modul akan dihapus saat mulai ulang berikutnya.</string>
     <string name="pmf_confirm">Ini menambahkan modul Sovereign ke UI Sistem, bagian Android yang menggambar menu daya. Jika UI Sistem terus memulai ulang, modul mematikan dirinya sendiri. Kamu bisa menghapusnya di sini kapan saja.</string>
+    <string name="pmt_title">Menu daya ponsel</string>
+    <string name="pmt_note">Yang Anda lihat saat menahan tombol daya. Mulai ulang… juga menampilkan Recovery, Bootloader, dan Fastbootd selama Mulai ulang lanjutan aktif. Perubahan terlihat saat Anda membukanya lagi.</string>
 </resources>

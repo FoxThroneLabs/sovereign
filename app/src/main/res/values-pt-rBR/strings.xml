@@ -3169,4 +3169,6 @@
     <string name="pmf_remove">Remover módulo</string>
     <string name="pmf_removing">O módulo sai na próxima reinicialização.</string>
     <string name="pmf_confirm">Isso adiciona o módulo do Sovereign à interface do sistema, a parte do Android que desenha o menu de energia. Se a interface do sistema ficar reiniciando, o módulo se desliga sozinho. Você pode removê-lo aqui quando quiser.</string>
+    <string name="pmt_title">Menu de energia do celular</string>
+    <string name="pmt_note">O que aparece quando você segura o botão liga/desliga. Reiniciar… também mostra Recovery, Bootloader e Fastbootd enquanto a reinicialização avançada estiver ativada. As mudanças aparecem na próxima vez que você abrir.</string>
 </resources>

@@ -169,7 +169,7 @@ object StatusBarTweaks {
      * account and Android then answers "not found" to other apps asking for it by name, so
      * the app file itself is read instead (system files are readable by every app).
      */
-    private fun partsResources(c: Context): android.content.res.Resources? {
+    fun lineageParts(c: Context): android.content.res.Resources? {
         val pm = c.packageManager
         try { return pm.getResourcesForApplication(PARTS) } catch (_: Exception) {}
         for (path in PARTS_APKS) {
@@ -189,7 +189,7 @@ object StatusBarTweaks {
      * or choices the ROM doesn't have is left out; null when the ROM has no LineageParts.
      */
     fun sections(c: Context): List<Section>? = try {
-        val res = partsResources(c) ?: return null
+        val res = lineageParts(c) ?: return null
         fun arr(name: String, texts: Boolean): List<String>? {
             val id = res.getIdentifier(name, "array", PARTS)
             if (id == 0) return null
