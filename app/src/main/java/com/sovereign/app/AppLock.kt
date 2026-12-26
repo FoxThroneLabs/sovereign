@@ -546,7 +546,7 @@ private fun AppLockScreen(title: String, icon: ImageBitmap?, onUnlock: () -> Uni
     }
 }
 
-/** Privacy & Security: choose apps to lock behind the fingerprint / screen lock. */
+/** Tools tab: choose apps to lock behind the fingerprint / screen lock. */
 @Composable
 fun AppLockCard() {
     val context = LocalContext.current

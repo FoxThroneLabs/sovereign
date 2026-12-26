@@ -15537,7 +15537,6 @@ fun SovereignSpiritLink() {
         ShizukuAppsCard()
 
         SpiritSectionHeader(tr(R.string.sv_privacy_security))
-        AppLockCard()
         PermissionAuditorCard()
         OpenDoorsCard()
         BreachWatchCard()
@@ -16136,6 +16135,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             ShellConsoleCard()
             LogcatCard()
             FilesToolCard()
+            AppLockCard()
             SideloadTrackerCard()
             WhenDoCard()
             InfoCard(stringResource(R.string.lbl_root_check)) {
