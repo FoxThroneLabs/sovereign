@@ -3107,4 +3107,5 @@
     <string name="dt_keep">Keep</string>
     <string name="dt_go_back">Go back</string>
     <string name="dt_kept">Kept.</string>
+    <string name="dt_wait">Wait %1$d s</string>
 </resources>

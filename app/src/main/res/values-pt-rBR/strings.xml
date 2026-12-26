@@ -3108,4 +3108,5 @@
     <string name="dt_keep">Manter</string>
     <string name="dt_go_back">Voltar</string>
     <string name="dt_kept">Mantido.</string>
+    <string name="dt_wait">Aguarde %1$d s</string>
 </resources>

@@ -196,14 +196,23 @@ object DisplayTweaks {
     private const val K_PEAK = "peak"
     private const val K_MIN = "min"
     const val TRIAL_SECONDS = 15
-    private const val WATCHDOG_SECONDS = 25
+    /** The backstop if Sovereign is gone; long enough that a slow phone still gets its full countdown. */
+    private const val WATCHDOG_SECONDS = 40
+    /** Waits before the next resolution change: each one makes every open app redraw, and many in a row can overload a phone low on memory. */
+    const val RESIZE_COOLDOWN_MS = 10_000L
+    /** If the Keep screen hasn't shown by then, the countdown starts anyway. */
+    private const val SHOW_TIMEOUT_MS = 8_000L
     private const val MARKER = "/data/local/tmp/.sov_display_trial"
     private const val WATCHDOG_DIR = "/data/local/tmp"
 
-    data class Pending(val token: String, val deadline: Long, val restore: String)
+    /** [deadline] is null until the Keep screen is on show: the countdown starts once the phone has settled. */
+    data class Pending(val token: String, val deadline: Long?, val restore: String, val resize: Boolean)
 
     private val _pending = MutableStateFlow<Pending?>(null)
     val pending: StateFlow<Pending?> = _pending
+    private val _resizedAt = MutableStateFlow(0L)
+    /** When the resolution last changed (elapsedRealtime), for the cool-down. */
+    val resizedAt: StateFlow<Long> = _resizedAt
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var timer: Job? = null
 
@@ -310,6 +319,7 @@ object DisplayTweaks {
             c,
             DisplayCore.guardResize(DisplayCore.restoreScript(s), newSize, s.size),
             DisplayCore.guardResize(DisplayCore.applyScript(s, t, orig.peak to orig.min), s.size, newSize),
+            resize = newSize != s.size,
         )
     }
 
@@ -320,10 +330,14 @@ object DisplayTweaks {
             c,
             DisplayCore.guardResize(DisplayCore.restoreScript(s), orig.size, s.size),
             DisplayCore.guardResize(DisplayCore.restoreScript(orig), s.size, orig.size),
+            resize = orig.size != s.size,
         )
     }
 
-    private suspend fun startTrial(c: Context, restore: String, apply: String): Boolean {
+    /** Whether "Back to how it was" would change the resolution. */
+    fun restoreResizes(c: Context, s: DisplayCore.Snapshot) = originals(c, s).size != s.size
+
+    private suspend fun startTrial(c: Context, restore: String, apply: String, resize: Boolean): Boolean {
         val token = UUID.randomUUID().toString().take(8)
         val watchdog = DisplayCore.watchdogScript(MARKER, token, restore, WATCHDOG_SECONDS)
         // One script file per trial: a running watchdog must never have its file rewritten.
@@ -342,12 +356,12 @@ object DisplayTweaks {
             sh("rm -f $MARKER; $restore")
             return false
         }
-        val p = Pending(token, SystemClock.elapsedRealtime() + TRIAL_SECONDS * 1000L, restore)
-        _pending.value = p
+        if (resize) _resizedAt.value = SystemClock.elapsedRealtime()
+        _pending.value = Pending(token, null, restore, resize)
         timer?.cancel()
         timer = scope.launch {
-            delay(TRIAL_SECONDS * 1000L)
-            if (_pending.value?.token == token) revertNow()
+            delay(SHOW_TIMEOUT_MS)
+            startCountdown(token)
         }
         withContext(Dispatchers.Main) {
             try {
@@ -375,10 +389,23 @@ object DisplayTweaks {
         }
     }
 
+    /** Called when the Keep screen is on show (or after [SHOW_TIMEOUT_MS]); starts the countdown once. */
+    fun startCountdown(token: String? = _pending.value?.token) {
+        val p = _pending.value ?: return
+        if (p.token != token || p.deadline != null) return
+        _pending.value = p.copy(deadline = SystemClock.elapsedRealtime() + TRIAL_SECONDS * 1000L)
+        timer?.cancel()
+        timer = scope.launch {
+            delay(TRIAL_SECONDS * 1000L)
+            if (_pending.value?.token == p.token) revertNow()
+        }
+    }
+
     fun revertNow() {
         val p = _pending.value ?: return
         _pending.value = null
         timer?.cancel()
+        if (p.resize) _resizedAt.value = SystemClock.elapsedRealtime()
         scope.launch { sh("${p.restore}\nrm -f $MARKER") }
     }
 }
@@ -401,13 +428,14 @@ class DisplayConfirmActivity : ComponentActivity() {
         })
         setContent {
             val pending by DisplayTweaks.pending.collectAsState()
+            LaunchedEffect(Unit) { DisplayTweaks.startCountdown() }
             var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
             LaunchedEffect(Unit) {
                 while (true) { delay(250); now = SystemClock.elapsedRealtime() }
             }
             val p = pending
             LaunchedEffect(p) { if (p == null) finish() }
-            val left = p?.let { ((it.deadline - now + 999) / 1000).coerceAtLeast(0) } ?: 0
+            val left = p?.deadline?.let { ((it - now + 999) / 1000).coerceAtLeast(0) } ?: DisplayTweaks.TRIAL_SECONDS.toLong()
             ConfirmScreen(
                 secondsLeft = left.toInt(),
                 onKeep = {
@@ -472,6 +500,13 @@ fun DisplayTweaksCard() {
         }
     }
     LaunchedEffect(pending) { if (pending == null) reload() }
+    val resizedAt by DisplayTweaks.resizedAt.collectAsState()
+    var clock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val coolLeft = ((resizedAt + DisplayTweaks.RESIZE_COOLDOWN_MS - clock + 999) / 1000).coerceAtLeast(0).toInt()
+    LaunchedEffect(resizedAt) {
+        clock = SystemClock.elapsedRealtime()
+        while (resizedAt + DisplayTweaks.RESIZE_COOLDOWN_MS > clock) { delay(250); clock = SystemClock.elapsedRealtime() }
+    }
 
     fun toast(id: Int) = Toast.makeText(context.applicationContext, context.getString(id), Toast.LENGTH_SHORT).show()
 
@@ -526,6 +561,7 @@ fun DisplayTweaksCard() {
                     Spacer(modifier = Modifier.height(10.dp))
                 }
 
+                val waitApply = if (t.resPct != current.resPct) coolLeft else 0
                 Button(
                     onClick = {
                         if (busy) return@Button
@@ -535,12 +571,13 @@ fun DisplayTweaksCard() {
                             busy = false
                         }
                     },
-                    enabled = !busy && pending == null && t != current,
+                    enabled = !busy && pending == null && t != current && waitApply == 0,
                     colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(tr(R.string.dt_apply), fontWeight = FontWeight.Bold) }
+                ) { Text(if (waitApply > 0) tr(R.string.dt_wait, waitApply) else tr(R.string.dt_apply), fontWeight = FontWeight.Bold) }
 
                 if (DisplayTweaks.hasOriginals(context)) {
+                    val waitRestore = if (DisplayTweaks.restoreResizes(context, s)) coolLeft else 0
                     OutlinedButton(
                         onClick = {
                             if (busy) return@OutlinedButton
@@ -550,9 +587,9 @@ fun DisplayTweaksCard() {
                                 busy = false
                             }
                         },
-                        enabled = !busy && pending == null,
+                        enabled = !busy && pending == null && waitRestore == 0,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(tr(R.string.dt_restore), color = theme.bodyText) }
+                    ) { Text(if (waitRestore > 0) tr(R.string.dt_wait, waitRestore) else tr(R.string.dt_restore), color = theme.bodyText) }
                 }
             }
         }

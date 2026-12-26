@@ -3106,4 +3106,5 @@
     <string name="dt_keep">Simpan</string>
     <string name="dt_go_back">Kembalikan</string>
     <string name="dt_kept">Disimpan.</string>
+    <string name="dt_wait">Tunggu %1$d dtk</string>
 </resources>

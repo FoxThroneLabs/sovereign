@@ -3107,4 +3107,5 @@
     <string name="dt_keep">Kalsın</string>
     <string name="dt_go_back">Geri dön</string>
     <string name="dt_kept">Tutuldu.</string>
+    <string name="dt_wait">%1$d sn bekle</string>
 </resources>

@@ -3109,4 +3109,5 @@
     <string name="dt_keep">Оставить</string>
     <string name="dt_go_back">Вернуть</string>
     <string name="dt_kept">Оставлено.</string>
+    <string name="dt_wait">Подожди %1$d с</string>
 </resources>
