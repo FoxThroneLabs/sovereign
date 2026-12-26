@@ -34,6 +34,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -856,6 +860,141 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
 }
 
 
+
+// The community gallery gets its own full screen with a grid: the inline
+// list inside the customize dialog would fill up fast as shares grow.
+// Use + Report live on each tile.
+@Composable
+fun WallpaperGalleryScreen(
+    wallpapers: List<GalleryWallpaper>,
+    onWallpaperChanged: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
+    var thumbs by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+    var busy by remember { mutableStateOf(false) }
+    var reportedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmReportId by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(wallpapers) {
+        wallpapers.forEach { wp ->
+            scope.launch {
+                try {
+                    val bytes = UiPackGallery.downloadBytes(wp.url)
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                    if (bmp != null) {
+                        thumbs = thumbs + (wp.id to bmp.asImageBitmap())
+                    }
+                } catch (e: Exception) {
+                }
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0B10)) {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onClose) {
+                        Text(stringResource(R.string.back), color = Color(0xFFF97316), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.wallpaper_gallery), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(wallpapers.size.toString(), color = Color.Gray, fontSize = 13.sp)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(wallpapers) { wp ->
+                        Column {
+                            val bmp = thumbs[wp.id]
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp,
+                                    contentDescription = wp.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(9f / 16f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(9f / 16f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF2A2A35))
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Text(wp.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (wp.author.isNotBlank()) {
+                                Text(stringResource(R.string.by) + wp.author, color = Color.Gray, fontSize = 10.sp, maxLines = 1)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(enabled = !busy, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            val bytes = UiPackGallery.downloadBytes(wp.url)
+                                            val dir = File(context.filesDir, "wallpapers")
+                                            dir.mkdirs()
+                                            val safeId = wp.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                            val file = File(dir, safeId + ".img")
+                                            file.writeBytes(bytes)
+                                            prefs.edit().putString("custom_wallpaper_uri_" + currentInterfaceStyle, Uri.fromFile(file).toString()).apply()
+                                            onWallpaperChanged()
+                                            Toast.makeText(context, context.getString(R.string.wallpaper_set) + wp.name, Toast.LENGTH_SHORT).show()
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, context.getString(R.string.could_not_download_that_wallpaper), Toast.LENGTH_SHORT).show()
+                                        }
+                                        busy = false
+                                    }
+                                }) { Text(stringResource(R.string.use), color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
+                                if (reportedIds.contains(wp.id)) {
+                                    Text(stringResource(R.string.reported_label), color = Color.Gray, fontSize = 12.sp)
+                                } else {
+                                    TextButton(enabled = !busy, onClick = {
+                                        if (confirmReportId == wp.id) {
+                                            confirmReportId = null
+                                            scope.launch {
+                                                val ok = UiPackGallery.reportWallpaper(context, wp.id)
+                                                if (ok) {
+                                                    reportedIds = reportedIds + wp.id
+                                                    Toast.makeText(context, context.getString(R.string.report_sent), Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, context.getString(R.string.report_failed), Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        } else {
+                                            confirmReportId = wp.id
+                                        }
+                                    }) {
+                                        Text(
+                                            if (confirmReportId == wp.id) stringResource(R.string.report_sure) else stringResource(R.string.report_label),
+                                            color = Color(0xFFF87171),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
     val context = LocalContext.current
@@ -863,32 +1002,16 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
     var sharingOn by remember { mutableStateOf(GalleryStore.sharingOn(context)) }
     var wallpapers by remember { mutableStateOf<List<GalleryWallpaper>?>(null) }
     var loadError by remember { mutableStateOf(false) }
-    var thumbs by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
     var wpName by remember { mutableStateOf("") }
     var wpAuthor by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var reportedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var confirmReportId by remember { mutableStateOf<String?>(null) }
+    var showGallery by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(sharingOn) {
         if (sharingOn && wallpapers == null && !loadError) {
             try {
-                val list = UiPackGallery.fetchWallpapers()
-                wallpapers = list
-                list.forEach { wp ->
-                    scope.launch {
-                        try {
-                            val bytes = UiPackGallery.downloadBytes(wp.url)
-                            val opts = BitmapFactory.Options().apply { inSampleSize = 6 }
-                            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                            if (bmp != null) {
-                                thumbs = thumbs + (wp.id to bmp.asImageBitmap())
-                            }
-                        } catch (e: Exception) {
-                        }
-                    }
-                }
+                wallpapers = UiPackGallery.fetchWallpapers()
             } catch (e: Exception) {
                 loadError = true
             }
@@ -925,84 +1048,30 @@ fun WallpaperGallerySection(onWallpaperChanged: () -> Unit) {
         } else if (wallpapers!!.isEmpty()) {
             Text(stringResource(R.string.no_wallpapers_in_the_gallery_yet_yours_could_be), color = Color.Gray, fontSize = 12.sp)
         } else {
-            wallpapers!!.forEach { wp ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val bmp = thumbs[wp.id]
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp,
-                            contentDescription = wp.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(width = 40.dp, height = 64.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 40.dp, height = 64.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF2A2A35))
-                        )
-                    }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF1E1E28))
+                    .clickable { showGallery = true }
+                    .padding(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("\uD83D\uDDBC", fontSize = 20.sp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(wp.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        if (wp.author.isNotBlank()) {
-                            Text(stringResource(R.string.by) + wp.author, color = Color.Gray, fontSize = 11.sp)
-                        }
+                        Text(stringResource(R.string.wallpaper_gallery), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.browse_gallery_hint), color = Color.Gray, fontSize = 11.sp)
                     }
-                    TextButton(enabled = !busy, onClick = {
-                        busy = true
-                        scope.launch {
-                            try {
-                                val bytes = UiPackGallery.downloadBytes(wp.url)
-                                val dir = File(context.filesDir, "wallpapers")
-                                dir.mkdirs()
-                                val safeId = wp.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                val file = File(dir, safeId + ".img")
-                                file.writeBytes(bytes)
-                                prefs.edit().putString("custom_wallpaper_uri_" + currentInterfaceStyle, Uri.fromFile(file).toString()).apply()
-                                onWallpaperChanged()
-                                Toast.makeText(context, context.getString(R.string.wallpaper_set) + wp.name, Toast.LENGTH_SHORT).show()
-                            } catch (e: Exception) {
-                                Toast.makeText(context, context.getString(R.string.could_not_download_that_wallpaper), Toast.LENGTH_SHORT).show()
-                            }
-                            busy = false
-                        }
-                    }) { Text(stringResource(R.string.use), color = Color(0xFFF97316), fontWeight = FontWeight.Bold) }
-                    if (reportedIds.contains(wp.id)) {
-                        Text(stringResource(R.string.reported_label), color = Color.Gray, fontSize = 12.sp)
-                    } else {
-                        TextButton(enabled = !busy, onClick = {
-                            if (confirmReportId == wp.id) {
-                                confirmReportId = null
-                                scope.launch {
-                                    val ok = UiPackGallery.reportWallpaper(context, wp.id)
-                                    if (ok) {
-                                        reportedIds = reportedIds + wp.id
-                                        Toast.makeText(context, context.getString(R.string.report_sent), Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, context.getString(R.string.report_failed), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            } else {
-                                confirmReportId = wp.id
-                            }
-                        }) {
-                            Text(
-                                if (confirmReportId == wp.id) stringResource(R.string.report_sure) else stringResource(R.string.report_label),
-                                color = Color(0xFFF87171),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    Text(wallpapers!!.size.toString() + " \u203A", color = Color(0xFFF97316), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            if (showGallery) {
+                WallpaperGalleryScreen(
+                    wallpapers = wallpapers!!,
+                    onWallpaperChanged = onWallpaperChanged,
+                    onClose = { showGallery = false }
+                )
             }
         }
         Spacer(modifier = Modifier.height(10.dp))

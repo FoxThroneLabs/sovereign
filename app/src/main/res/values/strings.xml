@@ -3215,4 +3215,5 @@
     <string name="reported_label">Reported</string>
     <string name="report_sent">Reported — the mod team will take a look.</string>
     <string name="report_failed">Could not send that report.</string>
+    <string name="browse_gallery_hint">Tap to browse the shared wallpapers in a grid.</string>
 </resources>
