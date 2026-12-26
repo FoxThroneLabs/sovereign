@@ -150,6 +150,8 @@ public:
             int dirfd = api->getModuleDir();
             LOGI("System UI starting (module dir fd %d)", dirfd);
             if (dirfd >= 0) {
+                mkdir("/data/adb/sovereign", 0700);   // installed from the store: no setup ran
+                mkdir(GUARD_DIR, 0700);
                 int gfd = open(GUARD_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
                 bool allowed = gfd < 0 || guardAllows(gfd);   // no guard dir: no guard
                 if (gfd < 0) LOGW("no crash-guard dir %s (%s)", GUARD_DIR, strerror(errno));
