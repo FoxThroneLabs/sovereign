@@ -3145,4 +3145,9 @@
     <string name="stb_sec_clock">Horloge</string>
     <string name="stb_sec_battery">Batterie</string>
     <string name="stb_sec_traffic">Vitesse du réseau</string>
+    <string name="kl_system_log">Journal système</string>
+    <string name="kl_kernel_log">Journal du noyau</string>
+    <string name="kl_desc">Messages du noyau du téléphone : matériel, pilotes, batterie et ce qui s\'est passé au démarrage. Nécessite le root.</string>
+    <string name="kl_needs_root">Le journal du noyau nécessite le root. Foxlink ne peut pas le lire.</string>
+    <string name="kl_copied">Journal copié.</string>
 </resources>

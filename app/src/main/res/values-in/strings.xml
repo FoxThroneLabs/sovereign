@@ -3143,4 +3143,9 @@
     <string name="stb_sec_clock">Jam</string>
     <string name="stb_sec_battery">Baterai</string>
     <string name="stb_sec_traffic">Kecepatan jaringan</string>
+    <string name="kl_system_log">Log sistem</string>
+    <string name="kl_kernel_log">Log kernel</string>
+    <string name="kl_desc">Pesan dari kernel ponsel: perangkat keras, driver, baterai, dan yang terjadi saat booting. Perlu root.</string>
+    <string name="kl_needs_root">Log kernel perlu root. Foxlink tidak bisa membacanya.</string>
+    <string name="kl_copied">Log disalin.</string>
 </resources>

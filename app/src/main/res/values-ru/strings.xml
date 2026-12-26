@@ -3146,4 +3146,9 @@
     <string name="stb_sec_clock">Часы</string>
     <string name="stb_sec_battery">Батарея</string>
     <string name="stb_sec_traffic">Скорость сети</string>
+    <string name="kl_system_log">Системный журнал</string>
+    <string name="kl_kernel_log">Журнал ядра</string>
+    <string name="kl_desc">Сообщения ядра телефона: оборудование, драйверы, батарея и что происходило при загрузке. Нужен рут.</string>
+    <string name="kl_needs_root">Для журнала ядра нужен рут. Foxlink не может его прочитать.</string>
+    <string name="kl_copied">Журнал скопирован.</string>
 </resources>

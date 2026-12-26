@@ -3154,4 +3154,9 @@
     <string name="stb_sec_clock">Reloj</string>
     <string name="stb_sec_battery">Batería</string>
     <string name="stb_sec_traffic">Velocidad de red</string>
+    <string name="kl_system_log">Registro del sistema</string>
+    <string name="kl_kernel_log">Registro del kernel</string>
+    <string name="kl_desc">Mensajes del kernel del teléfono: hardware, controladores, batería y lo que pasó al arrancar. Necesita root.</string>
+    <string name="kl_needs_root">El registro del kernel necesita root. Foxlink no puede leerlo.</string>
+    <string name="kl_copied">Registro copiado.</string>
 </resources>

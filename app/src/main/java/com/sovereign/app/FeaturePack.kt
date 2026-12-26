@@ -33,6 +33,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -812,6 +816,13 @@ fun ShellConsoleCard() {
 // 7b. Logcat Viewer (Tools): the last lines of the system log, live.
 // ---------------------------------------------------------------------
 
+/** Shell command for the Logcat Viewer: the system log, or the kernel log (root only). */
+internal fun logViewerCommand(kernel: Boolean, filter: String): String {
+    val f = filter.trim().filter { it.isLetterOrDigit() || it in " ._:-/[]()=@#" }
+    val base = if (kernel) "dmesg" else "logcat -d -t ${if (f.isEmpty()) 120 else 400}"
+    return if (f.isEmpty()) "$base | tail -n 120" else "$base | grep -i -F -- '$f' | tail -n 120"
+}
+
 @Composable
 fun LogcatCard() {
     val theme = currentTheme()
@@ -820,11 +831,32 @@ fun LogcatCard() {
     var log by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
+    var kernel by remember { mutableStateOf(false) }
+    var hasLines by remember { mutableStateOf(false) }
 
     FeatureCard(
         stringResource(R.string.fp_logcat_title),
         stringResource(R.string.fp_logcat_desc)
     ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(false to R.string.kl_system_log, true to R.string.kl_kernel_log).forEach { (k, label) ->
+                val on = kernel == k
+                Box(
+                    modifier = Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .background(if (on) theme.accent else Color(0xFF2A2A35))
+                        .clickable { if (kernel != k) { kernel = k; log = null; hasLines = false } }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(tr(label), color = if (on) Color.White else Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+        if (kernel) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(tr(R.string.kl_desc), color = theme.mutedText, fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = filter,
             onValueChange = { filter = it },
@@ -833,29 +865,40 @@ fun LogcatCard() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(6.dp))
-        M3Button(
-            onClick = {
-                if (loading) return@M3Button
-                loading = true
-                scope.launch {
-                    val f = filter.trim().replace("\"", "")
-                    val cmd = if (f.isEmpty()) {
-                        "logcat -d -t 120"
-                    } else {
-                        "logcat -d -t 400 | grep -i \"$f\" | tail -n 120"
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            M3Button(
+                onClick = {
+                    if (loading) return@M3Button
+                    loading = true
+                    scope.launch {
+                        val k = kernel
+                        hasLines = false
+                        log = if (k && !RootShell.isRooted()) {
+                            context.getString(R.string.kl_needs_root)
+                        } else {
+                            val res = RootShell.execute(logViewerCommand(k, filter))
+                            when {
+                                res.startsWith("Error") && k -> context.getString(R.string.kl_needs_root)
+                                res.startsWith("Error") -> res
+                                res.isBlank() -> context.getString(R.string.fp_no_lines_matched)
+                                else -> res.takeLast(12000).also { hasLines = true }
+                            }
+                        }
+                        loading = false
                     }
-                    val res = RootShell.execute(cmd)
-                    log = when {
-                        res.startsWith("Error") -> res
-                        res.isBlank() -> context.getString(R.string.fp_no_lines_matched)
-                        else -> res.take(8000)
-                    }
-                    loading = false
-                }
-            },
-            enabled = !loading,
-            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
-        ) { Text(if (loading) stringResource(R.string.fp_reading) else stringResource(R.string.fp_read_log), fontWeight = FontWeight.Bold) }
+                },
+                enabled = !loading,
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.buttonText)
+            ) { Text(if (loading) stringResource(R.string.fp_reading) else stringResource(R.string.fp_read_log), fontWeight = FontWeight.Bold) }
+            val shown = log
+            if (shown != null && hasLines) {
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText(tr(if (kernel) R.string.kl_kernel_log else R.string.kl_system_log), shown))
+                    android.widget.Toast.makeText(context, tr(R.string.kl_copied), android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.copy), color = theme.bodyText) }
+            }
+        }
         if (log != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(log!!, color = theme.mutedText, fontSize = 10.sp, fontFamily = FontFamily.Monospace)

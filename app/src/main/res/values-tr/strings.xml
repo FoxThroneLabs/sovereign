@@ -3144,4 +3144,9 @@
     <string name="stb_sec_clock">Saat</string>
     <string name="stb_sec_battery">Pil</string>
     <string name="stb_sec_traffic">Ağ hızı</string>
+    <string name="kl_system_log">Sistem günlüğü</string>
+    <string name="kl_kernel_log">Çekirdek günlüğü</string>
+    <string name="kl_desc">Telefonun çekirdeğinden mesajlar: donanım, sürücüler, pil ve açılışta olanlar. Root gerekir.</string>
+    <string name="kl_needs_root">Çekirdek günlüğü root gerektirir. Foxlink bunu okuyamaz.</string>
+    <string name="kl_copied">Günlük kopyalandı.</string>
 </resources>
