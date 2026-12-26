@@ -132,7 +132,7 @@ object BetaEggBoardRules {
 
     /** Tester (release) beta claims; Debug and public never do. */
     fun claimsEnabled(channel: String, debug: Boolean): Boolean =
-        channel == "beta" && !debug
+        (channel == "beta" || channel == "public") && !debug
 
     /**
      * A door counts as checked when it actually opens. The real egg

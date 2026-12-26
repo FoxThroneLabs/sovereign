@@ -308,7 +308,7 @@ object BetaEggRules {
     const val BANNER_DISMISSED_PREF = "beta_egg_banner_dismissed_v2"
 
     fun shouldShowBanner(channel: String, dismissed: Boolean): Boolean =
-        channel == "beta" && !dismissed
+        (channel == "beta" || channel == "public") && !dismissed
 
     // Typed answers are no longer on the phone: the worker judges every
     // attempt (see [BetaHuntRemote]). The terminal and the catalog search
