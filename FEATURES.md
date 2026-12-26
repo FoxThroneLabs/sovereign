@@ -91,6 +91,11 @@ locked phones. Open source under GPL-3.0.
   or both. Blocks stay after a restart, and no VPN is used (new in 1.1.39)
 - Device name editor (root): change the model, brand and maker name that
   apps see, with a button to go back to the original (new in 1.1.39)
+- App Lock: lock the apps you pick behind your fingerprint or screen lock.
+  Choose when they lock again: when you leave, 5 minutes later, or when the
+  screen turns off. Works without root; with root or Shizuku it turns on in
+  one tap. It only sees which app opens, never what's on screen (new in
+  1.1.40)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
