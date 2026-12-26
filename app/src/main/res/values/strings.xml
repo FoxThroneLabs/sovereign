@@ -3199,4 +3199,7 @@
     <string name="pml_use_fp">Use fingerprint</string>
     <string name="pml_use_code">Use code</string>
     <string name="pml_emergency">Emergency</string>
+    <string name="bp_checking_image">Checking the image…</string>
+    <string name="bp_build_differs">This image is from a different build than your phone (image / phone: %1$s), so Sovereign won\'t patch it. Use the image from the build your phone is running now.</string>
+    <string name="bp_flash_this_phone_only">Flash this file only on this phone. A file patched for one phone can brick another.</string>
 </resources>

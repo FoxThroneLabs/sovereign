@@ -3199,4 +3199,7 @@
     <string name="pml_use_fp">Fingerabdruck nutzen</string>
     <string name="pml_use_code">Code nutzen</string>
     <string name="pml_emergency">Notruf</string>
+    <string name="bp_checking_image">Image wird geprüft…</string>
+    <string name="bp_build_differs">Dieses Image stammt aus einem anderen Build als dein Telefon (Image / Telefon: %1$s), deshalb patcht Sovereign es nicht. Nimm das Image des Builds, der gerade auf deinem Telefon läuft.</string>
+    <string name="bp_flash_this_phone_only">Flashe diese Datei nur auf diesem Telefon. Eine für ein Telefon gepatchte Datei kann ein anderes unbrauchbar machen.</string>
 </resources>

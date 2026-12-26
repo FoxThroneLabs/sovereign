@@ -3201,4 +3201,7 @@
     <string name="pml_use_fp">Отпечаток</string>
     <string name="pml_use_code">Ввести код</string>
     <string name="pml_emergency">Экстренный вызов</string>
+    <string name="bp_checking_image">Проверяю образ…</string>
+    <string name="bp_build_differs">Этот образ от другой сборки, чем на твоём телефоне (образ / телефон: %1$s), поэтому Sovereign не будет его патчить. Возьми образ той сборки, что стоит на телефоне сейчас.</string>
+    <string name="bp_flash_this_phone_only">Прошивай этот файл только на этот телефон. Файл, пропатченный для одного телефона, может окирпичить другой.</string>
 </resources>

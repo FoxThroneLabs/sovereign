@@ -40,7 +40,8 @@ object BootImageIdentifier {
         val confidence: Confidence,
         val props: Map<String, String>,
         val notes: List<String>,       // honest caveats shown to the user
-        val error: String = ""
+        val error: String = "",
+        val kernelVersion: String = "" // "6.1.162-android14-..." from a boot.img kernel, or ""
     )
 
     /** Analyze a whole boot/init_boot image. Never throws. */
@@ -94,22 +95,30 @@ object BootImageIdentifier {
             notes += tr(R.string.bii_couldn_t_read_the_ramdisk_showing)
         }
 
+        // Pixel init_boot images carry their own ramdisk build.prop with the
+        // ro.product.bootimage.* keys (device=panther and so on); read those too, or a
+        // Pixel image looks device-less and the mismatch check can't fire.
         val manufacturer = props.firstOf(
             "ro.product.manufacturer", "ro.product.system.manufacturer",
-            "ro.product.vendor.manufacturer", "ro.product.odm.manufacturer"
+            "ro.product.vendor.manufacturer", "ro.product.odm.manufacturer",
+            "ro.product.bootimage.manufacturer"
         )
         val model = props.firstOf(
-            "ro.product.model", "ro.product.system.model", "ro.product.vendor.model"
-        )
-        val device = props.firstOf(
-            "ro.product.device", "ro.build.product", "ro.product.system.device",
-            "ro.product.vendor.device", "ro.product.odm.device"
+            "ro.product.model", "ro.product.system.model", "ro.product.vendor.model",
+            "ro.product.bootimage.model"
         )
         val fingerprint = props.firstOf(
             "ro.build.fingerprint", "ro.system.build.fingerprint",
             "ro.vendor.build.fingerprint", "ro.bootimage.build.fingerprint",
             "ro.product.build.fingerprint"
         )
+        val device = props.firstOf(
+            "ro.product.device", "ro.build.product", "ro.product.system.device",
+            "ro.product.vendor.device", "ro.product.odm.device",
+            "ro.product.bootimage.device"
+        ).ifBlank { deviceFromFingerprint(fingerprint) }
+
+        val kernelVersion = if (imageType == "boot") kernelVersionOf(bytes, header) else ""
 
         val (romName, romVersion) = detectRom(props, fingerprint)
 
@@ -134,8 +143,51 @@ object BootImageIdentifier {
             romVersion = romVersion,
             confidence = confidence,
             props = props,
-            notes = notes
+            notes = notes,
+            kernelVersion = kernelVersion
         )
+    }
+
+    /** brand/name/device:release/... gives device, or "" when the fingerprint isn't that shape. */
+    internal fun deviceFromFingerprint(fp: String): String {
+        val head = fp.substringBefore(':', "")
+        val parts = head.split('/')
+        return if (parts.size == 3) parts[2].trim() else ""
+    }
+
+    /** The version from the kernel's "Linux version X" banner, unpacking it if compressed. */
+    private fun kernelVersionOf(bytes: ByteArray, header: BootImagePatcher.BootHeader): String = try {
+        val k = header.section(bytes, BootImagePatcher.Section.KERNEL)
+        val fmt = BootImagePatcher.RamdiskCodec.detect(k)
+        val raw = if (fmt.name == "NONE") k else BootImagePatcher.RamdiskCodec.decompress(k, fmt)
+        kernelVersionIn(String(raw, Charsets.ISO_8859_1))
+    } catch (e: Throwable) {
+        ""
+    }
+
+    internal fun kernelVersionIn(text: String): String =
+        Regex("Linux version (\\S+)").find(text)?.groupValues?.get(1) ?: ""
+
+    /**
+     * A softer check than the device one: the image is for this phone (or can't tell)
+     * but from a DIFFERENT build: another Android version, security patch month, or
+     * kernel than the phone runs now. The patch screen refuses these too, with no
+     * override: patch the image of the build the phone is running.
+     * Returns what differs ("2026-10 / 2026-11"), or null.
+     */
+    fun buildDifference(id: Identity, runningRelease: String, runningPatch: String, runningKernel: String): String? {
+        val diffs = mutableListOf<String>()
+        val imgMajor = id.androidVersion.substringBefore('.')
+        val runMajor = runningRelease.trim().substringBefore('.')
+        if (imgMajor.isNotBlank() && runMajor.isNotBlank() && imgMajor != runMajor)
+            diffs += "Android $imgMajor / $runMajor"
+        val runMonth = runningPatch.trim().take(7)
+        if (id.securityPatch.isNotBlank() && runMonth.length == 7 && id.securityPatch != runMonth)
+            diffs += "${id.securityPatch} / $runMonth"
+        val runKernel = kernelVersionIn(runningKernel)
+        if (id.kernelVersion.isNotBlank() && runKernel.isNotBlank() && id.kernelVersion != runKernel)
+            diffs += "kernel ${id.kernelVersion} / $runKernel"
+        return diffs.takeIf { it.isNotEmpty() }?.joinToString(", ")
     }
 
     /**

@@ -3209,4 +3209,7 @@
     <string name="pml_use_fp">Usar huella</string>
     <string name="pml_use_code">Usar código</string>
     <string name="pml_emergency">Emergencia</string>
+    <string name="bp_checking_image">Comprobando la imagen…</string>
+    <string name="bp_build_differs">Esta imagen es de otra compilación distinta a la de tu teléfono (imagen / teléfono: %1$s), así que Sovereign no la parcheará. Usa la imagen de la compilación que tu teléfono tiene ahora.</string>
+    <string name="bp_flash_this_phone_only">Flashea este archivo solo en este teléfono. Un archivo parcheado para un teléfono puede dejar inservible otro.</string>
 </resources>

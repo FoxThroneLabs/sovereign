@@ -147,6 +147,38 @@ class BootImageIdentifierTest {
         assertTrue(warn.contains("panther"))
     }
 
+    @Test fun deviceFromFingerprint_readsThirdPart() {
+        assertEquals("panther", BootImageIdentifier.deviceFromFingerprint(
+            "google/panther/panther:17/CP3A.261005.002.A1/16269273:user/release-keys"))
+        assertEquals("tokay", BootImageIdentifier.deviceFromFingerprint(
+            "google/tokay/tokay:16/BP2A.250605.031/13578001:user/release-keys"))
+        assertEquals("", BootImageIdentifier.deviceFromFingerprint("garbage"))
+    }
+
+    @Test fun kernelVersion_isReadFromTheBanner() {
+        assertEquals("6.1.162-android14-11-g2728c769a566-ab16965227",
+            BootImageIdentifier.kernelVersionIn("Linux version 6.1.162-android14-11-g2728c769a566-ab16965227 (build-user@build-host) #1"))
+        assertEquals("", BootImageIdentifier.kernelVersionIn("no banner here"))
+    }
+
+    @Test fun buildDifference_nullWhenSameBuild() {
+        val id = identityWithDevice("panther").copy(androidVersion = "17", securityPatch = "2026-11")
+        assertNull(BootImageIdentifier.buildDifference(id, "17", "2026-11-01", "Linux version 6.1.162-x"))
+    }
+
+    @Test fun buildDifference_catchesPatchAndKernel() {
+        val id = identityWithDevice("panther").copy(androidVersion = "17", securityPatch = "2026-10", kernelVersion = "6.1.150-a")
+        val d = BootImageIdentifier.buildDifference(id, "17", "2026-11-05", "Linux version 6.1.162-b (x)")
+        assertNotNull(d)
+        assertTrue(d!!.contains("2026-10 / 2026-11"))
+        assertTrue(d.contains("kernel 6.1.150-a / 6.1.162-b"))
+    }
+
+    @Test fun buildDifference_catchesAndroidVersion() {
+        val id = identityWithDevice("panther").copy(androidVersion = "16", securityPatch = "")
+        assertNotNull(BootImageIdentifier.buildDifference(id, "17", "", ""))
+    }
+
     private fun identityWithDevice(device: String) = BootImageIdentifier.Identity(
         ok = true, imageType = "init_boot", headerVersion = 4, ramdiskFormat = "LZ4_LEGACY",
         androidVersion = "14", securityPatch = "2024-03", manufacturer = "Google",
