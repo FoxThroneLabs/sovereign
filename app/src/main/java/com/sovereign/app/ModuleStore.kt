@@ -49,7 +49,7 @@ import java.io.File
  * Drop ModuleStoreContent() inside the Modules tab where the store card goes.
  */
 @Composable
-fun ModuleStoreContent() {
+fun ModuleStoreContent(onInstalled: () -> Unit = {}) {
     var modules by remember { mutableStateOf<List<RemoteModule>>(emptyList()) }
     var revocationStatus by remember { mutableStateOf(ModuleRevocation.NOT_CHECKED) }
     var loading by remember { mutableStateOf(true) }
@@ -64,6 +64,15 @@ fun ModuleStoreContent() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    // The result of an install, said where it can be seen: the status line sits under
+    // "Install from storage", often off the screen, so it pops up too, and the
+    // installed list above is refreshed.
+    fun installDone(msg: String, ok: Boolean) {
+        status = msg
+        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+        if (ok) onInstalled()
+    }
+
     // The two install routes for a local zip, shared by the direct
     // path and the post-confirmation path: the Module Engine on
     // SOVEREINED devices, the Magisk module engine under a foreign root.
@@ -72,19 +81,13 @@ fun ModuleStoreContent() {
             if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
                 status = tr(R.string.ms_installing_via_the_module_engine_2)
                 val installRes = ModuleEngine.installZip(context, picked)
-                status = if (installRes.startsWith("Error")) {
-                    installRes
-                } else {
-                    tr(R.string.ms_module_installed_reboot_to_activate, installRes)
-                }
+                val ok = !installRes.startsWith("Error")
+                installDone(if (ok) tr(R.string.ms_module_installed_reboot_to_activate, installRes) else installRes, ok)
             } else {
                 status = tr(R.string.ms_installing_via_the_magisk_module_engine_2)
                 val installRes = MagiskModuleEngine.installZip(context, picked)
-                status = if (installRes.startsWith("Error")) {
-                    installRes
-                } else {
-                    tr(R.string.ms_module_installed_reboot_to_activate, installRes)
-                }
+                val ok = !installRes.startsWith("Error")
+                installDone(if (ok) tr(R.string.ms_module_installed_reboot_to_activate, installRes) else installRes, ok)
             }
         }
     }
@@ -266,26 +269,20 @@ fun ModuleStoreContent() {
                                         )
                                     }
                                     if (gate is ModuleInstallGate.Decision.Block) {
-                                        status = gate.reason
+                                        installDone(gate.reason, false)
                                     } else if (withContext(Dispatchers.IO) { ModuleEngine.isAvailable() }) {
                                         status = tr(R.string.ms_installing_via_the_module_engine, module.name)
                                         val installRes = ModuleEngine.installZip(context, result.file)
-                                        status = if (installRes == module.id) {
-                                            tr(R.string.ms_installed_reboot_to_activate, module.name)
-                                        } else {
-                                            installRes
-                                        }
+                                        val ok = installRes == module.id
+                                        installDone(if (ok) tr(R.string.ms_installed_reboot_to_activate, module.name) else installRes, ok)
                                     } else {
                                         status = tr(R.string.ms_installing_via_the_magisk_module_engine, module.name)
                                         val installRes = MagiskModuleEngine.installZip(context, result.file)
-                                        status = if (installRes.startsWith("Error")) {
-                                            installRes
-                                        } else {
-                                            tr(R.string.ms_installed_reboot_to_activate, module.name)
-                                        }
+                                        val ok = !installRes.startsWith("Error")
+                                        installDone(if (ok) tr(R.string.ms_installed_reboot_to_activate, module.name) else installRes, ok)
                                     }
                                 } else {
-                                    status = tr(R.string.ms_download_failed, result.error ?: tr(R.string.ms_unknown_error))
+                                    installDone(tr(R.string.ms_download_failed, result.error ?: tr(R.string.ms_unknown_error)), false)
                                 }
                                 installingId = null
                             }

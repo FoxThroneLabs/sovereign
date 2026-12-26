@@ -3346,7 +3346,7 @@ fun StandardModules() {
             StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_sovereign_repo_github), true)
             StatusRow(stringResource(R.string.lbl_webui_support), tr(R.string.yes), true)
             Spacer(modifier = Modifier.height(8.dp))
-            ModuleStoreContent()
+            ModuleStoreContent(onInstalled = reloadModules)
         }
 
         InfoCard(stringResource(R.string.lbl_root_app_store)) {
@@ -9454,7 +9454,7 @@ fun SovereignModules() {
             StatusRow(stringResource(R.string.lbl_source), tr(R.string.sv_sovereign_repo_github), true)
             StatusRow(stringResource(R.string.lbl_webui_support), tr(R.string.yes), true)
             Spacer(modifier = Modifier.height(8.dp))
-            ModuleStoreContent()
+            ModuleStoreContent(onInstalled = { coroutineScope.launch { modules = getInstalledModules() } })
         }
         InfoCard(stringResource(R.string.lbl_root_app_store)) {
             var remoteApps by remember { mutableStateOf<List<RemoteRootApp>>(emptyList()) }
