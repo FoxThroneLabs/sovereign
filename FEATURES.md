@@ -143,8 +143,11 @@ locked phones. Open source under GPL-3.0.
 - Foxgate on the lock screen: behind a Sovereign lock code (fingerprint
   optional), every button asks first and Emergency always works; without a
   code the lock screen keeps the phone's own menu (new in 1.1.45)
-- Power Menu Designs tab: six colour designs for the Foxgate; Vulpine Pink
-  and Kitsune use a ring layout with falling petals (new in 1.1.45)
+- Power Menu Designs tab: six designs for the Foxgate; Vulpine Pink and
+  Kitsune use a ring layout (new in 1.1.45)
+- Each Foxgate design has its own moving effect (sakura blossoms, sparkles,
+  gold embers, smoke and coals, light rays, northern lights), shown in its
+  Designs tab preview (new in 1.1.48)
 - The Foxgate ring layout shows each button's name under it (new in 1.1.47)
 - Fox Teleport effect for the Foxgate (new in 1.1.45)
 - A store for root apps
