@@ -76,6 +76,10 @@ fun BootPatchScreen(onBack: () -> Unit) {
     var providerScan by remember { mutableStateOf<RootProviderScanner.ScanResult?>(null) }
     var imageId by remember { mutableStateOf<BootImageIdentifier.Identity?>(null) }
     var mismatch by remember { mutableStateOf<String?>(null) }
+    // Same phone (or can't tell) but another build: refused, same as another phone.
+    var buildDiff by remember { mutableStateOf<String?>(null) }
+    // The image check runs in the background; Patch waits for it.
+    var analyzing by remember { mutableStateOf(false) }
     var useMagiskEngine by remember { mutableStateOf(true) }
     // Kernel patch (KernelPatch/APatch): patches boot.img, not init_boot.
     var useKernelMethod by remember { mutableStateOf(false) }
@@ -87,7 +91,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
             selectedUri = uri
             selectedName = uri.lastPathSegment
             resultOk = null; resultLog = ""; patchedFile = null; exportMsg = null
-            providerScan = null; imageId = null; mismatch = null
+            providerScan = null; imageId = null; mismatch = null; buildDiff = null
+            analyzing = true
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     val head = ByteArray(4096)
@@ -123,6 +128,13 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 mismatch = if (id != null && id.ok)
                     BootImageIdentifier.deviceMismatchWarning(id, Build.DEVICE ?: "", Build.PRODUCT ?: "")
                 else null
+                buildDiff = if (id != null && id.ok && mismatch == null)
+                    BootImageIdentifier.buildDifference(
+                        id, Build.VERSION.RELEASE ?: "", Build.VERSION.SECURITY_PATCH ?: "",
+                        "Linux version " + (System.getProperty("os.version") ?: "")
+                    )
+                else null
+                analyzing = false
             }
         }
     }
@@ -329,6 +341,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     tr(R.string.bp_this_file_isn_t_a_valid)
                 mismatch != null ->
                     tr(R.string.bp_this_image_is_built_for_a)
+                buildDiff != null ->
+                    tr(R.string.bp_build_differs, buildDiff!!)
                 providerScan?.conflict == true ->
                     tr(R.string.bp_this_image_is_already_rooted_by)
                 // The kernel method patches the kernel, so the file must contain one:
@@ -338,7 +352,7 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 else -> null
             }
             val blocked = blockReason != null
-            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching && !blocked
+            val canPatch = selectedUri != null && bootInfo?.isValid == true && !patching && !blocked && !analyzing
 
             Text(
                 if (useKernelMethod)
@@ -367,6 +381,11 @@ fun BootPatchScreen(onBack: () -> Unit) {
                 ),
                 shape = RoundedCornerShape(8.dp)
             ) { Text(if (patching) tr(R.string.bp_patching) else tr(R.string.bp_patch_image), fontWeight = FontWeight.Bold) }
+
+            if (analyzing) {
+                Spacer(Modifier.height(8.dp))
+                Text(tr(R.string.bp_checking_image), color = Color.Gray, fontSize = 12.sp)
+            }
 
             if (blocked && blockReason != null) {
                 Spacer(Modifier.height(8.dp))
@@ -428,6 +447,8 @@ fun BootPatchScreen(onBack: () -> Unit) {
                     StatusRow(stringResource(R.string.lbl_export), exportMsg!!, exportOk)
                 }
                 Spacer(Modifier.height(10.dp))
+                Text(tr(R.string.bp_flash_this_phone_only), color = Color(0xFFFFB74D), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
                 if (useKernelMethod) Text(
                     stringResource(R.string.kernel_method_flash_steps),
                     color = Color(0xFFB8B6B3), fontSize = 12.sp

@@ -24,7 +24,7 @@ object PowerMenuIntegration {
 
     const val MODULE_ID = "sovereign_powermenu"
     /** versionCode of the module bundled in this build (module/powermenu-zygisk/module.prop). */
-    const val BUNDLED_VERSION = 2
+    const val BUNDLED_VERSION = 3
     const val STOCK_SPELL = "@stock"
     private const val ACTION_STOCK = "com.sovereign.powermenu.SHOW_STOCK"
     private const val ASSET = "powermenu/sovereign_powermenu.zip"

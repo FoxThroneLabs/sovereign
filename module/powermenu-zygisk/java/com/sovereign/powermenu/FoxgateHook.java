@@ -6,9 +6,11 @@ package com.sovereign.powermenu;
  *
  * How: System UI's GlobalActionsComponent shows the power menu by calling
  * mPlugin.showGlobalActions(manager). We wrap mPlugin in a Proxy. When the menu is
- * asked for, and the phone is unlocked, the Proxy opens Sovereign's PowerMenuActivity
- * instead. Every other call, and every case where that activity can't open (Sovereign
- * not installed, its Foxgate switched off, the phone locked), goes to the real menu.
+ * asked for, the Proxy opens Sovereign's PowerMenuActivity instead. Every other call,
+ * and every case where that activity can't open (Sovereign not installed, its Foxgate
+ * switched off, the phone not yet unlocked once since boot), goes to the real menu.
+ * On the lock screen the activity itself decides: with a Sovereign lock code set it
+ * asks for it before any action, with none it hands back to the real menu.
  *
  * Only plain reflection on System UI's own objects: no method hooking, nothing in
  * Android's code changes. Any failure leaves the stock menu as it was.
@@ -18,7 +20,6 @@ package com.sovereign.powermenu;
  */
 
 import android.app.Application;
-import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -171,11 +172,6 @@ public final class FoxgateHook {
             ComponentName t = target;
             if (t == null) return false;
             try {
-                KeyguardManager km = context.getSystemService(KeyguardManager.class);
-                if (km != null && km.isKeyguardLocked()) {   // locked: stock menu
-                    Log.i(TAG, "phone locked: stock menu");
-                    return false;
-                }
                 Intent i = new Intent().setComponent(t)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 | Intent.FLAG_ACTIVITY_NO_ANIMATION);
