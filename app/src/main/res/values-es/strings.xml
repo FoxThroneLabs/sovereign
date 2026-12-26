@@ -3073,7 +3073,7 @@
     <string name="al_service_desc">Permite que el bloqueo de apps de Sovereign vea qué app se abre, para cubrir las apps bloqueadas hasta que las desbloquees. No puede leer lo que hay en la pantalla.</string>
     <string name="al_need_screen_lock">Primero configura un bloqueo de pantalla (PIN, patrón o contraseña). El bloqueo de apps lo usa para desbloquear tus apps.</string>
     <string name="al_open_security">Abrir ajustes de seguridad</string>
-    <string name="al_needs_access">El bloqueo de apps necesita el permiso de accesibilidad de Android para ver qué app se abre. Con root o Shizuku, Sovereign lo activa por ti.</string>
+    <string name="al_needs_access">El bloqueo de apps necesita el permiso de accesibilidad de Android para ver qué app se abre. Con root o Foxlink, Sovereign lo activa por ti.</string>
     <string name="al_not_running">El bloqueo de apps está activado, pero Android aún no lo ha iniciado. Toca el botón para iniciarlo.</string>
     <string name="al_turn_on">Activar bloqueo de apps</string>
     <string name="al_turned_on">El bloqueo de apps está activado.</string>
@@ -3096,4 +3096,25 @@
     <string name="al_confirm_title">Confirma que eres tú</string>
     <string name="al_confirm_sub">Necesario para cambiar el bloqueo de apps</string>
     <string name="al_unlock">Desbloquear</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Ajustes de pantalla</string>
+    <string name="dt_desc">Cambia el tamaño de todo, la resolución de la pantalla y la frecuencia de actualización. Tras cada cambio tienes %1$d segundos para conservarlo. Si no respondes, vuelve atrás solo.</string>
+    <string name="dt_needs_lane">Necesita root o Foxlink. Android solo deja que su shell del sistema cambie esto.</string>
+    <string name="dt_size">Tamaño de pantalla</string>
+    <string name="dt_percent">%1$d%%</string>
+    <string name="dt_default">Predeterminado</string>
+    <string name="dt_resolution">Resolución</string>
+    <string name="dt_res_full">Completa (%1$d×%2$d)</string>
+    <string name="dt_res_note">Una resolución más baja puede ahorrar un poco de batería. El texto mantiene su tamaño, pero algunas apps pueden verse menos nítidas.</string>
+    <string name="dt_refresh">Frecuencia de actualización</string>
+    <string name="dt_rate_auto">Que decida el teléfono</string>
+    <string name="dt_rate_fixed">%1$d Hz</string>
+    <string name="dt_apply">Aplicar</string>
+    <string name="dt_restore">Volver a como estaba</string>
+    <string name="dt_failed">No ha funcionado.</string>
+    <string name="dt_keep_title">¿Conservar estos ajustes de pantalla?</string>
+    <string name="dt_keep_countdown">Vuelve atrás solo en %1$d s</string>
+    <string name="dt_keep">Conservar</string>
+    <string name="dt_go_back">Volver atrás</string>
+    <string name="dt_kept">Conservado.</string>
 </resources>

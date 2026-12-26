@@ -3062,7 +3062,7 @@
     <string name="al_service_desc">Memungkinkan Kunci Aplikasi Sovereign melihat aplikasi mana yang dibuka, agar bisa menutupi aplikasi terkunci sampai kamu membukanya. Tidak bisa membaca isi layar.</string>
     <string name="al_need_screen_lock">Atur dulu kunci layar (PIN, pola, atau sandi). Kunci Aplikasi memakainya untuk membuka aplikasimu.</string>
     <string name="al_open_security">Buka setelan keamanan</string>
-    <string name="al_needs_access">Kunci Aplikasi butuh izin aksesibilitas Android untuk melihat aplikasi mana yang dibuka. Dengan root atau Shizuku, Sovereign menyalakannya untukmu.</string>
+    <string name="al_needs_access">Kunci Aplikasi butuh izin aksesibilitas Android untuk melihat aplikasi mana yang dibuka. Dengan root atau Foxlink, Sovereign menyalakannya untukmu.</string>
     <string name="al_not_running">Kunci Aplikasi sudah dinyalakan, tapi Android belum menjalankannya. Ketuk tombol untuk menjalankannya.</string>
     <string name="al_turn_on">Nyalakan Kunci Aplikasi</string>
     <string name="al_turned_on">Kunci Aplikasi menyala.</string>
@@ -3085,4 +3085,25 @@
     <string name="al_confirm_title">Pastikan ini kamu</string>
     <string name="al_confirm_sub">Diperlukan untuk mengubah Kunci Aplikasi</string>
     <string name="al_unlock">Buka kunci</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Setelan tampilan</string>
+    <string name="dt_desc">Ubah seberapa besar semuanya terlihat, resolusi layar, dan kecepatan refresh. Setelah tiap perubahan kamu punya %1$d detik untuk menyimpannya. Kalau tidak dijawab, akan kembali sendiri.</string>
+    <string name="dt_needs_lane">Butuh root atau Foxlink. Android hanya mengizinkan shell sistemnya mengubah ini.</string>
+    <string name="dt_size">Ukuran tampilan</string>
+    <string name="dt_percent">%1$d%%</string>
+    <string name="dt_default">Default</string>
+    <string name="dt_resolution">Resolusi</string>
+    <string name="dt_res_full">Penuh (%1$d×%2$d)</string>
+    <string name="dt_res_note">Resolusi lebih rendah bisa sedikit menghemat baterai. Ukuran teks tetap sama, tapi beberapa aplikasi bisa terlihat kurang tajam.</string>
+    <string name="dt_refresh">Kecepatan refresh</string>
+    <string name="dt_rate_auto">Biar ponsel yang atur</string>
+    <string name="dt_rate_fixed">%1$d Hz</string>
+    <string name="dt_apply">Terapkan</string>
+    <string name="dt_restore">Kembalikan seperti semula</string>
+    <string name="dt_failed">Itu tidak berhasil.</string>
+    <string name="dt_keep_title">Simpan setelan tampilan ini?</string>
+    <string name="dt_keep_countdown">Kembali sendiri dalam %1$d dtk</string>
+    <string name="dt_keep">Simpan</string>
+    <string name="dt_go_back">Kembalikan</string>
+    <string name="dt_kept">Disimpan.</string>
 </resources>

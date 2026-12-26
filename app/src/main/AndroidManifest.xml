@@ -105,6 +105,14 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
+            android:name=".DisplayConfirmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.display"
+            android:configChanges="density|screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|fontScale|uiMode"
+            android:theme="@style/Theme.Sovereign" />
+
+        <activity
             android:name=".AppLockActivity"
             android:exported="false"
             android:excludeFromRecents="true"

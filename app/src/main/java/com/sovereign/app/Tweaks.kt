@@ -159,7 +159,7 @@ fun SovereignTweaks() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("tweaks"))
             .padding(16.dp)
     ) {
         TabHeader("🔧", tr(R.string.lbl_rom_tweaks), tr(R.string.tw_every_write_is_read_back_and))
@@ -296,6 +296,7 @@ fun SovereignTweaks() {
             }
         }
 
+        DisplayTweaksCard()
         SystemlessHostsCard()
         BootAnimationCard()
         SystemFontCard()

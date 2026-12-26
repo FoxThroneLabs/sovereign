@@ -89,6 +89,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1504,8 +1505,11 @@ fun SovereignApp() {
     }
 
     var bgColorHex by remember { mutableStateOf(prefs.getString("app_bg_color_hex", null)) }
-    var selectedTab by remember { mutableStateOf(0) }
-    var standardSelectedTab by remember { mutableStateOf(0) }
+    // Reopens on the tab you were last on (TabMemory), also after Sovereign was closed.
+    var selectedTab by rememberSaveable { mutableStateOf(TabMemory.lastTab(context, "main", 8)) }
+    var standardSelectedTab by rememberSaveable { mutableStateOf(TabMemory.lastTab(context, "standard", 5)) }
+    LaunchedEffect(selectedTab) { TabMemory.saveTab(context, "main", selectedTab) }
+    LaunchedEffect(standardSelectedTab) { TabMemory.saveTab(context, "standard", standardSelectedTab) }
     val tabs = listOf(
         stringResource(R.string.nav_home) to "🏠",
         stringResource(R.string.nav_boost) to "⚡",
@@ -2606,7 +2610,7 @@ fun StandardHomeContent(
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_standard")),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Card(
@@ -3409,7 +3413,7 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
     val rule = Color(0xFFD6CFC2)
     val today = remember { localDateFormat("yMMMMEEEEd").format(java.util.Date()) }
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp).verticalScroll(rememberScrollState()).padding(bottom = 96.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp).verticalScroll(rememberTabScroll("home_newsprint")).padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = stringResource(R.string.the_sovereign_daily), color = red, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
@@ -4651,7 +4655,7 @@ fun SovereignGreenTerminalHome(onNavigateToTab: (Int) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("home_greenterminal"))
     ) {
         // HEADER
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -4852,7 +4856,7 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("home_nightwire"))
     ) {
         // TOP: Status core panel
         Box(
@@ -5144,7 +5148,7 @@ fun SovereignAwakenedHome() {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 10.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_awakened")),
     ) {
         // SOVEREIGN title, mock-style gradient
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -5477,7 +5481,7 @@ fun SovereignHomeContent(onNavigateToPatch: () -> Unit) {
                 .fillMaxSize()
                 .background(Color.Transparent)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberTabScroll("home"))
                 .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -5732,7 +5736,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_securecode")),
     ) {
         // Kicker line
         Row(
@@ -6133,7 +6137,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_crest")),
     ) {
         // Header
         Row(
@@ -6545,7 +6549,7 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_tactical")),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -6860,7 +6864,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_netrunner")),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -7203,7 +7207,7 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_sunset")),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -7576,7 +7580,7 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_prism")),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -7764,7 +7768,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("home_citadel")),
     ) {
         // Kicker line
         Row(
@@ -8387,7 +8391,7 @@ fun SovereignBoost() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("boost"))
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -9205,7 +9209,7 @@ fun SovereignModules() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("modules"))
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -9858,7 +9862,7 @@ fun SovereignSuperuser() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberTabScroll("throne")),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("👑", "THRONE", tr(R.string.sv_rule_your_phone))
@@ -15440,7 +15444,7 @@ fun SovereignSpiritLink() {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("spirit"))
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -16127,7 +16131,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 .fillMaxSize()
                 .background(Color.Transparent)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberTabScroll("tools"))
                 .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -17617,7 +17621,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberTabScroll("settings"))
             .padding(bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

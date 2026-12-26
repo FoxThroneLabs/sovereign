@@ -3063,7 +3063,7 @@
     <string name="al_service_desc">Lässt die Sovereign App-Sperre sehen, welche App sich öffnet, damit sie gesperrte Apps bis zum Entsperren verdecken kann. Sie kann den Bildschirminhalt nicht lesen.</string>
     <string name="al_need_screen_lock">Richte zuerst eine Displaysperre ein (PIN, Muster oder Passwort). Die App-Sperre entsperrt deine Apps damit.</string>
     <string name="al_open_security">Sicherheitseinstellungen öffnen</string>
-    <string name="al_needs_access">Die App-Sperre braucht die Bedienungshilfen-Berechtigung von Android, um zu sehen, welche App sich öffnet. Mit Root oder Shizuku schaltet Sovereign sie für dich ein.</string>
+    <string name="al_needs_access">Die App-Sperre braucht die Bedienungshilfen-Berechtigung von Android, um zu sehen, welche App sich öffnet. Mit Root oder Foxlink schaltet Sovereign sie für dich ein.</string>
     <string name="al_not_running">Die App-Sperre ist eingeschaltet, aber Android hat sie noch nicht gestartet. Tippe auf die Schaltfläche, um sie zu starten.</string>
     <string name="al_turn_on">App-Sperre einschalten</string>
     <string name="al_turned_on">Die App-Sperre ist an.</string>
@@ -3086,4 +3086,25 @@
     <string name="al_confirm_title">Bestätige, dass du es bist</string>
     <string name="al_confirm_sub">Nötig, um die App-Sperre zu ändern</string>
     <string name="al_unlock">Entsperren</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Anzeige-Tweaks</string>
+    <string name="dt_desc">Ändere, wie groß alles wirkt, die Bildschirmauflösung und die Bildwiederholrate. Nach jeder Änderung hast du %1$d Sekunden, um sie zu behalten. Antwortest du nicht, wird sie von selbst zurückgesetzt.</string>
+    <string name="dt_needs_lane">Braucht Root oder Foxlink. Android lässt nur seine System-Shell das ändern.</string>
+    <string name="dt_size">Anzeigegröße</string>
+    <string name="dt_percent">%1$d %%</string>
+    <string name="dt_default">Standard</string>
+    <string name="dt_resolution">Auflösung</string>
+    <string name="dt_res_full">Voll (%1$d×%2$d)</string>
+    <string name="dt_res_note">Eine niedrigere Auflösung kann etwas Akku sparen. Text bleibt gleich groß, manche Apps wirken aber weicher.</string>
+    <string name="dt_refresh">Bildwiederholrate</string>
+    <string name="dt_rate_auto">Handy entscheidet</string>
+    <string name="dt_rate_fixed">%1$d Hz</string>
+    <string name="dt_apply">Anwenden</string>
+    <string name="dt_restore">Zurück wie vorher</string>
+    <string name="dt_failed">Das hat nicht geklappt.</string>
+    <string name="dt_keep_title">Diese Anzeige-Einstellungen behalten?</string>
+    <string name="dt_keep_countdown">Geht in %1$d s von selbst zurück</string>
+    <string name="dt_keep">Behalten</string>
+    <string name="dt_go_back">Zurück</string>
+    <string name="dt_kept">Behalten.</string>
 </resources>

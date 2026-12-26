@@ -3063,7 +3063,7 @@
     <string name="al_service_desc">Lets Sovereign App Lock see which app opens, so it can cover locked apps until you unlock them. It can\'t read what\'s on the screen.</string>
     <string name="al_need_screen_lock">Set a screen lock (PIN, pattern or password) first. App Lock uses it to unlock your apps.</string>
     <string name="al_open_security">Open security settings</string>
-    <string name="al_needs_access">App Lock needs Android\'s accessibility permission to see which app opens. With root or Shizuku, Sovereign turns it on for you.</string>
+    <string name="al_needs_access">App Lock needs Android\'s accessibility permission to see which app opens. With root or Foxlink, Sovereign turns it on for you.</string>
     <string name="al_not_running">App Lock is switched on, but Android hasn\'t started it yet. Tap the button to start it.</string>
     <string name="al_turn_on">Turn on App Lock</string>
     <string name="al_turned_on">App Lock is on.</string>
@@ -3086,4 +3086,25 @@
     <string name="al_confirm_title">Confirm it\'s you</string>
     <string name="al_confirm_sub">Needed to change App Lock</string>
     <string name="al_unlock">Unlock</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Display tweaks</string>
+    <string name="dt_desc">Change how big everything looks, the screen resolution and the refresh rate. After each change you get %1$d seconds to keep it. If you don\'t answer, it goes back by itself.</string>
+    <string name="dt_needs_lane">Needs root or Foxlink. Android only lets its system shell change these.</string>
+    <string name="dt_size">Display size</string>
+    <string name="dt_percent">%1$d%%</string>
+    <string name="dt_default">Default</string>
+    <string name="dt_resolution">Resolution</string>
+    <string name="dt_res_full">Full (%1$d×%2$d)</string>
+    <string name="dt_res_note">A lower resolution can save a little battery. Text stays the same size, but some apps may look softer.</string>
+    <string name="dt_refresh">Refresh rate</string>
+    <string name="dt_rate_auto">Phone decides</string>
+    <string name="dt_rate_fixed">%1$d Hz</string>
+    <string name="dt_apply">Apply</string>
+    <string name="dt_restore">Back to how it was</string>
+    <string name="dt_failed">That didn\'t work.</string>
+    <string name="dt_keep_title">Keep these display settings?</string>
+    <string name="dt_keep_countdown">Going back by itself in %1$d s</string>
+    <string name="dt_keep">Keep</string>
+    <string name="dt_go_back">Go back</string>
+    <string name="dt_kept">Kept.</string>
 </resources>

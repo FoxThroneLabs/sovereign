@@ -3063,7 +3063,7 @@
     <string name="al_service_desc">Sovereign Uygulama Kilidi\'nin hangi uygulamanın açıldığını görmesini sağlar, böylece kilitli uygulamaları sen kilidi açana kadar örtebilir. Ekranda ne olduğunu okuyamaz.</string>
     <string name="al_need_screen_lock">Önce bir ekran kilidi ayarla (PIN, desen veya şifre). Uygulama Kilidi uygulamalarının kilidini onunla açar.</string>
     <string name="al_open_security">Güvenlik ayarlarını aç</string>
-    <string name="al_needs_access">Uygulama Kilidi\'nin hangi uygulamanın açıldığını görmesi için Android\'in erişilebilirlik iznine ihtiyacı var. Root ya da Shizuku varsa Sovereign bunu senin için açar.</string>
+    <string name="al_needs_access">Uygulama Kilidi\'nin hangi uygulamanın açıldığını görmesi için Android\'in erişilebilirlik iznine ihtiyacı var. Root ya da Foxlink varsa Sovereign bunu senin için açar.</string>
     <string name="al_not_running">Uygulama Kilidi açık ama Android henüz başlatmadı. Başlatmak için düğmeye dokun.</string>
     <string name="al_turn_on">Uygulama Kilidi\'ni aç</string>
     <string name="al_turned_on">Uygulama Kilidi açık.</string>
@@ -3086,4 +3086,25 @@
     <string name="al_confirm_title">Sen olduğunu doğrula</string>
     <string name="al_confirm_sub">Uygulama Kilidi\'ni değiştirmek için gerekli</string>
     <string name="al_unlock">Kilidi aç</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Ekran ayarları</string>
+    <string name="dt_desc">Her şeyin ne kadar büyük göründüğünü, ekran çözünürlüğünü ve yenileme hızını değiştir. Her değişiklikten sonra onu tutmak için %1$d saniyen var. Cevap vermezsen kendiliğinden geri döner.</string>
+    <string name="dt_needs_lane">Root veya Foxlink gerekir. Android bunları yalnızca kendi sistem kabuğunun değiştirmesine izin verir.</string>
+    <string name="dt_size">Ekran boyutu</string>
+    <string name="dt_percent">%%%1$d</string>
+    <string name="dt_default">Varsayılan</string>
+    <string name="dt_resolution">Çözünürlük</string>
+    <string name="dt_res_full">Tam (%1$d×%2$d)</string>
+    <string name="dt_res_note">Daha düşük çözünürlük biraz pil tasarrufu sağlayabilir. Yazı aynı boyutta kalır ama bazı uygulamalar daha yumuşak görünebilir.</string>
+    <string name="dt_refresh">Yenileme hızı</string>
+    <string name="dt_rate_auto">Telefon karar versin</string>
+    <string name="dt_rate_fixed">%1$d Hz</string>
+    <string name="dt_apply">Uygula</string>
+    <string name="dt_restore">Eski haline döndür</string>
+    <string name="dt_failed">Olmadı.</string>
+    <string name="dt_keep_title">Bu ekran ayarları kalsın mı?</string>
+    <string name="dt_keep_countdown">%1$d sn içinde kendiliğinden geri döner</string>
+    <string name="dt_keep">Kalsın</string>
+    <string name="dt_go_back">Geri dön</string>
+    <string name="dt_kept">Tutuldu.</string>
 </resources>

@@ -3064,7 +3064,7 @@
     <string name="al_service_desc">Deixa o bloqueio de apps do Sovereign ver qual app abre, para cobrir os apps bloqueados até você desbloquear. Ele não consegue ler o que está na tela.</string>
     <string name="al_need_screen_lock">Configure primeiro um bloqueio de tela (PIN, padrão ou senha). O bloqueio de apps usa ele para desbloquear seus apps.</string>
     <string name="al_open_security">Abrir configurações de segurança</string>
-    <string name="al_needs_access">O bloqueio de apps precisa da permissão de acessibilidade do Android para ver qual app abre. Com root ou Shizuku, o Sovereign liga ela para você.</string>
+    <string name="al_needs_access">O bloqueio de apps precisa da permissão de acessibilidade do Android para ver qual app abre. Com root ou Foxlink, o Sovereign liga ela para você.</string>
     <string name="al_not_running">O bloqueio de apps está ligado, mas o Android ainda não iniciou ele. Toque no botão para iniciar.</string>
     <string name="al_turn_on">Ligar bloqueio de apps</string>
     <string name="al_turned_on">O bloqueio de apps está ligado.</string>
@@ -3087,4 +3087,25 @@
     <string name="al_confirm_title">Confirme que é você</string>
     <string name="al_confirm_sub">Necessário para mudar o bloqueio de apps</string>
     <string name="al_unlock">Desbloquear</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Ajustes de tela</string>
+    <string name="dt_desc">Mude o tamanho de tudo, a resolução da tela e a taxa de atualização. Depois de cada mudança você tem %1$d segundos para manter. Se não responder, ela volta sozinha.</string>
+    <string name="dt_needs_lane">Precisa de root ou Foxlink. O Android só deixa o shell do sistema mudar isso.</string>
+    <string name="dt_size">Tamanho da tela</string>
+    <string name="dt_percent">%1$d%%</string>
+    <string name="dt_default">Padrão</string>
+    <string name="dt_resolution">Resolução</string>
+    <string name="dt_res_full">Cheia (%1$d×%2$d)</string>
+    <string name="dt_res_note">Uma resolução menor pode economizar um pouco de bateria. O texto fica do mesmo tamanho, mas alguns apps podem parecer menos nítidos.</string>
+    <string name="dt_refresh">Taxa de atualização</string>
+    <string name="dt_rate_auto">O celular decide</string>
+    <string name="dt_rate_fixed">%1$d Hz</string>
+    <string name="dt_apply">Aplicar</string>
+    <string name="dt_restore">Voltar como estava</string>
+    <string name="dt_failed">Não funcionou.</string>
+    <string name="dt_keep_title">Manter estas configurações de tela?</string>
+    <string name="dt_keep_countdown">Volta sozinha em %1$d s</string>
+    <string name="dt_keep">Manter</string>
+    <string name="dt_go_back">Voltar</string>
+    <string name="dt_kept">Mantido.</string>
 </resources>

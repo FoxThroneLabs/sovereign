@@ -3065,7 +3065,7 @@
     <string name="al_service_desc">Позволяет блокировке приложений Sovereign видеть, какое приложение открывается, чтобы закрывать заблокированные приложения до разблокировки. Она не может читать то, что на экране.</string>
     <string name="al_need_screen_lock">Сначала включи блокировку экрана (PIN-код, графический ключ или пароль). Блокировка приложений использует её для разблокировки.</string>
     <string name="al_open_security">Открыть настройки безопасности</string>
-    <string name="al_needs_access">Блокировке приложений нужно разрешение специальных возможностей Android, чтобы видеть, какое приложение открывается. С рутом или Shizuku Sovereign включит его сам.</string>
+    <string name="al_needs_access">Блокировке приложений нужно разрешение специальных возможностей Android, чтобы видеть, какое приложение открывается. С рутом или Foxlink Sovereign включит его сам.</string>
     <string name="al_not_running">Блокировка приложений включена, но Android её ещё не запустил. Нажми кнопку, чтобы запустить.</string>
     <string name="al_turn_on">Включить блокировку приложений</string>
     <string name="al_turned_on">Блокировка приложений включена.</string>
@@ -3088,4 +3088,25 @@
     <string name="al_confirm_title">Подтверди, что это ты</string>
     <string name="al_confirm_sub">Нужно, чтобы изменить блокировку приложений</string>
     <string name="al_unlock">Разблокировать</string>
+    <!-- Display tweaks -->
+    <string name="dt_title">Настройки экрана</string>
+    <string name="dt_desc">Меняй размер всего на экране, разрешение и частоту обновления. После каждого изменения у тебя есть %1$d секунд, чтобы его оставить. Если не ответишь, всё вернётся само.</string>
+    <string name="dt_needs_lane">Нужен рут или Foxlink. Android разрешает менять это только своей системной оболочке.</string>
+    <string name="dt_size">Размер интерфейса</string>
+    <string name="dt_percent">%1$d %%</string>
+    <string name="dt_default">По умолчанию</string>
+    <string name="dt_resolution">Разрешение</string>
+    <string name="dt_res_full">Полное (%1$d×%2$d)</string>
+    <string name="dt_res_note">Пониженное разрешение может немного сэкономить заряд. Текст останется того же размера, но некоторые приложения могут выглядеть менее чётко.</string>
+    <string name="dt_refresh">Частота обновления</string>
+    <string name="dt_rate_auto">Решает телефон</string>
+    <string name="dt_rate_fixed">%1$d Гц</string>
+    <string name="dt_apply">Применить</string>
+    <string name="dt_restore">Вернуть как было</string>
+    <string name="dt_failed">Не получилось.</string>
+    <string name="dt_keep_title">Оставить эти настройки экрана?</string>
+    <string name="dt_keep_countdown">Само вернётся через %1$d с</string>
+    <string name="dt_keep">Оставить</string>
+    <string name="dt_go_back">Вернуть</string>
+    <string name="dt_kept">Оставлено.</string>
 </resources>
