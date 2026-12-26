@@ -54,7 +54,9 @@ data class PowerMenuPreset(
     val accent: Color,
     val secondary: Color,
     val ring: Color,
-    // Ring layout: round buttons around the fox, with falling petals.
+    // Its own moving background (FoxgateEffects.kt), so no two designs look alike.
+    val effect: FoxgateEffect,
+    // Ring layout: round buttons around the fox.
     val wheel: Boolean = false
 )
 
@@ -62,6 +64,7 @@ object PowerMenuPresets {
     val ALL: List<PowerMenuPreset> = listOf(
         PowerMenuPreset(
             id = "kitsune",
+            effect = FoxgateEffect.SAKURA,
             name = "Kitsune",
             effectLine = R.string.pmd_kitsune,
             background = Color(0xFF0B0B10),
@@ -72,6 +75,7 @@ object PowerMenuPresets {
         ),
         PowerMenuPreset(
             id = "vulpine_pink",
+            effect = FoxgateEffect.SPARKLE,
             name = "Vulpine Pink",
             effectLine = R.string.pmd_vulpine,
             background = Color(0xFF17101A),
@@ -82,6 +86,7 @@ object PowerMenuPresets {
         ),
         PowerMenuPreset(
             id = "throne_room",
+            effect = FoxgateEffect.EMBERS,
             name = "Throne Room",
             effectLine = R.string.pmd_throne,
             background = Color(0xFF0C0C0E),
@@ -91,6 +96,7 @@ object PowerMenuPresets {
         ),
         PowerMenuPreset(
             id = "midnight_den",
+            effect = FoxgateEffect.SMOKE,
             name = "Midnight Den",
             effectLine = R.string.pmd_midnight,
             background = Color(0xFF060607),
@@ -100,6 +106,7 @@ object PowerMenuPresets {
         ),
         PowerMenuPreset(
             id = "first_light",
+            effect = FoxgateEffect.RAYS,
             name = "First Light",
             effectLine = R.string.pmd_first_light,
             background = Color(0xFFF5EEE1),
@@ -109,6 +116,7 @@ object PowerMenuPresets {
         ),
         PowerMenuPreset(
             id = "aurora",
+            effect = FoxgateEffect.AURORA,
             name = "Aurora",
             effectLine = R.string.pmd_aurora,
             background = Color(0xFF071018),
@@ -179,7 +187,8 @@ fun PowerMenuDesignsScreen() {
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Mini radial preview: the wheel in this preset's colours.
+                // Mini preview: this design's own effect, moving, under a sketch of its
+                // layout (the ring, or the list of buttons).
                 Box(
                     modifier = Modifier
                         .size(72.dp)
@@ -187,7 +196,25 @@ fun PowerMenuDesignsScreen() {
                         .background(preset.background),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(64.dp)) {
+                    FoxgateAmbient(
+                        effect = preset.effect, accent = preset.accent, secondary = preset.secondary,
+                        ring = preset.ring, particleScale = 0.32f, modifier = Modifier.matchParentSize()
+                    )
+                    if (!preset.wheel) Canvas(modifier = Modifier.size(64.dp)) {
+                        val barW = size.width * 0.62f
+                        val barH = 6.dp.toPx()
+                        val gap = 4.5.dp.toPx()
+                        val top = size.height / 2f - (4 * barH + 3 * gap) / 2f + 6.dp.toPx()
+                        drawCircle(preset.accent, radius = 5.dp.toPx(), center = Offset(size.width / 2f, top - 9.dp.toPx()))
+                        for (i in 0 until 4) {
+                            drawRoundRect(
+                                color = if (i % 2 == 0) preset.accent.copy(alpha = 0.9f) else preset.secondary.copy(alpha = 0.9f),
+                                topLeft = Offset((size.width - barW) / 2f, top + i * (barH + gap)),
+                                size = androidx.compose.ui.geometry.Size(barW, barH),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barH / 2f)
+                            )
+                        }
+                    } else Canvas(modifier = Modifier.size(64.dp)) {
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val orbit = size.width / 2f - 7.dp.toPx()
                         drawCircle(

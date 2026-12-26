@@ -3971,7 +3971,8 @@ internal fun FoxgateSession(
             fxOrbs = fxOrbs,
             fxTeleport = fxTeleport,
             wheel = design?.wheel == true,
-            backdrop = if (design?.wheel == true) design.background else null,
+            backdrop = design?.background,
+            design = design,
             isSafeModeChecked = isSafeModeChecked,
             onSafeModeToggle = { newChecked ->
                 if (locked) pendingSafeMode = newChecked else setSafeMode(newChecked)
@@ -4302,7 +4303,9 @@ internal fun FoxgatePortalOverlay(
     spellsAfter: List<FoxgateSpellData> = emptyList(),
     // A design's ring layout (Vulpine Pink, Kitsune): round buttons around the fox.
     wheel: Boolean = false,
-    backdrop: Color? = null
+    backdrop: Color? = null,
+    // The design's own moving background (FoxgateEffects.kt), behind either layout.
+    design: PowerMenuPreset? = null
 ) {
     val spells = remember(fxDanger, spellsBefore, spellsAfter) {
         spellsBefore + listOf(
@@ -4363,6 +4366,13 @@ internal fun FoxgatePortalOverlay(
             contentAlignment = Alignment.Center
         ) {
             val currentScale = portalScaleAnim.value
+
+            if (design != null) {
+                FoxgateAmbient(
+                    effect = design.effect, accent = design.accent, secondary = design.secondary,
+                    ring = design.ring, alpha = currentScale
+                )
+            }
 
             if (wheel) {
                 FoxgateWheel(

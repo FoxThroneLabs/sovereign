@@ -54,8 +54,8 @@ import kotlin.math.sin
 
 /**
  * The ring layout of the Foxgate, for the petal designs (Vulpine Pink, Kitsune):
- * round glowing buttons spaced around the fox, the first one at the top, petals
- * drifting down behind, and the Safe Mode Ward bar near the bottom of the screen.
+ * round glowing buttons spaced around the fox, the first one at the top, the design's
+ * own effect behind (FoxgateEffects.kt), and the Safe Mode Ward bar near the bottom of the screen.
  * Every button has its name under it. Tap a button to cast it (the confirm or
  * lock code still comes next).
  */
@@ -82,8 +82,6 @@ internal fun FoxgateWheel(
         val labelHeight = 48.dp   // room for two lines at large system font sizes
         val orbit = wheelSize / 2 - buttonSize / 2 - 4.dp
         val foxSize = wheelSize * 0.36f
-
-        FallingPetals(color = secondaryColor, alpha = scale.coerceIn(0f, 1f))
 
         Box(
             modifier = Modifier
@@ -225,40 +223,6 @@ internal fun FoxgateWheel(
                         checkedThumbColor = Color.White,
                         checkedTrackColor = accentColor
                     )
-                )
-            }
-        }
-    }
-}
-
-/** Petals drifting down the whole screen, swaying and turning as they fall. */
-@Composable
-private fun FallingPetals(color: Color, alpha: Float, count: Int = 16) {
-    val t by rememberInfiniteTransition(label = "petals").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Restart),
-        label = "petalsT"
-    )
-    // Fixed per-petal values so each one keeps its own lane, speed and size.
-    val seeds = remember {
-        val r = java.util.Random(7)
-        List(count) { FloatArray(5) { r.nextFloat() } }
-    }
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        seeds.forEach { s ->
-            val speed = 1f + s[1] * 1.5f   // whole loops per cycle: 1 to 2.5
-            val loops = kotlin.math.floor(speed)
-            val p = ((t * loops + s[2]) % 1f)
-            val w = (10f + s[3] * 12f) * density
-            val y = -w * 2 + p * (size.height + w * 4)
-            val x = s[0] * size.width + sin((p * 2f * Math.PI * (1 + s[4])).toFloat()) * 26f * density
-            val turn = p * 360f * (if (s[4] > 0.5f) 1f else -1f) + s[3] * 180f
-            rotate(turn, pivot = Offset(x, y)) {
-                drawOval(
-                    color = color.copy(alpha = (0.45f + 0.4f * s[3]) * alpha),
-                    topLeft = Offset(x - w / 2f, y - w * 0.28f),
-                    size = Size(w, w * 0.56f)
                 )
             }
         }
