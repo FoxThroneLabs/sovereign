@@ -102,6 +102,7 @@ object PowerMenuLayouts {
         "carousel" -> 0.5f to 0.32f
         "chandelier" -> 0.5f to 0.65f
         "cascade" -> 0.85f to 0.45f
+        "infinity" -> 0.5f to 0.86f
         "arc_fan" -> 0.76f to 0.18f
         "side_rail" -> 0.40f to 0.47f
         else -> 0.5f to 0.47f
@@ -137,9 +138,8 @@ object PowerMenuLayouts {
             "diamond" -> listOf(
                 FoxgateBtnPos(0.5f, 0.11f), FoxgateBtnPos(0.89f, 0.47f),
                 FoxgateBtnPos(0.5f, 0.83f), FoxgateBtnPos(0.11f, 0.47f),
-                FoxgateBtnPos(0.5f, 0.90f, 0.9f),
-                FoxgateBtnPos(0.70f, 0.29f, 0.85f), FoxgateBtnPos(0.70f, 0.65f, 0.85f),
-                FoxgateBtnPos(0.30f, 0.65f, 0.85f), FoxgateBtnPos(0.30f, 0.29f, 0.85f)
+                FoxgateBtnPos(0.70f, 0.29f, 0.85f), FoxgateBtnPos(0.30f, 0.29f, 0.85f),
+                FoxgateBtnPos(0.70f, 0.65f, 0.85f), FoxgateBtnPos(0.30f, 0.65f, 0.85f)
             )
             "corner_frame" -> listOf(
                 FoxgateBtnPos(0.12f, 0.11f), FoxgateBtnPos(0.88f, 0.11f),
@@ -154,6 +154,9 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.55f, 0.16f, 0.9f), FoxgateBtnPos(0.26f, 0.86f, 0.9f)
             )
             else -> emptyList()
+        }
+        if (id == "compass" && count != 8) {
+            return ring(count, 0.5f, 0.47f, 0.36f, 0.32f)
         }
         if (fixed.isNotEmpty()) {
             if (count <= fixed.size) return fixed.take(count)
@@ -181,7 +184,7 @@ object PowerMenuLayouts {
             }
             "carousel" -> spread(count).mapIndexed { i, t ->
                 val d = kotlin.math.abs(2f * t - 1f)
-                FoxgateBtnPos(0.13f + 0.74f * t, 0.64f + 0.10f * d * d + if (i % 2 == 1) 0.08f else 0f, 1.3f - 0.35f * d)
+                FoxgateBtnPos(0.13f + 0.74f * t, 0.62f + 0.10f * d * d + if (i % 2 == 1) 0.11f else 0f, 1.22f - 0.27f * d)
             }
             "side_rail" -> spread(count).map { t ->
                 FoxgateBtnPos(0.85f, 0.16f + 0.64f * t)
