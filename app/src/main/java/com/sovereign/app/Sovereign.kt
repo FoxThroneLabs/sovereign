@@ -8788,17 +8788,12 @@ fun SovereignBoost() {
         OneTapCleanupCard()
         InfoCard(stringResource(R.string.lbl_sage_ai)) {
             var showSageDialog by remember { mutableStateOf(false) }
-            var userPrompt by remember { mutableStateOf("") }
-            var sageResponse by remember { mutableStateOf<String?>(null) }
-            var chatTurns by remember { mutableStateOf(SageAI.loadHistory(context)) }
-            LaunchedEffect(showSageDialog) { if (showSageDialog) { chatTurns = SageAI.loadHistory(context) } }
             LaunchedEffect(WidgetLaunch.sageRequested) {
                 if (WidgetLaunch.sageRequested) {
                     showSageDialog = true
                     WidgetLaunch.sageRequested = false
                 }
             }
-            var isThinking by remember { mutableStateOf(false) }
             val selectedProvider = remember {
                 prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
             }
@@ -8862,135 +8857,7 @@ fun SovereignBoost() {
                 Text(text = stringResource(R.string.chat_with_sage), fontWeight = FontWeight.Bold)
             }
 
-            if (showSageDialog) {
-                AlertDialog(
-                    onDismissRequest = {
-                        if (!isThinking) {
-                            showSageDialog = false
-                        }
-                    },
-                    title = {
-                        Text(stringResource(R.string.sage_ai_assistant), color = Color.White, fontSize = 16.sp)
-                    },
-                    text = {
-                        Column {
-                                                        if (chatTurns.isNotEmpty()) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(280.dp)
-                                        .verticalScroll(rememberScrollState())
-                                ) {
-                                    chatTurns.forEach { turn ->
-                                        val isUserTurn = turn.role == "user"
-                                        Text(
-                                            text = (if (isUserTurn) (tr(R.string.auto_you) + " ") else "Sage: ") + turn.text,
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(if (isUserTurn) Color(0xFF3A2A20) else Color(0xFF2A2A35), RoundedCornerShape(8.dp))
-                                                .padding(10.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            if (isThinking) {
-                                Text(stringResource(R.string.thinking), color = sovereignAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            val lastSageText = chatTurns.lastOrNull { it.role == "sage" }?.text
-                            if (sageResponse != null && sageResponse != lastSageText) {
-                                Text(
-                                    text = stringResource(R.string.sage) + sageResponse,
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Color(0xFF2A2A35), RoundedCornerShape(8.dp))
-                                        .padding(10.dp)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-
-                            OutlinedTextField(
-                                value = userPrompt,
-                                onValueChange = { userPrompt = it },
-                                placeholder = { Text(stringResource(R.string.ask_sage_anything), color = Color.Gray) },
-                                enabled = !isThinking,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = sovereignAccent,
-                                    unfocusedBorderColor = Color.Gray,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
-                                )
-                            )
-                        }
-                    },
-                    containerColor = currentTheme().cardFill,
-                    confirmButton = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                enabled = !isThinking && userPrompt.isNotBlank(),
-                                onClick = {
-                                    val promptToSend = userPrompt
-                                    userPrompt = ""
-                                    isThinking = true
-                                    sageResponse = null
-                                    coroutineScope.launch {
-                                        val res = SageAI.askSage(context, promptToSend)
-                                        sageResponse = res
-                                        chatTurns = SageAI.loadHistory(context)
-                                        isThinking = false
-                                    }
-                                }
-                            ) {
-                                Text(stringResource(R.string.send), color = sovereignAccent, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    },
-                                        dismissButton = {
-                        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(
-                                onClick = {
-                                    isThinking = true
-                                    sageResponse = null
-                                    coroutineScope.launch {
-                                        val res = SageAI.askSage(context, "Run a full health check on my phone using your live snapshot: battery, storage, memory, uptime, and anything that needs my attention. Use the real numbers.")
-                                        sageResponse = res
-                                        chatTurns = SageAI.loadHistory(context)
-                                        isThinking = false
-                                    }
-                                },
-                                enabled = !isThinking
-                            ) {
-                                Text(stringResource(R.string.diagnose), color = sovereignAccent, fontWeight = FontWeight.Bold)
-                            }
-                            TextButton(
-                                onClick = {
-                                    SageAI.clearHistory(context)
-                                    chatTurns = emptyList()
-                                    sageResponse = null
-                                },
-                                enabled = !isThinking
-                            ) {
-                                Text(stringResource(R.string.forget), color = Color.Gray)
-                            }
-                            TextButton(
-                                onClick = {
-                                    showSageDialog = false
-                                },
-                                enabled = !isThinking
-                            ) {
-                                Text(stringResource(R.string.close), color = Color.Gray)
-                            }
-                        }
-                    }
-                )
-            }
+            if (showSageDialog) SageChatScreen(coroutineScope) { showSageDialog = false }
         }
     }
 }

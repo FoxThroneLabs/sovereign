@@ -328,4 +328,9 @@
     <string name="auto_egg_top_hunters">Top hunters</string>
     <string name="auto_egg_no_hunters_yet">Nobody has shared their finds yet.</string>
     <string name="auto_egg_found_of">%1$s of %2$s doors</string>
+    <string name="auto_sage_new_chat">New chat</string>
+    <string name="auto_sage_chats">Chats</string>
+    <string name="auto_sage_no_chats">No saved chats yet.</string>
+    <string name="auto_sage_empty">Ask me about your phone or the egg hunt.</string>
+    <string name="auto_sage_delete_chat">Delete this chat?</string>
 </resources>

@@ -1,0 +1,243 @@
+package com.sovereign.app
+
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private const val HEALTH_CHECK = "Run a full health check on my phone using your live snapshot: battery, storage, memory, uptime, and anything that needs my attention. Use the real numbers."
+
+/**
+ * Chat with Sage, full screen: past chats, a new chat, and the typing box above the
+ * keyboard. [scope] outlives this screen, so an answer still arrives (and is saved)
+ * when it is closed while Sage is thinking.
+ */
+@Composable
+internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val theme = currentTheme()
+    var chatId by remember { mutableStateOf(SageChats.openId(context)) }
+    var turns by remember { mutableStateOf(SageChats.openTurns(context)) }
+    // The question being answered, or one whose answer was not saved (an error).
+    var asked by remember { mutableStateOf<String?>(null) }
+    var unsaved by remember { mutableStateOf<String?>(null) }
+    var thinking by remember { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    var showChats by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<SageChat?>(null) }
+
+    fun reload() {
+        chatId = SageChats.openId(context)
+        turns = SageChats.openTurns(context)
+    }
+    fun clean() { asked = null; unsaved = null; showChats = false; reload() }
+    fun ask(prompt: String) {
+        asked = prompt
+        unsaved = null
+        thinking = true
+        scope.launch {
+            val answer = SageAI.askSage(context, prompt)
+            reload()
+            if (turns.lastOrNull()?.text == answer) asked = null else unsaved = answer
+            thinking = false
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        BackHandler { if (showChats) showChats = false else onDismiss() }
+        val back = theme.backgroundFill?.let { SolidColor(it) }
+            ?: if (theme.backgroundGradientColors.size > 1) Brush.verticalGradient(theme.backgroundGradientColors) else SolidColor(Color(0xFF101014))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(back)
+                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.ime))
+                .padding(horizontal = 12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                val closeText = tr(R.string.close)
+                TextButton(
+                    onClick = { if (showChats) showChats = false else onDismiss() },
+                    modifier = Modifier.semantics { contentDescription = closeText }
+                ) { Text("←", color = theme.accent, fontSize = 24.sp) }
+                Text(
+                    if (showChats) tr(R.string.auto_sage_chats) else tr(R.string.sage_ai_assistant),
+                    color = theme.headingText, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp)
+            ) {
+                @Composable
+                fun chip(text: String, on: Boolean, click: () -> Unit) = Text(
+                    text, color = if (on) theme.accent else theme.mutedText.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(theme.cardFill)
+                        .clickable(enabled = on, onClick = click).padding(horizontal = 14.dp, vertical = 9.dp)
+                )
+                chip("＋ " + tr(R.string.auto_sage_new_chat), !thinking && (turns.isNotEmpty() || unsaved != null || showChats)) {
+                    SageChats.startNew(context); clean()
+                }
+                if (!showChats) {
+                    chip("🕘 " + tr(R.string.auto_sage_chats), !thinking) { showChats = true }
+                    chip(tr(R.string.diagnose), !thinking) { ask(HEALTH_CHECK) }
+                    chip(tr(R.string.forget), !thinking && turns.isNotEmpty()) {
+                        deleting = SageChats.all(context).firstOrNull { it.id == chatId }
+                    }
+                }
+            }
+
+            if (showChats) {
+                val chats = remember(chatId, turns, deleting) { SageChats.all(context) }
+                if (chats.isEmpty()) Text(tr(R.string.auto_sage_no_chats), color = theme.mutedText, fontSize = 14.sp, modifier = Modifier.padding(12.dp))
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(chats, key = { it.id }) { chat ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(if (chat.id == chatId) theme.accent.copy(alpha = 0.22f) else theme.cardFill)
+                                .clickable { SageChats.open(context, chat.id); clean() }
+                                .padding(start = 14.dp, top = 6.dp, bottom = 6.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(SageChatsCore.title(chat), color = theme.bodyText, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    DateUtils.getRelativeTimeSpanString(chat.updatedMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                                    color = theme.mutedText, fontSize = 12.sp
+                                )
+                            }
+                            val deleteText = tr(R.string.auto_sage_delete_chat)
+                            TextButton(onClick = { deleting = chat }, modifier = Modifier.semantics { contentDescription = deleteText }) {
+                                Text("🗑", fontSize = 18.sp)
+                            }
+                        }
+                    }
+                }
+            } else {
+                val shown = turns + listOfNotNull(
+                    asked?.let { SageAI.Turn("user", it) }, unsaved?.let { SageAI.Turn("sage", it) },
+                    if (thinking) SageAI.Turn("thinking", tr(R.string.thinking)) else null
+                )
+                val list = rememberLazyListState()
+                val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+                // Open on the newest message and stay there as messages and the keyboard come and go.
+                LaunchedEffect(chatId, shown.size, shown.lastOrNull(), keyboard) {
+                    if (shown.isNotEmpty()) list.scrollToItem(shown.size - 1)
+                }
+                if (shown.isEmpty()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("🧙‍♂️\n" + tr(R.string.auto_sage_empty), color = theme.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    }
+                } else LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(shown.size) { i ->
+                        val turn = shown[i]
+                        val mine = turn.role == "user"
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                            Text(
+                                turn.text,
+                                color = if (turn.role == "thinking") theme.accent else theme.bodyText, fontSize = 15.sp, lineHeight = 21.sp,
+                                modifier = Modifier
+                                    .widthIn(max = 320.dp)
+                                    .background(
+                                        if (mine) theme.accent.copy(alpha = 0.25f) else theme.cardFill,
+                                        RoundedCornerShape(16.dp, 16.dp, if (mine) 4.dp else 16.dp, if (mine) 16.dp else 4.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        placeholder = { Text(tr(R.string.ask_sage_anything), color = theme.mutedText) },
+                        maxLines = 5,
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = theme.accent, unfocusedBorderColor = theme.mutedText,
+                            focusedTextColor = theme.bodyText, unfocusedTextColor = theme.bodyText
+                        )
+                    )
+                    val ready = !thinking && typed.isNotBlank()
+                    TextButton(enabled = ready, onClick = { val q = typed.trim(); typed = ""; ask(q) }) {
+                        Text(tr(R.string.send), color = if (ready) theme.accent else theme.mutedText, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        deleting?.let { chat ->
+            AlertDialog(
+                onDismissRequest = { deleting = null },
+                containerColor = Color(0xFF1A1A24),
+                title = { Text(tr(R.string.auto_sage_delete_chat), color = Color.White, fontSize = 17.sp) },
+                text = { Text(SageChatsCore.title(chat), color = Color(0xFFC8C8D0)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val inList = showChats
+                        SageChats.delete(context, chat.id)
+                        deleting = null
+                        clean()
+                        showChats = inList
+                    }) { Text(tr(R.string.files_act_delete), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel), color = Color.Gray) } }
+            )
+        }
+    }
+}

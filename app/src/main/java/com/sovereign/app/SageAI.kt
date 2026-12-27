@@ -78,7 +78,8 @@ object SageAI {
 
     private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
 
-    data class Turn(val role: String, val text: String)
+    /** [local] turns (egg hunt answers) stay on the phone: they are never sent to an AI provider. */
+    data class Turn(val role: String, val text: String, val local: Boolean = false)
 
     // Sage Diagnostics (founder pick, Nov 30, 2026): a live snapshot of
     // THIS phone, rebuilt on every ask and folded into the system prompt,
@@ -141,63 +142,33 @@ object SageAI {
         return SYSTEM_PROMPT + "\n\nLIVE SNAPSHOT OF THIS PHONE (taken just now - when the user asks about battery, storage, memory, speed, health or problems, answer from THESE numbers, never generic advice; if a reading is not listed here, say you do not have it):\n" + buildDeviceSnapshot(context)
     }
 
-    private const val HISTORY_KEY = "sage_history_json"
     private const val MAX_TURNS = 20
 
-    fun loadHistory(context: Context): List<Turn> {
-        val raw = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).getString(HISTORY_KEY, "") ?: ""
-        if (raw.isBlank()) return emptyList()
-        return try {
-            val arr = JSONArray(raw)
-            val out = mutableListOf<Turn>()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                out.add(Turn(o.optString("r"), o.optString("t")))
-            }
-            out
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    /** What an AI provider sees of chat [id]: its latest turns, without the local ones. */
+    private fun loadHistory(context: Context, id: Long): List<Turn> =
+        SageChats.all(context).firstOrNull { it.id == id }?.turns.orEmpty().filter { !it.local }.takeLast(MAX_TURNS)
 
-    fun clearHistory(context: Context) {
-        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().remove(HISTORY_KEY).apply()
-    }
-
-    private fun recordTurns(context: Context, userText: String, sageText: String) {
-        val turns = loadHistory(context).toMutableList()
-        turns.add(Turn("user", userText))
-        turns.add(Turn("sage", sageText))
-        val arr = JSONArray()
-        turns.takeLast(MAX_TURNS).forEach { t ->
-            arr.put(JSONObject().apply { put("r", t.role); put("t", t.text) })
-        }
-        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().putString(HISTORY_KEY, arr.toString()).apply()
-    }
-
-    /** Records a message Sage initiated (an alert) into the chat history. */
-    fun noteProactive(context: Context, text: String) {
-        val turns = loadHistory(context).toMutableList()
-        turns.add(Turn("sage", text))
-        val arr = JSONArray()
-        turns.takeLast(MAX_TURNS).forEach { t ->
-            arr.put(JSONObject().apply { put("r", t.role); put("t", t.text) })
-        }
-        context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE).edit().putString(HISTORY_KEY, arr.toString()).apply()
-    }
+    /** Records a message Sage initiated (an alert) into the open chat. */
+    fun noteProactive(context: Context, text: String) =
+        SageChats.add(context, SageChats.openId(context), listOf(Turn("sage", text)))
 
     suspend fun askSage(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
         lastError = ""
         claudeOutOfCredits = false
         sovereignEggReply(prompt)?.let { return@withContext it }
-        sageHuntReply(context, prompt)?.let { return@withContext it }
+        // The answer goes into the chat it was asked in, even if another one is opened meanwhile.
+        val chat = SageChats.openId(context)
+        sageHuntReply(context, prompt)?.let {
+            SageChats.add(context, chat, listOf(Turn("user", prompt, local = true), Turn("sage", it, local = true)))
+            return@withContext it
+        }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
         val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
-        val history = loadHistory(context)
+        val history = loadHistory(context, chat)
         val system = diagnosticsSystemPrompt(context)
 
         val errorMsg = tr(R.string.sai_sage_is_taking_a_nap_check)
@@ -245,7 +216,7 @@ object SageAI {
             } else if (answeredByClaude) {
                 claudeLowWarning(context)?.let { w -> finalReply += w }
             }
-            recordTurns(context, prompt, finalReply)
+            SageChats.add(context, chat, listOf(Turn("user", prompt), Turn("sage", finalReply)))
             finalReply
         } else if (lastError.isNotBlank()) {
             errorMsg + "\n\nDetails: " + lastError
