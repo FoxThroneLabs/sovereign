@@ -42,6 +42,23 @@ object MagiskGrants {
     /** SQL fragment: a row whose expiry has passed. magiskd ignores such rows. */
     private const val EXPIRED = "until>0 AND until<=strftime('%s','now')"
 
+    /**
+     * Allowed apps are quiet. With log/notify on, magiskd starts a `content call` to
+     * SovereignMagiskProvider for EVERY su request, and we ignore it for an allowed app
+     * (SuAccess.onEngineCallback). When Sovereign isn't running, each of those holds one
+     * of system_server's 32 binder threads until our process is up; an app that uses root
+     * a lot can take them all, and then no app can start and the phone freezes.
+     */
+    internal const val QUIET_ALLOWED =
+        "UPDATE policies SET logging=0,notification=0 WHERE policy=$ALLOW AND (logging<>0 OR notification<>0)"
+
+    /** One policy row. Only an app that isn't allowed has anything to tell us. */
+    internal fun policyRow(uid: Int, policy: Int, untilSec: Long = 0L): String {
+        val tell = if (policy == ALLOW) 0 else 1
+        return "REPLACE INTO policies (uid,policy,until,logging,notification) " +
+            "VALUES ($uid,$policy,${untilSec.coerceAtLeast(0L)},$tell,$tell)"
+    }
+
     private fun nowSec(): Long = System.currentTimeMillis() / 1000L
 
     /**
@@ -144,23 +161,21 @@ object MagiskGrants {
 
     /**
      * Set a uid's policy to [policy] (ALLOW grants, DENY blocks). REPLACE keeps
-     * exactly one row per uid — the same shape Magisk's own MagiskDB.setPolicy
-     * writes, logging + notification on. [untilSec] is the expiry in epoch
+     * exactly one row per uid, like Magisk's own MagiskDB.setPolicy, but quiet for
+     * an allowed app ([QUIET_ALLOWED]). [untilSec] is the expiry in epoch
      * seconds; 0 (the default) means forever. magiskd reads this on the uid's
      * next su request, so a pre-grant here means that app is allowed without a
      * live prompt (which is what the Magisk engine still lacks).
      */
     suspend fun setPolicy(uid: Int, policy: Int, untilSec: Long = 0L): Boolean = withContext(Dispatchers.IO) {
-        val sql = "REPLACE INTO policies (uid,policy,until,logging,notification) " +
-            "VALUES ($uid,$policy,${untilSec.coerceAtLeast(0L)},1,1)"
-        val r = ForeignRoot.execute("magisk --sqlite \"$sql\"")
+        val r = ForeignRoot.execute("magisk --sqlite \"${policyRow(uid, policy, untilSec)}\"")
         r != null && r.exitCode == 0
     }
 
     /**
      * Write a uid's full policy row, choosing the logging/notification flags.
      * Used when denying (flags off, so the engine stops calling us about that
-     * app) vs. granting (SovereignSu/setPolicy keeps them on).
+     * app).
      */
     suspend fun setPolicyFull(
         uid: Int,
@@ -184,7 +199,7 @@ object MagiskGrants {
      *
      *   - a uid with no row      -> insert QUERY (still denied) with log+notify on
      *   - a uid whose policy != ALLOW -> keep the policy, turn log+notify on
-     *   - an ALLOW row           -> left untouched (already granted)
+     *   - an ALLOW row           -> grant untouched, log+notify off ([QUIET_ALLOWED])
      *
      * Statements are batched into a few `magisk --sqlite` calls. Returns true
      * only if every batch ran (or there was nothing to do).
@@ -192,9 +207,10 @@ object MagiskGrants {
     suspend fun enableWatch(uids: List<Int>): Boolean = withContext(Dispatchers.IO) {
         // A timed grant that ran out is ignored by magiskd entirely, notify flags
         // included, so that app would be denied with no prompt. Turn every expired
-        // row back into an undecided, watched one (forever, log+notify on).
+        // row back into an undecided, watched one (forever, log+notify on). Then quiet
+        // the allowed ones, which older versions left on.
         ForeignRoot.execute(
-            "magisk --sqlite \"UPDATE policies SET policy=$QUERY,until=0,logging=1,notification=1 WHERE $EXPIRED\""
+            "magisk --sqlite \"UPDATE policies SET policy=$QUERY,until=0,logging=1,notification=1 WHERE $EXPIRED; $QUIET_ALLOWED\""
         )
         if (uids.isEmpty()) return@withContext true
         val existing = allPolicies()
@@ -205,7 +221,7 @@ object MagiskGrants {
                     "INSERT INTO policies (uid,policy,until,logging,notification) " +
                         "VALUES ($uid,$QUERY,0,1,1)"
                 )
-                ALLOW -> { /* already granted; leave it alone */ }
+                ALLOW -> { /* already granted, and quiet */ }
                 else -> stmts.add("UPDATE policies SET logging=1,notification=1 WHERE uid=$uid")
             }
         }

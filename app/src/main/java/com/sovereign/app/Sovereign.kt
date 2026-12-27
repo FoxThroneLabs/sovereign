@@ -9263,7 +9263,7 @@ suspend fun applyRootSpace(
         withContext(Dispatchers.IO) {
             space.suPolicies.forEach { (uid, policy) ->
                 if (policy == 2 || policy == 1) {
-                    RootShell.execute("magisk --sqlite \"REPLACE INTO policies (uid, policy, until, logging, notification) VALUES ($uid, $policy, 0, 1, 1)\"")
+                    RootShell.execute("magisk --sqlite \"${MagiskGrants.policyRow(uid, policy)}\"")
                 } else {
                     RootShell.execute("magisk --sqlite \"DELETE FROM policies WHERE uid=$uid\"")
                 }
