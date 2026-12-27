@@ -74,7 +74,7 @@ object EdgeLight {
         0xFFFFB35C.toInt(), 0xFFFF8AC2.toInt(), 0xFFB6FF3C.toInt(), 0xFFF5F5F5.toInt()
     )
 
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private var lastShownAt = 0L
     private var showing = false
 
