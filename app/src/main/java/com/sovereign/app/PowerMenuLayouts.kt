@@ -102,7 +102,7 @@ object PowerMenuLayouts {
         "carousel" -> 0.5f to 0.32f
         "chandelier" -> 0.5f to 0.65f
         "cascade" -> 0.87f to 0.42f
-        "corner_frame" -> 0.5f to 0.52f
+        "corner_frame" -> 0.5f to 0.57f
         "infinity" -> 0.5f to 0.86f
         "constellation" -> 0.5f to 0.42f
         "arc_fan" -> 0.76f to 0.18f
