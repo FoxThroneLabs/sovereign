@@ -3197,7 +3197,7 @@
     <string name="spy_limits">Tidak bisa menghentikan telepon atau SMS penipuan, atau situs baru yang belum dilaporkan siapa pun.</string>
     <string name="spy_by_hand">Untuk mengaktifkannya, Sovereign perlu root atau Foxlink. Manual: salin alamatnya, buka Setelan, lalu DNS Pribadi, dan tempel sebagai penyedia.</string>
     <string name="spy_copy">Salin alamat</string>
-    <string name="spy_copied">Alamat disalin. Tempel di DNS Pribadi pada setelan Android.</string>
+    <string name="spy_copied">Disalin. Tempel di DNS Pribadi.</string>
     <string name="spy_open_settings">Buka setelan</string>
     <string name="spy_use_quad9">Pakai Quad9</string>
     <string name="spy_test">Uji</string>
@@ -3207,9 +3207,9 @@
     <string name="spy_working">Sedang diproses…</string>
     <string name="spy_turned_on">Penangkap mata-mata aktif.</string>
     <string name="spy_turned_off">Penangkap mata-mata nonaktif.</string>
-    <string name="spy_own_dns_left">Kamu memakai DNS pribadi sendiri, jadi tidak diubah. Kamu bisa menggantinya di kartu Penangkap mata-mata di Alat.</string>
-    <string name="spy_network_refused">Jaringan ini tidak berfungsi dengan DNS itu, jadi setelan sebelumnya dikembalikan.</string>
-    <string name="spy_failed">Tidak berhasil. Pastikan Sovereign punya root atau Foxlink terhubung.</string>
+    <string name="spy_own_dns_left">DNS pribadimu tidak diubah.</string>
+    <string name="spy_network_refused">DNS itu tidak berfungsi di sini. Yang lama kembali.</string>
+    <string name="spy_failed">Gagal. Perlu root atau Foxlink.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">DNS mengubah nama situs menjadi alamat untuk semua aplikasi. Pilih siapa yang melakukannya. Koneksinya terenkripsi, dan VPN bisa memakai DNS sendiri.</string>
     <string name="dns_by_hand">Untuk mengubahnya, Sovereign perlu root atau Foxlink. Tanpa itu, ketuk pilihan untuk menyalin alamatnya, lalu tempel di DNS Pribadi pada setelan Android.</string>

@@ -3198,7 +3198,7 @@
     <string name="spy_limits">Dolandırıcı aramaları ve mesajları ya da henüz kimsenin bildirmediği yeni bir siteyi durduramaz.</string>
     <string name="spy_by_hand">Senin yerine açması için Sovereign\'in root veya Foxlink\'e ihtiyacı var. Elle: adresi kopyala, Ayarlar\'ı, sonra Özel DNS\'i aç ve sağlayıcı olarak yapıştır.</string>
     <string name="spy_copy">Adresi kopyala</string>
-    <string name="spy_copied">Adres kopyalandı. Android ayarlarında Özel DNS bölümüne yapıştır.</string>
+    <string name="spy_copied">Kopyalandı. Özel DNS\'e yapıştır.</string>
     <string name="spy_open_settings">Ayarları aç</string>
     <string name="spy_use_quad9">Quad9 kullan</string>
     <string name="spy_test">Test et</string>
@@ -3208,9 +3208,9 @@
     <string name="spy_working">Yapılıyor…</string>
     <string name="spy_turned_on">Casus avcısı açık.</string>
     <string name="spy_turned_off">Casus avcısı kapalı.</string>
-    <string name="spy_own_dns_left">Kendi özel DNS\'ini kullanıyorsun, ona dokunulmadı. Araçlar\'daki Casus avcısı kartından değiştirebilirsin.</string>
-    <string name="spy_network_refused">Bu ağ o DNS ile çalışmıyor, önceki ayarın geri geldi.</string>
-    <string name="spy_failed">Olmadı. Sovereign\'in root\'u olduğunu veya Foxlink\'in bağlı olduğunu kontrol et.</string>
+    <string name="spy_own_dns_left">Kendi özel DNS\'ine dokunulmadı.</string>
+    <string name="spy_network_refused">Bu DNS burada çalışmıyor. Eskisi geri geldi.</string>
+    <string name="spy_failed">Olmadı. Root veya Foxlink gerekir.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">DNS, tüm uygulamalar için site adlarını adrese çevirir. Bunu telefonun için kimin yapacağını seç. Bağlantı şifrelidir; VPN kendi DNS\'ini kullanabilir.</string>
     <string name="dns_by_hand">Senin yerine değiştirmesi için Sovereign\'in root veya Foxlink\'e ihtiyacı var. Yoksa bir seçeneğe dokunup adresini kopyala ve Android ayarlarında Özel DNS\'e yapıştır.</string>

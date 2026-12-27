@@ -1278,6 +1278,7 @@ class MainActivity : ComponentActivity() {
         StorageForecast.schedule(applicationContext)
         StorageForecast.recordSnapshot(applicationContext)
         if (ModuleUpdates.notifyOn(applicationContext)) ModuleUpdates.schedule(applicationContext)
+        if (savedInstanceState == null) lifecycleScope.launch { PrivateDns.finishInterrupted(applicationContext) }
         captureWidgetIntent(intent)
         Stage3Shizuku.onAppLaunch(applicationContext)
         // Arm the Magisk su-request watcher on launch (no-op off the Magisk

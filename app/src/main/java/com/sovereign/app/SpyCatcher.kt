@@ -1,6 +1,7 @@
 package com.sovereign.app
 
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -169,8 +170,8 @@ object SpyCatcher {
         }
         val hosts = SystemlessHosts.state().status
         if (hosts.on && hosts.scam > 0) {
-            // The hosts file itself goes too when Spy Catcher was the only reason for it.
-            if (p.getBoolean("started_hosts", false) && hosts.blocked == 0) SystemlessHosts.disable()
+            // The hosts file itself goes too when nothing but Spy Catcher ever wrote to it.
+            if (p.getBoolean("started_hosts", false) && hosts.untouched) SystemlessHosts.disable()
             else SystemlessHosts.clearScam()
         }
         p.edit().clear().apply()
@@ -223,12 +224,17 @@ object SpyCatcher {
         }
     }
 
+    /** Asked fresh where Android allows it; before Android 10 a remembered answer can linger a few minutes. */
+    private suspend fun dnsTestSiteOpen(): Boolean =
+        if (Build.VERSION.SDK_INT >= 29) PrivateDns.leadsSomewhere(SpyCatcherCore.DNS_TEST_SITE)
+        else PrivateDns.resolves(SpyCatcherCore.DNS_TEST_SITE)
+
     /** A real try: a normal site must load, and a site each active layer blocks must not. */
     suspend fun test(c: Context): Test = withContext(Dispatchers.IO) {
-        if (!PrivateDns.resolves(SpyCatcherCore.NORMAL_SITE)) return@withContext Test.OFFLINE
+        if (!PrivateDns.leadsSomewhere(SpyCatcherCore.NORMAL_SITE)) return@withContext Test.OFFLINE
         val s = state(c)
         val sample = prefs(c).getString("sample", null)
-        val dnsOk = s.dns != SpyCatcherCore.Dns.OURS || !PrivateDns.resolves(SpyCatcherCore.DNS_TEST_SITE)
+        val dnsOk = s.dns != SpyCatcherCore.Dns.OURS || !dnsTestSiteOpen()
         val listOk = s.scamSites == 0 || sample == null || !PrivateDns.resolves(sample)
         if (s.active && dnsOk && listOk) Test.WORKING else Test.NOT_BLOCKED
     }

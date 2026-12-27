@@ -3198,7 +3198,7 @@
     <string name="spy_limits">It can\'t stop scam calls or texts, or a new scam site nobody has reported yet.</string>
     <string name="spy_by_hand">To switch it on for you, Sovereign needs root or Foxlink. By hand: copy the address, open Settings, then Private DNS, and paste it as the provider.</string>
     <string name="spy_copy">Copy address</string>
-    <string name="spy_copied">Address copied. Paste it under Private DNS in Android\'s settings.</string>
+    <string name="spy_copied">Copied. Paste it under Private DNS.</string>
     <string name="spy_open_settings">Open settings</string>
     <string name="spy_use_quad9">Use Quad9 instead</string>
     <string name="spy_test">Test it</string>
@@ -3208,9 +3208,9 @@
     <string name="spy_working">Working on it…</string>
     <string name="spy_turned_on">Spy Catcher is on.</string>
     <string name="spy_turned_off">Spy Catcher is off.</string>
-    <string name="spy_own_dns_left">You use your own private DNS, so that was left alone. You can switch it on the Spy Catcher card in Tools.</string>
-    <string name="spy_network_refused">This network doesn\'t work with that DNS, so your earlier setting is back.</string>
-    <string name="spy_failed">That didn\'t work. Check that Sovereign has root or Foxlink is connected.</string>
+    <string name="spy_own_dns_left">Your own private DNS was left as it is.</string>
+    <string name="spy_network_refused">That DNS doesn\'t work here. Your old one is back.</string>
+    <string name="spy_failed">That didn\'t work. It needs root or Foxlink.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">DNS turns site names into addresses for every app. Pick who does that for your phone. The connection is encrypted, and a VPN may use its own instead.</string>
     <string name="dns_by_hand">To change it for you, Sovereign needs root or Foxlink. Without them, tap a choice to copy its address, then paste it under Private DNS in Android\'s settings.</string>

@@ -5,7 +5,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.DnsResolver
 import android.os.Build
+import android.os.CancellationSignal
+import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -37,10 +40,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetAddress
+import kotlin.coroutines.resume
 
 /**
  * Android's own Private DNS setting (encrypted DNS for every app), changed through
@@ -111,6 +118,41 @@ object PrivateDns {
         false
     }
 
+    /**
+     * Asks the phone's DNS right now, skipping everything it remembers. Remembered
+     * answers keep working for minutes after DNS breaks, so they prove nothing.
+     * Null when no DNS server answered; an empty list when it said "no such site".
+     */
+    suspend fun askNow(host: String): List<InetAddress>? {
+        if (Build.VERSION.SDK_INT < 29) {
+            // No way to skip the memory here: a name never asked before does the same.
+            return withContext(Dispatchers.IO) {
+                try { InetAddress.getAllByName("s${System.nanoTime()}.github.io").toList() } catch (e: Exception) { null }
+            }
+        }
+        return withTimeoutOrNull(4000) {
+            suspendCancellableCoroutine { cont ->
+                val cancel = CancellationSignal()
+                cont.invokeOnCancellation { cancel.cancel() }
+                DnsResolver.getInstance().query(null, host, DnsResolver.FLAG_NO_CACHE_LOOKUP, { it.run() }, cancel,
+                    object : DnsResolver.Callback<List<InetAddress>> {
+                        override fun onAnswer(answer: List<InetAddress>, rcode: Int) {
+                            // 0 = found, 3 = no such site; anything else is a server that failed.
+                            if (cont.isActive) cont.resume(if (rcode == 0 || rcode == 3) answer else null)
+                        }
+
+                        override fun onError(error: DnsResolver.DnsException) {
+                            if (cont.isActive) cont.resume(null)
+                        }
+                    })
+            }
+        }
+    }
+
+    /** True when DNS leads [host] somewhere real, asked fresh. */
+    suspend fun leadsSomewhere(host: String): Boolean =
+        askNow(host).orEmpty().any { !it.isAnyLocalAddress && !it.isLoopbackAddress }
+
     private fun networkUses(c: Context, host: String): Boolean = try {
         val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val lp = cm.getLinkProperties(cm.activeNetwork)
@@ -124,21 +166,44 @@ object PrivateDns {
      * through it: some networks (work, school, hotel) refuse it, which would leave the
      * phone offline, so then the setting from before comes straight back. Offline there
      * is nothing to try it on, and it is kept for the next network.
+     *
+     * The try runs to its end even when the user leaves the screen meanwhile, and what to
+     * go back to is saved first, so [finishInterrupted] can do it if the app was killed.
      */
-    suspend fun set(c: Context, to: DnsCore.Setting): Change = withContext(Dispatchers.IO) {
+    suspend fun set(c: Context, to: DnsCore.Setting): Change = withContext(Dispatchers.IO + NonCancellable) {
         val before = read(c)
-        val online = resolves("example.com")
+        val online = askNow("example.com") != null
         RootShell.execute(DnsCore.command(to))
         val now = read(c)
         if (now.provider != to.provider || (to.provider == null && now.mode != to.mode)) return@withContext Change.FAILED
         val host = to.provider ?: return@withContext Change.DONE
         if (!online) return@withContext Change.DONE
-        repeat(10) {
-            delay(1500)
-            if (networkUses(c, host) && resolves("example.com")) return@withContext Change.DONE
+        trial(c).edit().putBoolean("on", true).putString("host", host)
+            .putString("before_mode", before.mode).putString("before_host", before.host).commit()
+        val deadline = SystemClock.elapsedRealtime() + 15_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(1000)
+            if (networkUses(c, host) && leadsSomewhere("example.com")) {
+                trial(c).edit().clear().commit()
+                return@withContext Change.DONE
+            }
         }
         RootShell.execute(DnsCore.command(before))
+        trial(c).edit().clear().commit()
         Change.NETWORK_REFUSED
+    }
+
+    private fun trial(c: Context) = c.getSharedPreferences("sovereign_dns_trial", Context.MODE_PRIVATE)
+
+    /** At app start: a try that was cut off is finished, unless the provider turned out to work. */
+    suspend fun finishInterrupted(c: Context) = withContext(Dispatchers.IO) {
+        val t = trial(c)
+        if (!t.getBoolean("on", false)) return@withContext
+        if (read(c).provider == t.getString("host", null) && askNow("example.com") == null) {
+            RootShell.execute(DnsCore.command(DnsCore.Setting(t.getString("before_mode", null), t.getString("before_host", null))))
+        }
+        t.edit().clear().commit()
+        Unit
     }
 
     fun copy(c: Context, host: String) =

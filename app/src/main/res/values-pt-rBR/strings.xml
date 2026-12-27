@@ -3199,7 +3199,7 @@
     <string name="spy_limits">Não impede ligações ou mensagens de golpe, nem um site novo que ninguém denunciou ainda.</string>
     <string name="spy_by_hand">Para ativar por você, o Sovereign precisa de root ou Foxlink. Manualmente: copie o endereço, abra Configurações, depois DNS particular, e cole como provedor.</string>
     <string name="spy_copy">Copiar endereço</string>
-    <string name="spy_copied">Endereço copiado. Cole em DNS particular, nas configurações do Android.</string>
+    <string name="spy_copied">Copiado. Cole em DNS particular.</string>
     <string name="spy_open_settings">Abrir configurações</string>
     <string name="spy_use_quad9">Usar Quad9</string>
     <string name="spy_test">Testar</string>
@@ -3209,9 +3209,9 @@
     <string name="spy_working">Um momento…</string>
     <string name="spy_turned_on">O Caçador de espiões está ativado.</string>
     <string name="spy_turned_off">O Caçador de espiões está desativado.</string>
-    <string name="spy_own_dns_left">Você usa seu próprio DNS privado, então ele não foi alterado. Dá para trocar no cartão Caçador de espiões, em Ferramentas.</string>
-    <string name="spy_network_refused">Esta rede não funciona com esse DNS, então sua configuração anterior voltou.</string>
-    <string name="spy_failed">Não funcionou. Verifique se o Sovereign tem root ou se o Foxlink está conectado.</string>
+    <string name="spy_own_dns_left">Seu próprio DNS privado não foi alterado.</string>
+    <string name="spy_network_refused">Esse DNS não funciona aqui. O anterior voltou.</string>
+    <string name="spy_failed">Não funcionou. Precisa de root ou Foxlink.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">O DNS transforma nomes de sites em endereços para todos os apps. Escolha quem faz isso no seu celular. A conexão é criptografada, e uma VPN pode usar o próprio.</string>
     <string name="dns_by_hand">Para mudar por você, o Sovereign precisa de root ou Foxlink. Sem eles, toque em uma opção para copiar o endereço e cole em DNS particular, nas configurações do Android.</string>

@@ -3200,7 +3200,7 @@
     <string name="spy_limits">Не остановит мошеннические звонки и SMS или новый сайт, о котором ещё никто не сообщил.</string>
     <string name="spy_by_hand">Чтобы включить это за тебя, Sovereign нужен рут или Foxlink. Вручную: скопируй адрес, открой Настройки, затем «Персональный DNS-сервер», и вставь его как имя провайдера.</string>
     <string name="spy_copy">Скопировать адрес</string>
-    <string name="spy_copied">Адрес скопирован. Вставь его в разделе «Персональный DNS-сервер» в настройках Android.</string>
+    <string name="spy_copied">Скопировано. Вставь в «Персональный DNS-сервер».</string>
     <string name="spy_open_settings">Открыть настройки</string>
     <string name="spy_use_quad9">Использовать Quad9</string>
     <string name="spy_test">Проверить</string>
@@ -3210,9 +3210,9 @@
     <string name="spy_working">Выполняется…</string>
     <string name="spy_turned_on">«Ловец шпионов» включён.</string>
     <string name="spy_turned_off">«Ловец шпионов» выключен.</string>
-    <string name="spy_own_dns_left">У тебя свой частный DNS, поэтому он не изменён. Переключить можно в карточке «Ловец шпионов» в разделе «Утилиты».</string>
-    <string name="spy_network_refused">Эта сеть не работает с этим DNS, прежняя настройка возвращена.</string>
-    <string name="spy_failed">Не получилось. Проверь, что у Sovereign есть рут или подключён Foxlink.</string>
+    <string name="spy_own_dns_left">Твой частный DNS оставлен как есть.</string>
+    <string name="spy_network_refused">Этот DNS здесь не работает. Вернули прежний.</string>
+    <string name="spy_failed">Не получилось. Нужен рут или Foxlink.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">DNS превращает имена сайтов в адреса для всех приложений. Выбери, кто делает это для твоего телефона. Соединение зашифровано, а VPN может использовать свой DNS.</string>
     <string name="dns_by_hand">Чтобы изменить это за тебя, Sovereign нужен рут или Foxlink. Без них нажми на вариант, чтобы скопировать адрес, и вставь его в «Персональный DNS-сервер» в настройках Android.</string>

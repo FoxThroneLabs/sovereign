@@ -69,6 +69,19 @@ class SpyCatcherCoreTest {
         assertEquals(0 to 1, counts())
         sh(HostsCore.clearScamCommand())
         assertEquals(rom, hosts.readText().trim())
+
+        // Only Spy Catcher's list: nothing of the user's would be lost by removing the file.
+        fun untouched() = HostsCore.parseStatus(sh(HostsCore.statusCommand())).untouched
+        sh(HostsCore.writeScamCommand(scam.path))
+        assertTrue(untouched())
+        // AdAway writes its list in another style; it must be noticed and survive.
+        val adAway = "# made by AdAway\n127.0.0.1 localhost\n127.0.0.1 ad.three\n"
+        hosts.writeText(adAway)
+        sh(HostsCore.writeScamCommand(scam.path))
+        assertEquals(0 to 1, counts())
+        assertFalse(untouched())
+        sh(HostsCore.clearScamCommand())
+        assertEquals(adAway.trim(), hosts.readText().trim())
         dir.deleteRecursively()
     }
 }

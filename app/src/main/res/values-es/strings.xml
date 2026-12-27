@@ -3208,7 +3208,7 @@
     <string name="spy_limits">No puede frenar llamadas ni mensajes de estafa, ni un sitio nuevo que nadie haya denunciado todavía.</string>
     <string name="spy_by_hand">Para activarlo por ti, Sovereign necesita root o Foxlink. A mano: copia la dirección, abre Ajustes, luego DNS privado, y pégala como proveedor.</string>
     <string name="spy_copy">Copiar dirección</string>
-    <string name="spy_copied">Dirección copiada. Pégala en DNS privado, en los ajustes de Android.</string>
+    <string name="spy_copied">Copiada. Pégala en DNS privado.</string>
     <string name="spy_open_settings">Abrir ajustes</string>
     <string name="spy_use_quad9">Usar Quad9</string>
     <string name="spy_test">Probar</string>
@@ -3218,9 +3218,9 @@
     <string name="spy_working">Trabajando…</string>
     <string name="spy_turned_on">Cazador de espías está activado.</string>
     <string name="spy_turned_off">Cazador de espías está desactivado.</string>
-    <string name="spy_own_dns_left">Usas tu propio DNS privado, así que no se tocó. Puedes cambiarlo en la tarjeta Cazador de espías, en Utilidades.</string>
-    <string name="spy_network_refused">Esta red no funciona con ese DNS, así que volvió tu ajuste anterior.</string>
-    <string name="spy_failed">No funcionó. Comprueba que Sovereign tenga root o que Foxlink esté conectado.</string>
+    <string name="spy_own_dns_left">Tu propio DNS privado no se tocó.</string>
+    <string name="spy_network_refused">Ese DNS no funciona aquí. Volvió el anterior.</string>
+    <string name="spy_failed">No funcionó. Necesita root o Foxlink.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">El DNS convierte los nombres de sitios en direcciones para todas las apps. Elige quién lo hace en tu teléfono. La conexión va cifrada, y una VPN puede usar el suyo.</string>
     <string name="dns_by_hand">Para cambiarlo por ti, Sovereign necesita root o Foxlink. Sin ellos, toca una opción para copiar su dirección y pégala en DNS privado, en los ajustes de Android.</string>

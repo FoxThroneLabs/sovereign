@@ -3198,7 +3198,7 @@
     <string name="spy_limits">Betrugsanrufe und -SMS oder eine neue, noch nicht gemeldete Betrugsseite kann es nicht stoppen.</string>
     <string name="spy_by_hand">Zum Einschalten braucht Sovereign Root oder Foxlink. Von Hand: Adresse kopieren, Einstellungen öffnen, dann Privates DNS, und als Anbieter einfügen.</string>
     <string name="spy_copy">Adresse kopieren</string>
-    <string name="spy_copied">Adresse kopiert. Füge sie in den Android-Einstellungen unter Privates DNS ein.</string>
+    <string name="spy_copied">Kopiert. Unter Privates DNS einfügen.</string>
     <string name="spy_open_settings">Einstellungen öffnen</string>
     <string name="spy_use_quad9">Stattdessen Quad9</string>
     <string name="spy_test">Testen</string>
@@ -3208,9 +3208,9 @@
     <string name="spy_working">Einen Moment…</string>
     <string name="spy_turned_on">Spionfänger ist an.</string>
     <string name="spy_turned_off">Spionfänger ist aus.</string>
-    <string name="spy_own_dns_left">Du nutzt dein eigenes privates DNS, es blieb unverändert. Wechseln kannst du es auf der Spionfänger-Karte unter Tools.</string>
-    <string name="spy_network_refused">Dieses Netzwerk funktioniert nicht mit diesem DNS, deine vorige Einstellung ist zurück.</string>
-    <string name="spy_failed">Das hat nicht geklappt. Prüfe, ob Sovereign Root hat oder Foxlink verbunden ist.</string>
+    <string name="spy_own_dns_left">Dein eigenes privates DNS blieb unverändert.</string>
+    <string name="spy_network_refused">Dieses DNS geht hier nicht. Dein altes ist zurück.</string>
+    <string name="spy_failed">Hat nicht geklappt. Braucht Root oder Foxlink.</string>
     <string name="dns_title">DNS</string>
     <string name="dns_desc">DNS übersetzt Seitennamen in Adressen, für jede App. Wähle, wer das für dein Handy macht. Die Verbindung ist verschlüsselt; ein VPN nutzt eventuell sein eigenes.</string>
     <string name="dns_by_hand">Zum Ändern braucht Sovereign Root oder Foxlink. Ohne sie: Tippe auf eine Auswahl, um die Adresse zu kopieren, und füge sie in den Android-Einstellungen unter Privates DNS ein.</string>

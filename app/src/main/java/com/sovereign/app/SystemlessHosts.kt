@@ -111,7 +111,9 @@ object HostsCore {
             "grep -qF ' $TARGET ' /proc/1/mountinfo 2>/dev/null && echo live; " +
             "[ -d $MAGISK_MODULE ] && [ ! -f $MAGISK_MODULE/disable ] && [ ! -f $MAGISK_MODULE/remove ] && echo module; " +
             "[ -f $FILE ] && echo \"blocked $($WITHOUT_SCAM | grep -c '^0\\.0\\.0\\.0 ')\" && " +
-            "echo \"scam $($ONLY_SCAM | grep '^0\\.0\\.0\\.0 ' | grep -vc '^0\\.0\\.0\\.0 www\\.')\"; true"
+            "echo \"scam $($ONLY_SCAM | grep '^0\\.0\\.0\\.0 ' | grep -vc '^0\\.0\\.0\\.0 www\\.')\" && " +
+            // Compared as text, so a list from AdAway or typed by hand counts whatever its style.
+            "[ \"$($WITHOUT_SCAM | grep -v '^$' | md5sum)\" = \"$(grep -v '^$' $ORIG | md5sum)\" ] && echo untouched; true"
 
     /**
      * Ours = the system's original entries + the ad list + Spy Catcher's list when
@@ -139,7 +141,7 @@ object HostsCore {
         "set -e; [ -f $FILE ]; $WITHOUT_SCAM > $DIR/hosts.new; " +
             "cat $DIR/hosts.new > $FILE; rm -f $DIR/hosts.new; sync; echo @@OK"
 
-    data class Status(val on: Boolean, val live: Boolean, val module: Boolean, val blocked: Int, val scam: Int = 0)
+    data class Status(val on: Boolean, val live: Boolean, val module: Boolean, val blocked: Int, val scam: Int = 0, val untouched: Boolean = false)
 
     fun parseStatus(out: String): Status {
         val lines = out.lines().map { it.trim() }
@@ -149,6 +151,7 @@ object HostsCore {
             module = "module" in lines,
             blocked = lines.firstOrNull { it.startsWith("blocked ") }?.removePrefix("blocked ")?.trim()?.toIntOrNull() ?: 0,
             scam = lines.firstOrNull { it.startsWith("scam ") }?.removePrefix("scam ")?.trim()?.toIntOrNull() ?: 0,
+            untouched = "untouched" in lines,
         )
     }
 }
