@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.activity.ComponentActivity
@@ -4108,185 +4109,6 @@ private fun FoxgateParticles(
 }
 
 @Composable
-private fun FoxgateTeleportLayer(
-    progress: Float,
-    accentColor: Color,
-    secondaryColor: Color,
-    screenWidth: Dp,
-    screenHeight: Dp,
-    seatY: Dp? = null
-) {
-    val p = progress.coerceIn(0f, 1f)
-
-    // Landmarks: the foxes wait at the bottom of the screen, the castle portal
-    // opens at the top, and the wheel's fox seat is where Anon lands.
-    val bottomY = screenHeight - 70.dp
-    val topY = 96.dp
-    val seatY = seatY ?: ((screenHeight - 310.dp) / 2 + 41.dp)
-    val centerX = screenWidth / 2
-
-    // Chloe crosses with Anon: beside him at the bottom, out through the
-    // same portal, and she stays up at the castle while he takes the seat.
-    val chloeCenterX: Dp
-    val chloeCenterY: Dp
-    val chloeScale: Float
-    val chloeAlpha: Float
-    when {
-        p < 0.30f -> {
-            chloeCenterX = centerX + 32.dp
-            chloeCenterY = bottomY
-            chloeScale = 1f
-            chloeAlpha = (p / 0.15f).coerceIn(0f, 1f) * 0.95f
-        }
-        p < 0.45f -> {
-            val t = (p - 0.30f) / 0.15f
-            chloeCenterX = centerX + 32.dp
-            chloeCenterY = bottomY
-            chloeScale = 1f - 0.8f * t
-            chloeAlpha = (1f - t) * 0.95f
-        }
-        p < 0.60f -> {
-            chloeCenterX = centerX + 36.dp
-            chloeCenterY = topY
-            chloeScale = 0.2f
-            chloeAlpha = 0f
-        }
-        p < 0.78f -> {
-            val t = (p - 0.60f) / 0.18f
-            chloeCenterX = centerX + 36.dp
-            chloeCenterY = topY
-            chloeScale = 0.2f + 0.8f * t
-            chloeAlpha = t * 0.95f
-        }
-        else -> {
-            chloeCenterX = centerX + 36.dp
-            chloeCenterY = topY
-            chloeScale = 1f
-            chloeAlpha = 0.95f
-        }
-    }
-
-    // Anon's path: idle at the bottom beside Chloe, blink out, reappear
-    // through the top portal, then glide down into the wheel seat.
-    val anonCenterX: Dp
-    val anonCenterY: Dp
-    val anonScale: Float
-    val anonAlpha: Float
-    when {
-        p < 0.30f -> {
-            anonCenterX = centerX - 32.dp
-            anonCenterY = bottomY
-            anonScale = 1f
-            anonAlpha = 1f
-        }
-        p < 0.45f -> {
-            val t = (p - 0.30f) / 0.15f
-            anonCenterX = centerX - 32.dp
-            anonCenterY = bottomY
-            anonScale = 1f - 0.8f * t
-            anonAlpha = 1f - t
-        }
-        p < 0.60f -> {
-            anonCenterX = centerX
-            anonCenterY = topY
-            anonScale = 0.2f
-            anonAlpha = 0f
-        }
-        p < 0.78f -> {
-            val t = (p - 0.60f) / 0.18f
-            anonCenterX = centerX
-            anonCenterY = topY
-            anonScale = 0.2f + 0.85f * t
-            anonAlpha = t
-        }
-        else -> {
-            val t = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
-            anonCenterX = centerX
-            anonCenterY = topY + (seatY - topY) * t
-            anonScale = 1.05f - 0.05f * t
-            anonAlpha = if (p < 0.97f) 1f else (1f - (p - 0.97f) / 0.03f).coerceIn(0f, 1f)
-        }
-    }
-
-    // The castle portal: twin rings that bloom at the top while Anon crosses.
-    val portalT = ((p - 0.40f) / 0.45f).coerceIn(0f, 1f)
-    val portalAlpha = if (portalT <= 0f || portalT >= 1f) 0f else kotlin.math.sin(portalT * Math.PI).toFloat() * 0.9f
-    val portalScale = 0.7f + 0.45f * portalT
-
-    // A burst ring at the bottom where Anon blinks out.
-    val burstT = ((p - 0.28f) / 0.22f).coerceIn(0f, 1f)
-    val burstAlpha = if (burstT <= 0f || burstT >= 1f) 0f else (1f - burstT) * 0.8f
-    val burstSize = 48.dp + 46.dp * burstT
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (burstAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX - 32.dp - burstSize / 2, y = bottomY - burstSize / 2)
-                    .size(burstSize)
-                    .border(2.dp, accentColor.copy(alpha = burstAlpha), CircleShape)
-            )
-        }
-
-        if (burstAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX + 32.dp - burstSize / 2, y = bottomY - burstSize / 2)
-                    .size(burstSize)
-                    .border(2.dp, secondaryColor.copy(alpha = burstAlpha), CircleShape)
-            )
-        }
-
-        if (portalAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX - 42.dp, y = topY - 42.dp)
-                    .size(84.dp)
-                    .graphicsLayer(scaleX = portalScale, scaleY = portalScale, alpha = portalAlpha)
-                    .border(3.dp, accentColor, CircleShape)
-            )
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX - 30.dp, y = topY - 30.dp)
-                    .size(60.dp)
-                    .graphicsLayer(scaleX = portalScale, scaleY = portalScale, alpha = portalAlpha * 0.8f)
-                    .border(2.dp, secondaryColor, CircleShape)
-            )
-        }
-
-        // Chloe - smaller, secondary ring, lands at the top beside the portal.
-        if (chloeAlpha > 0f) {
-            Image(
-                painter = painterResource(id = R.drawable.fox_logo),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .offset(x = chloeCenterX - 17.dp, y = chloeCenterY - 17.dp)
-                    .size(34.dp)
-                    .graphicsLayer(scaleX = chloeScale, scaleY = chloeScale, alpha = chloeAlpha)
-                    .clip(CircleShape)
-                    .border(2.dp, secondaryColor, CircleShape)
-            )
-        }
-
-        // Anon - the traveler.
-        if (anonAlpha > 0f) {
-            Image(
-                painter = painterResource(id = R.drawable.fox_logo),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .offset(x = anonCenterX - 24.dp, y = anonCenterY - 24.dp)
-                    .size(48.dp)
-                    .graphicsLayer(scaleX = anonScale, scaleY = anonScale, alpha = anonAlpha)
-                    .clip(CircleShape)
-                    .border(2.dp, accentColor, CircleShape)
-            )
-        }
-    }
-}
-
-@Composable
 internal fun FoxgatePortalOverlay(
     accentColor: Color,
     secondaryColor: Color,
@@ -4319,20 +4141,10 @@ internal fun FoxgatePortalOverlay(
     }
     var isClosing by remember { mutableStateOf(false) }
     val portalScaleAnim = remember { Animatable(0f) }
-    val teleportAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
 
     LaunchedEffect(Unit) {
-        if (fxTeleport) {
-            launch {
-                teleportAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
-                )
-            }
-            kotlinx.coroutines.delay(430)
-        }
         portalScaleAnim.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 330, easing = FastOutSlowInEasing)
@@ -4367,6 +4179,16 @@ internal fun FoxgatePortalOverlay(
             contentAlignment = Alignment.Center
         ) {
             val currentScale = portalScaleAnim.value
+            // Fox Teleport's portal sits above the buttons, so they move down to make room.
+            var listHeight by remember { mutableStateOf(0.dp) }
+            val localDensity = LocalDensity.current
+            val room = when {
+                !fxTeleport -> null
+                wheel -> FoxTeleport.room(maxWidth.value, maxHeight.value, foxgateWheelHalf(maxWidth).value, 132f)
+                listHeight > 0.dp -> FoxTeleport.room(maxWidth.value, maxHeight.value, listHeight.value / 2f, 34f)
+                else -> null
+            }
+            val shift = (room?.shift ?: 0f).dp
 
             if (design != null) {
                 FoxgateAmbient(
@@ -4385,7 +4207,7 @@ internal fun FoxgatePortalOverlay(
                     fxRunes = fxRunes,
                     fxOrbs = fxOrbs,
                     fxEyeFlare = fxEyeFlare,
-                    foxHidden = fxTeleport && teleportAnim.value < 0.99f,
+                    shift = shift,
                     isSafeModeChecked = isSafeModeChecked,
                     onSafeModeToggle = onSafeModeToggle,
                     onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
@@ -4394,6 +4216,7 @@ internal fun FoxgatePortalOverlay(
             } else
             Box(
                 modifier = Modifier
+                    .offset(y = shift)
                     .size(310.dp)
                     .graphicsLayer(scaleX = currentScale, scaleY = currentScale, alpha = currentScale.coerceIn(0f, 1f))
                     .clickable(enabled = false) {},
@@ -4421,6 +4244,7 @@ internal fun FoxgatePortalOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(unbounded = true)
+                        .onSizeChanged { listHeight = with(localDensity) { it.height.toDp() } }
                         .padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -4428,7 +4252,6 @@ internal fun FoxgatePortalOverlay(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
-                            .graphicsLayer(alpha = if (fxTeleport && teleportAnim.value < 0.99f) 0f else 1f)
                             .clickable { animateClose(onDismiss) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -4596,14 +4419,12 @@ internal fun FoxgatePortalOverlay(
                 }
             }
 
-            if (fxTeleport) {
-                FoxgateTeleportLayer(
-                    progress = teleportAnim.value,
-                    accentColor = accentColor,
-                    secondaryColor = secondaryColor,
-                    screenWidth = maxWidth,
-                    screenHeight = maxHeight,
-                    seatY = if (wheel) maxHeight / 2 else null
+            if (room != null) {
+                FoxTeleportLayer(
+                    portalY = room.centerY.dp,
+                    ringSize = room.ring.dp,
+                    seatY = maxHeight / 2 + shift - if (wheel) 0.dp else listHeight / 2 - 25.dp,
+                    alpha = { portalScaleAnim.value }
                 )
             }
         }
