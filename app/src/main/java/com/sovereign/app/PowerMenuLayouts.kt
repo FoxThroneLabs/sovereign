@@ -102,6 +102,7 @@ object PowerMenuLayouts {
         "carousel" -> 0.5f to 0.32f
         "chandelier" -> 0.5f to 0.65f
         "cascade" -> 0.87f to 0.42f
+        "side_rail" -> 0.40f to 0.47f
         "corner_frame" -> 0.5f to 0.57f
         "infinity" -> 0.5f to 0.86f
         "constellation" -> 0.5f to 0.42f
@@ -188,7 +189,7 @@ object PowerMenuLayouts {
                 val f = if (count <= 1) 0.5 else i.toDouble() / (count - 1)
                 val a = Math.toRadians(180.0 - 180.0 * f)
                 val d = kotlin.math.abs(2f * f.toFloat() - 1f)
-                FoxgateBtnPos(0.5f + 0.42f * cos(a).toFloat(), 0.30f + 0.38f * sin(a).toFloat(), 1.12f - 0.17f * d)
+                FoxgateBtnPos(0.5f + 0.44f * cos(a).toFloat(), 0.28f + 0.42f * sin(a).toFloat(), 1.12f - 0.17f * d)
             }
             "side_rail" -> spread(count).map { t ->
                 FoxgateBtnPos(0.85f, 0.08f + 0.82f * t)
@@ -209,13 +210,12 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.5f + r * cos(a).toFloat(), 0.47f + r * 0.84f * sin(a).toFloat(), 0.8f + 0.35f * f)
             }
             "infinity" -> (0 until count).map { i ->
-                val t = Math.PI / 2.0 + i * 2.0 * Math.PI / count
+                val t = (i + 0.5) * 2.0 * Math.PI / count
                 val d = 1.0 + sin(t) * sin(t)
-                FoxgateBtnPos(
-                    0.5f + (0.44 * cos(t) / d).toFloat(),
-                    0.42f + (0.28 * sin(t) * cos(t) / d).toFloat(),
-                    if (i == 0) 0.75f else 0.95f
-                )
+                val px = 0.5f + (0.45 * cos(t) / d).toFloat()
+                val py = 0.47f + (0.36 * sin(t) * cos(t) / d).toFloat()
+                val dc = kotlin.math.hypot((px - 0.5f) * 0.443f, py - 0.47f)
+                FoxgateBtnPos(px, py, if (dc < 0.09f) 0.85f else 0.95f)
             }
             "chandelier" -> {
                 val topCount = (count + 1) / 2
@@ -330,8 +330,8 @@ internal fun FoxgateArranged(
                             val t = k * 2.0 * Math.PI / 72
                             val d = 1.0 + sin(t) * sin(t)
                             Offset(
-                                sx + (0.5f + (0.44 * cos(t) / d).toFloat()) * sw,
-                                st + (0.42f + (0.28 * sin(t) * cos(t) / d).toFloat()) * sh
+                                sx + (0.5f + (0.45 * cos(t) / d).toFloat()) * sw,
+                                st + (0.47f + (0.36 * sin(t) * cos(t) / d).toFloat()) * sh
                             )
                         }
                         val ip = Path()
@@ -419,7 +419,7 @@ internal fun FoxgateArranged(
                         Text(spell.icon, fontSize = 24.sp)
                     }
                 }
-                val labelAbove = (layoutId == "carousel" && i % 2 == 1) || (layoutId == "crown_arc" && i % 2 == 0)
+                val labelAbove = (layoutId == "carousel" && i % 2 == 1 && i != spots.size / 2) || (layoutId == "crown_arc" && i % 2 == 0) || (layoutId == "infinity" && spot.y < 0.47f)
                 Box(
                     modifier = Modifier
                         .offset(
