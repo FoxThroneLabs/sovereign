@@ -575,7 +575,6 @@
     <string name="pick_the_stock_init_boot_img_for_your_exact_buil">"Elige el init_boot.img ORIGINAL para TU versión exacta. Sácalo del "</string>
     <string name="pick_your_discord_username_now_so_a_find_is_one">Elige ahora tu nombre de usuario de Discord, para que un hallazgo esté a un toque del tablero.</string>
     <string name="pill_bottom_bar">Barra inferior de píldora</string>
-    <string name="planned_tweaks_status_bar_clock_position_battery">Ajustes planeados: posición del reloj en la barra de estado, estilo del icono de batería, diseño de ajustes rápidos, estilo de la barra de navegación, doble toque para dormir. Ninguno está aplicado ahora mismo — llegan con el root.</string>
     <string name="point_the_camera_at_the_qr_code_the_account_show">Apunta la cámara al código QR que muestra la cuenta al activar la verificación en dos pasos. La decodificación ocurre en este dispositivo — no se envía nada a ningún sitio.</string>
     <string name="port">Puerto</string>
     <string name="predictions">Predicciones</string>
@@ -980,7 +979,6 @@
     <string name="lbl_app_settings">Ajustes de la aplicación</string>
     <string name="lbl_app_timeline">Cronología de aplicaciones</string>
     <string name="lbl_app_update">Actualización de la aplicación</string>
-    <string name="lbl_applied">Aplicado</string>
     <string name="lbl_apps">Aplicaciones</string>
     <string name="lbl_assistant">Asistente</string>
     <string name="lbl_authorized_apps">Aplicaciones autorizadas</string>
@@ -2012,7 +2010,6 @@
     <string name="sv_eye_flare">Destello de ojos</string>
     <string name="sv_rune_ring">Anillo de runas</string>
     <string name="sv_orbiting_orbs">Orbes en órbita</string>
-    <string name="sv_none_needs_root">Ninguno: necesita root</string>
     <string name="sv_october_19_2026">19 de octubre de 2026</string>
     <string name="sv_beta_period">Periodo beta</string>
     <string name="sv_ended">Terminó %1$s</string>

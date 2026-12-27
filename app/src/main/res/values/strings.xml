@@ -570,7 +570,6 @@
     <string name="pick_the_stock_init_boot_img_for_your_exact_buil">"Pick the STOCK init_boot.img for YOUR exact build. Get it from the "</string>
     <string name="pick_your_discord_username_now_so_a_find_is_one">Pick your Discord username now, so a find is one tap from the board.</string>
     <string name="pill_bottom_bar">Pill Bottom Bar</string>
-    <string name="planned_tweaks_status_bar_clock_position_battery">Planned tweaks: status bar clock position, battery icon style, quick-settings layout, nav bar style, double-tap to sleep. None of them are applied right now - they land with root.</string>
     <string name="point_the_camera_at_the_qr_code_the_account_show">Point the camera at the QR code the account shows when you turn on two-factor. Decoding happens on this device — nothing is sent anywhere.</string>
     <string name="port">Port</string>
     <string name="predictions">Predictions</string>
@@ -971,7 +970,6 @@
     <string name="lbl_app_settings">App Settings</string>
     <string name="lbl_app_timeline">App Timeline</string>
     <string name="lbl_app_update">App Update</string>
-    <string name="lbl_applied">Applied</string>
     <string name="lbl_apps">Apps</string>
     <string name="lbl_assistant">Assistant</string>
     <string name="lbl_authorized_apps">Authorized Apps</string>
@@ -2005,7 +2003,6 @@
     <string name="sv_rune_ring">Rune Ring</string>
     <string name="sv_orbiting_orbs">Orbiting Orbs</string>
     <string name="sv_fox_teleport">Fox Teleport</string>
-    <string name="sv_none_needs_root">None - needs root</string>
     <string name="sv_october_19_2026">October 19, 2026</string>
     <string name="sv_beta_period">Beta Period</string>
     <string name="sv_ended">Ended %1$s</string>
