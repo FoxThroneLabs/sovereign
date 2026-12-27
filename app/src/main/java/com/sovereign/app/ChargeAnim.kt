@@ -22,13 +22,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -158,6 +165,22 @@ class ChargeAnimActivity : ComponentActivity() {
         receiver?.let { try { unregisterReceiver(it) } catch (e: Exception) { } }
         receiver = null
         super.onDestroy()
+    }
+}
+
+/**
+ * Puts the battery number [gap] below a point of the drawing, given as [across] of the
+ * height plus [plusWidth] of the narrower side, so it follows the drawing on every screen.
+ */
+@Composable
+private fun NumberBelow(across: Float, plusWidth: Float, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val top = maxHeight * across + minOf(maxWidth, maxHeight) * plusWidth + gap
+        Column(
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = top),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content
+        )
     }
 }
 
@@ -334,21 +357,24 @@ fun NineTailsBloom(level: Int) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = size.width / 2f
             val baseY = size.height * 0.66f
-            val maxLen = size.height * 0.46f
+            // An oval fan: as wide as the screen allows, so all nine tips stay on it.
+            val fanW = size.width * 0.45f
+            val fanH = size.height * 0.46f
+            val edge = 28.dp.toPx()
             val litFloat = level / 100f * 9f
             for (i in 0 until 9) {
                 val slot = i - 4
                 val angDeg = -90.0 + slot * 17.0
                 val ang = Math.toRadians(angDeg)
-                val len = maxLen * (1.12f - kotlin.math.abs(slot) * 0.075f)
+                val len = 1.12f - kotlin.math.abs(slot) * 0.075f
                 val sway = sin((t * 6.2832f + i * 0.7f).toDouble()).toFloat() * 0.045f
-                val dirX = cos(ang).toFloat()
-                val dirY = sin(ang).toFloat()
+                val vx = cos(ang).toFloat() * fanW * len
+                val vy = sin(ang).toFloat() * fanH * len
                 val bend = slot * 0.055f + sway
-                val tipX = cx + (dirX * len) + (-dirY) * bend * len
-                val tipY = baseY + (dirY * len) + (dirX) * bend * len
-                val midX = cx + dirX * len * 0.5f + (-dirY) * bend * len * 0.7f
-                val midY = baseY + dirY * len * 0.5f + dirX * bend * len * 0.7f
+                val tipX = (cx + vx - vy * bend).coerceIn(edge, size.width - edge)
+                val tipY = baseY + vy + vx * bend
+                val midX = cx + vx * 0.5f - vy * bend * 0.7f
+                val midY = baseY + vy * 0.5f + vx * bend * 0.7f
                 val lit = (litFloat - i).coerceIn(0f, 1f)
                 val alpha = 0.08f + 0.92f * lit
                 val tailPath = Path().apply {
@@ -403,10 +429,7 @@ fun NineTailsBloom(level: Int) {
                 center = Offset(cx, baseY)
             )
         }
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        NumberBelow(across = 0.66f, plusWidth = 0f, gap = 44.dp) {
             Text(
                 text = "$level%",
                 color = Color(0xFFFFF1DC),
@@ -572,11 +595,7 @@ fun LedgerSeal(level: Int) {
                 style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
             )
         }
-        Column(
-            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(120.dp))
+        NumberBelow(across = 0.42f, plusWidth = 0.36f, gap = 20.dp) {
             Text(
                 text = "$level%",
                 color = goldSoft,
@@ -590,7 +609,8 @@ fun LedgerSeal(level: Int) {
             color = gold.copy(alpha = 0.75f),
             fontSize = 12.sp,
             fontFamily = FontFamily.Serif,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .navigationBarsPadding().padding(bottom = 28.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
@@ -693,7 +713,7 @@ fun Moonrise(level: Int) {
             }
         }
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(BiasAlignment(0f, 0.16f)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -708,7 +728,6 @@ fun Moonrise(level: Int) {
                 fontSize = 12.sp,
                 letterSpacing = 3.sp
             )
-            Spacer(modifier = Modifier.height(56.dp))
         }
     }
 }
