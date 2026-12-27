@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.activity.ComponentActivity
@@ -1278,6 +1279,7 @@ class MainActivity : ComponentActivity() {
         StorageForecast.schedule(applicationContext)
         StorageForecast.recordSnapshot(applicationContext)
         if (ModuleUpdates.notifyOn(applicationContext)) ModuleUpdates.schedule(applicationContext)
+        if (savedInstanceState == null) lifecycleScope.launch { PrivateDns.finishInterrupted(applicationContext) }
         captureWidgetIntent(intent)
         Stage3Shizuku.onAppLaunch(applicationContext)
         // Arm the Magisk su-request watcher on launch (no-op off the Magisk
@@ -3693,13 +3695,13 @@ fun AwakenedRankCrest(rankLetter: String, sizeDp: Int = 104) {
 data class AwakenedQuestDef(
     val icon: String,
     val code: String,
-    val flavor: String,
-    val label: String
+    val flavor: String
 )
 
+/** [live]: the real state, for a switch that can read it; null keeps the row's own. */
 @Composable
-fun AwakenedQuestRow(icon: String, code: String, flavor: String, onToggle: (Boolean) -> Unit) {
-    var isOn by remember { mutableStateOf(false) }
+fun AwakenedQuestRow(icon: String, code: String, flavor: String, live: Boolean? = null, onToggle: (Boolean) -> Unit) {
+    var isOn by remember(live) { mutableStateOf(live ?: false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -4195,185 +4197,6 @@ private fun FoxgateParticles(
 }
 
 @Composable
-private fun FoxgateTeleportLayer(
-    progress: Float,
-    accentColor: Color,
-    secondaryColor: Color,
-    screenWidth: Dp,
-    screenHeight: Dp,
-    seatY: Dp? = null
-) {
-    val p = progress.coerceIn(0f, 1f)
-
-    // Landmarks: the foxes wait at the bottom of the screen, the castle portal
-    // opens at the top, and the wheel's fox seat is where Anon lands.
-    val bottomY = screenHeight - 70.dp
-    val topY = 96.dp
-    val seatY = seatY ?: ((screenHeight - 310.dp) / 2 + 41.dp)
-    val centerX = screenWidth / 2
-
-    // Chloe crosses with Anon: beside him at the bottom, out through the
-    // same portal, and she stays up at the castle while he takes the seat.
-    val chloeCenterX: Dp
-    val chloeCenterY: Dp
-    val chloeScale: Float
-    val chloeAlpha: Float
-    when {
-        p < 0.30f -> {
-            chloeCenterX = centerX + 44.dp
-            chloeCenterY = bottomY
-            chloeScale = 1f
-            chloeAlpha = (p / 0.15f).coerceIn(0f, 1f) * 0.95f
-        }
-        p < 0.45f -> {
-            val t = (p - 0.30f) / 0.15f
-            chloeCenterX = centerX + 44.dp
-            chloeCenterY = bottomY
-            chloeScale = 1f - 0.8f * t
-            chloeAlpha = (1f - t) * 0.95f
-        }
-        p < 0.60f -> {
-            chloeCenterX = centerX + 48.dp
-            chloeCenterY = topY
-            chloeScale = 0.2f
-            chloeAlpha = 0f
-        }
-        p < 0.78f -> {
-            val t = (p - 0.60f) / 0.18f
-            chloeCenterX = centerX + 48.dp
-            chloeCenterY = topY
-            chloeScale = 0.2f + 0.8f * t
-            chloeAlpha = t * 0.95f
-        }
-        else -> {
-            chloeCenterX = centerX + 48.dp
-            chloeCenterY = topY
-            chloeScale = 1f
-            chloeAlpha = 0.95f
-        }
-    }
-
-    // Anon's path: idle at the bottom beside Chloe, blink out, reappear
-    // through the top portal, then glide down into the wheel seat.
-    val anonCenterX: Dp
-    val anonCenterY: Dp
-    val anonScale: Float
-    val anonAlpha: Float
-    when {
-        p < 0.30f -> {
-            anonCenterX = centerX - 44.dp
-            anonCenterY = bottomY
-            anonScale = 1f
-            anonAlpha = 1f
-        }
-        p < 0.45f -> {
-            val t = (p - 0.30f) / 0.15f
-            anonCenterX = centerX - 44.dp
-            anonCenterY = bottomY
-            anonScale = 1f - 0.8f * t
-            anonAlpha = 1f - t
-        }
-        p < 0.60f -> {
-            anonCenterX = centerX
-            anonCenterY = topY
-            anonScale = 0.2f
-            anonAlpha = 0f
-        }
-        p < 0.78f -> {
-            val t = (p - 0.60f) / 0.18f
-            anonCenterX = centerX
-            anonCenterY = topY
-            anonScale = 0.2f + 0.85f * t
-            anonAlpha = t
-        }
-        else -> {
-            val t = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
-            anonCenterX = centerX
-            anonCenterY = topY + (seatY - topY) * t
-            anonScale = 1.05f - 0.05f * t
-            anonAlpha = if (p < 0.97f) 1f else (1f - (p - 0.97f) / 0.03f).coerceIn(0f, 1f)
-        }
-    }
-
-    // The castle portal: twin rings that bloom at the top while Anon crosses.
-    val portalT = ((p - 0.40f) / 0.45f).coerceIn(0f, 1f)
-    val portalAlpha = if (portalT <= 0f || portalT >= 1f) 0f else kotlin.math.sin(portalT * Math.PI).toFloat() * 0.9f
-    val portalScale = 0.7f + 0.45f * portalT
-
-    // A burst ring at the bottom where Anon blinks out.
-    val burstT = ((p - 0.28f) / 0.22f).coerceIn(0f, 1f)
-    val burstAlpha = if (burstT <= 0f || burstT >= 1f) 0f else (1f - burstT) * 0.8f
-    val burstSize = 76.dp + 50.dp * burstT
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (burstAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX - 44.dp - burstSize / 2, y = bottomY - burstSize / 2)
-                    .size(burstSize)
-                    .border(2.dp, accentColor.copy(alpha = burstAlpha), CircleShape)
-            )
-        }
-
-        if (burstAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX + 44.dp - burstSize / 2, y = bottomY - burstSize / 2)
-                    .size(burstSize)
-                    .border(2.dp, secondaryColor.copy(alpha = burstAlpha), CircleShape)
-            )
-        }
-
-        if (portalAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX - 42.dp, y = topY - 42.dp)
-                    .size(84.dp)
-                    .graphicsLayer(scaleX = portalScale, scaleY = portalScale, alpha = portalAlpha)
-                    .border(3.dp, accentColor, CircleShape)
-            )
-            Box(
-                modifier = Modifier
-                    .offset(x = centerX - 30.dp, y = topY - 30.dp)
-                    .size(60.dp)
-                    .graphicsLayer(scaleX = portalScale, scaleY = portalScale, alpha = portalAlpha * 0.8f)
-                    .border(2.dp, secondaryColor, CircleShape)
-            )
-        }
-
-        // Chloe - smaller, secondary ring, lands at the top beside the portal.
-        if (chloeAlpha > 0f) {
-            Image(
-                painter = painterResource(id = R.drawable.fox_teleport_chloe),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .offset(x = chloeCenterX - 28.dp, y = chloeCenterY - 28.dp)
-                    .size(56.dp)
-                    .graphicsLayer(scaleX = chloeScale, scaleY = chloeScale, alpha = chloeAlpha)
-                    .clip(CircleShape)
-                    .border(2.dp, secondaryColor, CircleShape)
-            )
-        }
-
-        // Anon - the traveler.
-        if (anonAlpha > 0f) {
-            Image(
-                painter = painterResource(id = R.drawable.fox_teleport_anon),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .offset(x = anonCenterX - 36.dp, y = anonCenterY - 36.dp)
-                    .size(72.dp)
-                    .graphicsLayer(scaleX = anonScale, scaleY = anonScale, alpha = anonAlpha)
-                    .clip(CircleShape)
-                    .border(2.dp, accentColor, CircleShape)
-            )
-        }
-    }
-}
-
-@Composable
 internal fun FoxgatePortalOverlay(
     accentColor: Color,
     secondaryColor: Color,
@@ -4406,7 +4229,6 @@ internal fun FoxgatePortalOverlay(
     }
     var isClosing by remember { mutableStateOf(false) }
     val portalScaleAnim = remember { Animatable(0f) }
-    val teleportAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
 
@@ -4415,13 +4237,6 @@ internal fun FoxgatePortalOverlay(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 330, easing = FastOutSlowInEasing)
         )
-        if (fxTeleport) {
-            kotlinx.coroutines.delay(150)
-            teleportAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 2400, easing = FastOutSlowInEasing)
-            )
-        }
     }
 
     fun animateClose(onComplete: () -> Unit) {
@@ -4452,6 +4267,16 @@ internal fun FoxgatePortalOverlay(
             contentAlignment = Alignment.Center
         ) {
             val currentScale = portalScaleAnim.value
+            // Fox Teleport's portal sits above the buttons, so they move down to make room.
+            var listHeight by remember { mutableStateOf(0.dp) }
+            val localDensity = LocalDensity.current
+            val room = when {
+                !fxTeleport -> null
+                wheel -> FoxTeleport.room(maxWidth.value, maxHeight.value, foxgateWheelHalf(maxWidth).value, 132f)
+                listHeight > 0.dp -> FoxTeleport.room(maxWidth.value, maxHeight.value, listHeight.value / 2f, 34f)
+                else -> null
+            }
+            val shift = (room?.shift ?: 0f).dp
 
             if (design != null) {
                 FoxgateAmbient(
@@ -4470,7 +4295,7 @@ internal fun FoxgatePortalOverlay(
                     fxRunes = fxRunes,
                     fxOrbs = fxOrbs,
                     fxEyeFlare = fxEyeFlare,
-                    foxHidden = fxTeleport && teleportAnim.value < 0.99f,
+                    shift = shift,
                     isSafeModeChecked = isSafeModeChecked,
                     onSafeModeToggle = onSafeModeToggle,
                     onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
@@ -4479,6 +4304,7 @@ internal fun FoxgatePortalOverlay(
             } else
             Box(
                 modifier = Modifier
+                    .offset(y = shift)
                     .size(310.dp)
                     .graphicsLayer(scaleX = currentScale, scaleY = currentScale, alpha = currentScale.coerceIn(0f, 1f))
                     .clickable(enabled = false) {},
@@ -4506,6 +4332,7 @@ internal fun FoxgatePortalOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(unbounded = true)
+                        .onSizeChanged { listHeight = with(localDensity) { it.height.toDp() } }
                         .padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -4513,7 +4340,6 @@ internal fun FoxgatePortalOverlay(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
-                            .graphicsLayer(alpha = if (fxTeleport && teleportAnim.value < 0.99f) 0f else 1f)
                             .clickable { animateClose(onDismiss) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -4681,14 +4507,12 @@ internal fun FoxgatePortalOverlay(
                 }
             }
 
-            if (fxTeleport) {
-                FoxgateTeleportLayer(
-                    progress = teleportAnim.value,
-                    accentColor = accentColor,
-                    secondaryColor = secondaryColor,
-                    screenWidth = maxWidth,
-                    screenHeight = maxHeight,
-                    seatY = if (wheel) maxHeight / 2 else null
+            if (room != null) {
+                FoxTeleportLayer(
+                    portalY = room.centerY.dp,
+                    ringSize = room.ring.dp,
+                    seatY = maxHeight / 2 + shift - if (wheel) 0.dp else listHeight / 2 - 25.dp,
+                    alpha = { portalScaleAnim.value }
                 )
             }
         }
@@ -5378,12 +5202,16 @@ fun SovereignAwakenedHome() {
     }
 
     // Quest toggle dispatch: the v1 when-block, verbatim, shared by the
-    // DAILY QUESTS panel and the MORE QUESTS panel.
-    val handleQuestToggle: (String, Boolean) -> Unit = { label, isOn ->
+    // DAILY QUESTS panel and the MORE QUESTS panel. Goes by the quest's code,
+    // which is the same in every language.
+    var spyOn by remember { mutableStateOf<Boolean?>(null) }
+    var spyTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(spyTick) { spyOn = SpyCatcher.state(context).active }
+    val handleQuestToggle: (String, Boolean) -> Unit = { code, isOn ->
         coroutineScope.launch {
-            when (label) {
-                                    "Doze" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
-                                    "Ad Block" -> {
+            when (code) {
+                                    "DOZE" -> RootShell.execute(if (isOn) "dumpsys deviceidle force-idle" else "dumpsys deviceidle unforce")
+                                    "AD-BLOCK" -> {
                                         val moduleExists = withContext(Dispatchers.IO) {
                                             adBlockModuleExists()
                                         }
@@ -5411,30 +5239,30 @@ fun SovereignAwakenedHome() {
                                             }
                                         }
                                     }
-                                    "Perf Mode" -> RootShell.execute(
+                                    "PERF" -> RootShell.execute(
                                         if (isOn) "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > \$p/scaling_governor; done"
                                         else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
                                     )
-                                    "Night Mode" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
-                                    "Hide Root" -> RootShell.execute(
+                                    "NIGHT" -> RootShell.execute(if (isOn) "settings put secure night_display_activated 1" else "settings put secure night_display_activated 0")
+                                    "SECURITY" -> RootShell.execute(
                                         if (isOn) "magisk --denylist enable"
                                         else "magisk --denylist disable"
                                     )
-                                    "Freeze" -> {
+                                    "FREEZE" -> {
                                         val action = if (isOn) "disable" else "enable"
                                         SAFE_BLOATWARE_LIST.forEach { pkg ->
                                             RootShell.execute("pm $action $pkg")
                                         }
                                     }
-                                    "Saver" -> RootShell.execute(if (isOn) "settings put global low_power 1" else "settings put global low_power 0")
-                                    "Cool Down" -> RootShell.execute(
+                                    "SAVER" -> RootShell.execute(if (isOn) "settings put global low_power 1" else "settings put global low_power 0")
+                                    "COOL" -> RootShell.execute(
                                         if (isOn) "am kill-all; for p in /sys/devices/system/cpu/cpufreq/policy*; do echo powersave > \$p/scaling_governor; done"
                                         else "for p in /sys/devices/system/cpu/cpufreq/policy*; do echo sched_pixel > \$p/scaling_governor; done"
                                     )
                                     "DND" -> RootShell.execute(if (isOn) "settings put global zen_mode 2" else "settings put global zen_mode 0")
-                                    "Sync" -> RootShell.execute(if (isOn) "settings put global auto_sync 1" else "settings put global auto_sync 0")
-                                    "Location" -> RootShell.execute(if (isOn) "settings put secure location_mode 3" else "settings put secure location_mode 0")
-                                    "Spaces" -> {
+                                    "SYNC" -> RootShell.execute(if (isOn) "settings put global auto_sync 1" else "settings put global auto_sync 0")
+                                    "GPS" -> RootShell.execute(if (isOn) "settings put secure location_mode 3" else "settings put secure location_mode 0")
+                                    "SPACE" -> {
                                         if (!isOn) {
                                             val spaces = loadVirtualSpaces(context)
                                             val updated = spaces.map { it.copy(isActive = false) }
@@ -5443,31 +5271,37 @@ fun SovereignAwakenedHome() {
                                             Toast.makeText(context, context.getString(R.string.pick_a_space_in_the_modules_tab), Toast.LENGTH_SHORT).show()
                                         }
                                     }
-                                    "SELinux" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
-                                    "Charge" -> applyChargeLimitToggle(context, isOn)
-                                    "Data Saver" -> RootShell.execute(if (isOn) "cmd netpolicy set restrict-background true" else "cmd netpolicy set restrict-background false")
-                                    else -> { /* 5G visual-only */ }
+                                    "SELINUX" -> RootShell.execute(if (isOn) "setenforce 1" else "setenforce 0")
+                                    "CHARGE" -> applyChargeLimitToggle(context, isOn)
+                                    "SCAM" -> {
+                                        Toast.makeText(context, context.getString(R.string.spy_working), Toast.LENGTH_SHORT).show()
+                                        val msg = if (isOn) spyTurnMessage(SpyCatcher.enable(context))
+                                            else if (SpyCatcher.disable(context)) R.string.spy_turned_off else R.string.spy_failed
+                                        Toast.makeText(context, context.getString(msg), Toast.LENGTH_LONG).show()
+                                        // Show what is really on, also when nothing changed.
+                                        spyOn = null
+                                        spyTick++
+                                    }
                                 }
         }
     }
 
     val quests = listOf(
-                    AwakenedQuestDef("💤", "DOZE", tr(R.string.sv_sleep_state), tr(R.string.lbl_doze)),
-                    AwakenedQuestDef("🚫", "AD-BLOCK", tr(R.string.sv_ice_shield), tr(R.string.sov2_ad_block)),
-                    AwakenedQuestDef("⚡", "PERF", "OVERCLOCK", tr(R.string.sov2_perf_mode)),
-                    AwakenedQuestDef("❄️", "FREEZE", tr(R.string.sv_stasis_mode), tr(R.string.freeze)),
-                    AwakenedQuestDef("👻", "SECURITY", tr(R.string.sv_invisible_layer), tr(R.string.tg_hide_root)),
-                    AwakenedQuestDef("📦", "SPACE", tr(R.string.sv_parallel_space), tr(R.string.tg_spaces)),
-                    AwakenedQuestDef("🔓", "SELINUX", tr(R.string.sv_enforce_guard), "SELinux"),
-                    AwakenedQuestDef("📡", "CAM", tr(R.string.sv_spy_catcher), tr(R.string.sov2_spy_catch)),
-                    AwakenedQuestDef("🌙", "NIGHT", tr(R.string.sv_dark_veil), tr(R.string.sov2_night_mode)),
-                    AwakenedQuestDef("📶", "5G", tr(R.string.sv_swift_link), "5G"),
-                    AwakenedQuestDef("🔋", "SAVER", tr(R.string.sv_power_reserve), tr(R.string.tg_saver)),
-                    AwakenedQuestDef("🌡️", "COOL", tr(R.string.sv_frost_flow), tr(R.string.sov2_cool_down)),
-                    AwakenedQuestDef("🔕", "DND", tr(R.string.sv_silence_field), "DND"),
-                    AwakenedQuestDef("🔄", "SYNC", tr(R.string.sv_link_sync), tr(R.string.tg_sync)),
-                    AwakenedQuestDef("📍", "GPS", tr(R.string.sv_world_sense), tr(R.string.tg_location)),
-                    AwakenedQuestDef("🔌", "CHARGE", tr(R.string.sv_mana_flow), tr(R.string.tg_charge))
+                    AwakenedQuestDef("💤", "DOZE", tr(R.string.sv_sleep_state)),
+                    AwakenedQuestDef("🚫", "AD-BLOCK", tr(R.string.sv_ice_shield)),
+                    AwakenedQuestDef("⚡", "PERF", "OVERCLOCK"),
+                    AwakenedQuestDef("❄️", "FREEZE", tr(R.string.sv_stasis_mode)),
+                    AwakenedQuestDef("👻", "SECURITY", tr(R.string.sv_invisible_layer)),
+                    AwakenedQuestDef("📦", "SPACE", tr(R.string.sv_parallel_space)),
+                    AwakenedQuestDef("🔓", "SELINUX", tr(R.string.sv_enforce_guard)),
+                    AwakenedQuestDef("📡", "SCAM", tr(R.string.sv_spy_catcher)),
+                    AwakenedQuestDef("🌙", "NIGHT", tr(R.string.sv_dark_veil)),
+                    AwakenedQuestDef("🔋", "SAVER", tr(R.string.sv_power_reserve)),
+                    AwakenedQuestDef("🌡️", "COOL", tr(R.string.sv_frost_flow)),
+                    AwakenedQuestDef("🔕", "DND", tr(R.string.sv_silence_field)),
+                    AwakenedQuestDef("🔄", "SYNC", tr(R.string.sv_link_sync)),
+                    AwakenedQuestDef("📍", "GPS", tr(R.string.sv_world_sense)),
+                    AwakenedQuestDef("🔌", "CHARGE", tr(R.string.sv_mana_flow))
                 )
 
     Column(
@@ -5634,8 +5468,8 @@ fun SovereignAwakenedHome() {
                         softWrap = false
                     )
                                         quests.take(8).forEach { quest ->
-                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor) { isOn ->
-                            handleQuestToggle(quest.label, isOn)
+                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor, if (quest.code == "SCAM") spyOn else null) { isOn ->
+                            handleQuestToggle(quest.code, isOn)
                         }
                     }
                 }
@@ -5656,8 +5490,8 @@ fun SovereignAwakenedHome() {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     quests.drop(8).forEach { quest ->
-                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor) { isOn ->
-                            handleQuestToggle(quest.label, isOn)
+                        AwakenedQuestRow(quest.icon, quest.code, quest.flavor, if (quest.code == "SCAM") spyOn else null) { isOn ->
+                            handleQuestToggle(quest.code, isOn)
                         }
                     }
                 }
@@ -16827,10 +16661,16 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                     }
                 )
             }
+            var spyState by remember { mutableStateOf<SpyCatcher.State?>(null) }
+            var fwApps by remember { mutableStateOf<Int?>(null) }
+            LaunchedEffect(Unit) {
+                spyState = SpyCatcher.state(context)
+                fwApps = AppFirewall.state().status.rules.size
+            }
             InfoCard(stringResource(R.string.lbl_network_security)) {
                 var vpnState by remember { mutableStateOf<String?>(null) }
                 var dnsState by remember { mutableStateOf<String?>(null) }
-                LaunchedEffect(Unit) {
+                LaunchedEffect(spyState) {
                     withContext(Dispatchers.IO) {
                         try {
                             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -16850,14 +16690,23 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                 }
                 StatusRow(stringResource(R.string.lbl_vpn), vpnState ?: "-", vpnState == "Connected")
                 StatusRow(stringResource(R.string.lbl_private_dns), dnsState ?: "-", dnsState != null && dnsState != "Off")
-                StatusRow(stringResource(R.string.lbl_firewall), tr(R.string.sv_not_active), false)
-                StatusRow(stringResource(R.string.lbl_spy_catcher), tr(R.string.sv_arrives_in_v2), false)
+                StatusRow(stringResource(R.string.lbl_firewall), when (val n = fwApps) {
+                    null -> "-"
+                    0 -> tr(R.string.tw_off)
+                    else -> tr(R.string.spy_fw_apps, n)
+                }, (fwApps ?: 0) > 0)
+                StatusRow(stringResource(R.string.lbl_spy_catcher), when (spyState?.active) {
+                    null -> "-"
+                    true -> tr(R.string.spy_on)
+                    false -> tr(R.string.tw_off)
+                }, spyState?.active == true)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.vpn_and_private_dns_are_read_live_from_android_t),
                     color = Color(0xFF9CA3AF), fontSize = 12.sp
                 )
             }
+            SpyCatcherCard(spyState) { spyState = it }
             var otaSlot by remember { mutableStateOf<String?>(null) }
             var otaRooted by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
@@ -16984,17 +16833,6 @@ data class RoadmapItem(
 )
 
 val roadmapItems get() = listOf(
-    RoadmapItem(
-        id = "spy_catcher",
-        title = tr(R.string.sov2_spy_catcher_scam_shield),
-        badge = "v2",
-        bulletPoints = listOf(
-            tr(R.string.sov4_blocks_phishing_and_scam_sites_at),
-            tr(R.string.sov4_malware_phone_home_domains_refused_before),
-            tr(R.string.sov4_per_app_network_rules_for_banking)
-        ),
-        expandedText = tr(R.string.sov2_spy_catcher_is_not_active_yet)
-    ),
     RoadmapItem(
         id = "face_unlock",
         title = tr(R.string.sov2_face_unlock_for_the_vault),
@@ -17992,6 +17830,7 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
         }
         SettingsBackupCard()
         LanguageCard()
+        DnsCard()
         InfoCard(stringResource(R.string.lbl_interface_style)) {
             var stylesExpanded by remember { mutableStateOf(false) }
             var showCustomizeUi by remember { mutableStateOf(false) }

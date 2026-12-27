@@ -26,9 +26,9 @@ class HostsCoreTest {
         assertTrue(en.contains("chcon u:object_r:system_file:s0 ${HostsCore.FILE}"))
         assertTrue(en.trimEnd().endsWith("echo @@OK"))
         val w = HostsCore.writeAdsCommand("/data/x'y")
-        assertTrue(w.contains("{ cat ${HostsCore.ORIG}; echo; echo '${HostsCore.AD_MARK}'; cat '/data/x'\\''y'; }"))
+        assertTrue(w.contains("{ cat ${HostsCore.ORIG}; echo; echo '${HostsCore.AD_MARK}'; cat '/data/x'\\''y'; echo; sed -n "))
         assertTrue(w.contains("cat ${HostsCore.DIR}/hosts.new > ${HostsCore.FILE}"))  // in place: live bind sees it
-        assertTrue(HostsCore.clearAdsCommand().contains("cat ${HostsCore.ORIG} > ${HostsCore.FILE}"))
+        assertTrue(HostsCore.clearAdsCommand().contains("{ cat ${HostsCore.ORIG}; echo; sed -n "))
         assertTrue(HostsCore.disableCommand().contains("rm -rf ${HostsCore.DIR};"))
     }
 

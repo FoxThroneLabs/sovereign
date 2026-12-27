@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
@@ -51,6 +52,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.min
 import kotlin.math.sin
+
+private fun foxgateWheelSize(width: Dp): Dp = min(width.value - 16f, 380f).dp
+
+/** From the wheel's middle to its lowest button name, the furthest anything reaches. */
+internal fun foxgateWheelHalf(width: Dp): Dp = foxgateWheelSize(width) / 2 + 8.dp
 
 /**
  * The ring layout of the Foxgate, for the petal designs (Vulpine Pink, Kitsune):
@@ -69,14 +75,14 @@ internal fun FoxgateWheel(
     fxRunes: Boolean,
     fxOrbs: Boolean,
     fxEyeFlare: Boolean,
-    foxHidden: Boolean,
+    shift: Dp,   // moved down this far, to leave room above
     isSafeModeChecked: Boolean,
     onSafeModeToggle: (Boolean) -> Unit,
     onPick: (FoxgateSpellData) -> Unit,
     onClose: () -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val wheelSize = min(maxWidth.value - 16f, 380f).dp
+        val wheelSize = foxgateWheelSize(maxWidth)
         val buttonSize = 66.dp
         val labelWidth = 92.dp
         val labelHeight = 48.dp   // room for two lines at large system font sizes
@@ -86,6 +92,7 @@ internal fun FoxgateWheel(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
+                .offset(y = shift)
                 .size(wheelSize)
                 .graphicsLayer(scaleX = scale, scaleY = scale, alpha = scale.coerceIn(0f, 1f))
                 .pointerInput(Unit) { detectTapGestures { } },   // gaps in the ring don't close it
@@ -118,7 +125,6 @@ internal fun FoxgateWheel(
             Box(
                 modifier = Modifier
                     .size(foxSize)
-                    .graphicsLayer(alpha = if (foxHidden) 0f else 1f)
                     .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
                 contentAlignment = Alignment.Center
             ) {
