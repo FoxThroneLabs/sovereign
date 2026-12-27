@@ -30,6 +30,12 @@ object TabMemory {
     internal fun savedScroll(c: Context, key: String) = prefs(c).getInt("scroll_$key", 0)
     internal fun saveScroll(c: Context, key: String, v: Int) = prefs(c).edit().putInt("scroll_$key", v).apply()
 
+    /** Next look at this tab starts at the top (a notification points at a card there). Main thread. */
+    fun toTop(c: Context, key: String) {
+        saveScroll(c, key, 0)
+        states[key]?.let { it.dispatchRawDelta(-it.value.toFloat()) }
+    }
+
     /** One ScrollState per tab for the life of the app, so switching tabs keeps the place. */
     internal fun state(key: String): Pair<ScrollState, Boolean> {
         states[key]?.let { return it to false }

@@ -1320,6 +1320,7 @@ class MainActivity : ComponentActivity() {
         // Bootloop recovery notification tap -> jump to the Throne tab, where
         // the RescueRecoveryCard offers the Re-enable button.
         if (intent?.getStringExtra("sovereign_open") == "recovery") {
+            TabMemory.toTop(this, "throne")   // the card is the first thing there
             RecoveryLaunch.requested = true
         }
     }
@@ -10050,6 +10051,7 @@ fun SovereignSuperuser() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabHeader("👑", "THRONE", tr(R.string.sv_rule_your_phone))
+        RescueRecoveryCard()   // first: only there when something needs turning back on
         RootProfilesCard()
 
         val grants = liveGrants
@@ -10501,7 +10503,6 @@ fun SovereignSuperuser() {
         ThroneRoadmapCard()
         ZygiskCard()
         PowerMenuCard()
-        RescueRecoveryCard()
         InfoCard(stringResource(R.string.lbl_unroot)) {
             StatusRow(stringResource(R.string.lbl_check_backup), backupStatus, backupGood)
             StatusRow(stringResource(R.string.lbl_patched_backup), patchedBackupStatus, patchedBackupGood)
