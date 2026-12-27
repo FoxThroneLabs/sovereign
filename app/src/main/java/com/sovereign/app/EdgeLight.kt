@@ -88,8 +88,12 @@ object EdgeLight {
         val flat = Settings.Secure.getString(
             context.contentResolver, "enabled_notification_listeners"
         ) ?: return false
-        return flat.split(":").any { it.startsWith(context.packageName + "/") }
+        return hasListener(flat, context.packageName)
     }
+
+    /** Our own listener must be in the list: Sovereign has another one (SovereignNotificationCatcher). */
+    internal fun hasListener(flat: String, pkg: String): Boolean =
+        flat.split(":").any { it == "$pkg/$pkg.EdgeLightListener" || it == "$pkg/.EdgeLightListener" }
 
     /** Grant notification access to our own listener with root. */
     suspend fun ensureListener(context: Context) {

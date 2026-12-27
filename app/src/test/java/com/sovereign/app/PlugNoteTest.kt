@@ -34,4 +34,12 @@ class PlugNoteTest {
             .forEach { assertTrue(it, hook.contains("\"$it\"")) }
         assertTrue(prop.lines().contains("versionCode=${PowerMenuIntegration.BUNDLED_VERSION}"))
     }
+
+    @Test
+    fun edgeLightingNeedsItsOwnListener() {
+        val pkg = "com.sovereign.app"
+        val other = "org.x/org.x.L:$pkg/$pkg.SovereignNotificationCatcher"
+        assertEquals(false, EdgeLight.hasListener(other, pkg))
+        assertEquals(true, EdgeLight.hasListener("$other:$pkg/$pkg.EdgeLightListener", pkg))
+    }
 }
