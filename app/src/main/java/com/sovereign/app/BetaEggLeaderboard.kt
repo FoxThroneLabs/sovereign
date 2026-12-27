@@ -553,6 +553,10 @@ fun BetaEggHuntProgressCard() {
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            tr(R.string.egg_sage_trades_note),
+            color = theme.mutedText, fontSize = 13.sp, lineHeight = 18.sp
+        )
         when {
             progress.foundReal && claimed -> Text(
                 stringResource(R.string.you_found_the_real_egg) +
