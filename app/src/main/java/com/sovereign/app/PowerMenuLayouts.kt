@@ -209,11 +209,12 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.5f + r * cos(a).toFloat(), 0.47f + r * 0.84f * sin(a).toFloat(), 0.8f + 0.35f * f)
             }
             "infinity" -> (0 until count).map { i ->
-                val t = (i + 0.5) * 2.0 * Math.PI / count
+                val t = Math.PI / 2.0 + i * 2.0 * Math.PI / count
                 val d = 1.0 + sin(t) * sin(t)
                 FoxgateBtnPos(
                     0.5f + (0.44 * cos(t) / d).toFloat(),
-                    0.42f + (0.40 * sin(t) * cos(t) / d).toFloat()
+                    0.42f + (0.28 * sin(t) * cos(t) / d).toFloat(),
+                    if (i == 0) 0.75f else 0.95f
                 )
             }
             "chandelier" -> {
@@ -330,7 +331,7 @@ internal fun FoxgateArranged(
                             val d = 1.0 + sin(t) * sin(t)
                             Offset(
                                 sx + (0.5f + (0.44 * cos(t) / d).toFloat()) * sw,
-                                st + (0.42f + (0.40 * sin(t) * cos(t) / d).toFloat()) * sh
+                                st + (0.42f + (0.28 * sin(t) * cos(t) / d).toFloat()) * sh
                             )
                         }
                         val ip = Path()
