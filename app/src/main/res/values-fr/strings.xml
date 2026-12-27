@@ -3237,4 +3237,10 @@
     <string name="report_sent">Signalé. L\'équipe de modération va regarder.</string>
     <string name="report_failed">Impossible d\'envoyer le signalement.</string>
     <string name="browse_gallery_hint">Touche pour parcourir les fonds d\'écran partagés en grille.</string>
+    <string name="safe_mode_explain">Le prochain redémarrage lancera Android en mode sans échec. Seules les applis d\'origine fonctionnent : Sovereign et les autres applis que tu as installées restent arrêtées. Redémarre encore une fois pour en sortir.\n\nAvec Magisk, tes modules et Zygisk sont aussi désactivés. Sovereign te propose ensuite de les réactiver.</string>
+    <string name="safe_mode_turn_on">Activer</string>
+    <string name="safe_mode_failed">Impossible de changer le mode sans échec. Il faut le root.</string>
+    <string name="safe_mode_over_title">Sovereign : mode sans échec terminé</string>
+    <string name="safe_mode_over_body">Le mode sans échec a désactivé tes modules et Zygisk. Le root est toujours actif : touche pour les réactiver.</string>
+    <string name="safe_mode_over_card">Tu as utilisé le mode sans échec, et il a désactivé tes modules et Zygisk. Le root est toujours actif. Réactiver rallume ceux qui étaient actifs avant.</string>
 </resources>

@@ -3238,4 +3238,10 @@
     <string name="report_sent">Жалоба отправлена. Модераторы посмотрят.</string>
     <string name="report_failed">Не удалось отправить жалобу.</string>
     <string name="browse_gallery_hint">Нажми, чтобы посмотреть общие обои сеткой.</string>
+    <string name="safe_mode_explain">Следующая перезагрузка запустит Android в безопасном режиме. Работают только встроенные приложения, а Sovereign и другие установленные тобой приложения будут выключены. Чтобы выйти, перезагрузи ещё раз.\n\nС Magisk также выключатся твои модули и Zygisk. Потом Sovereign предложит включить их обратно.</string>
+    <string name="safe_mode_turn_on">Включить</string>
+    <string name="safe_mode_failed">Не удалось изменить безопасный режим. Нужен рут.</string>
+    <string name="safe_mode_over_title">Sovereign: безопасный режим завершён</string>
+    <string name="safe_mode_over_body">Безопасный режим выключил твои модули и Zygisk. Рут всё ещё работает — нажми, чтобы включить их обратно.</string>
+    <string name="safe_mode_over_card">Был включён безопасный режим, и он выключил твои модули и Zygisk. Рут всё ещё работает. Кнопка ниже включит те, что работали раньше.</string>
 </resources>

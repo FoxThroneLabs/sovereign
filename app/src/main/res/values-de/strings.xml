@@ -3236,4 +3236,10 @@
     <string name="report_sent">Gemeldet. Das Mod-Team schaut es sich an.</string>
     <string name="report_failed">Die Meldung konnte nicht gesendet werden.</string>
     <string name="browse_gallery_hint">Tippe, um die geteilten Hintergründe im Raster zu sehen.</string>
+    <string name="safe_mode_explain">Der nächste Neustart startet Android im abgesicherten Modus. Nur die vorinstallierten Apps laufen, Sovereign und deine anderen Apps bleiben aus. Starte noch einmal neu, um ihn zu verlassen.\n\nMit Magisk werden auch deine Module und Zygisk ausgeschaltet. Sovereign bietet dir danach an, sie wieder einzuschalten.</string>
+    <string name="safe_mode_turn_on">Einschalten</string>
+    <string name="safe_mode_failed">Der abgesicherte Modus konnte nicht geändert werden. Dafür ist Root nötig.</string>
+    <string name="safe_mode_over_title">Sovereign: Abgesicherter Modus beendet</string>
+    <string name="safe_mode_over_body">Der abgesicherte Modus hat deine Module und Zygisk ausgeschaltet. Root ist noch an – tippe, um sie wieder einzuschalten.</string>
+    <string name="safe_mode_over_card">Du hast den abgesicherten Modus benutzt, und er hat deine Module und Zygisk ausgeschaltet. Root ist noch an. Wieder aktivieren schaltet die ein, die vorher an waren.</string>
 </resources>

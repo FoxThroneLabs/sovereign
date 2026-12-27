@@ -3235,4 +3235,10 @@
     <string name="report_sent">Dilaporkan. Tim moderator akan memeriksanya.</string>
     <string name="report_failed">Laporan tidak bisa dikirim.</string>
     <string name="browse_gallery_hint">Ketuk untuk melihat wallpaper bersama dalam kisi.</string>
+    <string name="safe_mode_explain">Mulai ulang berikutnya akan menjalankan Android dalam Mode Aman. Hanya aplikasi bawaan ponsel yang berjalan, jadi Sovereign dan aplikasi lain yang kamu pasang tetap mati. Mulai ulang sekali lagi untuk keluar.\n\nDengan Magisk, modul dan Zygisk juga dimatikan. Setelah itu Sovereign menawarkan untuk menyalakannya lagi.</string>
+    <string name="safe_mode_turn_on">Nyalakan</string>
+    <string name="safe_mode_failed">Mode Aman tidak bisa diubah. Butuh root.</string>
+    <string name="safe_mode_over_title">Sovereign: Mode Aman selesai</string>
+    <string name="safe_mode_over_body">Mode Aman mematikan modul dan Zygisk. Root masih aktif — ketuk untuk menyalakannya lagi.</string>
+    <string name="safe_mode_over_card">Kamu memakai Mode Aman, dan modul serta Zygisk dimatikan. Root masih aktif. Aktifkan lagi menyalakan yang sebelumnya aktif.</string>
 </resources>

@@ -4040,14 +4040,21 @@ internal fun FoxgateSession(
     val accent = design?.accent ?: accentColor
     val secondary = design?.secondary ?: secondaryColor
     var pendingSafeMode by remember { mutableStateOf<Boolean?>(null) }
+    var explainSafeMode by remember { mutableStateOf(false) }
     fun setSafeMode(on: Boolean) {
         isSafeModeChecked = on
-        coroutineScope.launch { RootShell.execute("setprop persist.sys.safe_mode ${if (on) "1" else "0"}") }
+        coroutineScope.launch {
+            if (!SafeMode.set(context, on)) {
+                isSafeModeChecked = !on
+                android.widget.Toast.makeText(context, tr(R.string.safe_mode_failed), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
     }
+    // Turning it on explains first what the next restart will do.
+    fun askSafeMode(on: Boolean) { if (on) explainSafeMode = true else setSafeMode(false) }
 
     LaunchedEffect(Unit) {
-        val prop = RootShell.execute("getprop persist.sys.safe_mode")
-        isSafeModeChecked = prop.trim() == "1"
+        isSafeModeChecked = SafeMode.isSet()
     }
 
     if (isPortalOpen) {
@@ -4065,7 +4072,7 @@ internal fun FoxgateSession(
             design = design,
             isSafeModeChecked = isSafeModeChecked,
             onSafeModeToggle = { newChecked ->
-                if (locked) pendingSafeMode = newChecked else setSafeMode(newChecked)
+                if (locked) pendingSafeMode = newChecked else askSafeMode(newChecked)
             },
             onSelectSpell = { label, cmd ->
                 isPortalOpen = false
@@ -4087,8 +4094,17 @@ internal fun FoxgateSession(
     pendingSafeMode?.let { want ->
         FoxgateLockDialog(
             title = tr(R.string.sv_safe_mode_ward),
-            onPass = { pendingSafeMode = null; setSafeMode(want) },
+            onPass = { pendingSafeMode = null; askSafeMode(want) },
             onCancel = { pendingSafeMode = null }
+        )
+    }
+    if (explainSafeMode) {
+        ConfirmActionDialog(
+            title = tr(R.string.sv_safe_mode_ward),
+            message = tr(R.string.safe_mode_explain),
+            confirmText = tr(R.string.safe_mode_turn_on),
+            onConfirm = { explainSafeMode = false; setSafeMode(true) },
+            onDismiss = { explainSafeMode = false }
         )
     }
     if (locked && pendingRebootName != null && pendingRebootCommand != null) {

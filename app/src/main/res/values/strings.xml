@@ -3248,4 +3248,10 @@
     <string name="sage_trades_left">Counted plainly, hunter: %1$d hint trade left today - one each day, and a hint never names the real egg. Court questions left this month: %2$d of 1 - the Court answer is the only real-or-decoy word there is.</string>
     <string name="sage_hunt_rules">How my trades work, hunter. For a clue, ask: what clue can you give me today. I trade one hint a day - a whisper early in the month, plainer as the month ages - and a hint never names the real egg. For the one answer that matters, name a door and ask me to consult the Court: once a month the Court, and only the Court, answers real or decoy. I never confirm a guess.</string>
     <string name="egg_sage_trades_note">Sage trades in hints: ask her \"what clue can you give me today\" - one hint a day, plainer as the month ages, and a hint never names the real egg. Once a month, name a door and ask her to consult the Court - the Court alone answers real or decoy.</string>
+    <string name="safe_mode_explain">Your next restart starts Android in Safe Mode. Only the apps that came with the phone run, so Sovereign and the other apps you installed stay off. Restart once more to leave it.\n\nWith Magisk, your modules and Zygisk are turned off too. Sovereign offers to turn them back on afterwards.</string>
+    <string name="safe_mode_turn_on">Turn on</string>
+    <string name="safe_mode_failed">Couldn\'t change Safe Mode. It needs root.</string>
+    <string name="safe_mode_over_title">Sovereign: Safe Mode is over</string>
+    <string name="safe_mode_over_body">Safe Mode turned off your modules and Zygisk. Root is still on — tap to turn them back on.</string>
+    <string name="safe_mode_over_card">You used Safe Mode, and it turned off your modules and Zygisk. Root is still on. Re-enable turns back on the ones that were on before.</string>
 </resources>

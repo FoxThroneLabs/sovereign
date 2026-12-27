@@ -118,8 +118,8 @@ object BootloopGuard {
             )
             latch.source == Source.MAGISK -> post(
                 context, nm,
-                tr(R.string.bg_magisk_safe_mode_title),
-                tr(R.string.bg_magisk_safe_mode_body)
+                tr(if (EngineBootGuard.safeModeWasChosen(context)) R.string.safe_mode_over_title else R.string.bg_magisk_safe_mode_title),
+                tr(if (EngineBootGuard.safeModeWasChosen(context)) R.string.safe_mode_over_body else R.string.bg_magisk_safe_mode_body)
             )
             else -> post(
                 context, nm,
@@ -211,7 +211,8 @@ fun RescueRecoveryCard() {
                 done && l.source != BootloopGuard.Source.DAEMON -> tr(R.string.bg_modules_back_after_reboot)
                 done -> tr(R.string.bg_root_and_your_modules_are_back)
                 hardOff -> tr(R.string.bg_your_phone_failed_to_boot_repeatedly_2)
-                l.source == BootloopGuard.Source.MAGISK -> tr(R.string.bg_magisk_safe_mode_card)
+                l.source == BootloopGuard.Source.MAGISK ->
+                    tr(if (EngineBootGuard.safeModeWasChosen(context)) R.string.safe_mode_over_card else R.string.bg_magisk_safe_mode_card)
                 else -> tr(R.string.bg_your_phone_failed_to_boot_repeatedly)
             },
             color = currentTheme().bodyText,

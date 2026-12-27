@@ -3236,4 +3236,10 @@
     <string name="report_sent">Bildirildi. Moderatörler bakacak.</string>
     <string name="report_failed">Bildirim gönderilemedi.</string>
     <string name="browse_gallery_hint">Paylaşılan duvar kâğıtlarını ızgarada görmek için dokun.</string>
+    <string name="safe_mode_explain">Bir sonraki yeniden başlatma Android\'i güvenli modda açar. Yalnızca telefonla gelen uygulamalar çalışır; Sovereign ve yüklediğin diğer uygulamalar kapalı kalır. Çıkmak için bir kez daha yeniden başlat.\n\nMagisk ile modüllerin ve Zygisk de kapanır. Sovereign sonrasında onları yeniden açmayı önerir.</string>
+    <string name="safe_mode_turn_on">Aç</string>
+    <string name="safe_mode_failed">Güvenli mod değiştirilemedi. Root gerekiyor.</string>
+    <string name="safe_mode_over_title">Sovereign: güvenli mod bitti</string>
+    <string name="safe_mode_over_body">Güvenli mod modüllerini ve Zygisk\'i kapattı. Root hâlâ açık — yeniden açmak için dokun.</string>
+    <string name="safe_mode_over_card">Güvenli modu kullandın ve modüllerini ve Zygisk\'i kapattı. Root hâlâ açık. Yeniden etkinleştirmek, önceden açık olanları geri açar.</string>
 </resources>

@@ -54,6 +54,8 @@ object EngineBootGuard {
     private const val SNAP_MODULES = "bootguard_magisk_enabled_modules"
     private const val SNAP_ZYGISK = "bootguard_magisk_zygisk_on"
     private const val TRIPPED_MAGISK = "bootguard_magisk_safe_mode_seen"
+    private const val SAFE_MODE_ASKED = "bootguard_safe_mode_asked"
+    private const val SAFE_MODE_CHOSEN = "bootguard_safe_mode_chosen"
 
     // Runs early in every boot. $n = boots that started but never finished.
     private val PFD_SCRIPT = """
@@ -185,6 +187,7 @@ object EngineBootGuard {
                     if (atBoot && magiskSafeModeThisBoot()) {
                         prefs(context).edit().putBoolean(TRIPPED_MAGISK, true).apply()
                     }
+                    noticeChosenSafeMode(context)
                     val tripped = scriptTripped() || prefs(context).getBoolean(TRIPPED_MAGISK, false)
                     if (!tripped) snapshotMagisk(context)
                     // Even with modules still off: a re-root must re-arm stage 2.
@@ -244,6 +247,43 @@ object EngineBootGuard {
             .apply()
     }
 
+    // ---- Safe Mode the user asked for (SafeMode.kt) ------------------------------
+
+    /** Remember what is on now: Magisk turns modules and Zygisk off in Safe Mode. */
+    suspend fun beforeSafeMode(context: Context) = withContext(Dispatchers.IO) {
+        if (engine(context) != Engine.MAGISK) return@withContext
+        // Already off after an earlier trip: keep that list, it is the one to give back.
+        if (!scriptTripped() && !prefs(context).getBoolean(TRIPPED_MAGISK, false)) snapshotMagisk(context)
+        prefs(context).edit().putBoolean(SAFE_MODE_ASKED, true).apply()
+    }
+
+    fun safeModeCalledOff(context: Context) {
+        prefs(context).edit().putBoolean(SAFE_MODE_ASKED, false).apply()
+    }
+
+    /** True when the modules are off because the user chose Safe Mode, not after failed boots. */
+    fun safeModeWasChosen(context: Context): Boolean = prefs(context).getBoolean(SAFE_MODE_CHOSEN, false)
+
+    /**
+     * Sovereign can't run in Safe Mode, so this is noticed on the start after it: it was
+     * asked for, Android has used it up, and something from the snapshot is now off.
+     */
+    private suspend fun noticeChosenSafeMode(context: Context) {
+        val p = prefs(context)
+        if (!p.getBoolean(SAFE_MODE_ASKED, false)) return
+        val r = root("echo \"set=$(getprop persist.sys.safemode)\"; for m in /data/adb/modules/*; do " +
+            "[ -f \"\$m/disable\" ] && echo \"off=\${m##*/}\"; done; " +
+            "magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk'\"; true")?.output ?: return
+        val lines = r.lineSequence().map { it.trim() }.toList()
+        if ("set=1" in lines || lines.none { it.startsWith("set=") }) return   // not restarted yet
+        val had = p.getStringSet(SNAP_MODULES, emptySet()).orEmpty()
+        val lost = lines.any { it.startsWith("off=") && it.removePrefix("off=") in had } ||
+            (p.getBoolean(SNAP_ZYGISK, false) && "value=1" !in lines)
+        val e = p.edit().putBoolean(SAFE_MODE_ASKED, false)
+        if (lost) e.putBoolean(TRIPPED_MAGISK, true).putBoolean(SAFE_MODE_CHOSEN, true)
+        e.apply()
+    }
+
     private fun validId(id: String) = id.isNotEmpty() && Regex("^[A-Za-z0-9._-]+$").matches(id)
 
     // ---- recovery ----------------------------------------------------------------
@@ -274,7 +314,7 @@ object EngineBootGuard {
                             "rm -f \$D/disabled \$D/tripped \$D/zygisk_was_on; echo 0 > \$D/count; sync; echo ok"
                     )
                     val ok = r?.output?.trim()?.endsWith("ok") == true
-                    if (ok) prefs(context).edit().putBoolean(TRIPPED_MAGISK, false).apply()
+                    if (ok) prefs(context).edit().putBoolean(TRIPPED_MAGISK, false).putBoolean(SAFE_MODE_CHOSEN, false).apply()
                     return@withContext ok
                 }
                 val p = prefs(context)
@@ -284,7 +324,7 @@ object EngineBootGuard {
                     "magisk --sqlite \"REPLACE INTO settings (key,value) VALUES('zygisk',1)\" >/dev/null; " else ""
                 val r = root((if (rm.isNotEmpty()) "rm -f $rm; " else "") + zyg + "sync; echo ok")
                 val ok = r?.output?.trim()?.endsWith("ok") == true
-                if (ok) p.edit().putBoolean(TRIPPED_MAGISK, false).apply()
+                if (ok) p.edit().putBoolean(TRIPPED_MAGISK, false).putBoolean(SAFE_MODE_CHOSEN, false).apply()
                 ok
             }
             else -> false
@@ -299,6 +339,6 @@ object EngineBootGuard {
 
     /** Leave things as they are and stop showing the warning (Magisk only). */
     fun dismissMagisk(context: Context) {
-        prefs(context).edit().putBoolean(TRIPPED_MAGISK, false).apply()
+        prefs(context).edit().putBoolean(TRIPPED_MAGISK, false).putBoolean(SAFE_MODE_CHOSEN, false).apply()
     }
 }

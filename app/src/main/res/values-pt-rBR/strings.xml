@@ -3237,4 +3237,10 @@
     <string name="report_sent">Denunciado. A equipe de moderação vai analisar.</string>
     <string name="report_failed">Não foi possível enviar a denúncia.</string>
     <string name="browse_gallery_hint">Toque para ver os papéis de parede compartilhados em grade.</string>
+    <string name="safe_mode_explain">A próxima reinicialização inicia o Android no modo de segurança. Só os apps que vieram com o celular funcionam, então o Sovereign e os outros apps que você instalou ficam desligados. Reinicie mais uma vez para sair.\n\nCom o Magisk, seus módulos e o Zygisk também são desativados. Depois, o Sovereign oferece ativá-los de novo.</string>
+    <string name="safe_mode_turn_on">Ativar</string>
+    <string name="safe_mode_failed">Não foi possível mudar o modo de segurança. Precisa de root.</string>
+    <string name="safe_mode_over_title">Sovereign: o modo de segurança acabou</string>
+    <string name="safe_mode_over_body">O modo de segurança desativou seus módulos e o Zygisk. O root continua ativo: toque para ativá-los de novo.</string>
+    <string name="safe_mode_over_card">Você usou o modo de segurança, e ele desativou seus módulos e o Zygisk. O root continua ativo. Reativar liga de novo os que estavam ativos antes.</string>
 </resources>
