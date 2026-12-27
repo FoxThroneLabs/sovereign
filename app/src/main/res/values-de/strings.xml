@@ -2494,7 +2494,7 @@
     <string name="sov4_the_wall_of_sovereign_rotates_20">Die Wand von Sovereign wechselt: 20 Unterstützer werden gekrönt, und der scheidende Jahrgang behält eine dauerhafte Ehemaligen-Rolle im Discord.</string>
     <string name="sov4_one_egg_is_hidden_somewhere_in">Jeden Monat ist irgendwo in der App ein Ei versteckt – absichtlich schwer, an Orten, an die niemand denkt.</string>
     <string name="sov4_decoys_are_planted_too_the_court">Es gibt auch Köder. Der Hof nennt sie Falsche Throne: Sie fühlen sich wie ein Fund an, bis sie es nicht mehr tun.</string>
-    <string name="sov4_sage_trades_in_riddles_one_hint">Sage handelt mit Rätseln: ein Hinweis pro Tag, wenn du fragst, deutlicher, je älter der Monat wird. Sie bestätigt nie eine Vermutung und sagt nie, ob echt oder Köder.</string>
+    <string name="sov4_sage_trades_in_riddles_one_hint">Sage handelt mit Rätseln: ein Hinweis pro Tag, wenn du fragst, deutlicher, je älter der Monat wird. Sie bestätigt nie eine Vermutung – aber einmal im Monat befragt sie den Hof zu einer Tür, und der Hof antwortet klar: echt oder Köder.</string>
     <string name="sov4_the_first_3_verified_finders_of">Die ersten 3 verifizierten Finder jedes Eis werden unten in der Halle der Gewinner gekrönt, unter ihrem Discord-Namen.</string>
     <string name="sov4_the_first_finder_s_own_theme">Das eigene Design des ERSTEN Finders erscheint im nächsten Update als offizieller Community-Stil, mit seinem Discord-Namen gewürdigt.</string>
     <string name="sov4_the_first_outside_testers_get_sovereign">Die ersten externen Tester bekommen Sovereign, auf Einladung über den Discord.</string>
@@ -3236,10 +3236,22 @@
     <string name="report_sent">Gemeldet. Das Mod-Team schaut es sich an.</string>
     <string name="report_failed">Die Meldung konnte nicht gesendet werden.</string>
     <string name="browse_gallery_hint">Tippe, um die geteilten Hintergründe im Raster zu sehen.</string>
-    <string name="safe_mode_explain">Der nächste Neustart startet Android im abgesicherten Modus. Nur die vorinstallierten Apps laufen, Sovereign und deine anderen Apps bleiben aus. Starte noch einmal neu, um ihn zu verlassen.\n\nMit Magisk werden auch deine Module und Zygisk ausgeschaltet. Sovereign bietet dir danach an, sie wieder einzuschalten.</string>
+    <string name="safe_mode_explain">Der nächste Neustart startet Android im abgesicherten Modus. Nur die vorinstallierten Apps laufen, Sovereign und deine anderen Apps bleiben aus. Starte noch einmal neu, um ihn zu verlassen.\n\nMit Magisk werden auch deine Module und Zygisk ausgeschaltet. Sovereign bietet dir danach an, sie wieder einzuschalten.\n\nIm abgesicherten Modus ist der Flugmodus an; Sovereign schaltet ihn danach wieder aus. Bedienungshilfen musst du vielleicht wieder einschalten.</string>
     <string name="safe_mode_turn_on">Einschalten</string>
     <string name="safe_mode_failed">Der abgesicherte Modus konnte nicht geändert werden. Dafür ist Root nötig.</string>
     <string name="safe_mode_over_title">Sovereign: Abgesicherter Modus beendet</string>
     <string name="safe_mode_over_body">Der abgesicherte Modus hat deine Module und Zygisk ausgeschaltet. Root ist noch an – tippe, um sie wieder einzuschalten.</string>
     <string name="safe_mode_over_card">Du hast den abgesicherten Modus benutzt, und er hat deine Module und Zygisk ausgeschaltet. Root ist noch an. Wieder aktivieren schaltet die ein, die vorher an waren.</string>
+    <string name="sage_hunt_never_confirm">Du kennst meine Regel, Jäger. Ich bestätige nie eine Vermutung und sage nie, ob echt oder Köder. Diese Antwort gibt nur der Hof, und nur eine im Monat: Willst du sie einsetzen, schreib \"court, door 7\" mit der Nummer deiner Tür.</string>
+    <string name="sage_hunt_already_traded">Wir haben heute schon gehandelt. Ein Hinweis pro Tag ist mein Preis – komm morgen wieder, vielleicht spreche ich dann deutlicher.</string>
+    <string name="sage_hunt_closed">Die Jagd schläft, Jäger. Wenn sich die Türen wieder öffnen, frag mich – ein Hinweis pro Tag, deutlicher, je älter der Monat wird.</string>
+    <string name="sage_hunt_serve">Nun gut – der heutige Hinweis, Stufe %1$s, zu %2$s:\n\n%3$s\n\nDas war der ganze Handel für heute.</string>
+    <string name="sage_court_warn">Vorsicht, Jäger. Der Hof beantwortet eine Frage im Monat, ganz klar: echt oder Köder – und nimmt nichts zurück. Frage ich ihn nach %1$s, ist die Frage verbraucht. Frag mich noch einmal nach derselben Tür, dann tue ich es.</string>
+    <string name="sage_court_real">Der Hof hat gesprochen, und der Hof spricht nicht in Rätseln: %1$s ist ECHT. Das Ei wartet dahinter, Jäger – hol es dir.</string>
+    <string name="sage_court_decoy">Der Hof hat gesprochen, und der Hof spricht nicht in Rätseln: %1$s ist ein Köder. Streich sie und spar dir den Weg.</string>
+    <string name="sage_court_used">Deine Frage für diese Jagd ist schon verbraucht – du hast den Hof nach %1$s gefragt, und er antwortete: %2$s. Eine zweite Frage gibt es nicht.</string>
+    <string name="sage_court_silent">Ich habe den Hof gerufen und nur Stille gehört – der Weg ist unterbrochen. Deine Frage ist NICHT verbraucht. Frag mich wieder, wenn der Weg frei ist.</string>
+    <string name="sage_trades_left">Klar gezählt, Jäger: Heute noch %1$d Hinweis – einer pro Tag, und er nennt nie das echte Ei. Fragen an den Hof in diesem Monat: %2$d von 1. Nur der Hof sagt, ob echt oder Köder.</string>
+    <string name="sage_hunt_rules">So handle ich, Jäger. Für einen Hinweis schreib auf Englisch: \"what clue can you give me today\". Einer pro Tag, am Monatsanfang ein Flüstern, später deutlicher, und er nennt nie das echte Ei. Für die eine Antwort, die zählt, schreib \"court, door 7\" mit der Nummer deiner Tür: Einmal im Monat antwortet der Hof, und nur der Hof, echt oder Köder. Ich bestätige nie eine Vermutung.</string>
+    <string name="egg_sage_trades_note">Sage handelt mit Hinweisen: Schreib auf Englisch \"what clue can you give me today\". Einer pro Tag, deutlicher, je älter der Monat wird, und er nennt nie das echte Ei. Einmal im Monat schreib \"court, door 7\" mit der Nummer deiner Tür: Nur der Hof antwortet echt oder Köder.</string>
 </resources>

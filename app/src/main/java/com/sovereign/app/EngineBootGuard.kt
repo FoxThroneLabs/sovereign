@@ -252,9 +252,18 @@ object EngineBootGuard {
     /** Remember what is on now: Magisk turns modules and Zygisk off in Safe Mode. */
     suspend fun beforeSafeMode(context: Context) = withContext(Dispatchers.IO) {
         if (engine(context) != Engine.MAGISK) return@withContext
-        // Already off after an earlier trip: keep that list, it is the one to give back.
-        if (!scriptTripped() && !prefs(context).getBoolean(TRIPPED_MAGISK, false)) snapshotMagisk(context)
-        prefs(context).edit().putBoolean(SAFE_MODE_ASKED, true).apply()
+        val p = prefs(context)
+        // Still waiting to be turned back on after an earlier trip: those stay on the list,
+        // next to whatever has been turned on by hand since.
+        val waiting = scriptTripped() || p.getBoolean(TRIPPED_MAGISK, false)
+        val mods = if (waiting) p.getStringSet(SNAP_MODULES, emptySet()).orEmpty().toSet() else emptySet()
+        val zygisk = waiting && p.getBoolean(SNAP_ZYGISK, false)
+        snapshotMagisk(context)
+        p.edit()
+            .putStringSet(SNAP_MODULES, p.getStringSet(SNAP_MODULES, emptySet()).orEmpty() + mods)
+            .putBoolean(SNAP_ZYGISK, zygisk || p.getBoolean(SNAP_ZYGISK, false))
+            .putBoolean(SAFE_MODE_ASKED, true)
+            .apply()
     }
 
     fun safeModeCalledOff(context: Context) {
@@ -334,7 +343,10 @@ object EngineBootGuard {
     /** App start: same as refresh(atBoot = false), off the main thread. */
     fun refreshInBackground(context: Context) {
         val app = context.applicationContext
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { refresh(app, atBoot = false) }
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            refresh(app, atBoot = false)
+            SafeMode.putAirplaneModeBack(app)
+        }
     }
 
     /** Leave things as they are and stop showing the warning (Magisk only). */

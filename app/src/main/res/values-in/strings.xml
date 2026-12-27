@@ -2494,7 +2494,7 @@
     <string name="sov4_the_wall_of_sovereign_rotates_20">Dinding Sovereign berganti: 20 pendukung dinobatkan, dan angkatan yang pergi tetap memegang peran alumni permanen di Discord.</string>
     <string name="sov4_one_egg_is_hidden_somewhere_in">Setiap bulan satu telur disembunyikan di suatu tempat di aplikasi: sengaja dibuat sulit, di tempat yang tidak terpikir untuk dicari.</string>
     <string name="sov4_decoys_are_planted_too_the_court">Umpan juga ditanam. Istana menyebutnya Takhta Palsu: terasa seperti temuan, sampai tidak lagi.</string>
-    <string name="sov4_sage_trades_in_riddles_one_hint">Sage berbicara lewat teka-teki: satu petunjuk sehari jika kamu meminta, makin jelas seiring berjalannya bulan. Sage tidak pernah membenarkan tebakan dan tidak pernah bilang mana yang asli atau umpan.</string>
+    <string name="sov4_sage_trades_in_riddles_one_hint">Sage berbicara lewat teka-teki: satu petunjuk sehari jika kamu meminta, makin jelas seiring berjalannya bulan. Sage tidak pernah membenarkan tebakan, tetapi sebulan sekali ia bertanya ke Mahkamah tentang satu pintu, dan Mahkamah menjawab jelas: asli atau umpan.</string>
     <string name="sov4_the_first_3_verified_finders_of">3 penemu terverifikasi pertama dari setiap telur dinobatkan di Aula Pemenang di bawah, dengan nama Discord mereka.</string>
     <string name="sov4_the_first_finder_s_own_theme">Tema milik penemu PERTAMA hadir di pembaruan berikutnya sebagai gaya komunitas resmi, dengan nama Discord-nya.</string>
     <string name="sov4_the_first_outside_testers_get_sovereign">Penguji luar pertama mendapat Sovereign lewat undangan di Discord.</string>
@@ -3235,10 +3235,22 @@
     <string name="report_sent">Dilaporkan. Tim moderator akan memeriksanya.</string>
     <string name="report_failed">Laporan tidak bisa dikirim.</string>
     <string name="browse_gallery_hint">Ketuk untuk melihat wallpaper bersama dalam kisi.</string>
-    <string name="safe_mode_explain">Mulai ulang berikutnya akan menjalankan Android dalam Mode Aman. Hanya aplikasi bawaan ponsel yang berjalan, jadi Sovereign dan aplikasi lain yang kamu pasang tetap mati. Mulai ulang sekali lagi untuk keluar.\n\nDengan Magisk, modul dan Zygisk juga dimatikan. Setelah itu Sovereign menawarkan untuk menyalakannya lagi.</string>
+    <string name="safe_mode_explain">Mulai ulang berikutnya akan menjalankan Android dalam Mode Aman. Hanya aplikasi bawaan ponsel yang berjalan, jadi Sovereign dan aplikasi lain yang kamu pasang tetap mati. Mulai ulang sekali lagi untuk keluar.\n\nDengan Magisk, modul dan Zygisk juga dimatikan. Setelah itu Sovereign menawarkan untuk menyalakannya lagi.\n\nMode pesawat menyala dalam Mode Aman; Sovereign mematikannya lagi setelahnya. Layanan aksesibilitas mungkin perlu dinyalakan lagi.</string>
     <string name="safe_mode_turn_on">Nyalakan</string>
     <string name="safe_mode_failed">Mode Aman tidak bisa diubah. Butuh root.</string>
     <string name="safe_mode_over_title">Sovereign: Mode Aman selesai</string>
     <string name="safe_mode_over_body">Mode Aman mematikan modul dan Zygisk. Root masih aktif — ketuk untuk menyalakannya lagi.</string>
     <string name="safe_mode_over_card">Kamu memakai Mode Aman, dan modul serta Zygisk dimatikan. Root masih aktif. Aktifkan lagi menyalakan yang sebelumnya aktif.</string>
+    <string name="sage_hunt_never_confirm">Kamu tahu aturanku, pemburu. Aku tidak pernah membenarkan tebakan atau bilang asli atau umpan. Jawaban itu milik Mahkamah, dan hanya satu sebulan: kalau mau memakainya, tulis \"court, door 7\" dengan nomor pintumu.</string>
+    <string name="sage_hunt_already_traded">Kita sudah bertukar hari ini. Satu petunjuk sehari adalah hargaku: datang lagi besok, mungkin aku bicara lebih jelas.</string>
+    <string name="sage_hunt_closed">Perburuan sedang tidur, pemburu. Saat pintu terbuka lagi, tanyalah aku: satu petunjuk sehari, makin jelas seiring berjalannya bulan.</string>
+    <string name="sage_hunt_serve">Baiklah, petunjuk hari ini, tingkat %1$s, tentang %2$s:\n\n%3$s\n\nItu saja pertukaran hari ini.</string>
+    <string name="sage_court_warn">Hati-hati, pemburu. Mahkamah menjawab satu pertanyaan sebulan dengan jelas: asli atau umpan, dan tidak pernah ditarik kembali. Kalau aku bertanya soal %1$s, pertanyaan itu terpakai. Tanyakan lagi pintu yang sama, dan aku akan bertanya.</string>
+    <string name="sage_court_real">Mahkamah telah bicara, dan Mahkamah tidak berteka-teki: %1$s ASLI. Telurnya menunggu di baliknya, pemburu. Ambillah.</string>
+    <string name="sage_court_decoy">Mahkamah telah bicara, dan Mahkamah tidak berteka-teki: %1$s adalah umpan. Coret saja dan hemat langkahmu.</string>
+    <string name="sage_court_used">Pertanyaanmu untuk perburuan ini sudah terpakai: kamu bertanya soal %1$s, dan jawabannya: %2$s. Tidak ada pertanyaan kedua.</string>
+    <string name="sage_court_silent">Aku memanggil Mahkamah dan hanya mendengar sunyi: jalannya terputus. Pertanyaanmu TIDAK terpakai. Tanya lagi saat jalannya terbuka.</string>
+    <string name="sage_trades_left">Hitungan jelas, pemburu: sisa petunjuk hari ini %1$d, satu sehari, dan tidak pernah menyebut telur asli. Sisa pertanyaan ke Mahkamah bulan ini: %2$d dari 1. Hanya Mahkamah yang bilang asli atau umpan.</string>
+    <string name="sage_hunt_rules">Begini cara tukar-menukarku, pemburu. Untuk petunjuk, tulis dalam bahasa Inggris: \"what clue can you give me today\". Satu sehari, bisikan di awal bulan lalu makin jelas, dan tidak pernah menyebut telur asli. Untuk jawaban yang penting, tulis \"court, door 7\" dengan nomor pintumu: sebulan sekali Mahkamah, dan hanya Mahkamah, menjawab asli atau umpan. Aku tidak pernah membenarkan tebakan.</string>
+    <string name="egg_sage_trades_note">Sage menukar petunjuk: tulis dalam bahasa Inggris \"what clue can you give me today\". Satu sehari, makin jelas seiring berjalannya bulan, dan tidak pernah menyebut telur asli. Sebulan sekali tulis \"court, door 7\" dengan nomor pintumu: hanya Mahkamah yang menjawab asli atau umpan.</string>
 </resources>

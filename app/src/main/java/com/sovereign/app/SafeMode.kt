@@ -1,6 +1,7 @@
 package com.sovereign.app
 
 import android.content.Context
+import android.provider.Settings
 
 /**
  * The Foxgate's Safe Mode Ward: makes the next restart start Android in Safe Mode.
@@ -14,6 +15,10 @@ import android.content.Context
 object SafeMode {
     private const val PROP = "persist.sys.safemode"
     private const val OLD_PROP = "persist.sys.safe_mode"
+    private const val ASKED_AT_BOOT = "safe_mode_asked_at_boot"
+
+    private fun prefs(c: Context) = c.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+    private fun global(c: Context, key: String) = Settings.Global.getInt(c.contentResolver, key, 0)
 
     /** True when the next restart goes into Safe Mode. */
     suspend fun isSet(): Boolean = RootShell.execute("getprop $PROP").trim() == "1"
@@ -27,6 +32,22 @@ object SafeMode {
         ).trim()
         val ok = if (on) now == "1" else now.isEmpty() || now == "0"
         if (on && !ok || !on && ok) EngineBootGuard.safeModeCalledOff(context)
+        // Android turns airplane mode on in Safe Mode and leaves it on; note it was off.
+        val note = on && ok && global(context, Settings.Global.AIRPLANE_MODE_ON) == 0
+        prefs(context).edit().apply {
+            if (note) putInt(ASKED_AT_BOOT, global(context, Settings.Global.BOOT_COUNT)) else remove(ASKED_AT_BOOT)
+        }.apply()
         return ok
+    }
+
+    /** After Safe Mode: airplane mode off again, when it was off before. Sovereign never runs in Safe Mode itself. */
+    suspend fun putAirplaneModeBack(context: Context) {
+        val asked = prefs(context).getInt(ASKED_AT_BOOT, -1)
+        if (asked < 0 || global(context, Settings.Global.BOOT_COUNT) <= asked) return   // not asked, or not restarted yet
+        if (global(context, Settings.Global.AIRPLANE_MODE_ON) == 1) {
+            RootShell.execute("cmd connectivity airplane-mode disable")
+            if (global(context, Settings.Global.AIRPLANE_MODE_ON) == 1) return   // no root yet: try at the next look
+        }
+        prefs(context).edit().remove(ASKED_AT_BOOT).apply()
     }
 }

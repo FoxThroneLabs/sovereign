@@ -174,6 +174,7 @@ class BootloopGuardReceiver : BroadcastReceiver() {
         Thread {
             try {
                 BootloopGuard.maybeNotify(appContext)
+                kotlinx.coroutines.runBlocking { SafeMode.putAirplaneModeBack(appContext) }
                 AutoUnroot.notifyIfUnrooted(appContext)
             } catch (_: Throwable) {
                 // Recovery UI is also reachable in-app; never crash the boot receiver.

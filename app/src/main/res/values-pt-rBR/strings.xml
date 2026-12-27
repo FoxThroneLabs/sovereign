@@ -2494,7 +2494,7 @@
     <string name="sov4_the_wall_of_sovereign_rotates_20">O Mural do Sovereign muda: 20 apoiadores são coroados, e a turma que sai mantém um cargo permanente de ex-alunos no Discord.</string>
     <string name="sov4_one_egg_is_hidden_somewhere_in">Todo mês um ovo é escondido em algum lugar do app: difícil de propósito, em lugares onde ninguém pensa em olhar.</string>
     <string name="sov4_decoys_are_planted_too_the_court">Também há iscas. A Corte as chama de Tronos Falsos: parecem um achado até deixarem de parecer.</string>
-    <string name="sov4_sage_trades_in_riddles_one_hint">O Sage fala por enigmas: uma dica por dia se você pedir, mais clara conforme o mês avança. Ele nunca confirma um palpite e nunca diz se é real ou isca.</string>
+    <string name="sov4_sage_trades_in_riddles_one_hint">O Sage fala por enigmas: uma dica por dia se você pedir, mais clara conforme o mês avança. Ele nunca confirma um palpite, mas uma vez por mês consulta a Corte sobre uma porta, e a Corte responde sem rodeios: real ou isca.</string>
     <string name="sov4_the_first_3_verified_finders_of">Os 3 primeiros a encontrar cada ovo, verificados, são coroados no Salão dos vencedores abaixo, com seus nomes do Discord.</string>
     <string name="sov4_the_first_finder_s_own_theme">O tema do PRIMEIRO a encontrar chega na próxima atualização como estilo oficial da comunidade, com crédito ao nome do Discord dele.</string>
     <string name="sov4_the_first_outside_testers_get_sovereign">Os primeiros testadores externos recebem o Sovereign, por convite no Discord.</string>
@@ -3237,10 +3237,22 @@
     <string name="report_sent">Denunciado. A equipe de moderação vai analisar.</string>
     <string name="report_failed">Não foi possível enviar a denúncia.</string>
     <string name="browse_gallery_hint">Toque para ver os papéis de parede compartilhados em grade.</string>
-    <string name="safe_mode_explain">A próxima reinicialização inicia o Android no modo de segurança. Só os apps que vieram com o celular funcionam, então o Sovereign e os outros apps que você instalou ficam desligados. Reinicie mais uma vez para sair.\n\nCom o Magisk, seus módulos e o Zygisk também são desativados. Depois, o Sovereign oferece ativá-los de novo.</string>
+    <string name="safe_mode_explain">A próxima reinicialização inicia o Android no modo de segurança. Só os apps que vieram com o celular funcionam, então o Sovereign e os outros apps que você instalou ficam desligados. Reinicie mais uma vez para sair.\n\nCom o Magisk, seus módulos e o Zygisk também são desativados. Depois, o Sovereign oferece ativá-los de novo.\n\nO modo avião fica ativado no modo de segurança; o Sovereign o desativa depois. Talvez seja preciso ativar de novo os serviços de acessibilidade.</string>
     <string name="safe_mode_turn_on">Ativar</string>
     <string name="safe_mode_failed">Não foi possível mudar o modo de segurança. Precisa de root.</string>
     <string name="safe_mode_over_title">Sovereign: o modo de segurança acabou</string>
     <string name="safe_mode_over_body">O modo de segurança desativou seus módulos e o Zygisk. O root continua ativo: toque para ativá-los de novo.</string>
     <string name="safe_mode_over_card">Você usou o modo de segurança, e ele desativou seus módulos e o Zygisk. O root continua ativo. Reativar liga de novo os que estavam ativos antes.</string>
+    <string name="sage_hunt_never_confirm">Você conhece minha regra, caçador. Nunca confirmo um palpite nem digo se é real ou isca. Essa resposta é da Corte, e ela só dá uma por mês: se quiser gastá-la, escreva \"court, door 7\" com o número da sua porta.</string>
+    <string name="sage_hunt_already_traded">Já negociamos hoje. Uma dica por dia é meu preço: volte amanhã e talvez eu fale mais claro.</string>
+    <string name="sage_hunt_closed">A caça dorme, caçador. Quando as portas se abrirem de novo, me pergunte: dou uma dica por dia, mais clara conforme o mês avança.</string>
+    <string name="sage_hunt_serve">Muito bem: a dica de hoje, nível %1$s, sobre %2$s:\n\n%3$s\n\nEssa é toda a troca de hoje.</string>
+    <string name="sage_court_warn">Cuidado, caçador. A Corte responde uma pergunta por mês, sem rodeios: real ou isca, e nunca volta atrás. Se eu consultá-la sobre %1$s, a pergunta está gasta. Pergunte de novo sobre essa mesma porta e eu consulto.</string>
+    <string name="sage_court_real">A Corte falou, e a Corte não fala por enigmas: %1$s é REAL. O ovo espera atrás dela, caçador: vá buscá-lo.</string>
+    <string name="sage_court_decoy">A Corte falou, e a Corte não fala por enigmas: %1$s é uma isca. Risque-a e poupe seus passos.</string>
+    <string name="sage_court_used">Sua pergunta desta caça já foi gasta: você perguntou à Corte sobre %1$s e ela respondeu: %2$s. Não há segunda pergunta.</string>
+    <string name="sage_court_silent">Procurei a Corte e só ouvi silêncio: o caminho está fora do ar. Sua pergunta NÃO foi gasta. Pergunte de novo quando ele voltar.</string>
+    <string name="sage_trades_left">Contas claras, caçador: resta %1$d dica hoje, uma por dia, e ela nunca diz qual é o ovo real. Perguntas à Corte neste mês: %2$d de 1. Só a Corte diz se é real ou isca.</string>
+    <string name="sage_hunt_rules">Assim funcionam minhas trocas, caçador. Para uma dica, escreva em inglês: \"what clue can you give me today\". Uma por dia, um sussurro no começo do mês e mais clara depois, e ela nunca diz qual é o ovo real. Para a resposta que importa, escreva \"court, door 7\" com o número da sua porta: uma vez por mês a Corte, e só a Corte, responde real ou isca. Nunca confirmo um palpite.</string>
+    <string name="egg_sage_trades_note">O Sage troca dicas: escreva em inglês \"what clue can you give me today\". Uma por dia, mais clara conforme o mês avança, e ela nunca diz qual é o ovo real. Uma vez por mês, escreva \"court, door 7\" com o número da sua porta: só a Corte responde real ou isca.</string>
 </resources>

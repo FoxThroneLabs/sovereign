@@ -2509,7 +2509,7 @@
     <string name="sov4_the_wall_of_sovereign_rotates_20">El Muro de Sovereign cambia: se corona a 20 mecenas, y la promoción saliente conserva un rol permanente de exalumnos en el Discord.</string>
     <string name="sov4_one_egg_is_hidden_somewhere_in">Cada mes se esconde un huevo en algún lugar de la app: difícil a propósito, en sitios donde nadie piensa en mirar.</string>
     <string name="sov4_decoys_are_planted_too_the_court">También se plantan señuelos. La Corte los llama Tronos Falsos: parecen un hallazgo, justo hasta que dejan de parecerlo.</string>
-    <string name="sov4_sage_trades_in_riddles_one_hint">Sage habla en acertijos: una pista al día si se la pides, más clara según avanza el mes. Nunca confirma una suposición y nunca dice si es real o un señuelo.</string>
+    <string name="sov4_sage_trades_in_riddles_one_hint">Sage habla en acertijos: una pista al día si se la pides, más clara según avanza el mes. Nunca confirma una suposición, pero una vez al mes consulta a la Corte sobre una puerta, y la Corte responde sin rodeos: real o señuelo.</string>
     <string name="sov4_the_first_3_verified_finders_of">Los 3 primeros que encuentren cada huevo, verificados, se coronan en el Salón de los ganadores de abajo, con sus nombres de Discord.</string>
     <string name="sov4_the_first_finder_s_own_theme">El tema propio del PRIMERO en encontrarlo llega en la siguiente actualización como estilo oficial de la comunidad, con el crédito de su nombre de Discord.</string>
     <string name="sov4_the_first_outside_testers_get_sovereign">Los primeros probadores externos reciben Sovereign, por invitación a través del Discord.</string>
@@ -3246,10 +3246,22 @@
     <string name="report_sent">Denunciado. El equipo de moderación lo revisará.</string>
     <string name="report_failed">No se pudo enviar la denuncia.</string>
     <string name="browse_gallery_hint">Toca para ver los fondos compartidos en una cuadrícula.</string>
-    <string name="safe_mode_explain">El próximo reinicio iniciará Android en modo seguro. Solo funcionan las apps que venían con el teléfono, así que Sovereign y las demás apps que instalaste quedan apagadas. Reinicia otra vez para salir.\n\nCon Magisk también se desactivan tus módulos y Zygisk. Después, Sovereign te ofrece volver a activarlos.</string>
+    <string name="safe_mode_explain">El próximo reinicio iniciará Android en modo seguro. Solo funcionan las apps que venían con el teléfono, así que Sovereign y las demás apps que instalaste quedan apagadas. Reinicia otra vez para salir.\n\nCon Magisk también se desactivan tus módulos y Zygisk. Después, Sovereign te ofrece volver a activarlos.\n\nEn modo seguro se activa el modo avión; Sovereign lo desactiva después. Quizá tengas que volver a activar los servicios de accesibilidad.</string>
     <string name="safe_mode_turn_on">Activar</string>
     <string name="safe_mode_failed">No se pudo cambiar el modo seguro. Necesita root.</string>
     <string name="safe_mode_over_title">Sovereign: el modo seguro terminó</string>
     <string name="safe_mode_over_body">El modo seguro desactivó tus módulos y Zygisk. El root sigue activo: toca para volver a activarlos.</string>
     <string name="safe_mode_over_card">Usaste el modo seguro y este desactivó tus módulos y Zygisk. El root sigue activo. Reactivar vuelve a encender los que estaban activos antes.</string>
+    <string name="sage_hunt_never_confirm">Conoces mi regla, cazador. Nunca confirmo una suposición ni digo si es real o un señuelo. Esa respuesta es de la Corte, y solo da una al mes: si quieres gastarla, escribe \"court, door 7\" con el número de tu puerta.</string>
+    <string name="sage_hunt_already_traded">Hoy ya hicimos trato. Una pista al día es mi precio: vuelve mañana y quizá hable más claro.</string>
+    <string name="sage_hunt_closed">La búsqueda duerme, cazador. Cuando las puertas se abran de nuevo, pregúntame: doy una pista al día, más clara según avanza el mes.</string>
+    <string name="sage_hunt_serve">Muy bien: la pista de hoy, nivel %1$s, sobre %2$s:\n\n%3$s\n\nEse es todo el trato de hoy.</string>
+    <string name="sage_court_warn">Cuidado, cazador. La Corte responde una sola pregunta al mes, sin rodeos: real o señuelo, y nunca se retracta. Si la consulto sobre %1$s, la pregunta queda gastada. Pregúntame otra vez por esa misma puerta y lo haré.</string>
+    <string name="sage_court_real">La Corte ha hablado, y la Corte no habla en acertijos: %1$s es REAL. El huevo espera detrás, cazador: ve por él.</string>
+    <string name="sage_court_decoy">La Corte ha hablado, y la Corte no habla en acertijos: %1$s es un señuelo. Táchala y ahórrate los pasos.</string>
+    <string name="sage_court_used">Tu pregunta de esta búsqueda ya está gastada: preguntaste a la Corte por %1$s y respondió: %2$s. No hay segunda pregunta.</string>
+    <string name="sage_court_silent">Busqué a la Corte y solo oí silencio: el camino está cortado. Tu pregunta NO se ha gastado. Pregúntame de nuevo cuando se abra.</string>
+    <string name="sage_trades_left">Cuentas claras, cazador: hoy te queda %1$d pista; hay una al día y nunca nombra el huevo real. Preguntas a la Corte este mes: %2$d de 1. Solo la Corte dice si es real o señuelo.</string>
+    <string name="sage_hunt_rules">Así funcionan mis tratos, cazador. Para una pista, escribe en inglés: \"what clue can you give me today\". Doy una al día, un susurro a principios de mes y más clara según avanza, y nunca nombra el huevo real. Para la respuesta que importa, escribe \"court, door 7\" con el número de tu puerta: una vez al mes la Corte, y solo la Corte, responde real o señuelo. Yo nunca confirmo una suposición.</string>
+    <string name="egg_sage_trades_note">Sage da pistas: escríbele en inglés \"what clue can you give me today\". Una al día, más clara según avanza el mes, y nunca nombra el huevo real. Una vez al mes, escribe \"court, door 7\" con el número de tu puerta: solo la Corte responde real o señuelo.</string>
 </resources>

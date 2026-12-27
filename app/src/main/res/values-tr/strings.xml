@@ -2494,7 +2494,7 @@
     <string name="sov4_the_wall_of_sovereign_rotates_20">Sovereign Duvarı yenilenir: 20 destekçi taç giyer ve ayrılan dönem Discord\'da kalıcı bir mezun rolü tutar.</string>
     <string name="sov4_one_egg_is_hidden_somewhere_in">Her ay uygulamanın bir yerine bir yumurta saklanır: bilerek zor, kimsenin bakmayı düşünmediği yerlerde.</string>
     <string name="sov4_decoys_are_planted_too_the_court">Tuzaklar da yerleştirilir. Saray onlara Sahte Tahtlar der: bir buluş gibi gelirler, gelmeyi bırakana kadar.</string>
-    <string name="sov4_sage_trades_in_riddles_one_hint">Sage bilmecelerle konuşur: istersen günde bir ipucu, ay ilerledikçe daha açık. Bir tahmini asla doğrulamaz ve gerçek mi tuzak mı asla söylemez.</string>
+    <string name="sov4_sage_trades_in_riddles_one_hint">Sage bilmecelerle konuşur: istersen günde bir ipucu, ay ilerledikçe daha açık. Bir tahmini asla doğrulamaz, ama ayda bir kez bir kapı için Divan\'a danışır ve Divan açıkça söyler: gerçek ya da tuzak.</string>
     <string name="sov4_the_first_3_verified_finders_of">Her yumurtayı bulan, doğrulanmış ilk 3 kişi aşağıdaki Kazananlar salonunda Discord adlarıyla taç giyer.</string>
     <string name="sov4_the_first_finder_s_own_theme">İLK bulanın kendi teması bir sonraki güncellemede resmî topluluk stili olarak gelir ve Discord adıyla anılır.</string>
     <string name="sov4_the_first_outside_testers_get_sovereign">İlk dış test kullanıcıları Sovereign\'ı Discord üzerinden davetle alır.</string>
@@ -3236,10 +3236,22 @@
     <string name="report_sent">Bildirildi. Moderatörler bakacak.</string>
     <string name="report_failed">Bildirim gönderilemedi.</string>
     <string name="browse_gallery_hint">Paylaşılan duvar kâğıtlarını ızgarada görmek için dokun.</string>
-    <string name="safe_mode_explain">Bir sonraki yeniden başlatma Android\'i güvenli modda açar. Yalnızca telefonla gelen uygulamalar çalışır; Sovereign ve yüklediğin diğer uygulamalar kapalı kalır. Çıkmak için bir kez daha yeniden başlat.\n\nMagisk ile modüllerin ve Zygisk de kapanır. Sovereign sonrasında onları yeniden açmayı önerir.</string>
+    <string name="safe_mode_explain">Bir sonraki yeniden başlatma Android\'i güvenli modda açar. Yalnızca telefonla gelen uygulamalar çalışır; Sovereign ve yüklediğin diğer uygulamalar kapalı kalır. Çıkmak için bir kez daha yeniden başlat.\n\nMagisk ile modüllerin ve Zygisk de kapanır. Sovereign sonrasında onları yeniden açmayı önerir.\n\nGüvenli modda uçak modu açılır; Sovereign sonra onu kapatır. Erişilebilirlik hizmetlerini yeniden açman gerekebilir.</string>
     <string name="safe_mode_turn_on">Aç</string>
     <string name="safe_mode_failed">Güvenli mod değiştirilemedi. Root gerekiyor.</string>
     <string name="safe_mode_over_title">Sovereign: güvenli mod bitti</string>
     <string name="safe_mode_over_body">Güvenli mod modüllerini ve Zygisk\'i kapattı. Root hâlâ açık — yeniden açmak için dokun.</string>
     <string name="safe_mode_over_card">Güvenli modu kullandın ve modüllerini ve Zygisk\'i kapattı. Root hâlâ açık. Yeniden etkinleştirmek, önceden açık olanları geri açar.</string>
+    <string name="sage_hunt_never_confirm">Kuralımı biliyorsun avcı. Bir tahmini asla doğrulamam, gerçek mi tuzak mı söylemem. O cevabı Divan verir, o da ayda bir kez: harcamaya hazırsan kapının numarasıyla \"court, door 7\" yaz.</string>
+    <string name="sage_hunt_already_traded">Bugün zaten takas yaptık. Bedelim günde bir ipucu; yarın gel, belki daha açık konuşurum.</string>
+    <string name="sage_hunt_closed">Av uyuyor avcı. Kapılar yeniden açılınca bana sor: günde bir ipucu, ay ilerledikçe daha açık.</string>
+    <string name="sage_hunt_serve">Pekâlâ, bugünün ipucu, %1$s seviyesinde, %2$s hakkında:\n\n%3$s\n\nBugünkü takas bu kadar.</string>
+    <string name="sage_court_warn">Dikkat et avcı. Divan ayda tek soruya açıkça cevap verir: gerçek ya da tuzak, ve sözünden dönmez. Ona %1$s için danışırsam soru harcanır. Aynı kapıyı bana bir daha sor, o zaman danışırım.</string>
+    <string name="sage_court_real">Divan konuştu ve Divan bilmeceyle konuşmaz: %1$s GERÇEK. Yumurta arkasında bekliyor avcı, git ve al.</string>
+    <string name="sage_court_decoy">Divan konuştu ve Divan bilmeceyle konuşmaz: %1$s bir tuzak. Üstünü çiz, boşuna yorulma.</string>
+    <string name="sage_court_used">Bu avdaki sorun zaten harcandı: Divan\'a %1$s için sordun, cevabı şuydu: %2$s. İkinci soru yok.</string>
+    <string name="sage_court_silent">Divan\'a seslendim, yalnızca sessizlik duydum; yol kapalı. Sorun HARCANMADI. Yol açılınca bana yine sor.</string>
+    <string name="sage_trades_left">Açık hesap avcı: bugün kalan ipucu %1$d; günde bir tane ve asla gerçek yumurtayı söylemez. Bu ay Divan\'a kalan soru: %2$d / 1. Gerçek mi tuzak mı, yalnızca Divan söyler.</string>
+    <string name="sage_hunt_rules">Takaslarım şöyle işler avcı. İpucu için İngilizce yaz: \"what clue can you give me today\". Günde bir tane; ay başında fısıltı, sonra daha açık, ve asla gerçek yumurtayı söylemez. Asıl cevap için kapının numarasıyla \"court, door 7\" yaz: ayda bir kez Divan, yalnızca Divan, gerçek mi tuzak mı söyler. Ben hiçbir tahmini doğrulamam.</string>
+    <string name="egg_sage_trades_note">Sage ipucu takas eder: ona İngilizce \"what clue can you give me today\" yaz. Günde bir tane, ay ilerledikçe daha açık ve asla gerçek yumurtayı söylemez. Ayda bir kez kapının numarasıyla \"court, door 7\" yaz: gerçek mi tuzak mı, yalnızca Divan söyler.</string>
 </resources>

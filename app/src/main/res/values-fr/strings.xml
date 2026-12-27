@@ -2494,7 +2494,7 @@
     <string name="sov4_the_wall_of_sovereign_rotates_20">Le Mur de Sovereign change : 20 mécènes sont couronnés, et la promotion sortante garde un rôle d\'ancien permanent sur le Discord.</string>
     <string name="sov4_one_egg_is_hidden_somewhere_in">Chaque mois, un œuf est caché quelque part dans l\'application : difficile à dessein, là où personne ne pense à regarder.</string>
     <string name="sov4_decoys_are_planted_too_the_court">Des leurres sont aussi placés. La Cour les appelle les Faux Trônes : ils ressemblent à une trouvaille, jusqu\'au moment où ce n\'est plus le cas.</string>
-    <string name="sov4_sage_trades_in_riddles_one_hint">Sage parle en énigmes : un indice par jour si vous lui demandez, plus clair à mesure que le mois avance. Elle ne confirme jamais une supposition et ne dit jamais si c\'est vrai ou un leurre.</string>
+    <string name="sov4_sage_trades_in_riddles_one_hint">Sage parle en énigmes : un indice par jour si tu lui demandes, plus clair à mesure que le mois avance. Elle ne confirme jamais une supposition, mais une fois par mois elle consulte la Cour sur une porte, et la Cour répond clairement : vrai ou leurre.</string>
     <string name="sov4_the_first_3_verified_finders_of">Les 3 premiers à trouver chaque œuf, vérifiés, sont couronnés dans le Hall des gagnants ci-dessous, sous leur nom Discord.</string>
     <string name="sov4_the_first_finder_s_own_theme">Le thème du PREMIER découvreur arrive dans la mise à jour suivante comme style communautaire officiel, crédité à son nom Discord.</string>
     <string name="sov4_the_first_outside_testers_get_sovereign">Les premiers testeurs externes reçoivent Sovereign, sur invitation via le Discord.</string>
@@ -3237,10 +3237,22 @@
     <string name="report_sent">Signalé. L\'équipe de modération va regarder.</string>
     <string name="report_failed">Impossible d\'envoyer le signalement.</string>
     <string name="browse_gallery_hint">Touche pour parcourir les fonds d\'écran partagés en grille.</string>
-    <string name="safe_mode_explain">Le prochain redémarrage lancera Android en mode sans échec. Seules les applis d\'origine fonctionnent : Sovereign et les autres applis que tu as installées restent arrêtées. Redémarre encore une fois pour en sortir.\n\nAvec Magisk, tes modules et Zygisk sont aussi désactivés. Sovereign te propose ensuite de les réactiver.</string>
+    <string name="safe_mode_explain">Le prochain redémarrage lancera Android en mode sans échec. Seules les applis d\'origine fonctionnent : Sovereign et les autres applis que tu as installées restent arrêtées. Redémarre encore une fois pour en sortir.\n\nAvec Magisk, tes modules et Zygisk sont aussi désactivés. Sovereign te propose ensuite de les réactiver.\n\nLe mode avion est activé en mode sans échec ; Sovereign le désactive ensuite. Il faudra peut-être réactiver les services d\'accessibilité.</string>
     <string name="safe_mode_turn_on">Activer</string>
     <string name="safe_mode_failed">Impossible de changer le mode sans échec. Il faut le root.</string>
     <string name="safe_mode_over_title">Sovereign : mode sans échec terminé</string>
     <string name="safe_mode_over_body">Le mode sans échec a désactivé tes modules et Zygisk. Le root est toujours actif : touche pour les réactiver.</string>
     <string name="safe_mode_over_card">Tu as utilisé le mode sans échec, et il a désactivé tes modules et Zygisk. Le root est toujours actif. Réactiver rallume ceux qui étaient actifs avant.</string>
+    <string name="sage_hunt_never_confirm">Tu connais ma règle, chasseur. Je ne confirme jamais une supposition et ne dis jamais si c\'est vrai ou un leurre. Cette réponse appartient à la Cour, et elle n\'en donne qu\'une par mois : pour l\'utiliser, écris \"court, door 7\" avec le numéro de ta porte.</string>
+    <string name="sage_hunt_already_traded">Nous avons déjà fait affaire aujourd\'hui. Un indice par jour, c\'est mon prix : reviens demain, je parlerai peut-être plus clairement.</string>
+    <string name="sage_hunt_closed">La chasse dort, chasseur. Quand les portes se rouvriront, demande-moi : un indice par jour, plus clair à mesure que le mois avance.</string>
+    <string name="sage_hunt_serve">Très bien : l\'indice du jour, niveau %1$s, au sujet de %2$s :\n\n%3$s\n\nVoilà tout l\'échange d\'aujourd\'hui.</string>
+    <string name="sage_court_warn">Attention, chasseur. La Cour répond à une seule question par mois, clairement : vrai ou leurre, et ne revient jamais dessus. Si je la consulte sur %1$s, la question est dépensée. Redemande-moi pour cette même porte et je le ferai.</string>
+    <string name="sage_court_real">La Cour a parlé, et la Cour ne parle pas en énigmes : %1$s est VRAIE. L\'œuf attend derrière, chasseur : va le prendre.</string>
+    <string name="sage_court_decoy">La Cour a parlé, et la Cour ne parle pas en énigmes : %1$s est un leurre. Raye-la et épargne tes pas.</string>
+    <string name="sage_court_used">Ta question pour cette chasse est déjà dépensée : tu as interrogé la Cour sur %1$s, et elle a répondu : %2$s. Il n\'y en a pas de seconde.</string>
+    <string name="sage_court_silent">J\'ai appelé la Cour et n\'ai entendu que le silence : la route est coupée. Ta question n\'est PAS dépensée. Redemande-moi quand elle sera ouverte.</string>
+    <string name="sage_trades_left">Comptons bien, chasseur : il te reste %1$d indice aujourd\'hui, un par jour, et il ne nomme jamais le vrai œuf. Questions à la Cour ce mois-ci : %2$d sur 1. Seule la Cour dit vrai ou leurre.</string>
+    <string name="sage_hunt_rules">Voici mes règles, chasseur. Pour un indice, écris en anglais : \"what clue can you give me today\". Un par jour, un murmure en début de mois, plus clair ensuite, et il ne nomme jamais le vrai œuf. Pour la réponse qui compte, écris \"court, door 7\" avec le numéro de ta porte : une fois par mois la Cour, et elle seule, répond vrai ou leurre. Je ne confirme jamais une supposition.</string>
+    <string name="egg_sage_trades_note">Sage échange des indices : écris-lui en anglais \"what clue can you give me today\". Un par jour, plus clair à mesure que le mois avance, et il ne nomme jamais le vrai œuf. Une fois par mois, écris \"court, door 7\" avec le numéro de ta porte : seule la Cour répond vrai ou leurre.</string>
 </resources>
