@@ -570,7 +570,6 @@
     <string name="pick_the_stock_init_boot_img_for_your_exact_buil">"Wähle die STOCK-init_boot.img für DEINEN exakten Build. Hole sie von der "</string>
     <string name="pick_your_discord_username_now_so_a_find_is_one">Wähle jetzt deinen Discord-Benutzernamen, damit ein Fund nur ein Tippen von der Tafel entfernt ist.</string>
     <string name="pill_bottom_bar">Untere Pillen-Leiste</string>
-    <string name="planned_tweaks_status_bar_clock_position_battery">Geplante Tweaks: Position der Uhr in der Statusleiste, Stil des Akkusymbols, Layout der Schnelleinstellungen, Stil der Navigationsleiste, Doppeltippen zum Schlafen. Keiner davon wird gerade angewendet - sie kommen mit Root.</string>
     <string name="point_the_camera_at_the_qr_code_the_account_show">Richte die Kamera auf den QR-Code, den das Konto zeigt, wenn du die Zwei-Faktor-Authentifizierung einschaltest. Die Dekodierung geschieht auf diesem Gerät — nichts wird irgendwohin gesendet.</string>
     <string name="port">Port</string>
     <string name="predictions">Vorhersagen</string>
@@ -971,7 +970,6 @@
     <string name="lbl_app_settings">App-Einstellungen</string>
     <string name="lbl_app_timeline">App-Zeitleiste</string>
     <string name="lbl_app_update">App-Update</string>
-    <string name="lbl_applied">Angewendet</string>
     <string name="lbl_apps">Apps</string>
     <string name="lbl_assistant">Assistent</string>
     <string name="lbl_authorized_apps">Autorisierte Apps</string>
@@ -1997,7 +1995,6 @@
     <string name="sv_eye_flare">Augenleuchten</string>
     <string name="sv_rune_ring">Runenring</string>
     <string name="sv_orbiting_orbs">Kreisende Kugeln</string>
-    <string name="sv_none_needs_root">Keiner – braucht Root</string>
     <string name="sv_october_19_2026">19. Oktober 2026</string>
     <string name="sv_beta_period">Beta-Zeitraum</string>
     <string name="sv_ended">Endete %1$s</string>

@@ -570,7 +570,6 @@
     <string name="pick_the_stock_init_boot_img_for_your_exact_buil">"Pilih init_boot.img STOK untuk build kamu yang PERSIS. Dapatkan dari "</string>
     <string name="pick_your_discord_username_now_so_a_find_is_one">Pilih nama pengguna Discord kamu sekarang, agar penemuan hanya satu ketukan dari papan.</string>
     <string name="pill_bottom_bar">Bilah Bawah Pil</string>
-    <string name="planned_tweaks_status_bar_clock_position_battery">Tweak yang direncanakan: posisi jam bilah status, gaya ikon baterai, tata letak pengaturan cepat, gaya bilah navigasi, ketuk dua kali untuk tidur. Tidak ada yang diterapkan saat ini - semuanya tiba bersama root.</string>
     <string name="point_the_camera_at_the_qr_code_the_account_show">Arahkan kamera ke kode QR yang ditampilkan akun saat kamu mengaktifkan dua faktor. Dekode terjadi di perangkat ini — tidak ada yang dikirim ke mana pun.</string>
     <string name="port">Port</string>
     <string name="predictions">Prediksi</string>
@@ -971,7 +970,6 @@
     <string name="lbl_app_settings">Pengaturan aplikasi</string>
     <string name="lbl_app_timeline">Linimasa aplikasi</string>
     <string name="lbl_app_update">Pembaruan aplikasi</string>
-    <string name="lbl_applied">Diterapkan</string>
     <string name="lbl_apps">Aplikasi</string>
     <string name="lbl_assistant">Asisten</string>
     <string name="lbl_authorized_apps">Aplikasi yang diizinkan</string>
@@ -1997,7 +1995,6 @@
     <string name="sv_eye_flare">Kilau mata</string>
     <string name="sv_rune_ring">Cincin rune</string>
     <string name="sv_orbiting_orbs">Bola yang mengorbit</string>
-    <string name="sv_none_needs_root">Tidak ada: memerlukan root</string>
     <string name="sv_october_19_2026">19 Oktober 2026</string>
     <string name="sv_beta_period">Periode beta</string>
     <string name="sv_ended">Berakhir %1$s</string>

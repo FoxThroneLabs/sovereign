@@ -570,7 +570,6 @@
     <string name="pick_the_stock_init_boot_img_for_your_exact_buil">"Выбери СТОКОВЫЙ init_boot.img именно для ТВОЕЙ сборки. Получи его из "</string>
     <string name="pick_your_discord_username_now_so_a_find_is_one">Выбери своё имя пользователя Discord сейчас, чтобы находка была в одно нажатие от доски.</string>
     <string name="pill_bottom_bar">Нижняя панель-таблетка</string>
-    <string name="planned_tweaks_status_bar_clock_position_battery">Запланированные настройки: положение часов в строке состояния, стиль значка батареи, компоновка быстрых настроек, стиль панели навигации, двойное нажатие для сна. Ничего из этого сейчас не применено — они появятся с рутом.</string>
     <string name="point_the_camera_at_the_qr_code_the_account_show">Наведи камеру на QR-код, который показывает аккаунт при включении двухфакторной аутентификации. Декодирование происходит на этом устройстве — ничего никуда не отправляется.</string>
     <string name="port">Порт</string>
     <string name="predictions">Предсказания</string>
@@ -971,7 +970,6 @@
     <string name="lbl_app_settings">Настройки приложения</string>
     <string name="lbl_app_timeline">Хронология приложений</string>
     <string name="lbl_app_update">Обновление приложения</string>
-    <string name="lbl_applied">Применено</string>
     <string name="lbl_apps">Приложения</string>
     <string name="lbl_assistant">Помощник</string>
     <string name="lbl_authorized_apps">Разрешённые приложения</string>
@@ -1997,7 +1995,6 @@
     <string name="sv_eye_flare">Блеск глаз</string>
     <string name="sv_rune_ring">Кольцо рун</string>
     <string name="sv_orbiting_orbs">Кружащие сферы</string>
-    <string name="sv_none_needs_root">Нет — нужен рут</string>
     <string name="sv_october_19_2026">19 октября 2026 г.</string>
     <string name="sv_beta_period">Бета-период</string>
     <string name="sv_ended">Завершён %1$s</string>

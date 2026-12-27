@@ -570,7 +570,6 @@
     <string name="pick_the_stock_init_boot_img_for_your_exact_buil">"TAM senin sürümün için STOK init_boot.img dosyasını seç. Onu şuradan al: "</string>
     <string name="pick_your_discord_username_now_so_a_find_is_one">Discord kullanıcı adını şimdi seç, böylece bir buluş panodan tek dokunuş uzakta olsun.</string>
     <string name="pill_bottom_bar">Hap Alt Çubuk</string>
-    <string name="planned_tweaks_status_bar_clock_position_battery">Planlanan ince ayarlar: durum çubuğu saat konumu, pil simgesi stili, hızlı ayarlar düzeni, gezinme çubuğu stili, uyutmak için çift dokunma. Şu anda hiçbiri uygulanmıyor - root ile geliyorlar.</string>
     <string name="point_the_camera_at_the_qr_code_the_account_show">Kamerayı, iki faktörlü doğrulamayı açarken hesabın gösterdiği QR koda tut. Kod çözme bu cihazda olur — hiçbir şey hiçbir yere gönderilmez.</string>
     <string name="port">Port</string>
     <string name="predictions">Tahminler</string>
@@ -971,7 +970,6 @@
     <string name="lbl_app_settings">Uygulama ayarları</string>
     <string name="lbl_app_timeline">Uygulama zaman çizelgesi</string>
     <string name="lbl_app_update">Uygulama güncellemesi</string>
-    <string name="lbl_applied">Uygulandı</string>
     <string name="lbl_apps">Uygulamalar</string>
     <string name="lbl_assistant">Asistan</string>
     <string name="lbl_authorized_apps">Yetkili uygulamalar</string>
@@ -1997,7 +1995,6 @@
     <string name="sv_eye_flare">Göz parıltısı</string>
     <string name="sv_rune_ring">Rün halkası</string>
     <string name="sv_orbiting_orbs">Yörüngedeki küreler</string>
-    <string name="sv_none_needs_root">Yok: root gerekir</string>
     <string name="sv_october_19_2026">19 Ekim 2026</string>
     <string name="sv_beta_period">Beta dönemi</string>
     <string name="sv_ended">%1$s tarihinde bitti</string>

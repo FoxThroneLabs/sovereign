@@ -18439,14 +18439,6 @@ fun SovereignSettings(onWallpaperChanged: () -> Unit = {}) {
                 fontSize = 11.sp
             )
         }
-        InfoCard(stringResource(R.string.lbl_rom_tweaks)) {
-            StatusRow(stringResource(R.string.lbl_applied), tr(R.string.sv_none_needs_root), false)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.planned_tweaks_status_bar_clock_position_battery),
-                color = Color(0xFF9CA3AF), fontSize = 12.sp
-            )
-        }
         InfoCard(stringResource(R.string.lbl_about)) {
             WinkingFoxEgg()
             StatusRow(stringResource(R.string.lbl_license), "GPL-3.0", true)
