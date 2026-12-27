@@ -101,9 +101,10 @@ object PowerMenuLayouts {
         "crown_arc" -> 0.5f to 0.55f
         "carousel" -> 0.5f to 0.32f
         "chandelier" -> 0.5f to 0.65f
-        "cascade" -> 0.85f to 0.45f
+        "cascade" -> 0.87f to 0.42f
         "corner_frame" -> 0.5f to 0.52f
         "infinity" -> 0.5f to 0.86f
+        "constellation" -> 0.5f to 0.42f
         "arc_fan" -> 0.76f to 0.18f
         "side_rail" -> 0.40f to 0.47f
         else -> 0.5f to 0.47f
@@ -190,7 +191,7 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.5f + 0.42f * cos(a).toFloat(), 0.30f + 0.38f * sin(a).toFloat(), 1.12f - 0.17f * d)
             }
             "side_rail" -> spread(count).map { t ->
-                FoxgateBtnPos(0.85f, 0.16f + 0.64f * t)
+                FoxgateBtnPos(0.85f, 0.08f + 0.82f * t)
             }
             "twin_pillars" -> (0 until count).map { i ->
                 val rows = (count + 1) / 2
@@ -199,7 +200,7 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(if (i % 2 == 0) 0.13f else 0.87f, y)
             }
             "cascade" -> spread(count).map { t ->
-                FoxgateBtnPos(0.5f + 0.30f * sin((t - 0.5f) * Math.PI).toFloat(), 0.15f + 0.66f * t)
+                FoxgateBtnPos(0.5f + 0.34f * sin((t - 0.5f) * Math.PI).toFloat(), 0.13f + 0.70f * t)
             }
             "spiral" -> (0 until count).map { i ->
                 val f = if (count <= 1) 0.5f else i.toFloat() / (count - 1)
