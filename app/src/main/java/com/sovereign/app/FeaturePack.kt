@@ -433,7 +433,7 @@ fun PermissionDriftCard() {
         stringResource(R.string.fp_permdrift_title),
         stringResource(R.string.fp_permdrift_desc)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             M3Button(
                 onClick = {
                     if (busy) return@M3Button
@@ -865,7 +865,7 @@ fun LogcatCard() {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             M3Button(
                 onClick = {
                     if (loading) return@M3Button

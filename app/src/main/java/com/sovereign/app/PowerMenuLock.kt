@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -327,7 +328,7 @@ internal fun PowerMenuLockSection() {
                 })
             }
         }
-        Row {
+        FlowRow {
             TextButton(onClick = { setting = true }) { Text(tr(R.string.pml_change), color = currentTheme().accent) }
             TextButton(onClick = { PowerMenuLock.clear(context); hasCode = false; fingerprint = false }) {
                 Text(tr(R.string.pml_remove), color = Color.Gray)

@@ -450,7 +450,7 @@ fun FilesDialog(onDismiss: () -> Unit) {
                             tr(if (isMove) R.string.files_paste_bar_move else R.string.files_paste_bar_copy, FilesCore.baseName(src)),
                             color = Color.White, fontSize = 12.sp
                         )
-                        Row {
+                        FlowRow {
                             TextButton(onClick = {
                                 val dest = path
                                 guarded(dest, itself = false) {

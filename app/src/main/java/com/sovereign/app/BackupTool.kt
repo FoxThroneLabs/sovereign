@@ -31,6 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -952,7 +953,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                     fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     M3Button(
                         onClick = {
                             logText = BackupLog.read(context)
@@ -1014,12 +1015,12 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                             color = Color.Gray,
                             fontSize = 13.sp
                         )
-                        Row {
+                        FlowRow {
                             TextButton(onClick = {
                                 for (app in apps) selected[app.packageName] = true
                             }) { M3Text(tr(R.string.auto_select_all), color = sovereignAccent) }
                             TextButton(onClick = { selected.clear() }) {
-                                M3Text(tr(R.string.auto_select_none), color = sovereignAccent)
+                                M3Text(tr(R.string.tf_clear_all), color = sovereignAccent)
                             }
                         }
                     }

@@ -44,7 +44,6 @@
     <string name="auto_reading_your_apps">Reading your apps...</string>
     <string name="auto_apps_installed_picked_to_back_up">Apps installed: %1$s. Selected: %2$s (%3$s).</string>
     <string name="auto_select_all">Select all</string>
-    <string name="auto_select_none">Clear selection</string>
     <string name="auto_no_extra_files_picked_add_photos_documents">No extra files picked. Add photos, documents, anything you want carried over.</string>
     <string name="auto_file_s_picked">%1$s file(s) picked.</string>
     <string name="auto_add_files">Add files</string>

@@ -940,7 +940,7 @@ fun WallpaperGalleryScreen(
                             if (wp.author.isNotBlank()) {
                                 Text(stringResource(R.string.by) + wp.author, color = Color.Gray, fontSize = 10.sp, maxLines = 1)
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlowRow {
                                 TextButton(enabled = !busy, onClick = {
                                     busy = true
                                     scope.launch {
