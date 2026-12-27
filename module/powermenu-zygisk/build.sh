@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Sovereign Power Menu Zygisk module zip:
 #   zygisk/<abi>.so   the module (Magisk's Zygisk API, nothing else linked)
-#   classes.dex       FoxgateHook, the Java part that runs in System UI
+#   classes.dex       FoxgateHook and FoxVolume, the Java parts that run in System UI
 #   module.prop, sepolicy.rule
 # Output: out/sovereign_powermenu.zip, also copied into the app's assets so
 # Sovereign can install it itself.
@@ -31,7 +31,7 @@ for pair in "${ABIS[@]}"; do
 done
 
 "$JAVA_HOME/bin/javac" --release 11 -cp "$AJAR" -d build/classes \
-    java/com/sovereign/powermenu/FoxgateHook.java
+    java/com/sovereign/powermenu/*.java
 "$D8" --release --min-api "$API" --lib "$AJAR" --output build/zip \
     $(find build/classes -name '*.class')
 cp module.prop sepolicy.rule build/zip/

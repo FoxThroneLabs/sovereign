@@ -173,6 +173,8 @@ fun PowerMenuDesignsScreen() {
             fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(14.dp))
+        FoxVolumeCard(selectedId)
+        Spacer(modifier = Modifier.height(14.dp))
 
         PowerMenuPresets.ALL.forEach { preset ->
             val isSelected = preset.id == selectedId

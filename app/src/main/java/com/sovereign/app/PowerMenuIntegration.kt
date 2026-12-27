@@ -24,7 +24,7 @@ object PowerMenuIntegration {
 
     const val MODULE_ID = "sovereign_powermenu"
     /** versionCode of the module bundled in this build (module/powermenu-zygisk/module.prop). */
-    const val BUNDLED_VERSION = 4
+    const val BUNDLED_VERSION = 5
     /** First module version that passes the charger's plug events on (PlugReceiver). */
     const val PLUG_VERSION = 4
     const val STOCK_SPELL = "@stock"
@@ -92,10 +92,10 @@ object PowerMenuIntegration {
         return null
     }
 
-    /** Takes the module out at the next restart; the Foxgate switch goes off now. */
+    /** Takes the module out at the next restart; the Foxgate and the fox volume panel go off now. */
     suspend fun remove(context: Context) {
         setFoxgate(context, false)
-        RootShell.execute("rm -rf $STAGED; [ -d $DIR ] && touch $DIR/remove")
+        RootShell.execute("settings delete global ${FoxVolume.KEY}; rm -rf $STAGED; [ -d $DIR ] && touch $DIR/remove")
     }
 
     /** Clears the crash guard and restarts System UI so the hook comes back now. */

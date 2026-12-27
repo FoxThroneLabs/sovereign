@@ -1297,6 +1297,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * CustomUiStore.textScale)
             ) {
+                FoxVolumeSync(remember { PowerMenuPresets.chosen(this)?.id })
                 SovereignApp()
             }
         }
@@ -11739,9 +11740,11 @@ private fun PowerMenuCard() {
             onConfirm = {
                 confirmInstall = false
                 message = null
+                // An update leaves the Foxgate switch as the user had it.
+                val first = status?.installed != true
                 work {
                     val err = PowerMenuIntegration.install(context)
-                    if (err == null) PowerMenuIntegration.setFoxgate(context, true) else message = err
+                    if (err != null) message = err else if (first) PowerMenuIntegration.setFoxgate(context, true)
                 }
             },
             onDismiss = { confirmInstall = false }

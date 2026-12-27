@@ -21,6 +21,8 @@ package com.sovereign.powermenu;
  * It also passes "charger plugged in / unplugged" on to Sovereign (PlugReceiver there):
  * Android doesn't deliver that broadcast to apps that aren't running, and System UI
  * always is. Sovereign's charge animation and charge alarm start from it.
+ *
+ * And it puts Sovereign's volume panel in place of Android's volume slider (FoxVolume).
  */
 
 import android.app.Application;
@@ -50,6 +52,7 @@ public final class FoxgateHook {
     private static final String COMPONENT = "com.android.systemui.globalactions.GlobalActionsComponent";
     public static final String ACTION_STOCK = "com.sovereign.powermenu.SHOW_STOCK";
 
+    private static final String VOLUME = "com.android.systemui.volume.VolumeUI";
     private static final String PLUGGED = "com.sovereign.app.PLUGGED";
     private static final String UNPLUGGED = "com.sovereign.app.UNPLUGGED";
     private static final String PLUG_RECEIVER = "com.sovereign.app.PlugReceiver";
@@ -64,6 +67,7 @@ public final class FoxgateHook {
     private static Class<?> pluginType;
     private static boolean receiverOn;
     private static boolean plugOn;
+    private static boolean volumeOn;
 
     private FoxgateHook() {}
 
@@ -75,8 +79,9 @@ public final class FoxgateHook {
         t.start();
     }
 
-    // System UI builds its parts after this process starts; wait for the power-menu part.
+    // System UI builds its parts after this process starts; wait for the ones we need.
     private static void waitForSystemUi() {
+        boolean menuOn = false;
         for (int i = 0; i < 240; i++) {
             try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
             try {
@@ -86,18 +91,36 @@ public final class FoxgateHook {
                     plugOn = true;
                     watchCharger(app);
                 }
-                Object comp = findComponent(app);
-                if (comp == null) continue;
-                pluginType = Class.forName(PLUGIN, false, comp.getClass().getClassLoader());
-                component = comp;
-                main = new Handler(Looper.getMainLooper());
-                main.post(() -> wrap(app));
-                return;
+                if (main == null) main = new Handler(Looper.getMainLooper());
+                if (!volumeOn) {
+                    Object volume = findComponent(app, VOLUME);
+                    if (volume != null) {
+                        volumeOn = true;
+                        main.post(() -> {
+                            try {
+                                FoxVolume.attach(app, volume, target.getPackageName());
+                            } catch (Throwable t) {
+                                Log.w(TAG, "no volume panel here; Android's slider stays", t);
+                            }
+                        });
+                    }
+                }
+                if (!menuOn) {
+                    Object comp = findComponent(app, COMPONENT);
+                    if (comp != null) {
+                        pluginType = Class.forName(PLUGIN, false, comp.getClass().getClassLoader());
+                        component = comp;
+                        menuOn = true;
+                        main.post(() -> wrap(app));
+                    }
+                }
+                if (menuOn && volumeOn) return;
             } catch (Throwable t) {
                 Log.w(TAG, "waiting for System UI", t);
             }
         }
-        Log.w(TAG, "power-menu part never appeared; leaving the stock menu");
+        if (!menuOn) Log.w(TAG, "power-menu part never appeared; leaving the stock menu");
+        if (!volumeOn) Log.w(TAG, "volume part never appeared; leaving Android's slider");
     }
 
     // On the main thread: wrap the menu, and check now and then that it is still ours
@@ -277,43 +300,43 @@ public final class FoxgateHook {
         }
     }
 
-    // The power-menu part is one of System UI's started services (mServices).
-    private static Object findComponent(Application app) throws IllegalAccessException {
+    // The parts we need are among System UI's started services (mServices).
+    private static Object findComponent(Application app, String type) throws IllegalAccessException {
         for (Class<?> c = app.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
                 f.setAccessible(true);
-                Object found = search(f.get(app), 0);
+                Object found = search(f.get(app), type, 0);
                 if (found != null) return found;
             }
         }
         return null;
     }
 
-    private static Object search(Object v, int depth) {
+    private static Object search(Object v, String type, int depth) {
         if (v == null || depth > 2) return null;
-        if (v.getClass().getName().equals(COMPONENT)) return v;
-        if (v instanceof AtomicReference) return search(((AtomicReference<?>) v).get(), depth + 1);
-        if (v instanceof Map) return searchAll(((Map<?, ?>) v).values(), depth);
-        if (v instanceof Collection) return searchAll((Collection<?>) v, depth);
+        if (v.getClass().getName().equals(type)) return v;
+        if (v instanceof AtomicReference) return search(((AtomicReference<?>) v).get(), type, depth + 1);
+        if (v instanceof Map) return searchAll(((Map<?, ?>) v).values(), type, depth);
+        if (v instanceof Collection) return searchAll((Collection<?>) v, type, depth);
         if (v.getClass().isArray() && !v.getClass().getComponentType().isPrimitive()) {
             int n = Array.getLength(v);
             for (int i = 0; i < n; i++) {
-                Object r = search(Array.get(v, i), depth + 1);
+                Object r = search(Array.get(v, i), type, depth + 1);
                 if (r != null) return r;
             }
         }
         return null;
     }
 
-    private static Object searchAll(Collection<?> items, int depth) {
+    private static Object searchAll(Collection<?> items, String type, int depth) {
         for (Object o : items) {
-            Object r = search(o, depth + 1);
+            Object r = search(o, type, depth + 1);
             if (r != null) return r;
         }
         return null;
     }
 
-    private static Field findField(Class<?> c, String name) {
+    static Field findField(Class<?> c, String name) {
         for (; c != null && c != Object.class; c = c.getSuperclass()) {
             try {
                 Field f = c.getDeclaredField(name);
