@@ -173,6 +173,7 @@ fun BetaEggOutcome(
             BetaEggBoardRules.shouldMarkSeen(isEgg, lateNightOpen)
         ) {
             prefs.edit().putBoolean(BetaEggHunt.seenPref(id), true).apply()
+            EggFinds.sync(context)
         }
         if (isEgg) BetaHuntRemote.markWon(context)
     }

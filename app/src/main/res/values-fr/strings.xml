@@ -2523,7 +2523,6 @@
     <string name="tf4_alarms_only">Alarmes uniquement</string>
     <string name="tf4_total_silence">Silence total</string>
     <string name="lang_system_default">Valeur par défaut du système</string>
-    <string name="egg_saved_on_this_phone_only_this">Enregistré sur ce téléphone uniquement. Ce n\'est pas un compte, et le nom n\'est ni vérifié ni réservé — c\'est juste le nom Discord qu\'une réclamation utiliserait.</string>
     <string name="egg_your_claim_for_this_hunt_was">Votre réclamation pour cette chasse a déjà été envoyée. Changer le nom ici ne modifie que ce téléphone — pas le nom déjà envoyé au classement.</string>
     <string name="egg_ends_at_the_end_of_31">Se termine à la fin du 31 %1$s %2$s, heure locale.</string>
     <string name="egg_the_hunt_is_closed_so_claims">La chasse de %1$s est terminée, les réclamations aussi. La trouvaille compte toujours sur ce téléphone.</string>

@@ -2523,7 +2523,6 @@
     <string name="tf4_alarms_only">Только будильники</string>
     <string name="tf4_total_silence">Полная тишина</string>
     <string name="lang_system_default">Системный по умолчанию</string>
-    <string name="egg_saved_on_this_phone_only_this">Сохранено только на этом телефоне. Это не аккаунт, и имя не проверяется и не резервируется — это просто имя в Discord, которое будет указано в заявке.</string>
     <string name="egg_your_claim_for_this_hunt_was">Твоя заявка на эту охоту уже отправлена. Смена имени здесь меняет его только на этом телефоне — имя, уже отправленное в таблицу лидеров, не изменится.</string>
     <string name="egg_ends_at_the_end_of_31">Заканчивается в конце 31-го числа (%1$s %2$s), по местному времени.</string>
     <string name="egg_the_hunt_is_closed_so_claims">Охота (%1$s) завершена, поэтому заявки тоже закрыты. Находка всё равно засчитана на этом телефоне.</string>

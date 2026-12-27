@@ -2523,7 +2523,6 @@
     <string name="tf4_alarms_only">Só alarmes</string>
     <string name="tf4_total_silence">Silêncio total</string>
     <string name="lang_system_default">Padrão do sistema</string>
-    <string name="egg_saved_on_this_phone_only_this">Salvo só neste celular. Não é uma conta, e o nome não é verificado nem reservado — é só o nome do Discord que um resgate usaria.</string>
     <string name="egg_your_claim_for_this_hunt_was">Seu resgate desta caçada já foi enviado. Mudar o nome aqui só muda este celular — não muda o nome já enviado ao placar.</string>
     <string name="egg_ends_at_the_end_of_31">Termina no fim de 31 de %1$s de %2$s, horário local.</string>
     <string name="egg_the_hunt_is_closed_so_claims">A caçada de %1$s terminou, então os resgates também fecharam. O achado continua valendo neste celular.</string>

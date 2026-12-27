@@ -2523,7 +2523,6 @@
     <string name="tf4_alarms_only">Hanya alarm</string>
     <string name="tf4_total_silence">Senyap total</string>
     <string name="lang_system_default">Default sistem</string>
-    <string name="egg_saved_on_this_phone_only_this">Hanya disimpan di ponsel ini. Ini bukan akun, dan namanya tidak diverifikasi atau dipesan — ini cuma nama Discord yang akan dipakai saat klaim.</string>
     <string name="egg_your_claim_for_this_hunt_was">Klaim kamu untuk perburuan ini sudah dikirim. Mengganti nama di sini hanya mengubah ponsel ini — tidak mengubah nama yang sudah dikirim ke papan peringkat.</string>
     <string name="egg_ends_at_the_end_of_31">Berakhir di akhir 31 %1$s %2$s, waktu setempat.</string>
     <string name="egg_the_hunt_is_closed_so_claims">Perburuan %1$s sudah ditutup, jadi klaim juga ditutup. Temuan kamu tetap dihitung di ponsel ini.</string>

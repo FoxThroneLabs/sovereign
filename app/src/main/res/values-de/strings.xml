@@ -2523,7 +2523,6 @@
     <string name="tf4_alarms_only">Nur Wecker</string>
     <string name="tf4_total_silence">Lautlos</string>
     <string name="lang_system_default">Systemvorgabe</string>
-    <string name="egg_saved_on_this_phone_only_this">Nur auf diesem Handy gespeichert. Das ist kein Konto, und der Name ist weder geprüft noch reserviert — es ist nur der Discord-Name, den eine Meldung verwenden würde.</string>
     <string name="egg_your_claim_for_this_hunt_was">Deine Meldung für diese Jagd wurde bereits gesendet. Wenn du den Namen hier änderst, ändert sich nur dieses Handy — nicht der Name, der schon an die Bestenliste ging.</string>
     <string name="egg_ends_at_the_end_of_31">Endet am Ende des 31. %1$s %2$s, Ortszeit.</string>
     <string name="egg_the_hunt_is_closed_so_claims">Die %1$s-Jagd ist beendet, daher sind auch Meldungen geschlossen. Der Fund zählt auf diesem Handy trotzdem.</string>

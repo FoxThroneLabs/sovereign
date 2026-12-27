@@ -320,4 +320,12 @@
     <string name="auto_controls">Controls</string>
     <string name="auto_authorized">Authorized</string>
     <string name="auto_security">Security</string>
+    <string name="auto_egg_share_finds">Show my finds on the leaderboard</string>
+    <string name="auto_egg_share_finds_info">Everyone can see your Discord name and how many doors you have found, in the app and on our Discord server.</string>
+    <string name="auto_egg_share_needs_name">Save a Discord name first.</string>
+    <string name="auto_egg_share_stop_info">If you turn this off, new finds stay on this phone. Finds you already shared stay on the leaderboard.</string>
+    <string name="auto_egg_name_not_account">This is not an account. Nobody checks the name or reserves it for you.</string>
+    <string name="auto_egg_top_hunters">Top hunters</string>
+    <string name="auto_egg_no_hunters_yet">Nobody has shared their finds yet.</string>
+    <string name="auto_egg_found_of">%1$s of %2$s doors</string>
 </resources>

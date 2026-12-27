@@ -2531,7 +2531,6 @@
     <string name="tf4_alarms_only">Alarms only</string>
     <string name="tf4_total_silence">Total silence</string>
     <string name="lang_system_default">System default</string>
-    <string name="egg_saved_on_this_phone_only_this">Saved on this phone only. This is not an account, and the name is not verified or reserved — it is just the Discord name a claim would use.</string>
     <string name="egg_your_claim_for_this_hunt_was">Your claim for this hunt was already submitted. Changing the name here only changes this phone — it does not change the name already sent to the leaderboard.</string>
     <string name="egg_ends_at_the_end_of_31">Ends at the end of %1$s 31, %2$s, local time.</string>
     <string name="egg_the_hunt_is_closed_so_claims">The %1$s hunt is closed, so claims are closed too. The find still counts on this phone.</string>

@@ -2538,7 +2538,6 @@
     <string name="tf4_alarms_only">Solo alarmas</string>
     <string name="tf4_total_silence">Silencio total</string>
     <string name="lang_system_default">Predeterminado del sistema</string>
-    <string name="egg_saved_on_this_phone_only_this">Guardado solo en este teléfono. No es una cuenta, y el nombre no está verificado ni reservado — es solo el nombre de Discord que usaría un reclamo.</string>
     <string name="egg_your_claim_for_this_hunt_was">Tu reclamo para esta búsqueda ya se envió. Cambiar el nombre aquí solo cambia este teléfono — no cambia el nombre ya enviado a la clasificación.</string>
     <string name="egg_ends_at_the_end_of_31">Termina al final del 31 de %1$s de %2$s, hora local.</string>
     <string name="egg_the_hunt_is_closed_so_claims">La búsqueda de %1$s terminó, así que los reclamos también están cerrados. El hallazgo sigue contando en este teléfono.</string>

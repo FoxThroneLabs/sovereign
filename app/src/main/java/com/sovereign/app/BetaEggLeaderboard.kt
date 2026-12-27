@@ -87,7 +87,14 @@ data class BetaEggCountdown(
 
 data class BetaEggWinner(val rank: Int, val discordUsername: String, val claimedAt: String)
 
-data class BetaEggLeaderboard(val live: Boolean, val winners: List<BetaEggWinner>)
+data class BetaEggLeaderboard(
+    val live: Boolean,
+    val winners: List<BetaEggWinner>,
+    /** Everyone who shares their finds, most doors first (top 20). */
+    val hunters: List<EggHunter> = emptyList(),
+    /** Doors in this hunt, when the server says. */
+    val total: Int? = null
+)
 
 sealed class BetaEggBoardResult {
     data class Loaded(val board: BetaEggLeaderboard) : BetaEggBoardResult()
@@ -198,9 +205,6 @@ object BetaEggBoardRules {
         return name
     }
 
-    val USERNAME_LOCAL_ONLY get() =
-        tr(R.string.egg_saved_on_this_phone_only_this)
-
     val USERNAME_CLAIM_ALREADY_SUBMITTED get() =
         tr(R.string.egg_your_claim_for_this_hunt_was)
 
@@ -250,7 +254,9 @@ object BetaEggBoardRules {
         return BetaEggBoardResult.Loaded(
             BetaEggLeaderboard(
                 live = root.optBoolean("live", false),
-                winners = winners.sortedBy { it.rank }.distinctBy { it.rank }.take(3)
+                winners = winners.sortedBy { it.rank }.distinctBy { it.rank }.take(3),
+                hunters = EggFindsCore.parseHunters(root),
+                total = root.optInt("total", 0).takeIf { it > 0 }
             )
         )
     }
@@ -360,6 +366,16 @@ object BetaEggBoardClient {
         return fresh
     }
 
+    /** Reports one opened door. Only [EggFinds] calls this, after its own checks. */
+    fun postFound(context: Context, username: String, doorId: String): Pair<Int, String> = postJson(
+        "/eggs/found",
+        JSONObject()
+            .put("setId", BetaEggBoardRules.SET_ID)
+            .put("installId", installId(context))
+            .put("discordUsername", username)
+            .put("eggId", doorId)
+    )
+
     suspend fun submitClaim(context: Context, rawUsername: String): BetaEggClaimResult {
         // Hard gate in the client itself, not just a disabled button:
         // Debug and public builds make no claim request, ever.
@@ -429,6 +445,12 @@ private fun betaEggPrefs(context: Context) =
     context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
 
 private const val BETA_EGG_USERNAME_PREF = "beta_egg_discord_username"
+
+/** The Discord name picked in Events, or null when none is saved. */
+fun savedEggUsername(context: Context): String? = BetaEggBoardRules.cleanDiscordUsername(
+    betaEggPrefs(context).getString(BETA_EGG_USERNAME_PREF, "") ?: ""
+)
+
 private fun betaEggClaimedPref() = "beta_egg_claimed_${BetaEggBoardRules.SET_ID}"
 private fun betaEggClaimMessagePref() = "beta_egg_claim_message_${BetaEggBoardRules.SET_ID}"
 private fun betaEggClaimedUsernamePref() =
@@ -657,6 +679,7 @@ fun BetaEggUsernameCard() {
                         draft = clean
                         fieldError = null
                         note = tr(R.string.egg_saved_on_this_phone_as, clean)
+                        EggFinds.sync(context)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
@@ -676,7 +699,9 @@ fun BetaEggUsernameCard() {
             Text(it, color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Text(BetaEggBoardRules.USERNAME_LOCAL_ONLY, color = theme.mutedText, fontSize = 12.sp)
+        EggFindsSwitch(hasName = saved != null)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(stringResource(R.string.auto_egg_name_not_account), color = theme.mutedText, fontSize = 12.sp)
         if (claimed) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -699,7 +724,12 @@ fun BetaEggLeaderboardCard() {
     val theme = currentTheme()
     var result by remember { mutableStateOf<BetaEggBoardResult?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
     LaunchedEffect(refresh) {
+        // Anything found while offline goes out now.
+        EggFinds.sync(context)
+    }
+    LaunchedEffect(refresh, EggFinds.version) {
         result = null
         result = BetaEggBoardClient.fetchLeaderboard()
     }
@@ -791,6 +821,7 @@ fun BetaEggLeaderboardCard() {
                         )
                     }
                 }
+                EggHuntersList(board)
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
