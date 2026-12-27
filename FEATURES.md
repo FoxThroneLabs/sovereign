@@ -169,13 +169,25 @@ locked phones. Open source under GPL-3.0.
   ribbon of light and step out of a burning portal above the buttons. The
   buttons work the whole time, and a switch in Settings turns it off
   (rebuilt in 1.1.49)
+- 17 Foxgate layouts to pick from in the Designs tab, from rings and arcs to
+  a sideways infinity loop, with the buttons and names kept clear of each
+  other (new in 1.1.51)
+- Charge Animation (Boost tab): six moving screens that show the battery level
+  when you plug in a locked phone. Tap or unplug to close it. Plugging in is
+  noticed by Sovereign's power menu module, so it needs root with Zygisk;
+  the preview works without (new in 1.1.51)
+- Edge Lighting (Boost tab): the edge of the screen lights up when a
+  notification arrives, in the color you pick (new in 1.1.51)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
 - Quick-settings reboot tile and power-menu integration
-- Sage, the in-app assistant
+- Sage, the in-app assistant: full-screen chat, with new chats and a list of
+  your saved ones (new in 1.1.51)
 - Sage and the egg hunt: ask for one hint a day, plainer as the month goes on,
   and once a month the Court tells you if a door is real or a decoy (new in 1.1.50)
+- Egg hunt leaderboard: share the doors you find and see the top hunters, only
+  if you turn sharing on (new in 1.1.51)
 - Support bundle export for bug reports
 
 ## Languages
