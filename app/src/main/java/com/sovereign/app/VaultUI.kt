@@ -157,7 +157,7 @@ fun VaultLockScreen(
                 if (isNewVault) {
                     val weak = PassphrasePolicy.problem(masterPassword)
                     if (weak != null) localError = weak
-                    else if (masterPassword != confirmPassword) localError = "Passwords do not match."
+                    else if (masterPassword != confirmPassword) localError = tr(R.string.vu_passwords_do_not_match)
                     else onUnlock(masterPassword)
                 } else {
                     if (masterPassword.isEmpty()) localError = tr(R.string.vu_password_cannot_be_empty)
@@ -349,7 +349,7 @@ fun VaultListScreen(
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(
-                text = if (passkeyCount > 0) "🔑 Passkeys ($passkeyCount)" else "🔑 Passkeys",
+                text = if (passkeyCount > 0) tr(R.string.auto_passkeys, passkeyCount) else tr(R.string.passkeys),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -389,7 +389,7 @@ fun VaultListScreen(
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(
-                text = if (cardCount > 0) "💳 Cards ($cardCount)" else "💳 Cards",
+                text = if (cardCount > 0) tr(R.string.auto_cards, cardCount) else tr(R.string.cards),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -1109,7 +1109,7 @@ fun VaultSettingsScreen(
                         }
 
                         Text(
-                            text = if (autoBackupLastText != null) "Last backup: $autoBackupLastText" else "Last backup: not yet",
+                            text = if (autoBackupLastText != null) tr(R.string.auto_last_backup, autoBackupLastText) else tr(R.string.auto_last_backup_not_yet),
                             color = currentTheme().mutedText, fontSize = 12.sp
                         )
                         if (autoBackupError != null) {
@@ -1904,7 +1904,7 @@ fun VaultTotpEditorScreen(
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
-                text = if (existing == null || existing.id.isBlank()) "New Code" else "Edit Code",
+                text = if (existing == null || existing.id.isBlank()) tr(R.string.auto_new_code) else tr(R.string.auto_edit_code),
                 color = currentTheme().headingText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
@@ -1917,9 +1917,9 @@ fun VaultTotpEditorScreen(
                     localError = when {
                         accountName.isBlank() -> tr(R.string.vu_account_name_is_required)
                         secret.isBlank() -> tr(R.string.vu_setup_key_is_required)
-                        decoded == null || decoded.isEmpty() -> "That setup key is not valid Base32."
-                        type == "TOTP" && (period < 5 || period > 300) -> "Period must be between 5 and 300 seconds."
-                        type == "HOTP" && counter < 0L -> "Counter must be 0 or higher."
+                        decoded == null || decoded.isEmpty() -> tr(R.string.auto_that_setup_key_is_not_valid_base32)
+                        type == "TOTP" && (period < 5 || period > 300) -> tr(R.string.auto_period_must_be_between_5_and_300_seconds)
+                        type == "HOTP" && counter < 0L -> tr(R.string.auto_counter_must_be_0_or_higher)
                         else -> null
                     }
                     if (localError == null) {
@@ -2359,7 +2359,7 @@ fun VaultCardEditorScreen(
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
-                text = if (existing == null || existing.id.isBlank()) "New Card" else "Edit Card",
+                text = if (existing == null || existing.id.isBlank()) tr(R.string.auto_new_card) else tr(R.string.auto_edit_card),
                 color = currentTheme().headingText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
@@ -2770,7 +2770,7 @@ fun VaultSecurityKeyEditorScreen(
                 Text(stringResource(R.string.back), color = currentTheme().accent, fontSize = 14.sp)
             }
             Text(
-                text = if (existing == null || existing.id.isBlank()) "New Security Key" else "Edit Security Key",
+                text = if (existing == null || existing.id.isBlank()) tr(R.string.auto_new_security_key) else tr(R.string.auto_edit_security_key),
                 color = currentTheme().headingText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
@@ -3293,7 +3293,7 @@ fun VaultRecoveryChooseScreen(
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (phase == 1) "Choose Your Words" else "Confirm Your Words",
+                text = if (phase == 1) tr(R.string.auto_choose_your_words) else tr(R.string.auto_confirm_your_words),
                 color = currentTheme().headingText,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
@@ -3469,7 +3469,7 @@ fun VaultRecoveryChooseScreen(
                     val first = RecoveryPhraseRules.normalize(slots.toList())
                     val second = RecoveryPhraseRules.normalize(verifySlots.toList())
                     when {
-                        second.size != 24 -> error = "Enter all 24 words."
+                        second.size != 24 -> error = tr(R.string.auto_enter_all_24_words)
                         first == second -> onComplete(first, chosenKind)
                         else -> error = tr(R.string.vu_those_don_t_match_the_words)
                     }
@@ -3482,7 +3482,7 @@ fun VaultRecoveryChooseScreen(
                 contentColor = currentTheme().buttonText
             )
         ) {
-            Text(if (phase == 1) "Continue" else "Confirm phrase", fontSize = 16.sp)
+            Text(if (phase == 1) tr(R.string.cg_continue) else tr(R.string.auto_confirm_phrase), fontSize = 16.sp)
         }
 
         if (phase == 2) {

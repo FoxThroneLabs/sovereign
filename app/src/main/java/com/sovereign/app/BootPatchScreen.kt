@@ -519,13 +519,13 @@ private fun runKernelPatch(context: android.content.Context, uri: Uri): Triple<B
         val stock = File(context.cacheDir, "stock_boot.img")
         context.contentResolver.openInputStream(uri)?.use { input ->
             stock.outputStream().use { input.copyTo(it) }
-        } ?: return Triple(false, "Could not read the selected file.", null)
+        } ?: return Triple(false, tr(R.string.bp_could_not_read_the_selected_file), null)
 
         val r = ApatchPatcher.patch(context, stock)
         stock.delete()
         Triple(r.success, r.log, r.outputFile)
     } catch (e: Throwable) {
-        Triple(false, "Kernel patch error: ${e.message}", null)
+        Triple(false, tr(R.string.auto_kernel_patch_error, e.message), null)
     }
 }
 

@@ -248,7 +248,7 @@ private fun FoxlinkTerminal() {
                 enabled = !busy && input.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(if (busy) "Running..." else tr(R.string.fp_run), fontSize = 12.sp, color = Color.White) }
+            ) { Text(if (busy) tr(R.string.fp_running_ellipsis) else tr(R.string.fp_run), fontSize = 12.sp, color = Color.White) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = { history.clear() },
@@ -416,7 +416,7 @@ private fun FoxlinkPermissions() {
                     .padding(10.dp)
             ) {
                 Text(
-                    if (busy && opsText.isEmpty()) "Reading..." else opsText.ifBlank { tr(R.string.ff_no_output) },
+                    if (busy && opsText.isEmpty()) tr(R.string.fp_reading) else opsText.ifBlank { tr(R.string.ff_no_output) },
                     fontSize = 10.sp, color = Color.White, fontFamily = FontFamily.Monospace
                 )
             }
@@ -536,7 +536,7 @@ private fun FoxlinkInstaller() {
             enabled = !busy && picked.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
             shape = RoundedCornerShape(8.dp)
-        ) { Text(if (busy) "Installing..." else tr(R.string.ff_install), fontSize = 12.sp, color = Color.White) }
+        ) { Text(if (busy) tr(R.string.fp_installing) else tr(R.string.ff_install), fontSize = 12.sp, color = Color.White) }
         if (log.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             Column(
@@ -621,7 +621,7 @@ private fun FoxlinkMonitor() {
                 enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = FL_PANEL),
                 shape = RoundedCornerShape(8.dp)
-            ) { Text(if (busy) "Refreshing..." else tr(R.string.refresh), fontSize = 12.sp, color = Color.White) }
+            ) { Text(if (busy) tr(R.string.sl_refreshing) else tr(R.string.refresh), fontSize = 12.sp, color = Color.White) }
             Button(
                 onClick = {
                     busy = true

@@ -142,6 +142,9 @@ locked phones. Open source under GPL-3.0.
   phone's own menu. Sovereign's own System UI module, no LSPosed; set up and
   switched on in Throne. A locked phone still gets the phone's own menu
   (new in 1.1.44)
+- Safe Mode Ward starts the phone in Android's real Safe Mode on the next
+  restart: it says what will change first, turns airplane mode back off
+  afterwards, and one tap in Throne brings your modules back (fixed in 1.1.50)
 - Phone's power menu card (Tweaks, LineageOS-based ROMs): pick which items
   the ROM's power menu shows and turn Advanced restart on or off (new in
   1.1.44)
@@ -171,13 +174,17 @@ locked phones. Open source under GPL-3.0.
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
 - Quick-settings reboot tile and power-menu integration
 - Sage, the in-app assistant
+- Sage and the egg hunt: ask for one hint a day, plainer as the month goes on,
+  and once a month the Court tells you if a door is real or a decoy (new in 1.1.50)
 - Support bundle export for bug reports
 
 ## Languages
 
 - English, Spanish, Portuguese (Brazil), German, French, Russian, Turkish,
   and Indonesian
-- On-device auto-translate for other languages
+- Any other language is translated on your phone, following the phone's own
+  language by itself (one download of about 30 MB from Google, on Wi-Fi). The
+  What's new notes and newer screens are translated the same way (new in 1.1.50)
 
 ## Tested on
 

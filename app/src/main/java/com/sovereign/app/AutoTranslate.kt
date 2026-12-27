@@ -17,6 +17,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,21 +39,21 @@ import kotlin.coroutines.resumeWithException
 /**
  * Auto-translation for languages Sovereign does not ship.
  *
- * The app ships hand-made translations for 8 languages (en, es, pt-BR, de, fr, ru,
- * tr, id). For any other language Google ML Kit can translate, the app's English
- * strings are translated ON THE PHONE (after a one-time language-model download of
- * roughly 30 MB), cached in filesDir, and swapped in through [AutoTrResources], so
- * stringResource() and tr() pick them up with no change at the call sites.
+ * The app follows the phone's language by itself (or the one picked in Settings).
+ * New text is written in English only and translated ON THE PHONE by Google ML Kit
+ * (after a one-time language-model download of roughly 30 MB), cached in filesDir and
+ * swapped in through [AutoTrResources], so stringResource() and tr() pick it up with no
+ * change at the call sites. Eight languages also have hand-made translations from before;
+ * for those only the strings without one (names starting with [PHONE_PREFIX]) are done.
  *
- * The same engine translates server-delivered English (module and app-store
- * descriptions) at display time through [autoTranslated], for the 8 shipped
- * languages too.
+ * The same engine translates server-delivered English (release notes, module and
+ * app-store descriptions) at display time through [autoTranslated].
  *
  * Nothing leaves the phone except the model download from Google.
  */
 object AutoTranslate {
     /** Bump when the token rules change, so cached translations are redone. */
-    private const val RULES_VERSION = 2
+    private const val RULES_VERSION = 3
 
     /** Languages with hand-made resources; these never use the string pass. */
     val BUILT_IN = setOf("en", "es", "pt", "de", "fr", "ru", "tr", "id", "in")
@@ -69,6 +70,10 @@ object AutoTranslate {
 
     /** Active string-pass language (ML Kit code), or null when resources are used as-is. */
     @Volatile private var activeLang: String? = null
+    @Volatile private var shownLang: String? = null
+    /** Read by every lookup, so text on screen changes by itself when translations arrive. */
+    private val revision = mutableIntStateOf(0)
+    private const val PHONE_PREFIX = "auto_"
     private val strings = ConcurrentHashMap<String, String>()   // entry name -> translation
     private val hashes = ConcurrentHashMap<String, Int>()       // entry name -> hash of the English it came from
     private val names = ConcurrentHashMap<Int, String>()        // resource id -> entry name
@@ -113,12 +118,13 @@ object AutoTranslate {
 
     /**
      * Called from MainActivity.attachBaseContext with the locale-wrapped context.
-     * Returns a context whose Resources serve cached translations when the app's
-     * language is one we auto-translate; otherwise returns [base] unchanged.
+     * Returns a context whose Resources serve the translations made on this phone;
+     * in English, or without the engine, returns [base] unchanged.
      */
     fun wrap(base: Context): Context {
-        if (!available(base)) { activeLang = null; return base }
-        val lang = effectiveAutoLang(base) ?: run { activeLang = null; return base }
+        val lang = wantedLang(base)
+        shownLang = lang
+        if (lang == null || !available(base)) { activeLang = null; return base }
         if (activeLang != lang) {
             strings.clear(); hashes.clear()
             loadStrings(base, lang)
@@ -128,15 +134,15 @@ object AutoTranslate {
         return AutoTrContext(base)
     }
 
-    private fun effectiveAutoLang(ctx: Context): String? {
-        val tag = LocaleHelper.getSavedTag(ctx)
-        if (tag.isNotEmpty()) return if (isAutoTag(tag)) mlkitCode(tag) else null
-        // "System default" with a system language we don't ship: use it only if the
-        // user already set that language up once (a cache file exists).
-        val sys = Resources.getSystem().configuration.locales.get(0)?.toLanguageTag() ?: return null
-        val code = mlkitCode(sys) ?: return null
-        if (code in BUILT_IN) return null
-        return if (cacheFile(ctx, code).exists()) code else null
+    /** The language to show: picked in Sovereign, else set for the app in Android, else the phone's. */
+    private fun wantedLang(ctx: Context): String? {
+        val tag = LocaleHelper.getSavedTag(ctx).ifEmpty {
+            val perApp = if (android.os.Build.VERSION.SDK_INT >= 33) try {
+                ctx.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales?.get(0)
+            } catch (e: Exception) { null } else null
+            (perApp ?: Resources.getSystem().configuration.locales.get(0))?.toLanguageTag() ?: return null
+        }
+        return mlkitCode(tag)?.takeIf { it != TranslateLanguage.ENGLISH }
     }
 
     internal fun lookup(base: Resources, id: Int): String? {
@@ -144,6 +150,7 @@ object AutoTranslate {
         val name = names[id] ?: try {
             base.getResourceEntryName(id).also { names[id] = it }
         } catch (e: Exception) { return null }
+        revision.intValue
         return strings[name]
     }
 
@@ -215,12 +222,6 @@ object AutoTranslate {
 
     private suspend fun runPass(ctx: Context, lang: String, allowCellular: Boolean, quiet: Boolean = false) {
         try {
-            if (!quiet) _progress.value = Progress(lang, Phase.DOWNLOADING)
-            val tr = translator(lang)
-            val cond = DownloadConditions.Builder().apply { if (!allowCellular) requireWifi() }.build()
-            tr.downloadModelIfNeeded(cond).await()
-            modelReady[lang] = true
-
             val en = localized(ctx, Locale.ENGLISH).resources
             val de = localized(ctx, Locale.GERMAN).resources
             val fr = localized(ctx, Locale.FRENCH).resources
@@ -229,23 +230,31 @@ object AutoTranslate {
                 val name = try { en.getResourceEntryName(id) } catch (e: Exception) { continue }
                 val text = try { en.getString(id) } catch (e: Exception) { continue }
                 if (!text.any { it.isLetter() }) continue
+                val phoneOnly = name.startsWith(PHONE_PREFIX)
+                if (lang in BUILT_IN && !phoneOnly) continue
                 // Not meant for translation if no shipped language changed it (names, commands, codes).
-                val same = try { de.getString(id) == text && fr.getString(id) == text } catch (e: Exception) { true }
+                val same = !phoneOnly && try { de.getString(id) == text && fr.getString(id) == text } catch (e: Exception) { true }
                 if (same) continue
                 val h = text.hashCode() * 31 + RULES_VERSION
                 if (hashes[name] == h && strings.containsKey(name)) continue
                 work += Triple(name, text, h)
             }
             if (work.isEmpty()) { if (!quiet) _progress.value = Progress(lang, Phase.DONE); return }
+            if (!quiet) _progress.value = Progress(lang, Phase.DOWNLOADING)
+            val tr = translator(lang)
+            val cond = DownloadConditions.Builder().apply { if (!allowCellular) requireWifi() }.build()
+            tr.downloadModelIfNeeded(cond).await()
+            modelReady[lang] = true
             val total = work.size
             if (!quiet) _progress.value = Progress(lang, Phase.TRANSLATING, 0, total)
             work.forEachIndexed { i, (name, text, h) ->
-                val out = translateKeepingTokens(tr, text)
+                val out = translateKeepingTokens(tr, text) ?: bySentence(tr, text)
                 if (out != null) { strings[name] = out; hashes[name] = h }
                 if (!quiet && i % 25 == 0) _progress.value = Progress(lang, Phase.TRANSLATING, i, total)
-                if (i % 200 == 199) saveStrings(ctx, lang)
+                if (i % 200 == 199) { saveStrings(ctx, lang); revision.intValue++ }
             }
             saveStrings(ctx, lang)
+            revision.intValue++
             if (!quiet) _progress.value = Progress(lang, Phase.DONE, total, total)
         } catch (e: kotlinx.coroutines.CancellationException) {
             saveStrings(ctx, lang); throw e
@@ -283,7 +292,7 @@ object AutoTranslate {
         // placeholders | URLs | @handles | file names and paths (module.prop, /data/adb) | snake_case
         """%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|https?://\S+|@\w+|/[\w./-]+|\b[\w-]+(?:\.[\w-]+)+\b|\b\w+_\w+\b|""" +
         // product names and terms that machine translation mangles ("root" -> "radice", "rooting" -> "tifo")
-        """\b(?:Sovereign(?:'s)?|Spirit Link|Foxlink|Foxgate|Sage|Throne|Magisk|KernelSU|APatch|Shizuku|Zygisk|F-Droid|IzzyOnDroid|GitHub|Discord|Groq|Claude|Vault|Google|Android|Wi-Fi|ADB|SELinux|USB|APK|OTA|su|root|rooted|rooting|unroot|bootloader|fastboot|recovery)\b"""
+        """\b(?:Sovereign(?:'s|\w+)?|Spirit Link|Foxlink|Foxgate|Sage|Throne|Magisk|KernelSU|APatch|Shizuku|Zygisk|F-Droid|IzzyOnDroid|GitHub|Discord|Groq|Claude|Vault|Google|Android|Wi-Fi|ADB|SELinux|USB|APK|OTA|su|root|rooted|rooting|unroot|bootloader|fastboot|recovery)\b"""
     )
     private val TOKEN = Regex("""\[\s*(\d+)\s*]""")
 
@@ -311,6 +320,16 @@ object AutoTranslate {
         return out.toString()
     }
 
+    /** When a name or placeholder got lost in a long text: sentence by sentence, keeping English only where it must. */
+    private suspend fun bySentence(tr: Translator, text: String): String? {
+        val parts = text.split(SENTENCES)
+        if (parts.size < 2) return null
+        var any = false
+        val out = parts.map { p -> translateKeepingTokens(tr, p)?.also { any = true } ?: p }
+        return if (any) out.joinToString(" ") else null
+    }
+    private val SENTENCES = Regex("""(?<=[.!?:])\s+(?=[A-Z(%])""")
+
     private fun translator(lang: String): Translator = translators.getOrPut(lang) {
         Translation.getClient(
             TranslatorOptions.Builder()
@@ -323,12 +342,7 @@ object AutoTranslate {
     // ---------- server-delivered text ----------
 
     /** The app's current display language as an ML Kit code, or null for English. */
-    fun displayLang(): String? {
-        val ctx = L10n.context() ?: return null
-        val tag = ctx.resources.configuration.locales.get(0)?.toLanguageTag() ?: return null
-        val code = mlkitCode(tag) ?: return null
-        return if (code == TranslateLanguage.ENGLISH) null else code
-    }
+    fun displayLang(): String? = shownLang
 
     fun cachedDynamic(text: String): String? {
         val lang = displayLang() ?: return null
@@ -356,7 +370,7 @@ object AutoTranslate {
                         modelReady[lang] = true
                     } catch (e: Throwable) { return@withLock null }
                 }
-                val out = translateKeepingTokens(tr, text) ?: return@withLock null
+                val out = translateKeepingTokens(tr, text) ?: bySentence(tr, text) ?: return@withLock null
                 dynamic["$lang|$text"] = out
                 saveDynamic(ctx, lang)
                 out

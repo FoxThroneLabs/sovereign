@@ -171,7 +171,7 @@ class PairingActivity : ComponentActivity() {
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(if (busy) "Pairing..." else tr(R.string.pair), fontWeight = FontWeight.Bold)
+                            Text(if (busy) tr(R.string.auto_pairing) else tr(R.string.pair), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

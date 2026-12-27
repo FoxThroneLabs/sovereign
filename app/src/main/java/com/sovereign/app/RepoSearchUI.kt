@@ -548,7 +548,7 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                                 "Installing… ${progress ?: 0}%"
                             installedVersion == app.version.versionName ->
                                 "Installed"
-                            installedVersion != null -> "Update"
+                            installedVersion != null -> tr(R.string.rasu2_update)
                             else -> tr(R.string.ff_install)
                         },
                         fontSize = 13.sp

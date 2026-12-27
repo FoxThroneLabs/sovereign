@@ -75,18 +75,18 @@ class StatusWidgetProvider : AppWidgetProvider() {
             val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
             val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
             val suffix = when (status) {
-                BatteryManager.BATTERY_STATUS_CHARGING -> " - charging"
-                BatteryManager.BATTERY_STATUS_FULL -> " - full"
+                BatteryManager.BATTERY_STATUS_CHARGING -> (" " + tr(R.string.auto_charging))
+                BatteryManager.BATTERY_STATUS_FULL -> (" " + tr(R.string.auto_full))
                 else -> ""
             }
-            if (pct >= 0) "Battery: " + pct + "%" + suffix else "Battery: -"
+            if (pct >= 0) (tr(R.string.auto_battery) + " ") + pct + "%" + suffix else tr(R.string.auto_battery_2)
         } catch (e: Exception) {
-            "Battery: -"
+            tr(R.string.auto_battery_2)
         }
         val storageText = try {
             val stat = StatFs(Environment.getDataDirectory().path)
             val freeGb = String.format(java.util.Locale.US, "%.1f", stat.availableBytes / 1000000000.0)
-            "Storage: " + freeGb + " GB free"
+            tr(R.string.auto_storage_gb_free, freeGb)
         } catch (e: Exception) {
             "Storage: -"
         }

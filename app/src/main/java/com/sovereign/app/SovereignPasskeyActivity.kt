@@ -253,7 +253,7 @@ class SovereignPasskeyActivity : Activity() {
             setPadding(56, 40, 56, 24)
         }
         val builder = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Unlock Sovereign Vault")
+            .setTitle(tr(R.string.vu_unlock_sovereign_vault))
             .setMessage(errorText ?: tr(R.string.pk_confirm_it_s_you_to_save))
             .setView(input)
             .setCancelable(false)
@@ -290,7 +290,7 @@ class SovereignPasskeyActivity : Activity() {
         }
         biometricWantsPassword = false
         val prompt = BiometricPrompt.Builder(this)
-            .setTitle("Unlock Sovereign Vault")
+            .setTitle(tr(R.string.vu_unlock_sovereign_vault))
             .setSubtitle(tr(R.string.pk_save_passkey_to_your_vault))
             .setNegativeButton(tr(R.string.vh_use_password), mainExecutor) { _, _ ->
                 biometricWantsPassword = true

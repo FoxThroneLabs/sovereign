@@ -144,10 +144,12 @@ object ModuleSigning {
     ): State = stateFor(info, localBytes ?: downloadedBytes, publicKey, expectedFingerprint)
 
     /** The short user-facing line for a state. Provenance, never a safety claim. */
-    fun labelFor(state: State): String = when (state) {
-        State.VERIFIED -> "Signed by Sovereign — signature verified"
-        State.MISMATCH -> "Signature does not match"
-        State.UNSIGNED -> "Unsigned — no signature published"
-        State.SIGNED_UNVERIFIED -> "Signed by Sovereign — verifies on download"
+    fun labelFor(state: State): String = tr(labelRes(state))
+
+    internal fun labelRes(state: State): Int = when (state) {
+        State.VERIFIED -> R.string.auto_signed_by_sovereign_signature_verified
+        State.MISMATCH -> R.string.auto_signature_does_not_match
+        State.UNSIGNED -> R.string.auto_unsigned_no_signature_published
+        State.SIGNED_UNVERIFIED -> R.string.auto_signed_by_sovereign_verifies_on_download
     }
 }

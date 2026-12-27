@@ -227,7 +227,7 @@ fun DeviceReportCard() {
                 }
             }
         ) {
-            Text(if (building) tr(R.string.he_building) else if (report == null) "Build report" else "Rebuild report")
+            Text(if (building) tr(R.string.he_building) else if (report == null) tr(R.string.auto_build_report) else tr(R.string.auto_rebuild_report))
         }
         report?.let { text ->
             Spacer(modifier = Modifier.height(10.dp))

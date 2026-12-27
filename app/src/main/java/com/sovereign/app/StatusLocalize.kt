@@ -93,6 +93,23 @@ fun locStatus(ctx: Context, raw: String): String {
         "Groq only (free tier)" -> R.string.st_ai_groq_only
         "Local only" -> R.string.st_ai_local_only
         "Shutdown" -> R.string.st_shutdown_imminent
+        "Location" -> R.string.tg_location
+        "Contacts" -> R.string.gd_perm_contacts
+        "Camera" -> R.string.sl_camera
+        "Microphone" -> R.string.sl_microphone
+        "Not Found" -> R.string.sv_not_found
+        "Phone" -> R.string.auto_phone
+        "Unplugged" -> R.string.auto_unplugged
+        "Fully charged" -> R.string.auto_fully_charged
+        "On charger · not charging" -> R.string.auto_on_charger_not_charging
+        "No targets" -> R.string.auto_no_targets
+        "Text messages" -> R.string.auto_text_messages
+        "Call log" -> R.string.auto_call_log
+        "Photos & files" -> R.string.auto_photos_files
+        "Body sensors" -> R.string.auto_body_sensors
+        "Patched & verified" -> R.string.auto_patched_verified
+        "Co-Founder" -> R.string.auto_co_founder
+        "Check failed" -> R.string.vh_check_failed
         else -> null
     }
     if (exact != null) return ctx.getString(exact)
@@ -154,3 +171,33 @@ fun whenDoActionLabel(ctx: Context, key: String): String = when (key) {
     "sync_off" -> ctx.getString(R.string.fp_act_sync_off)
     else -> key
 }
+
+/** Tab title in the app's language. The English title stays the key (the egg hunt looks doors up by it). */
+fun headerText(title: String): String = when (title) {
+    "MODULES" -> tr(R.string.nav_modules).uppercase()
+    "BOOST" -> tr(R.string.nav_boost).uppercase()
+    "THRONE" -> tr(R.string.nav_throne).uppercase()
+    "TOOLS" -> tr(R.string.nav_tools).uppercase()
+    "SETTINGS" -> tr(R.string.nav_settings).uppercase()
+    else -> title
+}
+
+/** Short bottom-bar labels, in tab order. */
+fun navShortLabels(): List<String> = listOf(
+    R.string.nav_home, R.string.nav_boost, R.string.nav_modules, R.string.nav_throne, R.string.nav_spirit,
+    R.string.nav_tools, R.string.nav_settings, R.string.nav_tweaks, R.string.nav_designs,
+).map { tr(it).uppercase() }
+
+/** Display label for an Awakened switch; the English code stays the key. */
+fun questLabel(ctx: Context, code: String): String = when (code) {
+    "PERF" -> toggleLabel(ctx, "Perf")
+    "FREEZE" -> toggleLabel(ctx, "Freeze")
+    "SPACE" -> toggleLabel(ctx, "Spaces")
+    "NIGHT" -> toggleLabel(ctx, "Night")
+    "SAVER" -> toggleLabel(ctx, "Saver")
+    "COOL" -> toggleLabel(ctx, "Cooling")
+    "SYNC" -> toggleLabel(ctx, "Sync")
+    "CHARGE" -> toggleLabel(ctx, "Charge")
+    "SECURITY" -> tr(R.string.auto_security)
+    else -> code
+}.uppercase()

@@ -458,7 +458,7 @@ private fun UpdateBannerCard(info: AppUpdateInfo, onDismiss: () -> Unit, modifie
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = info.notes.ifBlank { tr(R.string.ub2_tap_update_to_get_the_latest) },
+                    text = if (info.notes.isBlank()) tr(R.string.ub2_tap_update_to_get_the_latest) else autoTranslated(info.notes),
                     color = theme.mutedText,
                     fontSize = 12.sp,
                     maxLines = 2,

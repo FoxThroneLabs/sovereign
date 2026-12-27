@@ -115,7 +115,7 @@ fun WhatsNewFeedCard() {
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                 Text("•", color = theme.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(p, color = theme.bodyText, fontSize = 14.sp)
+                Text(autoTranslated(p), color = theme.bodyText, fontSize = 14.sp)
             }
         }
         update?.let { info ->

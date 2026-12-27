@@ -317,7 +317,7 @@ object FilesBackend {
         }
     }
 
-    private fun err(out: String) = out.removePrefix("Error: ").ifBlank { "unknown error" }
+    private fun err(out: String) = out.removePrefix("Error: ").ifBlank { tr(R.string.ms_unknown_error) }
 
     /** Backend-side backstop for the UI guard: never touch a BLOCKED path. */
     private fun blocked(path: String, itself: Boolean): FilesResult? =
@@ -481,7 +481,7 @@ object FilesBackend {
                 }
                 if (FilesCore.looksBinary(bytes)) Text.Binary else Text.Ok(String(bytes, Charsets.UTF_8), truncated)
             } catch (e: Exception) {
-                Text.Failed(e.message ?: "read failed")
+                Text.Failed(e.message ?: tr(R.string.auto_read_failed))
             }
         }
     }
@@ -515,7 +515,7 @@ object FilesBackend {
             else FilesResult(false, err(out))
         } else if (k == FilesCore.ArchiveKind.ZIP) {
             try {
-                val parentDir = File(path).parentFile ?: return@withContext FilesResult(false, "no folder")
+                val parentDir = File(path).parentFile ?: return@withContext FilesResult(false, tr(R.string.auto_no_folder))
                 val base = FilesCore.extractFolderName(File(path).name)
                 var dest = File(parentDir, base)
                 var i = 2
@@ -535,7 +535,7 @@ object FilesBackend {
                 }
                 FilesResult(true, dest.path)
             } catch (e: Exception) {
-                FilesResult(false, e.message ?: "extract failed")
+                FilesResult(false, e.message ?: tr(R.string.auto_extract_failed))
             }
         } else {
             FilesResult(false, tr(R.string.files_tar_needs_shell))

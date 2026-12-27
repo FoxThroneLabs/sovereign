@@ -659,7 +659,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                                     .padding(horizontal = 8.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    (if (hidden) "Hidden: " else "") + label,
+                                    (if (hidden) (tr(R.string.auto_hidden) + " ") else "") + label,
                                     color = Color.White, fontSize = 11.sp, maxLines = 1
                                 )
                             }
@@ -847,7 +847,7 @@ fun CustomizeUiDialog(onDismiss: () -> Unit) {
                                 TextButton(onClick = {
                                     CustomUiStore.savePack(context, pack)
                                     packList = CustomUiStore.savedPacks(context)
-                                    Toast.makeText(context, context.getString(R.string.saved) + pack.name + " - find it under Community Packs.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.saved) + pack.name + (" " + tr(R.string.auto_find_it_under_community_packs)), Toast.LENGTH_SHORT).show()
                                 }) { Text(stringResource(R.string.get), color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold) }
                             }
                         }

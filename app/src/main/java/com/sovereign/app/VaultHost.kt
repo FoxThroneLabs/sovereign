@@ -494,7 +494,7 @@ fun VaultHost(
             containerColor = currentTheme().opaqueCardFill(),
             title = {
                 Text(
-                    if (res.error != null) "Import failed" else "Import complete",
+                    if (res.error != null) tr(R.string.auto_import_failed) else tr(R.string.auto_import_complete),
                     color = currentTheme().headingText
                 )
             },
@@ -977,7 +977,7 @@ fun VaultHost(
                 abTreeUri?.let { uriStr ->
                     try {
                         val docId = android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(uriStr))
-                        docId.substringAfterLast('/').substringAfterLast(':').ifBlank { "Chosen folder" }
+                        docId.substringAfterLast('/').substringAfterLast(':').ifBlank { tr(R.string.vh_chosen_folder) }
                     } catch (e: Exception) { tr(R.string.vh_chosen_folder) }
                 }
             }
@@ -1192,7 +1192,7 @@ fun VaultHost(
                 TextButton(onClick = {
                     val weak = PassphrasePolicy.problem(pwd)
                     if (weak != null) { exportError = weak; return@TextButton }
-                    if (pwd != pwdConfirm) { exportError = "Passphrases do not match."; return@TextButton }
+                    if (pwd != pwdConfirm) { exportError = tr(R.string.auto_passphrases_do_not_match); return@TextButton }
                     showExportPasswordDialog = false
                     try {
                         val backupData = SovereignVault.exportBackup(context, pwd)
@@ -1252,7 +1252,7 @@ fun VaultHost(
                 TextButton(onClick = {
                     val weak = PassphrasePolicy.problem(abPwd)
                     if (weak != null) { abPwdError = weak; return@TextButton }
-                    if (abPwd != abPwdConfirm) { abPwdError = "Passphrases do not match."; return@TextButton }
+                    if (abPwd != abPwdConfirm) { abPwdError = tr(R.string.auto_passphrases_do_not_match); return@TextButton }
                     try {
                         SovereignVault.setBackupPassphrase(context, abPwd)
                     } catch (e: Exception) {
@@ -1311,7 +1311,7 @@ fun VaultHost(
             confirmButton = {
                 TextButton(onClick = {
                     val clean = VaultBackupNames.sanitizeBase(abName)
-                    if (clean == null) { abNameError = "That name has nothing usable in it — try letters or numbers."; return@TextButton }
+                    if (clean == null) { abNameError = tr(R.string.auto_that_name_has_nothing_usable_in_it_try_let); return@TextButton }
                     VaultSecurity.setAutoBackupBaseName(context, SovereignVault.isDecoySession(), clean)
                     showAutoBackupNameDialog = false
                     vaultUiTick++
@@ -1590,7 +1590,7 @@ fun VaultHost(
                 TextButton(onClick = {
                     when {
                         pin.isEmpty() -> decoyError = tr(R.string.vh_decoy_pin_cannot_be_empty)
-                        pin != confirm -> decoyError = "Decoy PINs do not match."
+                        pin != confirm -> decoyError = tr(R.string.auto_decoy_pins_do_not_match)
                         SovereignVault.verifyPassword(pin) ->
                             decoyError = tr(R.string.vh_decoy_pin_must_be_different_from)
                         else -> {
@@ -1656,8 +1656,8 @@ fun VaultHost(
                 TextButton(onClick = {
                     when {
                         newPin.isEmpty() -> decoyError = tr(R.string.vh_new_decoy_pin_cannot_be_empty)
-                        newPin != confirm -> decoyError = "New decoy PINs do not match."
-                        newPin == oldPin -> decoyError = "New decoy PIN must differ from the current one."
+                        newPin != confirm -> decoyError = tr(R.string.auto_new_decoy_pins_do_not_match)
+                        newPin == oldPin -> decoyError = tr(R.string.auto_new_decoy_pin_must_differ_from_the_current)
                         SovereignVault.verifyPassword(newPin) ->
                             decoyError = tr(R.string.vh_decoy_pin_must_be_different_from)
                         SovereignVault.changeDecoyPin(context, oldPin, newPin) -> {

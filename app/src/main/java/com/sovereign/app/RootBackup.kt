@@ -417,7 +417,7 @@ object RootBackup {
         onProgress: (Progress) -> Unit
     ): Outcome = withContext(Dispatchers.IO) {
         if (!RootShell.isRooted())
-            return@withContext Outcome(false, "Root isn't available, so the full snapshot can't read other apps' data. Grant Sovereign root first.")
+            return@withContext Outcome(false, tr(R.string.auto_root_isnt_available_so_the_full_snapshot_c))
 
         try {
             context.contentResolver.takePersistableUriPermission(
@@ -430,9 +430,9 @@ object RootBackup {
         val rootId = DocumentsContract.getTreeDocumentId(tree)
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
         val snapId = mkdir(context, tree, rootId, "SovereignSnapshot-$stamp")
-            ?: return@withContext Outcome(false, "Couldn't create the snapshot folder where you picked. Try a USB drive or local folder.")
+            ?: return@withContext Outcome(false, tr(R.string.auto_couldnt_create_the_snapshot_folder_where_y))
         val appsId = mkdir(context, tree, snapId, "apps")
-            ?: return@withContext Outcome(false, "Couldn't create the apps folder in the snapshot.")
+            ?: return@withContext Outcome(false, tr(R.string.auto_couldnt_create_the_apps_folder_in_the_snap))
 
         val apps = enumerateUserApps(context)
         val tmp = tempDir(context)
@@ -497,7 +497,7 @@ object RootBackup {
         // Shared internal storage: /data/media/0 outside the per-app Android/ dirs.
         var storageIncluded = false
         if (opts.storage) {
-            onProgress(Progress("Archiving internal storage", apps.size, apps.size))
+            onProgress(Progress(tr(R.string.auto_archiving_internal_storage), apps.size, apps.size))
             val storId = mkdir(context, tree, snapId, "storage")
             val storTmp = File(tmp, "shared.tar.gz")
             // Exclude Android/ (per-app, captured above + holds our own temp).
@@ -529,7 +529,7 @@ object RootBackup {
         // only ever applies the one matching the launcher running on the target.
         var homeLayout: JSONObject? = null
         if (opts.home) {
-            onProgress(Progress("Saving home layout", apps.size, apps.size))
+            onProgress(Progress(tr(R.string.auto_saving_home_layout), apps.size, apps.size))
             val launcher = defaultLauncher(context)
             if (launcher != null) {
                 val lpkg = launcher.first
@@ -560,10 +560,10 @@ object RootBackup {
         if (opts.wifi || opts.messages || opts.permissions || opts.magisk) {
             val extrasId = mkdir(context, tree, snapId, "extras")
             if (extrasId != null) {
-                if (opts.wifi) { onProgress(Progress("Saving Wi-Fi", apps.size, apps.size)); wifiInc = captureWifi(context, tree, extrasId, tmp) }
-                if (opts.messages) { onProgress(Progress("Saving texts", apps.size, apps.size)); msgInc = captureMessages(context, tree, extrasId, tmp) }
-                if (opts.permissions) { onProgress(Progress("Saving permissions", apps.size, apps.size)); permInc = capturePermissions(context, tree, extrasId, apps) }
-                if (opts.magisk) { onProgress(Progress("Saving Magisk setup", apps.size, apps.size)); magInc = captureMagisk(context, tree, extrasId, tmp) }
+                if (opts.wifi) { onProgress(Progress(tr(R.string.auto_saving_wi_fi), apps.size, apps.size)); wifiInc = captureWifi(context, tree, extrasId, tmp) }
+                if (opts.messages) { onProgress(Progress(tr(R.string.auto_saving_texts), apps.size, apps.size)); msgInc = captureMessages(context, tree, extrasId, tmp) }
+                if (opts.permissions) { onProgress(Progress(tr(R.string.auto_saving_permissions), apps.size, apps.size)); permInc = capturePermissions(context, tree, extrasId, apps) }
+                if (opts.magisk) { onProgress(Progress(tr(R.string.auto_saving_magisk_setup), apps.size, apps.size)); magInc = captureMagisk(context, tree, extrasId, tmp) }
             }
         }
 
@@ -588,19 +588,19 @@ object RootBackup {
                     it.write(manifest.toString(2).toByteArray())
                 }
             } catch (e: Exception) {
-                return@withContext Outcome(false, "Data was copied but manifest.json couldn't be written, so this snapshot can't be restored. Delete the folder and retry.")
+                return@withContext Outcome(false, tr(R.string.auto_data_was_copied_but_manifest_json_couldnt))
             }
         }
         tmp.deleteRecursively()
 
-        val storNote = if (storageIncluded) ", internal storage" else ""
-        val setNote = if (settingsIncluded) ", settings" else ""
-        val homeNote = if (homeLayout != null) ", home layout" else ""
+        val storNote = if (storageIncluded) tr(R.string.auto_internal_storage) else ""
+        val setNote = if (settingsIncluded) tr(R.string.auto_settings) else ""
+        val homeNote = if (homeLayout != null) tr(R.string.auto_home_layout) else ""
         val extras = mutableListOf<String>()
-        if (wifiInc) extras.add("Wi-Fi"); if (msgInc) extras.add("texts")
-        if (permInc) extras.add("permissions"); if (magInc) extras.add("Magisk setup")
+        if (wifiInc) extras.add(tr(R.string.wi_fi)); if (msgInc) extras.add(tr(R.string.auto_texts))
+        if (permInc) extras.add(tr(R.string.auto_permissions)); if (magInc) extras.add(tr(R.string.auto_magisk_setup))
         val extraNote = if (extras.isEmpty()) "" else ", " + extras.joinToString(", ")
-        Outcome(true, "Snapshot done: ${manifestApps.length()} app(s) with data$storNote$setNote$homeNote$extraNote, in SovereignSnapshot-$stamp.")
+        Outcome(true, tr(R.string.auto_snapshot_done_app_s_with_data_in_sovereign, manifestApps.length(), storNote, setNote, homeNote, extraNote, stamp))
     }
 
     // -----------------------------------------------------------------------
@@ -685,13 +685,13 @@ object RootBackup {
         onProgress: (Progress) -> Unit
     ): Outcome = withContext(Dispatchers.IO) {
         if (!RootShell.isRooted())
-            return@withContext Outcome(false, "Root isn't available, so app data can't be restored.")
+            return@withContext Outcome(false, tr(R.string.auto_root_isnt_available_so_app_data_cant_be_re))
         val opened = openSnapshot(context, treeUri)
-            ?: return@withContext Outcome(false, "That folder doesn't hold a Sovereign snapshot I can read (no manifest.json).")
+            ?: return@withContext Outcome(false, tr(R.string.auto_that_folder_doesnt_hold_a_sovereign_snapsh))
         val (dirId, manifest) = opened
         val tree = treeUri
         val appsId = child(context, tree, dirId, "apps")
-            ?: return@withContext Outcome(false, "The snapshot has no apps folder.")
+            ?: return@withContext Outcome(false, tr(R.string.auto_the_snapshot_has_no_apps_folder))
         val appsArr = manifest.optJSONArray("apps") ?: JSONArray()
         val tmp = tempDir(context)
         var restored = 0; var failed = 0
@@ -747,7 +747,7 @@ object RootBackup {
 
         // Shared storage.
         if (opts.storage && manifest.optBoolean("storageIncluded")) {
-            onProgress(Progress("Restoring internal storage", appsArr.length(), appsArr.length()))
+            onProgress(Progress(tr(R.string.auto_restoring_internal_storage), appsArr.length(), appsArr.length()))
             val storId = child(context, tree, dirId, "storage")
             val fid = storId?.let { child(context, tree, it, "shared.tar.gz") }
             if (fid != null) {
@@ -762,7 +762,7 @@ object RootBackup {
 
         // Settings (skip the device-identity keys that brick a restore).
         if (opts.settings && manifest.optBoolean("settingsIncluded")) {
-            onProgress(Progress("Applying settings", appsArr.length(), appsArr.length()))
+            onProgress(Progress(tr(R.string.auto_applying_settings), appsArr.length(), appsArr.length()))
             val setId = child(context, tree, dirId, "settings")
             if (setId != null) {
                 for (ns in listOf("system", "secure", "global")) {
@@ -803,11 +803,11 @@ object RootBackup {
                             RootShell.execute("restorecon -R /data/user/0/$lpkg")
                             RootShell.execute("am force-stop $lpkg")
                             local.delete()
-                            homeNote = " Home layout restored."
+                            homeNote = (" " + tr(R.string.auto_home_layout_restored))
                         }
                     }
                 } else {
-                    homeNote = " (This snapshot's home layout is for a different launcher than this ROM's -- skipped.)"
+                    homeNote = (" " + tr(R.string.auto_this_snapshots_home_layout_is_for_a_differ))
                 }
             }
         }
@@ -817,26 +817,26 @@ object RootBackup {
         val extrasId = child(context, tree, dirId, "extras")
         if (extrasId != null) {
             if (opts.wifi && manifest.optBoolean("wifiIncluded")) {
-                onProgress(Progress("Restoring Wi-Fi", appsArr.length(), appsArr.length()))
-                if (restoreWifi(context, tree, extrasId, tmp)) extraNote += " Wi-Fi restored (reboot)."
+                onProgress(Progress(tr(R.string.auto_restoring_wi_fi), appsArr.length(), appsArr.length()))
+                if (restoreWifi(context, tree, extrasId, tmp)) extraNote += (" " + tr(R.string.auto_wi_fi_restored_reboot))
             }
             if (opts.messages && manifest.optBoolean("messagesIncluded")) {
-                onProgress(Progress("Restoring texts", appsArr.length(), appsArr.length()))
-                if (restoreMessages(context, tree, extrasId, tmp)) extraNote += " Texts restored."
+                onProgress(Progress(tr(R.string.auto_restoring_texts), appsArr.length(), appsArr.length()))
+                if (restoreMessages(context, tree, extrasId, tmp)) extraNote += (" " + tr(R.string.auto_texts_restored))
             }
             if (opts.permissions && manifest.optBoolean("permissionsIncluded")) {
-                onProgress(Progress("Restoring permissions", appsArr.length(), appsArr.length()))
-                if (restorePermissions(context, tree, extrasId)) extraNote += " Permissions restored."
+                onProgress(Progress(tr(R.string.auto_restoring_permissions), appsArr.length(), appsArr.length()))
+                if (restorePermissions(context, tree, extrasId)) extraNote += (" " + tr(R.string.auto_permissions_restored))
             }
             if (opts.magisk && manifest.optBoolean("magiskIncluded")) {
-                onProgress(Progress("Restoring Magisk setup", appsArr.length(), appsArr.length()))
-                if (restoreMagisk(context, tree, extrasId, tmp)) extraNote += " Magisk setup restored (reboot)."
+                onProgress(Progress(tr(R.string.auto_restoring_magisk_setup), appsArr.length(), appsArr.length()))
+                if (restoreMagisk(context, tree, extrasId, tmp)) extraNote += (" " + tr(R.string.auto_magisk_setup_restored_reboot))
             }
         }
 
         tmp.deleteRecursively()
-        val tail = if (failed > 0) " ($failed couldn't be restored)" else ""
-        Outcome(restored > 0, "Restored $restored app(s) with their data$tail.$homeNote$extraNote Reboot to let everything settle.")
+        val tail = if (failed > 0) (" " + tr(R.string.auto_couldnt_be_restored, failed)) else ""
+        Outcome(restored > 0, tr(R.string.auto_restored_app_s_with_their_data_reboot_to_l, restored, tail, homeNote, extraNote))
     }
 }
 
@@ -876,7 +876,7 @@ fun RootSnapshotCard() {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
         if (treeUri != null && !busy) {
-            busy = true; result = null; phase = "Starting…"
+            busy = true; result = null; phase = tr(R.string.ota_starting)
             scope.launch {
                 val o = RootBackup.createSnapshot(context, treeUri, buildOpts()) { p ->
                     phase = "${p.phase} (${p.done}/${p.total})"
@@ -890,7 +890,7 @@ fun RootSnapshotCard() {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
         if (treeUri != null && !busy) {
-            busy = true; result = null; phase = "Reading snapshot…"
+            busy = true; result = null; phase = tr(R.string.auto_reading_snapshot)
             scope.launch {
                 val o = RootBackup.restoreSnapshot(context, treeUri, buildOpts()) { p ->
                     phase = "${p.phase} (${p.done}/${p.total})"
@@ -900,46 +900,46 @@ fun RootSnapshotCard() {
         }
     }
 
-    InfoCard("Full snapshot (root) — everything") {
+    InfoCard(tr(R.string.lbl_full_snapshot_root_everything)) {
         when (rooted) {
-            null -> M3Text("Checking for root…", color = Color.Gray, fontSize = 13.sp)
+            null -> M3Text(tr(R.string.auto_checking_for_root), color = Color.Gray, fontSize = 13.sp)
             false -> M3Text(
-                "This captures every app's private data, your internal storage and your settings — which needs root. Sovereign doesn't have root right now, so only the APK + files tier above is available.",
+                tr(R.string.auto_this_captures_every_apps_private_data_your),
                 color = Color.Gray, fontSize = 13.sp
             )
             true -> {
                 M3Text(
-                    "Captures everything restorable: each app's APKs and private data, external app data, your internal storage, and your settings — ignoring apps' backup opt-outs. Written to the folder you choose.",
+                    tr(R.string.auto_captures_everything_restorable_each_apps_a),
                     color = Color.Gray, fontSize = 13.sp
                 )
                 Spacer(Modifier.height(8.dp))
                 M3Text(
-                    "Honest limits: keystore-bound secrets (some logins, banking tokens) can't be carried by any backup — SeedVault and nandroid included. This is an app-level snapshot from inside the running system, not a partition image. A few apps detect a restore and still ask you to sign in again.",
+                    tr(R.string.auto_honest_limits_keystore_bound_secrets_some),
                     color = Color(0xFF9A9A9A), fontSize = 12.sp
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeStorage, onCheckedChange = { includeStorage = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
-                    M3Text("Include internal storage (can be large)", color = Color.White, fontSize = 13.sp)
+                    M3Text(tr(R.string.sb_include_storage), color = Color.White, fontSize = 13.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeSettings, onCheckedChange = { includeSettings = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
-                    M3Text("Include system settings", color = Color.White, fontSize = 13.sp)
+                    M3Text(tr(R.string.auto_include_system_settings), color = Color.White, fontSize = 13.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeHome, onCheckedChange = { includeHome = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
-                    M3Text("Include home layout (per launcher)", color = Color.White, fontSize = 13.sp)
+                    M3Text(tr(R.string.auto_include_home_layout_per_launcher), color = Color.White, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(6.dp))
-                M3Text("Extras — optional, in case you're not using Google's restore:",
+                M3Text(tr(R.string.auto_extras_optional_in_case_youre_not_using_go),
                     color = Color(0xFF9A9A9A), fontSize = 12.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeWifi, onCheckedChange = { includeWifi = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
-                    M3Text("Wi-Fi networks + passwords", color = Color.White, fontSize = 13.sp)
+                    M3Text(tr(R.string.auto_wi_fi_networks_passwords), color = Color.White, fontSize = 13.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeMessages, onCheckedChange = { includeMessages = it },
@@ -949,12 +949,12 @@ fun RootSnapshotCard() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includePerms, onCheckedChange = { includePerms = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
-                    M3Text("App permissions + special access", color = Color.White, fontSize = 13.sp)
+                    M3Text(tr(R.string.auto_app_permissions_special_access), color = Color.White, fontSize = 13.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeMagisk, onCheckedChange = { includeMagisk = it },
                         colors = CheckboxDefaults.colors(checkedColor = sovereignAccent))
-                    M3Text("Magisk setup (modules, denylist)", color = Color.White, fontSize = 13.sp)
+                    M3Text(tr(R.string.auto_magisk_setup_modules_denylist), color = Color.White, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.fillMaxWidth()) {
@@ -967,7 +967,7 @@ fun RootSnapshotCard() {
                         enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = sovereignAccent, contentColor = Color.Black),
                         modifier = Modifier.fillMaxWidth()
-                    ) { M3Text(if (busy) "Working…" else "Create full snapshot") }
+                    ) { M3Text(if (busy) tr(R.string.bg2_working) else tr(R.string.auto_create_full_snapshot)) }
                     Spacer(Modifier.height(8.dp))
                     M3Button(
                         onClick = {
@@ -978,7 +978,7 @@ fun RootSnapshotCard() {
                         enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2E), contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth()
-                    ) { M3Text("Restore a snapshot") }
+                    ) { M3Text(tr(R.string.auto_restore_a_snapshot)) }
                 }
                 if (busy) {
                     Spacer(Modifier.height(8.dp))
@@ -997,9 +997,9 @@ fun RootSnapshotCard() {
 
     pending?.let { action ->
         ConfirmActionDialog(
-            title = "Full root snapshot",
-            message = "This reads or restores every app's private data as root. Restoring overwrites current app data and reinstalls apps. Make sure you picked the right folder.",
-            confirmText = "Continue",
+            title = tr(R.string.auto_full_root_snapshot),
+            message = tr(R.string.auto_this_reads_or_restores_every_apps_private),
+            confirmText = tr(R.string.cg_continue),
             onConfirm = { pending = null; action() },
             onDismiss = { pending = null }
         )

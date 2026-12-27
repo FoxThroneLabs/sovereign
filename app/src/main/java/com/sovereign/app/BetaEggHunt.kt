@@ -197,7 +197,7 @@ fun BetaEggOutcome(
         !fullScene -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.hollow_door_2)) },
-            text = { Text(candidate.wrongLine) },
+            text = { Text(autoTranslated(candidate.wrongLine)) },
             confirmButton = {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.back_to_the_hunt)) }
             }
@@ -207,10 +207,10 @@ fun BetaEggOutcome(
         else -> {
             val accent = Color(candidate.accent)
             when (BetaEggHunt.styleOf(id)) {
-                "over-tapped" -> OverTappedEggScene(candidate.title, candidate.wrongLine, accent, onDismiss)
-                "late-night" -> LateNightEggScene(candidate.title, candidate.wrongLine, accent, onDismiss)
-                "idle-stare" -> IdleStareEggScene(candidate.title, candidate.wrongLine, accent, onDismiss)
-                else -> DecoyEggScene(candidate.title, candidate.wrongLine, accent, onDismiss)
+                "over-tapped" -> OverTappedEggScene(candidate.title, autoTranslated(candidate.wrongLine), accent, onDismiss)
+                "late-night" -> LateNightEggScene(candidate.title, autoTranslated(candidate.wrongLine), accent, onDismiss)
+                "idle-stare" -> IdleStareEggScene(candidate.title, autoTranslated(candidate.wrongLine), accent, onDismiss)
+                else -> DecoyEggScene(candidate.title, autoTranslated(candidate.wrongLine), accent, onDismiss)
             }
         }
     }

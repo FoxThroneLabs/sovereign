@@ -168,7 +168,7 @@ object CardRules {
         val d = digitsOnly(raw)
         return when {
             d.isEmpty() -> tr(R.string.vs_card_number_is_required)
-            raw.any { !it.isDigit() && it != ' ' && it != '-' } -> "Card number can only contain digits."
+            raw.any { !it.isDigit() && it != ' ' && it != '-' } -> tr(R.string.auto_card_number_can_only_contain_digits)
             d.length < 12 || d.length > 19 -> tr(R.string.vs_card_numbers_are_12_to_19)
             !luhnValid(d) -> tr(R.string.vs_that_number_doesn_t_check_out)
             else -> null
@@ -183,7 +183,7 @@ object CardRules {
         val month = m.groupValues[1].toInt()
         val year = 2000 + m.groupValues[2].toInt()
         if (month < 1 || month > 12) return tr(R.string.vs_month_must_be_01_to_12)
-        if (year < nowYear || (year == nowYear && month < nowMonth)) return "This card has expired."
+        if (year < nowYear || (year == nowYear && month < nowMonth)) return tr(R.string.auto_this_card_has_expired)
         return null
     }
 

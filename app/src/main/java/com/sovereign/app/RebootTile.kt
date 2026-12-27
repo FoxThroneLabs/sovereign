@@ -234,7 +234,7 @@ private fun RebootMenuDialog(onFinish: () -> Unit) {
                             // If this line runs, the reboot didn't take the process down.
                             working = false
                             confirm = null
-                            val msg = if (out.startsWith("Error")) "Couldn't reboot: $out" else "Rebooting\u2026"
+                            val msg = if (out.startsWith("Error")) tr(R.string.auto_couldnt_reboot, out) else tr(R.string.auto_rebooting)
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }
                     }

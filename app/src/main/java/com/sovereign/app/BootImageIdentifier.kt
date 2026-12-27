@@ -56,7 +56,7 @@ object BootImageIdentifier {
                 androidVersion = "", securityPatch = "", manufacturer = "", model = "",
                 device = "", fingerprint = "", romName = "Unknown", romVersion = "",
                 confidence = Confidence.LOW, props = emptyMap(), notes = emptyList(),
-                error = e.message ?: "Not a valid Android boot image"
+                error = e.message ?: tr(R.string.auto_not_a_valid_android_boot_image)
             )
         }
 

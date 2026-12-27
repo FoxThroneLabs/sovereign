@@ -493,7 +493,7 @@ private fun RiddleEntryCard(
                 )
                 when {
                     opened -> Text(
-                        entry.textFor(tier),
+                        autoTranslated(entry.textFor(tier)),
                         color = Color.White, fontSize = 14.sp
                     )
                     unlocked -> Button(

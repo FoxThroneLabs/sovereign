@@ -276,7 +276,7 @@ fun FreezeScreen(onBack: () -> Unit) {
                             val busy = busyPkg == app.packageName
                             FzButton(
                                 text = when {
-                                    busy -> "Working..."
+                                    busy -> tr(R.string.bg2_working)
                                     app.frozen -> tr(R.string.fz_unfreeze)
                                     else -> tr(R.string.freeze)
                                 },

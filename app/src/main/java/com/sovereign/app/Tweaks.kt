@@ -406,9 +406,9 @@ private fun qsTileLabel(raw: String, appLabel: (String) -> String?): String {
         val pkg = comp.substringBefore("/")
         val cls = comp.substringAfter("/", "")
         return when {
-            cls.contains("AdbWireless") -> "Wireless debugging"
-            cls.contains("SharingTile") -> "Nearby Share"
-            cls.contains("SafetyCenter") -> "Safety Center"
+            cls.contains("AdbWireless") -> tr(R.string.auto_wireless_debugging)
+            cls.contains("SharingTile") -> tr(R.string.auto_nearby_share)
+            cls.contains("SafetyCenter") -> tr(R.string.auto_safety_center)
             cls.contains("WildlifeVpn") -> "Wildlife VPN"
             else -> appLabel(pkg) ?: pkg.substringAfterLast('.')
                 .replaceFirstChar { c -> c.uppercase() }

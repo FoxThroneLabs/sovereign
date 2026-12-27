@@ -499,7 +499,7 @@ fun BetaEggHuntProgressCard() {
             BetaEggAnimatedNumber(progress.left, 56, theme.accent)
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(
-                    if (progress.left == 1) "door left" else "doors left",
+                    if (progress.left == 1) tr(R.string.auto_door_left) else tr(R.string.auto_doors_left),
                     color = theme.bodyText, fontSize = 17.sp, fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -542,9 +542,9 @@ fun BetaEggHuntProgressCard() {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BetaEggTimeUnit(countdown.days, "DAYS", Modifier.weight(1f))
-                BetaEggTimeUnit(countdown.hours, "HOURS", Modifier.weight(1f))
-                BetaEggTimeUnit(countdown.minutes, "MIN", Modifier.weight(1f))
+                BetaEggTimeUnit(countdown.days, tr(R.string.auto_days).uppercase(), Modifier.weight(1f))
+                BetaEggTimeUnit(countdown.hours, tr(R.string.auto_hours).uppercase(), Modifier.weight(1f))
+                BetaEggTimeUnit(countdown.minutes, tr(R.string.auto_min).uppercase(), Modifier.weight(1f))
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -623,7 +623,7 @@ fun BetaEggUsernameCard() {
 
     InfoCard(stringResource(R.string.lbl_your_leaderboard_name)) {
         Text(
-            if (saved != null) "Hunting as @${saved}" else "No username picked yet.",
+            if (saved != null) tr(R.string.auto_hunting_as, "@$saved") else tr(R.string.auto_no_username_picked_yet),
             color = theme.bodyText, fontSize = 16.sp, fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -659,7 +659,7 @@ fun BetaEggUsernameCard() {
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
-            ) { Text(if (saved == null) "Save username" else "Change username", color = Color.White) }
+            ) { Text(if (saved == null) tr(R.string.auto_save_username) else tr(R.string.auto_change_username), color = Color.White) }
             if (saved != null) {
                 TextButton(onClick = {
                     prefs.edit().remove(BETA_EGG_USERNAME_PREF).apply()
@@ -680,7 +680,7 @@ fun BetaEggUsernameCard() {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 BetaEggBoardRules.USERNAME_CLAIM_ALREADY_SUBMITTED +
-                    if (claimedUsername != null) " Submitted as @${claimedUsername}." else "",
+                    if (claimedUsername != null) (" " + tr(R.string.auto_submitted_as, claimedUsername)) else "",
                 color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold
             )
         }
@@ -903,7 +903,7 @@ fun BetaEggClaimDialog(onDismiss: () -> Unit, onClaimed: () -> Unit = {}) {
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(if (result == null) "Later" else "Close")
+                Text(if (result == null) tr(R.string.auto_later) else tr(R.string.close))
             }
         }
     )

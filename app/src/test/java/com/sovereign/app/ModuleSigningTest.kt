@@ -176,19 +176,26 @@ class ModuleSigningTest {
     fun labelsSayWhatTheyMean() {
         assertEquals(
             "Signed by Sovereign — signature verified",
-            ModuleSigning.labelFor(ModuleSigning.State.VERIFIED)
+            englishLabel(ModuleSigning.State.VERIFIED)
         )
         assertEquals(
             "Signature does not match",
-            ModuleSigning.labelFor(ModuleSigning.State.MISMATCH)
+            englishLabel(ModuleSigning.State.MISMATCH)
         )
         assertEquals(
             "Unsigned — no signature published",
-            ModuleSigning.labelFor(ModuleSigning.State.UNSIGNED)
+            englishLabel(ModuleSigning.State.UNSIGNED)
         )
         assertEquals(
             "Signed by Sovereign — verifies on download",
-            ModuleSigning.labelFor(ModuleSigning.State.SIGNED_UNVERIFIED)
+            englishLabel(ModuleSigning.State.SIGNED_UNVERIFIED)
         )
+    }
+
+    /** The English text behind a label, read from the resource file (unit tests have no phone resources). */
+    private fun englishLabel(state: ModuleSigning.State): String {
+        val name = R.string::class.java.fields.first { it.getInt(null) == ModuleSigning.labelRes(state) }.name
+        val file = listOf("src/main", "app/src/main").map { java.io.File(it, "res/values/phone_translated.xml") }.first { it.exists() }
+        return Regex("<string name=\"$name\">(.*?)</string>").find(file.readText())!!.groupValues[1]
     }
 }

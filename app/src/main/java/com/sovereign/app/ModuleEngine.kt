@@ -237,13 +237,13 @@ object ModuleEngine {
      * or an "Error: ..." string the UI can show verbatim.
      */
     suspend fun installZip(context: Context, zipFile: File): String {
-        if (!isAvailable()) return "Error: module engine unavailable (not SOVEREINED)"
-        val tree = unpackModuleZip(context, zipFile) ?: return "Error: not a valid module zip"
+        if (!isAvailable()) return ("Error: " + tr(R.string.auto_module_engine_unavailable_not_sovereined))
+        val tree = unpackModuleZip(context, zipFile) ?: return ("Error: " + tr(R.string.auto_not_a_valid_module_zip))
         try {
             val propText = File(tree, "module.prop").readText()
             val prop = parseModuleProp(propText)
-            val id = prop["id"] ?: return "Error: module.prop has no id"
-            if (!validModuleId(id)) return "Error: module id is invalid: $id"
+            val id = prop["id"] ?: return ("Error: " + tr(R.string.auto_module_prop_has_no_id))
+            if (!validModuleId(id)) return ("Error: " + tr(R.string.auto_module_id_is_invalid, id))
             // Stage through shared storage: the root shell that
             // copies into the daemon's state dir reads the unpack
             // tree through its /data/media/0 twin (the same route
@@ -275,7 +275,7 @@ object ModuleEngine {
                 "mkdir -p $sharedStage && echo staged"
             )
             if (!prepOut.contains("staged")) {
-                return "Error: could not stage module files (prepare)"
+                return ("Error: " + tr(R.string.auto_could_not_stage_module_files_prepare))
             }
             val base = tree.canonicalFile
             val treeFiles = tree.walkTopDown().filter { it.isFile }.toList()
@@ -287,14 +287,14 @@ object ModuleEngine {
                 if (parent != sharedStage) {
                     val mkOut = RootShell.execute("mkdir -p $parent && echo ok")
                     if (!mkOut.contains("ok")) {
-                        return "Error: could not stage module files (mkdir $rel)"
+                        return ("Error: " + tr(R.string.auto_could_not_stage_module_files_mkdir, rel))
                     }
                 }
                 val catOut = RootShell.execute(
                     "cat \"${mediaTwinPath(f.absolutePath)}\" > \"$dst\" && echo ok"
                 )
                 if (!catOut.contains("ok")) {
-                    return "Error: could not stage module files (copy $rel)"
+                    return ("Error: " + tr(R.string.auto_could_not_stage_module_files_copy, rel))
                 }
             }
             // Round 31: no chmod. A chmod -R on the stage tree
@@ -317,7 +317,7 @@ object ModuleEngine {
             // has actually proven tonight.
             val mkIn = RootShell.execute("mkdir -p $incoming && echo ok")
             if (!mkIn.contains("ok")) {
-                return "Error: could not hand module to the engine (mkdir)"
+                return ("Error: " + tr(R.string.auto_could_not_hand_module_to_the_engine_mkdir))
             }
             for (f in treeFiles) {
                 val rel = f.canonicalFile.relativeTo(base).path
@@ -327,18 +327,18 @@ object ModuleEngine {
                 if (parent != incoming) {
                     val mkOut = RootShell.execute("mkdir -p $parent && echo ok")
                     if (!mkOut.contains("ok")) {
-                        return "Error: could not hand module to the engine (mkdir $rel)"
+                        return ("Error: " + tr(R.string.auto_could_not_hand_module_to_the_engine_mkdir_2, rel))
                     }
                 }
                 val catOut = RootShell.execute(
                     "cat \"$sharedStage/$rel\" > \"$dst\" && echo ok"
                 )
                 if (!catOut.contains("ok")) {
-                    return "Error: could not hand module to the engine (copy $rel)"
+                    return ("Error: " + tr(R.string.auto_could_not_hand_module_to_the_engine_copy, rel))
                 }
             }
             val resp = SovereignSu.daemonCommand("module-install $id")
-                ?: return "Error: engine did not answer"
+                ?: return ("Error: " + tr(R.string.auto_engine_did_not_answer))
             return if (resp.startsWith("ok")) id else "Error: ${resp.removePrefix("err ")}"
         } catch (e: Exception) {
             return "Error: ${e.message ?: "install failed"}"

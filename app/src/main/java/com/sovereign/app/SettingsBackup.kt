@@ -77,7 +77,7 @@ object SettingsBackup {
         return try {
             val root = JSONObject(text)
             if (root.optString("kind") != KIND) {
-                return "Error: that file is not a Sovereign settings backup."
+                return ("Error: " + tr(R.string.auto_that_file_is_not_a_sovereign_settings_back))
             }
             val filesObj = root.getJSONObject("files")
             var restored = 0

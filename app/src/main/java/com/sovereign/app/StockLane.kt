@@ -271,10 +271,10 @@ fun SideloadUpdateWatchCard() {
                 fontSize = 12.sp
             )
             val stateText = when {
-                row.installedVersion == null -> "Not installed on this phone"
+                row.installedVersion == null -> tr(R.string.auto_not_installed_on_this_phone)
                 row.checkFailed -> tr(R.string.sl_installed_latest_release_check_failed, row.installedVersion)
                 !row.checked -> tr(R.string.sl_installed_not_checked_yet, row.installedVersion)
-                row.latest == null -> "Installed ${row.installedVersion}"
+                row.latest == null -> tr(R.string.auto_installed, row.installedVersion)
                 versionsDiffer(row.installedVersion, row.latest.tag) ->
                     tr(R.string.sl_installed_latest_different_version_available, row.installedVersion, row.latest.tag)
                 else -> tr(R.string.sl_installed_latest_up_to_date, row.installedVersion, row.latest.tag)
@@ -332,7 +332,7 @@ fun SideloadUpdateWatchCard() {
                     pkg.isBlank() -> formError = tr(R.string.sl_enter_the_app_s_package_name)
                     repo == null -> formError = "That repo doesn't parse — use owner/repo or a github.com link."
                     !installed -> formError = tr(R.string.sl_that_app_isn_t_installed_on)
-                    links.any { it.packageName == pkg } -> formError = "That app is already linked."
+                    links.any { it.packageName == pkg } -> formError = tr(R.string.auto_that_app_is_already_linked)
                     else -> {
                         links = links + SideloadLink(pkg, repo)
                         saveSideloadLinks(context, links)

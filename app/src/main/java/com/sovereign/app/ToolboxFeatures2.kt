@@ -260,7 +260,7 @@ private fun T2FileHasher() {
                     try { hashUri(context, uri) } catch (e: Exception) { null }
                 }
                 busy = false
-                if (hashed != null) result = hashed else error = "Could not read that file."
+                if (hashed != null) result = hashed else error = tr(R.string.sv_could_not_read_that_file)
             }
         }
     }
@@ -277,7 +277,7 @@ private fun T2FileHasher() {
             fontSize = 12.sp, color = Color.White
         )
         Spacer(modifier = Modifier.height(12.dp))
-        T2Button(if (busy) "Hashing..." else tr(R.string.tf_pick_a_file), enabled = !busy) {
+        T2Button(if (busy) tr(R.string.auto_hashing) else tr(R.string.tf_pick_a_file), enabled = !busy) {
             picker.launch(arrayOf("*/*"))
         }
         error?.let {
@@ -354,7 +354,7 @@ private fun collectMediaItems(context: Context): List<MediaItem> {
                     items.add(
                         MediaItem(
                             uri = ContentUris.withAppendedId(base, cursor.getLong(idIdx)),
-                            name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "(unnamed)" else "(unnamed)",
+                            name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: tr(R.string.auto_unnamed) else tr(R.string.auto_unnamed),
                             size = size
                         )
                     )
@@ -571,8 +571,8 @@ private fun queryUsage(context: Context, startMs: Long, endMs: Long): UsageData 
 
     val apps = byUid.entries.map { (uid, bytes) ->
         val label = when {
-            uid == 0 -> "System (root)"
-            uid == android.os.Process.SYSTEM_UID -> "Android system"
+            uid == 0 -> tr(R.string.auto_system_root)
+            uid == android.os.Process.SYSTEM_UID -> tr(R.string.auto_android_system)
             else -> {
                 val packages = try { pm.getPackagesForUid(uid) } catch (e: Exception) { null }
                 val first = packages?.firstOrNull()
@@ -1059,17 +1059,17 @@ private fun T2ScreenLab() {
             T2Row(tr(R.string.tw_screen_timeout), timeoutLabel(timeoutMs))
             Spacer(modifier = Modifier.height(4.dp))
             FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T2Button("30 sec") { writeTimeout(30_000) }
+                T2Button(tr(R.string.auto_30_sec)) { writeTimeout(30_000) }
                 Spacer(modifier = Modifier.width(8.dp))
-                T2Button("1 min") { writeTimeout(60_000) }
+                T2Button(tr(R.string.s_1_min)) { writeTimeout(60_000) }
                 Spacer(modifier = Modifier.width(8.dp))
-                T2Button("5 min") { writeTimeout(300_000) }
+                T2Button(tr(R.string.auto_5_min)) { writeTimeout(300_000) }
             }
             Spacer(modifier = Modifier.height(8.dp))
             FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T2Button("10 min") { writeTimeout(600_000) }
+                T2Button(tr(R.string.auto_10_min)) { writeTimeout(600_000) }
                 Spacer(modifier = Modifier.width(8.dp))
-                T2Button("30 min") { writeTimeout(1_800_000) }
+                T2Button(tr(R.string.auto_30_min)) { writeTimeout(1_800_000) }
             }
         }
         note?.let {

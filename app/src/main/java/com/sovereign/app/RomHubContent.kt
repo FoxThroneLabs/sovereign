@@ -111,7 +111,7 @@ fun RomHubContent() {
                                     )
                                     status = when {
                                         !result.success ->
-                                            "Download failed: " + (result.error ?: "unknown error")
+                                            (tr(R.string.auto_download_failed_2) + " ") + (result.error ?: tr(R.string.ms_unknown_error))
                                         rom.sha256 != null && result.sha256 != null &&
                                             !rom.sha256.equals(result.sha256, ignoreCase = true) ->
                                             tr(R.string.rhc_downloaded_but_sha_256_mismatch_do)
@@ -128,7 +128,7 @@ fun RomHubContent() {
                             enabled = downloadingId == null,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
                         ) {
-                            Text(if (downloadingId == rom.id) "..." else "Download", fontSize = 13.sp)
+                            Text(if (downloadingId == rom.id) "..." else tr(R.string.hub_download), fontSize = 13.sp)
                         }
                     }
                     if (downloadingId == rom.id && progress > 0) {

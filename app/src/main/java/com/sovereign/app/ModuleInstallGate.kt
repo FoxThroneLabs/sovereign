@@ -73,7 +73,7 @@ object ModuleInstallGate {
         tr(R.string.migm_this_module_s_signature_can_t)
 
     /** Title of the unsigned-module confirmation, shared by every local install path. */
-    const val CONFIRM_TITLE = "Unsigned module"
+    val CONFIRM_TITLE: String get() = tr(R.string.auto_unsigned_module)
 
     /** Body of the unsigned-module confirmation, in plain language. */
     val CONFIRM_BODY get() =

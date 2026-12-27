@@ -178,7 +178,7 @@ private val COURT_VERDICT_ROOTED get() =
 private val COURT_VERDICT_UNROOTED get() =
     tr(R.string.eem_the_divine_court_has_reviewed_this)
 
-private const val ERASURE_LINE = "Target held no legacies worth erasing."
+private val ERASURE_LINE: String get() = tr(R.string.auto_target_held_no_legacies_worth_erasing)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

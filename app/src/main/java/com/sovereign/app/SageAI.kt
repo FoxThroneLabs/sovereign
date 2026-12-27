@@ -73,7 +73,7 @@ object SageAI {
         p.edit().putBoolean("claude_low_warned", true).apply()
         val left = if (remaining <= 0) "$0" else String.format(java.util.Locale.US, "$%.2f", remaining / 100.0)
         val total = String.format(java.util.Locale.US, "$%.2f", topup / 100.0)
-        return "\n\nClaude credits running low: about " + left + " left of your " + total + " top-up (Sage's own count). Top up at console.anthropic.com (Plans & Billing)."
+        return "\n\n" + tr(R.string.auto_claude_low, left, total)
     }
 
     private const val SYSTEM_PROMPT = "You are Sage, a funny AI assistant for the Sovereign root toolkit app. Your motto is 'Your phone, your rules.' Keep responses short and punchy. Add quick one-liner humor."
@@ -259,18 +259,18 @@ object SageAI {
             "groq" -> {
                 val key = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
                 when {
-                    key.isBlank() -> "Groq: no key saved"
-                    callGroq(key, emptyList(), "Reply with exactly: OK") != null -> "Groq: WORKING"
-                    else -> "Groq: FAILED - " + lastError.ifBlank { tr(R.string.sai_check_the_key) }
+                    key.isBlank() -> tr(R.string.auto_groq_no_key_saved)
+                    callGroq(key, emptyList(), "Reply with exactly: OK") != null -> tr(R.string.auto_groq_working)
+                    else -> (tr(R.string.auto_groq_failed) + " ") + lastError.ifBlank { tr(R.string.sai_check_the_key) }
                 }
             }
             "claude" -> {
                 val key = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
                 when {
-                    key.isBlank() -> "Claude: no key saved"
-                    callClaude(key, emptyList(), "Reply with exactly: OK", ctx = context) != null -> "Claude: WORKING"
-                    claudeOutOfCredits -> "Claude: OUT OF CREDITS - top up at console.anthropic.com"
-                    else -> "Claude: FAILED - " + lastError.ifBlank { tr(R.string.sai_check_the_key) }
+                    key.isBlank() -> tr(R.string.auto_claude_no_key_saved)
+                    callClaude(key, emptyList(), "Reply with exactly: OK", ctx = context) != null -> tr(R.string.auto_claude_working)
+                    claudeOutOfCredits -> tr(R.string.auto_claude_out_of_credits_top_up_at_console_an)
+                    else -> (tr(R.string.auto_claude_failed) + " ") + lastError.ifBlank { tr(R.string.sai_check_the_key) }
                 }
             }
             "local" -> {
@@ -280,8 +280,8 @@ object SageAI {
                 // A /models 200 only proves the server process is up -
                 // it used to pass servers with no usable model loaded.
                 // Test the real chat path, like the other providers.
-                if (callLocalLLM(chatUrl, model, emptyList(), "Reply with exactly: OK") != null) "Local: WORKING"
-                else "Local: FAILED - " + lastError.ifBlank { tr(R.string.sai_no_reply_is_lm_studio_running) }
+                if (callLocalLLM(chatUrl, model, emptyList(), "Reply with exactly: OK") != null) tr(R.string.auto_local_working)
+                else (tr(R.string.auto_local_failed) + " ") + lastError.ifBlank { tr(R.string.sai_no_reply_is_lm_studio_running) }
             }
             else -> ""
         }
@@ -337,7 +337,7 @@ object SageAI {
                         null
                     } else text
                 } else {
-                    lastError = "Claude answered with no content"
+                    lastError = tr(R.string.auto_claude_answered_with_no_content)
                     null
                 }
             } else {
@@ -397,11 +397,11 @@ object SageAI {
                     val message = choices.optJSONObject(0)?.optJSONObject("message")
                     val content = message?.optString("content")
                     if (content.isNullOrBlank()) {
-                        lastError = "Groq returned an empty reply"
+                        lastError = tr(R.string.auto_groq_returned_an_empty_reply)
                         null
                     } else content
                 } else {
-                    lastError = "Groq answered with no choices"
+                    lastError = tr(R.string.auto_groq_answered_with_no_choices)
                     null
                 }
             } else {
@@ -466,7 +466,7 @@ object SageAI {
                         null
                     } else content
                 } else {
-                    lastError = "Local model answered with no choices"
+                    lastError = tr(R.string.auto_local_model_answered_with_no_choices)
                     null
                 }
             } else {

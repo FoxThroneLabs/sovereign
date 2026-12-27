@@ -147,9 +147,9 @@ object OtaInstaller {
             return tr(R.string.ota_failed, "bad download address")
         }
         val where = try { RomFeed.locatePayload(build) } catch (e: Exception) {
-            return tr(R.string.ota_failed, e.message ?: "can't read the update file")
+            return tr(R.string.ota_failed, e.message ?: tr(R.string.auto_cant_read_the_update_file))
         }
-        val payload = where["payload.bin"] ?: return tr(R.string.ota_failed, "no payload.bin in the update")
+        val payload = where["payload.bin"] ?: return tr(R.string.ota_failed, tr(R.string.auto_no_payload_bin_in_the_update))
         val propsAt = where["payload_properties.txt"] ?: return tr(R.string.ota_failed, "no payload_properties.txt in the update")
         val headers = try {
             String(RomFeed.rangeGet(build.url, propsAt.first, propsAt.second.toInt()), Charsets.UTF_8)
@@ -198,7 +198,7 @@ object OtaInstaller {
                     // Idle after working, or never started: it ended without the success line.
                     if (++idleStreak >= if (sawWork) 3 else 15) {
                         val last = Regex("""ErrorCode::(\w+)""").findAll(root("tail -n 20 $LOG 2>/dev/null")).lastOrNull()?.groupValues?.get(1)
-                        fail(tr(R.string.ota_failed, last?.let(::explain) ?: "the installer stopped")); return
+                        fail(tr(R.string.ota_failed, last?.let(::explain) ?: tr(R.string.auto_the_installer_stopped))); return
                     }
                 }
                 else -> idleStreak = 0

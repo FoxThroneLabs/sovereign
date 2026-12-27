@@ -61,13 +61,13 @@ object MagiskModuleEngine {
      * A reboot activates it, the same as any Magisk module.
      */
     suspend fun installZip(context: Context, zipFile: File): String {
-        if (!RootShell.isRooted()) return "Error: no root to install a module"
+        if (!RootShell.isRooted()) return ("Error: " + tr(R.string.auto_no_root_to_install_a_module))
         val tree = ModuleEngine.unpackModuleZip(context, zipFile)
-            ?: return "Error: not a valid module zip"
+            ?: return ("Error: " + tr(R.string.auto_not_a_valid_module_zip))
         try {
             val prop = ModuleEngine.parseModuleProp(File(tree, "module.prop").readText())
-            val id = prop["id"] ?: return "Error: module.prop has no id"
-            if (!ModuleEngine.validModuleId(id)) return "Error: module id is invalid: $id"
+            val id = prop["id"] ?: return ("Error: " + tr(R.string.auto_module_prop_has_no_id))
+            if (!ModuleEngine.validModuleId(id)) return ("Error: " + tr(R.string.auto_module_id_is_invalid, id))
 
             // With the engine's /data/adb/magisk environment in place (MagiskEnv),
             // Magisk's own installer works, so use it: it runs customize.sh and
@@ -82,11 +82,11 @@ object MagiskModuleEngine {
                 val why = out.lines().map { it.trim() }
                     .filter { it.isNotEmpty() && !it.startsWith("SOV_RC=") }
                     .takeLast(3).joinToString(" / ")
-                return "Error: Magisk's installer failed" + if (why.isNotEmpty()) ": $why" else ""
+                return ("Error: " + tr(R.string.auto_magisks_installer_failed)) + if (why.isNotEmpty()) ": $why" else ""
             }
 
             if (File(tree, "customize.sh").isFile) {
-                return "Error: this module uses customize.sh, which the Magisk engine can't run yet"
+                return ("Error: " + tr(R.string.auto_this_module_uses_customize_sh_which_the_ma))
             }
 
             val dest = "$MODULES_DIR/$id"
@@ -97,10 +97,10 @@ object MagiskModuleEngine {
                 "rm -rf \"$dest\" && mkdir -p \"$MODULES_DIR\" && cp -a \"$src\" \"$dest\" && echo done"
             )
             if (!copy.contains("done")) {
-                return "Error: could not write the module to $dest"
+                return ("Error: " + tr(R.string.auto_could_not_write_the_module_to, dest))
             }
             if (!RootShell.execute("test -f \"$dest/module.prop\" && echo ok").contains("ok")) {
-                return "Error: module files did not copy correctly"
+                return ("Error: " + tr(R.string.auto_module_files_did_not_copy_correctly))
             }
 
             // Normalize perms (dirs 0755, files 0644, scripts 0755) and make sure
@@ -124,7 +124,7 @@ object MagiskModuleEngine {
                     "test -f \"$dest/zygisk/$abi.so\" && echo yes"
                 ).contains("yes")
                 if (!hasSo) {
-                    return "Error: Zygisk module has no payload for this device ($abi)"
+                    return ("Error: " + tr(R.string.auto_zygisk_module_has_no_payload_for_this_devi, abi))
                 }
             }
             return id

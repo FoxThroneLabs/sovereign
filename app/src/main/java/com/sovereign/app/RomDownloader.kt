@@ -156,7 +156,7 @@ object RomDownloader {
             // FAILED - it is not a partial success.
             if (totalSize > 0 && downloaded != totalSize) {
                 partial.delete()
-                return@withContext DownloadResult(false, null, null, downloaded, "Incomplete download: $downloaded of $totalSize bytes")
+                return@withContext DownloadResult(false, null, null, downloaded, tr(R.string.auto_incomplete_download_of_bytes, downloaded, totalSize))
             }
 
             // Finalize: partial -> real filename. Round 23: check the
@@ -202,7 +202,7 @@ object RomDownloader {
 
             DownloadResult(true, finalTarget, sha, downloaded)
         } catch (e: Exception) {
-            DownloadResult(false, null, null, 0, e.message ?: "Download failed")
+            DownloadResult(false, null, null, 0, e.message ?: tr(R.string.auto_download_failed))
         } finally {
             connection?.disconnect()
         }

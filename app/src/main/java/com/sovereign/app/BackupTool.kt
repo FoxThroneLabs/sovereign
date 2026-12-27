@@ -299,12 +299,12 @@ private fun exportBackup(
     val backupDirId = createChildDocument(
         context, treeUri, rootId,
         DocumentsContract.Document.MIME_TYPE_DIR, "SovereignBackup-$stamp"
-    ) ?: return ExportOutcome(false, "Couldn't create the backup folder in the place you picked. Try a local folder or a USB drive.")
+    ) ?: return ExportOutcome(false, tr(R.string.auto_couldnt_create_the_backup_folder_in_the_pl))
 
     val appsDirId = createChildDocument(
         context, treeUri, backupDirId,
         DocumentsContract.Document.MIME_TYPE_DIR, "apps"
-    ) ?: return ExportOutcome(false, "Couldn't create the apps folder inside the backup.")
+    ) ?: return ExportOutcome(false, tr(R.string.auto_couldnt_create_the_apps_folder_inside_the))
 
     val manifestApps = JSONArray()
     var done = 0
@@ -313,21 +313,21 @@ private fun exportBackup(
         val appDirId = createChildDocument(
             context, treeUri, appsDirId,
             DocumentsContract.Document.MIME_TYPE_DIR, app.packageName
-        ) ?: return ExportOutcome(false, "Stopped at ${app.label}: couldn't create its folder.")
+        ) ?: return ExportOutcome(false, tr(R.string.auto_stopped_at_couldnt_create_its_folder, app.label))
         val fileNames = JSONArray()
         var copiedBytes = 0L
         app.apkPaths.forEachIndexed { index, path ->
             val fileName = if (index == 0) "base.apk" else "split_$index.apk"
             val docId = createChildDocument(
                 context, treeUri, appDirId, "application/vnd.android.package-archive", fileName
-            ) ?: return ExportOutcome(false, "Stopped at ${app.label}: couldn't create $fileName.")
+            ) ?: return ExportOutcome(false, tr(R.string.auto_stopped_at_couldnt_create, app.label, fileName))
             val docUri = treeDocumentUri(treeUri, docId)
             try {
                 cr.openOutputStream(docUri)?.use { out ->
                     File(path).inputStream().use { input -> copiedBytes += input.copyTo(out) }
-                } ?: return ExportOutcome(false, "Stopped at ${app.label}: couldn't open $fileName for writing.")
+                } ?: return ExportOutcome(false, tr(R.string.auto_stopped_at_couldnt_open_for_writing, app.label, fileName))
             } catch (e: Exception) {
-                return ExportOutcome(false, "Stopped at ${app.label}: ${e.message ?: "copy failed"}")
+                return ExportOutcome(false, tr(R.string.auto_stopped_at, app.label, e.message ?: tr(R.string.auto_copy_failed)))
             }
             fileNames.put(fileName)
         }
@@ -348,19 +348,19 @@ private fun exportBackup(
         val filesDirId = createChildDocument(
             context, treeUri, backupDirId,
             DocumentsContract.Document.MIME_TYPE_DIR, "files"
-        ) ?: return ExportOutcome(false, "Apps are backed up, but the files folder couldn't be created.")
+        ) ?: return ExportOutcome(false, tr(R.string.auto_apps_are_backed_up_but_the_files_folder_co))
         for (fileUri in extraFiles) {
             val name = queryDisplayName(context, fileUri)
             val docId = createChildDocument(
                 context, treeUri, filesDirId, "application/octet-stream", name
-            ) ?: return ExportOutcome(false, "Apps are backed up, but $name couldn't be added.")
+            ) ?: return ExportOutcome(false, tr(R.string.auto_apps_are_backed_up_but_couldnt_be_added, name))
             val docUri = treeDocumentUri(treeUri, docId)
             try {
                 cr.openInputStream(fileUri)?.use { input ->
                     cr.openOutputStream(docUri)?.use { out -> input.copyTo(out) }
                 }
             } catch (e: Exception) {
-                return ExportOutcome(false, "Apps are backed up, but copying $name failed: ${e.message ?: "unknown error"}")
+                return ExportOutcome(false, tr(R.string.auto_apps_are_backed_up_but_copying_failed, name, e.message ?: "unknown error"))
             }
             manifestFiles.put(name)
         }
@@ -376,14 +376,14 @@ private fun exportBackup(
     manifest.put("files", manifestFiles)
     val manifestId = createChildDocument(
         context, treeUri, backupDirId, "application/json", "manifest.json"
-    ) ?: return ExportOutcome(false, "Apps were copied, but the backup list (manifest.json) couldn't be written, so this backup can't be restored from. Delete the partial folder and try again.")
+    ) ?: return ExportOutcome(false, tr(R.string.auto_apps_were_copied_but_the_backup_list_manif))
     val manifestUri = treeDocumentUri(treeUri, manifestId)
     cr.openOutputStream(manifestUri)?.use { out ->
         out.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
     }
     val totalApps = selectedApps.size
-    val filesNote = if (extraFiles.isNotEmpty()) " and ${extraFiles.size} file(s)" else ""
-    return ExportOutcome(true, "Backup done: $totalApps app(s)$filesNote saved in SovereignBackup-$stamp.")
+    val filesNote = if (extraFiles.isNotEmpty()) (" " + tr(R.string.auto_and_file_s, extraFiles.size)) else ""
+    return ExportOutcome(true, tr(R.string.auto_backup_done_app_s_saved_in_sovereignbackup, totalApps, filesNote, stamp))
 }
 
 // ---------------------------------------------------------------------------
@@ -536,14 +536,14 @@ private suspend fun rootInstallBackupApp(
 ): String {
     BackupLog.log(context, "install", "ROOT-INSTALL ${app.label} (${app.packageName})")
     val appsDirId = findChildDocument(context, treeUri, backupDirId, "apps")
-        ?: return "Couldn't find the apps folder in this backup."
+        ?: return tr(R.string.auto_couldnt_find_the_apps_folder_in_this_backu)
     val appDirId = findChildDocument(context, treeUri, appsDirId, app.packageName)
-        ?: return "Couldn't find ${app.label}'s folder in this backup."
+        ?: return tr(R.string.auto_couldnt_find_s_folder_in_this_backup, app.label)
     val ok = RootBackup.installApksAsRoot(context, treeUri, appDirId, app.fileNames)
     val verdict = if (ok && packageVersionCode(context.packageManager, app.packageName) >= 0)
-        "${app.label} installed (root, no prompt)."
-    else if (ok) "The installer reported success for ${app.label}, but it couldn't be confirmed. Check your app list."
-    else "Root install failed for ${app.label}. Save the logs and send them over."
+        tr(R.string.auto_installed_root_no_prompt, app.label)
+    else if (ok) tr(R.string.auto_the_installer_reported_success_for_but_it, app.label)
+    else tr(R.string.auto_root_install_failed_for_save_the_logs_and, app.label)
     BackupLog.log(context, "install", "ROOT-VERDICT ${app.packageName}: $verdict")
     return verdict
 }
@@ -565,7 +565,7 @@ private suspend fun installBackupAppInner(
         } catch (e: Exception) {
             // The message below still tells the user what to do.
         }
-        return "Android hasn't given Sovereign permission to install apps. Allow \"Install unknown apps\" for Sovereign, then tap Install again."
+        return noInstallPermission()
     }
     // Sweep our own stuck sessions from earlier attempts before opening a new
     // one. Android caps active sessions per app, and an unanswered committed
@@ -588,13 +588,13 @@ private suspend fun installBackupAppInner(
     } catch (ignored: Exception) {
     }
     val appsDirId = findChildDocument(context, treeUri, backupDirId, "apps")
-        ?: return "Couldn't find the apps folder in this backup."
+        ?: return tr(R.string.auto_couldnt_find_the_apps_folder_in_this_backu)
     val appDirId = findChildDocument(context, treeUri, appsDirId, app.packageName)
-        ?: return "Couldn't find ${app.label}'s folder in this backup."
+        ?: return tr(R.string.auto_couldnt_find_s_folder_in_this_backup, app.label)
     val fileUris = mutableListOf<Uri>()
     for (name in app.fileNames) {
         val docId = findChildDocument(context, treeUri, appDirId, name)
-            ?: return "Couldn't find $name in this backup."
+            ?: return tr(R.string.auto_couldnt_find_in_this_backup, name)
         fileUris.add(treeDocumentUri(treeUri, docId))
     }
     return runBackupInstallSession(context, fileUris, app)
@@ -633,10 +633,10 @@ private suspend fun runBackupInstallSession(
             session?.abandon()
         } catch (ignored: Exception) {
         }
-        return "Couldn't hand ${app.label} to the installer: ${e.message ?: "unknown error"}"
+        return tr(R.string.auto_couldnt_hand_to_the_installer, app.label, e.message ?: "unknown error")
     }
 
-    val activeSession = session ?: return "Couldn't open an install session for ${app.label}."
+    val activeSession = session ?: return tr(R.string.auto_couldnt_open_an_install_session_for, app.label)
     val action = "com.sovereign.app.BACKUP_INSTALL_STATUS"
     val outcome = withTimeoutOrNull(180_000L) {
         suspendCancellableCoroutine<String> { continuation ->
@@ -675,7 +675,7 @@ private suspend fun runBackupInstallSession(
                             val reason = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                             cleanup(context, action, this)
                             if (continuation.isActive) {
-                                continuation.resume("failed:" + (reason ?: "installer error $status"))
+                                continuation.resume("failed:" + (reason ?: tr(R.string.auto_installer_error, status)))
                             }
                         }
                     }
@@ -704,7 +704,7 @@ private suspend fun runBackupInstallSession(
             } catch (e: Exception) {
                 cleanup(context, action, receiver)
                 if (continuation.isActive) {
-                    continuation.resume("failed:" + (e.message ?: "couldn't start the install"))
+                    continuation.resume("failed:" + (e.message ?: tr(R.string.auto_couldnt_start_the_install)))
                 }
             }
         }
@@ -722,16 +722,16 @@ private suspend fun runBackupInstallSession(
     }
     return when {
         outcome == null ->
-            "${app.label} was handed to Android's installer, but Sovereign didn't hear back in time. If you confirmed, it will finish installing -- check your app list."
+            noAnswerFor(app.label)
         outcome == "installed" -> {
             if (packageVersionCode(context.packageManager, app.packageName) >= 0) {
-                "${app.label} installed and confirmed."
+                tr(R.string.auto_installed_and_confirmed, app.label)
             } else {
-                "The installer reported success for ${app.label}, but Sovereign couldn't confirm the package afterwards. Check your app list."
+                tr(R.string.auto_the_installer_reported_success_for_but_sov, app.label)
             }
         }
-        outcome == "cancelled" -> "Install of ${app.label} was cancelled in the system installer -- nothing was installed."
-        outcome.startsWith("failed:") -> "The system installer couldn't install ${app.label}: ${outcome.removePrefix("failed:")}"
+        outcome == "cancelled" -> tr(R.string.auto_install_of_was_cancelled_in_the_system_ins, app.label)
+        outcome.startsWith("failed:") -> tr(R.string.auto_the_system_installer_couldnt_install, app.label, outcome.removePrefix("failed:"))
         else -> outcome
     }
 }
@@ -811,11 +811,11 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
             val chosen = apps.filter { selected[it.packageName] == true }
             exporting = true
             exportResult = null
-            exportProgress = "Starting..."
+            exportProgress = tr(R.string.ota_starting)
             scope.launch {
                 val outcome = withContext(Dispatchers.IO) {
                     exportBackup(context, treeUri, chosen, extraFiles) { doneCount, total, label ->
-                        exportProgress = "Backing up $label ($doneCount of $total)"
+                        exportProgress = tr(R.string.auto_backing_up_of, label, doneCount, total)
                     }
                 }
                 exporting = false
@@ -830,7 +830,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
         ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
         if (treeUri != null) {
-            restoreNote = "Reading backup..."
+            restoreNote = tr(R.string.auto_reading_backup)
             scope.launch {
                 val read = withContext(Dispatchers.IO) {
                     readBackupManifest(context, treeUri)
@@ -839,7 +839,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                     manifest = null
                     restoreTreeUri = null
                     restoreDirId = null
-                    restoreNote = "That folder doesn't hold a Sovereign backup I can read (no manifest.json found)."
+                    restoreNote = tr(R.string.auto_that_folder_doesnt_hold_a_sovereign_backup)
                 } else {
                     manifest = read.first
                     restoreDirId = read.second
@@ -902,18 +902,17 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 M3Text(
-                    text = "← Back to Tools",
+                    text = tr(R.string.back_to_tools),
                     color = sovereignAccent,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            TabHeader("💾", "Sovereign Backup", "Save your apps and files, restore them anywhere")
-            InfoCard("What this tier does") {
+            TabHeader("💾", tr(R.string.lbl_sovereign_backup), tr(R.string.auto_save_your_apps_and_files_restore_them_anyw))
+            InfoCard(tr(R.string.lbl_what_this_tier_does)) {
                 M3Text(
-                    text = "Backs up your installed apps (the APK files) and any files you pick, into a folder you choose -- a USB drive, an SD card, anywhere. On the new phone or ROM, open the same folder here and reinstall everything. " +
-                        "App data (logins, settings inside other apps) can't be read without root -- the full root snapshot below captures all of it.",
+                    text = tr(R.string.auto_backs_up_your_installed_apps_the_apk_files),
                     color = Color.Gray,
                     fontSize = 13.sp
                 )
@@ -932,7 +931,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                         contentColor = if (mode == 0) Color.Black else Color.White
                     ),
                     modifier = Modifier.weight(1f)
-                ) { M3Text("Back up") }
+                ) { M3Text(tr(R.string.auto_back_up)) }
                 M3Button(
                     onClick = { mode = 1 },
                     colors = ButtonDefaults.buttonColors(
@@ -940,15 +939,15 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                         contentColor = if (mode == 1) Color.Black else Color.White
                     ),
                     modifier = Modifier.weight(1f)
-                ) { M3Text("Restore") }
+                ) { M3Text(tr(R.string.restore)) }
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
 
         item {
-            InfoCard("Backup logs") {
+            InfoCard(tr(R.string.lbl_backup_logs)) {
                 M3Text(
-                    text = "Every backup and install step is written to a log. If something fails, save the log and send it over -- it says exactly which step broke.",
+                    text = tr(R.string.auto_every_backup_and_install_step_is_written_t),
                     color = Color.Gray,
                     fontSize = 12.sp
                 )
@@ -963,14 +962,14 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                             containerColor = sovereignAccent,
                             contentColor = Color.Black
                         )
-                    ) { M3Text(if (showLogs) "Hide logs" else "View logs") }
+                    ) { M3Text(if (showLogs) tr(R.string.auto_hide_logs) else tr(R.string.auto_view_logs)) }
                     M3Button(
                         onClick = { logsSaver.launch("sovereign-backup-log.txt") },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = sovereignAccent,
                             contentColor = Color.Black
                         )
-                    ) { M3Text("Save logs") }
+                    ) { M3Text(tr(R.string.auto_save_logs)) }
                     M3Button(
                         onClick = {
                             BackupLog.clear(context)
@@ -980,7 +979,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                             containerColor = Color.DarkGray,
                             contentColor = Color.White
                         )
-                    ) { M3Text("Clear") }
+                    ) { M3Text(tr(R.string.clear)) }
                 }
                 if (showLogs) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -991,7 +990,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                             .verticalScroll(rememberScrollState())
                     ) {
                         M3Text(
-                            text = logText.ifEmpty { "(log is empty)" },
+                            text = logText.ifEmpty { tr(R.string.auto_log_is_empty) },
                             color = Color.LightGray,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace
@@ -1006,21 +1005,21 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
             item {
                 val chosenCount = apps.count { selected[it.packageName] == true }
                 val chosenBytes = apps.filter { selected[it.packageName] == true }.sumOf { it.totalBytes }
-                InfoCard("Your apps") {
+                InfoCard(tr(R.string.lbl_your_apps)) {
                     if (!appsLoaded) {
-                        M3Text(text = "Reading your apps...", color = Color.Gray, fontSize = 13.sp)
+                        M3Text(text = tr(R.string.auto_reading_your_apps), color = Color.Gray, fontSize = 13.sp)
                     } else {
                         M3Text(
-                            text = "${apps.size} apps installed. $chosenCount picked, ${formatBackupBytes(chosenBytes)} to back up.",
+                            text = tr(R.string.auto_apps_installed_picked_to_back_up, apps.size, chosenCount, formatBackupBytes(chosenBytes)),
                             color = Color.Gray,
                             fontSize = 13.sp
                         )
                         Row {
                             TextButton(onClick = {
                                 for (app in apps) selected[app.packageName] = true
-                            }) { M3Text("Select all", color = sovereignAccent) }
+                            }) { M3Text(tr(R.string.auto_select_all), color = sovereignAccent) }
                             TextButton(onClick = { selected.clear() }) {
-                                M3Text("Select none", color = sovereignAccent)
+                                M3Text(tr(R.string.auto_select_none), color = sovereignAccent)
                             }
                         }
                     }
@@ -1059,22 +1058,22 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
             }
             item {
                 Spacer(modifier = Modifier.height(8.dp))
-                InfoCard("Extra files") {
+                InfoCard(tr(R.string.lbl_extra_files)) {
                     M3Text(
                         text = if (extraFiles.isEmpty()) {
-                            "No extra files picked. Add photos, documents, anything you want carried over."
+                            tr(R.string.auto_no_extra_files_picked_add_photos_documents)
                         } else {
-                            "${extraFiles.size} file(s) picked."
+                            tr(R.string.auto_file_s_picked, extraFiles.size)
                         },
                         color = Color.Gray,
                         fontSize = 13.sp
                     )
                     TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
-                        M3Text("Add files", color = sovereignAccent)
+                        M3Text(tr(R.string.auto_add_files), color = sovereignAccent)
                     }
                     if (extraFiles.isNotEmpty()) {
                         TextButton(onClick = { extraFiles = emptyList() }) {
-                            M3Text("Clear files", color = sovereignAccent)
+                            M3Text(tr(R.string.auto_clear_files), color = sovereignAccent)
                         }
                     }
                 }
@@ -1089,7 +1088,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    M3Text(if (exporting) "Backing up..." else "Choose folder & back up")
+                    M3Text(if (exporting) tr(R.string.sb_running) else tr(R.string.auto_choose_folder_back_up))
                 }
                 if (exporting) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1107,9 +1106,9 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
             }
         } else {
             item {
-                InfoCard("Open a backup") {
+                InfoCard(tr(R.string.lbl_open_a_backup)) {
                     M3Text(
-                        text = "Pick the folder that holds the backup (the SovereignBackup folder, or the folder above it).",
+                        text = tr(R.string.auto_pick_the_folder_that_holds_the_backup_the),
                         color = Color.Gray,
                         fontSize = 13.sp
                     )
@@ -1120,7 +1119,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                             containerColor = sovereignAccent,
                             contentColor = Color.Black
                         )
-                    ) { M3Text("Choose backup folder") }
+                    ) { M3Text(tr(R.string.auto_choose_backup_folder)) }
                     restoreNote?.let { note ->
                         Spacer(modifier = Modifier.height(4.dp))
                         M3Text(text = note, color = Color.Gray, fontSize = 12.sp)
@@ -1132,7 +1131,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
             if (man != null) {
                 item {
                     M3Text(
-                        text = "Backup from ${man.createdAtLabel} · ${man.apps.size} app(s)",
+                        text = tr(R.string.auto_backup_from_app_s, man.createdAtLabel, man.apps.size),
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -1155,7 +1154,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                                     if (missing.isNotEmpty()) {
                                         installingAll = true
                                         cancelInstallAll = false
-                                        installAllProgress = "Starting..."
+                                        installAllProgress = tr(R.string.ota_starting)
                                         scope.launch {
                                             val rooted = withContext(Dispatchers.IO) { RootBackup.available() }
                                             var doneCount = 0
@@ -1164,8 +1163,8 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                                                 if (cancelInstallAll) break
                                                 doneCount++
                                                 installAllProgress =
-                                                    if (rooted) "Installing $doneCount of ${missing.size} (root, no prompts) - ${entry.label}"
-                                                    else "Installing $doneCount of ${missing.size} - ${entry.label}"
+                                                    if (rooted) tr(R.string.auto_installing_of_root_no_prompts, doneCount, missing.size, entry.label)
+                                                    else tr(R.string.auto_installing_of, doneCount, missing.size, entry.label)
                                                 installingPkg = entry.packageName
                                                 val result = withContext(Dispatchers.IO) {
                                                     if (rooted) rootInstallBackupApp(context, treeUri, dirId, entry)
@@ -1173,19 +1172,19 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                                                 }
                                                 installResults[entry.packageName] = result
                                                 installingPkg = null
-                                                if (result.startsWith("Android hasn't given Sovereign permission")) {
-                                                    haltNote = "Stopped - Sovereign needs the install permission first. Allow it, then run Install all again."
+                                                if (result == noInstallPermission()) {
+                                                    haltNote = tr(R.string.auto_stopped_sovereign_needs_the_install_permis)
                                                     break
                                                 }
-                                                if (result.contains("didn't hear back in time")) {
-                                                    haltNote = "Stopped - one install never answered, so no more sessions were opened. If a prompt is stuck on screen, clear it, then run Install all again - finished apps get skipped."
+                                                if (result == noAnswerFor(entry.label)) {
+                                                    haltNote = tr(R.string.auto_stopped_one_install_never_answered_so_no_m)
                                                     break
                                                 }
                                             }
                                             installAllProgress = haltNote ?: if (cancelInstallAll) {
-                                                "Stopped after $doneCount of ${missing.size} app(s). Each row below shows its result."
+                                                tr(R.string.auto_stopped_after_of_app_s_each_row_below_show, doneCount, missing.size)
                                             } else {
-                                                "Install all finished - went through $doneCount app(s). Each row below shows its result."
+                                                tr(R.string.auto_install_all_finished_went_through_app_s_ea, doneCount)
                                             }
                                             installingAll = false
                                         }
@@ -1200,9 +1199,9 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             M3Text(
-                                if (installingAll) "Installing..."
-                                else if (missingCount > 0) "Install all missing apps ($missingCount)"
-                                else "Everything is installed"
+                                if (installingAll) tr(R.string.fp_installing)
+                                else if (missingCount > 0) tr(R.string.auto_install_all_missing_apps, missingCount)
+                                else tr(R.string.auto_everything_is_installed)
                             )
                         }
                         if (installingAll) {
@@ -1214,7 +1213,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                                     contentColor = Color.White
                                 ),
                                 modifier = Modifier.fillMaxWidth()
-                            ) { M3Text("Stop after current app") }
+                            ) { M3Text(tr(R.string.auto_stop_after_current_app)) }
                         }
                         if (installAllProgress.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(4.dp))
@@ -1222,9 +1221,9 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                         }
                         M3Text(
                             text = if (rootedForRestore)
-                                "Sovereign has root, so every app installs straight through -- no per-app prompts. Just tap once and let it run."
+                                tr(R.string.auto_sovereign_has_root_so_every_app_installs_s)
                             else
-                                "Android still shows its own install prompt for each app - tap Install on each one and the queue moves to the next. (Grant Sovereign root to skip these prompts.)",
+                                tr(R.string.auto_android_still_shows_its_own_install_prompt),
                             color = Color.Gray,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(top = 4.dp)
@@ -1234,9 +1233,9 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                 items(man.apps) { entry ->
                     val installedCode = packageVersionCode(context.packageManager, entry.packageName)
                     val status = when {
-                        installedCode < 0 -> "Not installed"
-                        installedCode >= entry.versionCode -> "Installed (v$installedCode or newer)"
-                        else -> "Older version installed"
+                        installedCode < 0 -> tr(R.string.sv_not_installed)
+                        installedCode >= entry.versionCode -> tr(R.string.auto_installed_v_or_newer, installedCode)
+                        else -> tr(R.string.auto_older_version_installed)
                     }
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1271,7 +1270,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                                     contentColor = Color.Black
                                 )
                             ) {
-                                M3Text(if (installingPkg == entry.packageName) "..." else "Install")
+                                M3Text(if (installingPkg == entry.packageName) "..." else tr(R.string.ff_install))
                             }
                         }
                         installResults[entry.packageName]?.let { result ->
@@ -1282,7 +1281,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                 if (man.extraFileNames.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
-                        InfoCard("Files in this backup") {
+                        InfoCard(tr(R.string.lbl_files_in_this_backup)) {
                             for (name in man.extraFileNames) {
                                 M3Text(text = name, color = Color.White, fontSize = 13.sp)
                             }
@@ -1295,7 +1294,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                                     contentColor = Color.Black
                                 )
                             ) {
-                                M3Text(if (copyingFiles) "Copying..." else "Copy files to a folder")
+                                M3Text(if (copyingFiles) tr(R.string.auto_copying) else tr(R.string.auto_copy_files_to_a_folder))
                             }
                             copyFilesResult?.let { result ->
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -1318,14 +1317,14 @@ private fun copyBackupFilesOut(
     destTreeUri: Uri
 ): String {
     val filesDirId = findChildDocument(context, treeUri, backupDirId, "files")
-        ?: return "Couldn't find the files folder in this backup."
+        ?: return tr(R.string.auto_couldnt_find_the_files_folder_in_this_back)
     val destRootId = rootDocumentId(destTreeUri)
     var copied = 0
     for (name in fileNames) {
         val sourceId = findChildDocument(context, treeUri, filesDirId, name) ?: continue
         val destId = createChildDocument(
             context, destTreeUri, destRootId, "application/octet-stream", name
-        ) ?: return "Stopped after $copied file(s): couldn't create $name in the folder you picked."
+        ) ?: return tr(R.string.auto_stopped_after_file_s_couldnt_create_in_the, copied, name)
         try {
             context.contentResolver.openInputStream(treeDocumentUri(treeUri, sourceId))?.use { input ->
                 context.contentResolver.openOutputStream(treeDocumentUri(destTreeUri, destId))?.use { out ->
@@ -1334,8 +1333,11 @@ private fun copyBackupFilesOut(
             }
             copied++
         } catch (e: Exception) {
-            return "Stopped after $copied file(s): copying $name failed (${e.message ?: "unknown error"})."
+            return tr(R.string.auto_stopped_after_file_s_copying_failed, copied, name, e.message ?: "unknown error")
         }
     }
-    return "Copied $copied of ${fileNames.size} file(s)."
+    return tr(R.string.auto_copied_of_file_s, copied, fileNames.size)
 }
+
+private fun noInstallPermission() = tr(R.string.auto_android_hasnt_given_sovereign_permission_t)
+private fun noAnswerFor(label: String) = tr(R.string.auto_was_handed_to_androids_installer_but_sover, label)

@@ -73,7 +73,7 @@ object ChargeAlarm {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (nm.getNotificationChannel(WATCH_CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(WATCH_CHANNEL, "Charge Alarm watcher", NotificationManager.IMPORTANCE_LOW).apply {
+                NotificationChannel(WATCH_CHANNEL, tr(R.string.auto_charge_alarm_watcher), NotificationManager.IMPORTANCE_LOW).apply {
                     description = tr(R.string.ca_shown_while_charge_alarm_is_watching)
                     setShowBadge(false)
                 }
@@ -83,7 +83,7 @@ object ChargeAlarm {
             val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             nm.createNotificationChannel(
-                NotificationChannel(ALERT_CHANNEL, "Charge Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(ALERT_CHANNEL, tr(R.string.charge_alarm), NotificationManager.IMPORTANCE_HIGH).apply {
                     description = tr(R.string.ca_sounds_when_your_battery_reaches_the)
                     setSound(alarmSound, null)
                     enableVibration(true)
@@ -117,7 +117,7 @@ object ChargeAlarm {
         val pending = launch?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val text = if (level != null) "Watching - now $level%, alarm at $target%" else tr(R.string.ca_watching_alarm_at, target)
+        val text = if (level != null) tr(R.string.auto_watching_now_alarm_at, level, target) else tr(R.string.ca_watching_alarm_at, target)
         return NotificationCompat.Builder(context, WATCH_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
             .setContentTitle(tr(R.string.ca_charge_alarm_is_watching))

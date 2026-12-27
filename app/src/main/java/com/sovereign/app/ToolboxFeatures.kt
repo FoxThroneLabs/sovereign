@@ -327,7 +327,7 @@ private fun TbHealth() {
             Text(stringResource(R.string.memory_ram), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow(tr(R.string.tf_total), formatBytes(d.ramTotal))
             TbRow(tr(R.string.tf_available), formatBytes(d.ramAvail))
-            TbRow(tr(R.string.tf_low_memory), if (d.lowMemory) tr(R.string.yes) else "No", if (d.lowMemory) TB_RED else Color.White)
+            TbRow(tr(R.string.tf_low_memory), if (d.lowMemory) tr(R.string.yes) else tr(R.string.st_no), if (d.lowMemory) TB_RED else Color.White)
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.system), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
             TbRow(tr(R.string.lbl_uptime), d.uptimeText)
@@ -625,9 +625,9 @@ private fun TbNetworkDoctor() {
                 ).filter { caps.hasTransport(it.first) }.map { it.second }
                 buildString {
                     append("Transport: ").append(if (transports.isEmpty()) tr(R.string.sv_unknown) else transports.joinToString(", "))
-                    append("\nInternet capability: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) tr(R.string.yes) else "No")
-                    append("\nValidated internet: ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) tr(R.string.yes) else "No")
-                    append("\nBandwidth: down ~${caps.linkDownstreamBandwidthKbps} kbps, up ~${caps.linkUpstreamBandwidthKbps} kbps")
+                    append("\n" + tr(R.string.auto_internet_capability) + " ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) tr(R.string.yes) else tr(R.string.st_no))
+                    append("\n" + tr(R.string.auto_validated_internet) + " ").append(if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) tr(R.string.yes) else tr(R.string.st_no))
+                    append("\n" + tr(R.string.auto_bandwidth_down_kbps_up_kbps, caps.linkDownstreamBandwidthKbps, caps.linkUpstreamBandwidthKbps))
                 }
             }
         } catch (e: Exception) { "Unavailable: ${e.message}" }
@@ -648,11 +648,11 @@ private fun TbNetworkDoctor() {
                 }
                 buildString {
                     append("SSID: ").append(ssid)
-                    append("\nLink speed: ").append(if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else tr(R.string.sv_unknown))
+                    append("\n" + tr(R.string.auto_link_speed) + " ").append(if (info.linkSpeed > 0) "${info.linkSpeed} Mbps" else tr(R.string.sv_unknown))
                     if (Build.VERSION.SDK_INT >= 21) {
                         append("\nFrequency: ").append(if (info.frequency > 0) "${info.frequency} MHz" else tr(R.string.sv_unknown))
                     }
-                    append("\nIP address: ").append(if (info.ipAddress != 0) intToIpv4(info.ipAddress) else "Unknown")
+                    append("\n" + tr(R.string.auto_ip_address) + " ").append(if (info.ipAddress != 0) intToIpv4(info.ipAddress) else "Unknown")
                 }
             }
         } catch (e: Exception) { "Unavailable: ${e.message}" }
@@ -691,7 +691,7 @@ private fun TbNetworkDoctor() {
         if (checking) return
         checking = true
         dnsResults = emptyList()
-        gatewayResult = "Checking..."
+        gatewayResult = tr(R.string.checking)
     }
 
     LaunchedEffect(tick) {
@@ -712,7 +712,7 @@ private fun TbNetworkDoctor() {
         dnsResults = results
         val gw = gatewayIp
         gatewayResult = withContext(Dispatchers.IO) {
-            if (gw == null) "No gateway found" else {
+            if (gw == null) tr(R.string.auto_no_gateway_found) else {
                 val ok = withTimeoutOrNull(4000) {
                     try { InetAddress.getByName(gw).isReachable(2000) } catch (e: Exception) { false }
                 } ?: false
@@ -754,7 +754,7 @@ private fun TbNetworkDoctor() {
         Text(stringResource(R.string.live_checks), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
         Spacer(modifier = Modifier.height(4.dp))
         if (dnsResults.isEmpty()) {
-            Text(if (checking) "Resolving..." else tr(R.string.tf_not_run_yet_tap_refresh_checks),
+            Text(if (checking) tr(R.string.auto_resolving) else tr(R.string.tf_not_run_yet_tap_refresh_checks),
                 fontSize = 12.sp, color = TB_GRAY)
         } else {
             dnsResults.forEach { (host, result) ->
@@ -766,7 +766,7 @@ private fun TbNetworkDoctor() {
         }
         Text(stringResource(R.string.fmt_gateway, gatewayResult), fontSize = 12.sp, color = Color.White)
         Spacer(modifier = Modifier.height(12.dp))
-        TbButton(if (checking) "Checking..." else tr(R.string.tf_refresh_checks), enabled = !checking) { tick++ }
+        TbButton(if (checking) tr(R.string.checking) else tr(R.string.tf_refresh_checks), enabled = !checking) { tick++ }
     }
 }
 
@@ -840,7 +840,7 @@ private fun queryMediaStats(context: Context): MediaStatsData {
             while (cursor.moveToNext() && largest.size < 10) {
                 largest.add(
                     MediaFileEntry(
-                        name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "(unnamed)" else "(unnamed)",
+                        name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: tr(R.string.auto_unnamed) else tr(R.string.auto_unnamed),
                         bytes = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L,
                         mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) ?: "" else ""
                     )
@@ -887,12 +887,12 @@ private fun TbMediaStats() {
             } else {
                 Text(stringResource(R.string.library_totals), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
-                TbRow(tr(R.string.tf_images), "${s.images.count} files - ${formatBytes(s.images.bytes)}")
-                TbRow(tr(R.string.tf_videos), "${s.videos.count} files - ${formatBytes(s.videos.bytes)}")
-                TbRow(tr(R.string.tf_audio), "${s.audio.count} files - ${formatBytes(s.audio.bytes)}")
+                TbRow(tr(R.string.tf_images), tr(R.string.auto_files, s.images.count, formatBytes(s.images.bytes)))
+                TbRow(tr(R.string.tf_videos), tr(R.string.auto_files, s.videos.count, formatBytes(s.videos.bytes)))
+                TbRow(tr(R.string.tf_audio), tr(R.string.auto_files, s.audio.count, formatBytes(s.audio.bytes)))
                 TbRow(
                     tr(R.string.tf_all_media),
-                    "${s.images.count + s.videos.count + s.audio.count} files - " +
+                    (tr(R.string.auto_files_2, s.images.count + s.videos.count + s.audio.count) + " ") +
                         formatBytes(s.images.bytes + s.videos.bytes + s.audio.bytes)
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -977,7 +977,7 @@ private fun TbLogViewer() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            TbButton(if (busy) "Reading..." else tr(R.string.refresh), enabled = !busy) { refresh() }
+            TbButton(if (busy) tr(R.string.fp_reading) else tr(R.string.refresh), enabled = !busy) { refresh() }
             TbButton(tr(R.string.save), enabled = log.isNotBlank() && !busy) {
                 scope.launch {
                     val saved = withContext(Dispatchers.IO) {
@@ -989,7 +989,7 @@ private fun TbLogViewer() {
                             file.absolutePath
                         } catch (e: Exception) { null }
                     }
-                    note = if (saved != null) "Saved to $saved" else "Save failed"
+                    note = if (saved != null) tr(R.string.auto_saved_to, saved) else tr(R.string.auto_save_failed)
                 }
             }
         }
@@ -1039,7 +1039,7 @@ private fun TbCapture() {
                 status = out
                 isError = true
             } else {
-                status = "Saved: $savedPath" + if (out.isNotBlank()) "\n$out" else ""
+                status = tr(R.string.auto_saved, savedPath) + if (out.isNotBlank()) "\n$out" else ""
                 isError = false
             }
             busy = false
@@ -1057,13 +1057,13 @@ private fun TbCapture() {
             fontSize = 11.sp, color = TB_GRAY
         )
         Spacer(modifier = Modifier.height(12.dp))
-        TbButton(if (busy) "Working..." else tr(R.string.tf_take_screenshot), enabled = !busy) {
+        TbButton(if (busy) tr(R.string.bg2_working) else tr(R.string.tf_take_screenshot), enabled = !busy) {
             val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val path = "$dirPath/shot-$ts.png"
             runCapture("screencap -p '$path'", tr(R.string.tb_capturing_screenshot), path)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        TbButton(if (busy) "Working..." else tr(R.string.tf_record_screen_10s), enabled = !busy) {
+        TbButton(if (busy) tr(R.string.bg2_working) else tr(R.string.tf_record_screen_10s), enabled = !busy) {
             val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val path = "$dirPath/rec-$ts.mp4"
             runCapture("screenrecord --time-limit 10 '$path'", tr(R.string.tb_recording_for_10_seconds), path)

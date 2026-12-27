@@ -299,7 +299,7 @@ private fun T3ApkVault() {
         val tree = treeUri ?: run { note = tr(R.string.tf_pick_a_backup_folder_first); return }
         if (busyPkg != null) return
         busyPkg = app.packageName
-        status = status + (app.packageName to "Working...")
+        status = status + (app.packageName to tr(R.string.bg2_working))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
@@ -343,13 +343,13 @@ private fun T3ApkVault() {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            if (treeUri != null) "Backup folder: picked and remembered"
+            if (treeUri != null) tr(R.string.auto_backup_folder_picked_and_remembered)
             else tr(R.string.tf_no_backup_folder_picked_yet_apks),
             fontSize = 12.sp, color = if (treeUri != null) T3_GREEN else T3_AMBER
         )
         Spacer(modifier = Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            T3Button(if (treeUri != null) "Change folder" else "Pick backup folder") {
+            T3Button(if (treeUri != null) tr(R.string.auto_change_folder) else tr(R.string.auto_pick_backup_folder)) {
                 treeLauncher.launch(treeUri)
             }
             if (sessionBytes > 0) {
@@ -406,7 +406,7 @@ private fun T3ApkVault() {
                             }
                         }
                         T3Button(
-                            if (busyPkg == app.packageName) "Copying..." else "Back up",
+                            if (busyPkg == app.packageName) tr(R.string.auto_copying) else tr(R.string.auto_back_up),
                             enabled = treeUri != null && busyPkg == null && app.sourceDir.isNotBlank()
                         ) { backUp(app) }
                     }
@@ -481,7 +481,7 @@ private fun T3CacheHunter() {
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                T3Button(if (scanning) "Scanning..." else tr(R.string.gd_rescan), enabled = !scanning) { scan() }
+                T3Button(if (scanning) tr(R.string.scanning) else tr(R.string.gd_rescan), enabled = !scanning) { scan() }
                 if (scanning) {
                     Text(stringResource(R.string.fmt_checking_app, scannedCount), fontSize = 11.sp, color = T3_GRAY, modifier = Modifier.padding(top = 8.dp))
                 }
@@ -489,7 +489,7 @@ private fun T3CacheHunter() {
             Spacer(modifier = Modifier.height(8.dp))
             val list = entries
             if (list == null) {
-                Text(if (scanning) "Scanning..." else tr(R.string.tf_no_results_yet), fontSize = 12.sp, color = T3_GRAY)
+                Text(if (scanning) tr(R.string.scanning) else tr(R.string.tf_no_results_yet), fontSize = 12.sp, color = T3_GRAY)
             } else {
                 val totalCache = list.fold(0L) { acc, e -> acc + e.cacheBytes }
                 Text(
@@ -578,7 +578,7 @@ private fun T3NewChanged() {
                                 if (isNew || isUpdated) {
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        if (isNew) "NEW" else "UPDATED",
+                                        if (isNew) tr(R.string.auto_new) else tr(R.string.auto_updated).uppercase(),
                                         fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                         color = if (isNew) T3_GREEN else T3_AMBER,
                                         modifier = Modifier
@@ -729,7 +729,7 @@ private fun T3BatteryLab() {
             T3Row(tr(R.string.tf_charge_counter), if (b.chargeCounterMah > 0) tr(R.string.tf_mah_remaining, b.chargeCounterMah) else tr(R.string.sv_not_exposed))
             T3Row(
                 tr(R.string.tf_current_now),
-                if (b.currentMa != Long.MIN_VALUE) "${b.currentMa} mA" else "Not exposed"
+                if (b.currentMa != Long.MIN_VALUE) "${b.currentMa} mA" else tr(R.string.sv_not_exposed)
             )
             T3Row(tr(R.string.tf_cycle_count), if (b.cycleCount >= 0) b.cycleCount.toString() else tr(R.string.tf_not_exposed_needs_android_14))
         }
@@ -1136,7 +1136,7 @@ private fun T3ProvingGround() {
             fontSize = 11.sp, color = T3_GRAY
         )
         Spacer(modifier = Modifier.height(10.dp))
-        T3Button(if (running) "Running..." else tr(R.string.tf_run_cpu_test), enabled = !running) {
+        T3Button(if (running) tr(R.string.fp_running_ellipsis) else tr(R.string.tf_run_cpu_test), enabled = !running) {
             running = true
             scope.launch {
                 val text = withContext(Dispatchers.Default) {
@@ -1180,7 +1180,7 @@ private fun T3ProvingGround() {
             Text(it, fontSize = 12.sp, color = Color.White)
         }
         Spacer(modifier = Modifier.height(12.dp))
-        T3Button(if (running) "Running..." else tr(R.string.tf_run_storage_test), enabled = !running) {
+        T3Button(if (running) tr(R.string.fp_running_ellipsis) else tr(R.string.tf_run_storage_test), enabled = !running) {
             running = true
             scope.launch {
                 val text = withContext(Dispatchers.IO) {

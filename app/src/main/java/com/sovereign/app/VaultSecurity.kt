@@ -36,9 +36,9 @@ object VaultSecurity {
     }
 
     fun autoLockLabel(mode: Int): String = when (mode) {
-        MODE_1_MIN -> "1 minute"
-        MODE_5_MIN -> "5 minutes"
-        MODE_15_MIN -> "15 minutes"
+        MODE_1_MIN -> tr(R.string.auto_1_minute)
+        MODE_5_MIN -> tr(R.string.auto_5_minutes)
+        MODE_15_MIN -> tr(R.string.auto_15_minutes)
         else -> tr(R.string.vs_when_i_leave)
     }
 

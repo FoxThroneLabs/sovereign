@@ -237,9 +237,9 @@ object RecoveryPhraseRules {
     /** Null when [phrase] is an enrollable list phrase; otherwise the problem, in plain words. */
     fun listPhraseProblem(wordList: List<String>, phrase: List<String>): String? {
         val words = normalize(phrase)
-        if (words.size != WORD_COUNT) return "Enter all $WORD_COUNT words."
+        if (words.size != WORD_COUNT) return tr(R.string.auto_enter_all_words, WORD_COUNT)
         val bad = words.firstOrNull { it !in wordList }
-        if (bad != null) return "\"$bad\" isn't in the recovery word list."
+        if (bad != null) return tr(R.string.auto_isnt_in_the_recovery_word_list, bad)
         if (!validate(wordList, words)) {
             return tr(R.string.sv_these_words_don_t_form_a)
         }
@@ -248,7 +248,7 @@ object RecoveryPhraseRules {
 
     /** Null when a typed phrase is enrollable: exactly 24 non-empty words, any words at all. */
     fun typedPhraseProblem(phrase: List<String>): String? {
-        return if (normalize(phrase).size != WORD_COUNT) "Enter all $WORD_COUNT words." else null
+        return if (normalize(phrase).size != WORD_COUNT) tr(R.string.auto_enter_all_words, WORD_COUNT) else null
     }
 
     /**

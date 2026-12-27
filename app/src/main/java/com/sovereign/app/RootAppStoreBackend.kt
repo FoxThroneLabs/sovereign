@@ -90,11 +90,11 @@ data class RemoteRootApp(
                 else -> tr(R.string.rasb_version_pending_verification)
             },
             rootNote = rootNote,
-            sourceLabel = if (paid) "Google Play" else "Official release page",
+            sourceLabel = if (paid) "Google Play" else tr(R.string.auto_official_release_page),
             availability = availability,
             installState = installState,
-            sha256Label = sha256 ?: "Awaiting official APK verification",
-            certificateLabel = certSha256 ?: "Awaiting official APK verification"
+            sha256Label = sha256 ?: tr(R.string.ras_awaiting_official_apk_verification),
+            certificateLabel = certSha256 ?: tr(R.string.ras_awaiting_official_apk_verification)
         )
     }
 }
@@ -316,7 +316,7 @@ object RootAppInstaller {
         if (!download.success || download.file == null) {
             return RootAppInstallResult(
                 false,
-                tr(R.string.rasb2_download_failed) + (download.error ?: "unknown error")
+                tr(R.string.rasb2_download_failed) + (download.error ?: tr(R.string.ms_unknown_error))
             )
         }
         val apkFile = download.file
@@ -752,7 +752,7 @@ object RootAppInstaller {
                                     SystemInstallOutcome.Failed(
                                         tr(R.string.rasbm_could_not_open_the_system_installer) +
                                             (e.message
-                                                ?: "unknown error")
+                                                ?: tr(R.string.ms_unknown_error))
                                     )
                                 )
                             }
@@ -837,7 +837,7 @@ object RootAppInstaller {
         if (!download.success || download.file == null) {
             return RootAppInstallResult(
                 false,
-                tr(R.string.rasb2_download_failed) + (download.error ?: "unknown error")
+                tr(R.string.rasb2_download_failed) + (download.error ?: tr(R.string.ms_unknown_error))
             )
         }
         val apkFile = download.file
