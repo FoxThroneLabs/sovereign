@@ -56,6 +56,15 @@ locked phones. Open source under GPL-3.0.
   (new in 1.1.38)
 - Advanced tools stay behind a deliberate confirmation, not one stray tap
 
+- Spy Catcher: blocks scam, phishing and malware sites in every app, with
+  safe DNS from Quad9 (root or Foxlink) and a list of known scam sites that
+  renews daily (root). It has its own test button, and turning it off puts
+  your DNS back. It can't stop scam calls or texts (new in 1.1.49)
+- DNS chooser in Settings: Quad9, Cloudflare, AdGuard, Google or your own
+  address. If your network doesn't work with it, your old setting comes back
+  by itself. Without root or Foxlink it copies the address for you to paste
+  (new in 1.1.49)
+
 ## Vault (local only — nothing leaves your phone)
 
 - Encrypted password vault (AES-256-GCM)
@@ -140,6 +149,10 @@ locked phones. Open source under GPL-3.0.
   on boot images patched with 1.1.44 or later (Magisk engine, new in 1.1.44)
 - Community card on Home: live downloads, stars, patrons and contributors,
   and your version next to the latest one (new in 1.1.44)
+- Shared wallpapers in a full-screen grid, with a Report button on each
+  (new in 1.1.49)
+- Card on Home to join the FoxThrone Discord, which you can close
+  (new in 1.1.49)
 - Foxgate on the lock screen: behind a Sovereign lock code (fingerprint
   optional), every button asks first and Emergency always works; without a
   code the lock screen keeps the phone's own menu (new in 1.1.45)
@@ -149,7 +162,10 @@ locked phones. Open source under GPL-3.0.
   gold embers, smoke and coals, light rays, northern lights), shown in its
   Designs tab preview (new in 1.1.48)
 - The Foxgate ring layout shows each button's name under it (new in 1.1.47)
-- Fox Teleport effect for the Foxgate (new in 1.1.45)
+- Fox Teleport for the Foxgate: Anon and Chloe rise in petals, cross as a
+  ribbon of light and step out of a burning portal above the buttons. The
+  buttons work the whole time, and a switch in Settings turns it off
+  (rebuilt in 1.1.49)
 - A store for root apps
 - In-app terminal
 - System tweaks, app freezing, charge alarm, doze timing, storage forecast
