@@ -71,6 +71,10 @@ object HostsCore {
     const val SCRIPT_TAG = "Sovereign Systemless Hosts v1"
     const val MAGISK_MODULE = "/data/adb/modules/hosts"
     const val AD_MARK = "# ---- Sovereign ad block (StevenBlack list) ----"
+    /** Spy Catcher's list; always the last part of the file, so each list can change without the other. */
+    const val SCAM_MARK = "# ---- Sovereign Spy Catcher (HaGeZi Fake list) ----"
+    private const val WITHOUT_SCAM = "sed '/^$SCAM_MARK$/,\$d' $FILE"
+    private const val ONLY_SCAM = "sed -n '/^$SCAM_MARK$/,\$p' $FILE"
     private const val GUARD_TRIPPED = "/data/adb/sovereign/bootguard/tripped"
 
     private val BIND = SovBind.body(FILE, listOf(TARGET))
@@ -101,25 +105,41 @@ object HostsCore {
     fun disableCommand(): String =
         "rm -f $PFD_PATH $FILE; " + SovBind.inSystemNs(DIR, BIND) + "; rm -rf $DIR; sync; echo @@OK"
 
-    /** Lines: "on", "live", "module" (Magisk's hosts module), "blocked N". */
+    /** Lines: "on", "live", "module" (Magisk's hosts module), "blocked N" (ads), "scam N" (Spy Catcher). */
     fun statusCommand(): String =
         "[ -f $FILE ] && grep -q '$SCRIPT_TAG' $PFD_PATH 2>/dev/null && echo on; " +
             "grep -qF ' $TARGET ' /proc/1/mountinfo 2>/dev/null && echo live; " +
             "[ -d $MAGISK_MODULE ] && [ ! -f $MAGISK_MODULE/disable ] && [ ! -f $MAGISK_MODULE/remove ] && echo module; " +
-            "[ -f $FILE ] && echo \"blocked $(grep -c '^0\\.0\\.0\\.0 ' $FILE)\"; true"
+            "[ -f $FILE ] && echo \"blocked $($WITHOUT_SCAM | grep -c '^0\\.0\\.0\\.0 ')\" && " +
+            "echo \"scam $($ONLY_SCAM | grep '^0\\.0\\.0\\.0 ' | grep -vc '^0\\.0\\.0\\.0 www\\.')\"; true"
 
     /**
-     * Ours = the system's original entries + the ad list. Written in place
+     * Ours = the system's original entries + the ad list + Spy Catcher's list when
+     * there is one. Written in place
      * (same file), so the live bind sees it at once. "@@OK" at the end.
      */
     fun writeAdsCommand(src: String): String =
-        "set -e; [ -f $ORIG ]; { cat $ORIG; echo; echo '$AD_MARK'; cat ${SovBind.q(src)}; } > $DIR/hosts.new; " +
+        "set -e; [ -f $ORIG ]; { cat $ORIG; echo; echo '$AD_MARK'; cat ${SovBind.q(src)}; echo; $ONLY_SCAM; } > $DIR/hosts.new; " +
             "cat $DIR/hosts.new > $FILE; rm -f $DIR/hosts.new; sync; echo @@OK"
 
-    /** Back to just the system's original entries. "@@OK" at the end. */
-    fun clearAdsCommand(): String = "set -e; [ -f $ORIG ]; cat $ORIG > $FILE; sync; echo @@OK"
+    /** Back to the system's original entries (and Spy Catcher's list, if on). "@@OK" at the end. */
+    fun clearAdsCommand(): String =
+        "set -e; [ -f $ORIG ]; { cat $ORIG; echo; $ONLY_SCAM; } > $DIR/hosts.new; " +
+            "cat $DIR/hosts.new > $FILE; rm -f $DIR/hosts.new; sync; echo @@OK"
 
-    data class Status(val on: Boolean, val live: Boolean, val module: Boolean, val blocked: Int)
+    /** Put Spy Catcher's list last, replacing the one there; everything before it stays. "@@OK" at the end. */
+    fun writeScamCommand(src: String): String =
+        "set -e; [ -f $FILE ]; [ -s ${SovBind.q(src)} ]; $WITHOUT_SCAM > $DIR/hosts.new; " +
+            "if [ -n \"$(tail -c 1 $DIR/hosts.new)\" ]; then echo >> $DIR/hosts.new; fi; " +
+            "{ echo '$SCAM_MARK'; cat ${SovBind.q(src)}; } >> $DIR/hosts.new; " +
+            "cat $DIR/hosts.new > $FILE; rm -f $DIR/hosts.new; sync; echo @@OK"
+
+    /** Take Spy Catcher's list out; everything before it stays. "@@OK" at the end. */
+    fun clearScamCommand(): String =
+        "set -e; [ -f $FILE ]; $WITHOUT_SCAM > $DIR/hosts.new; " +
+            "cat $DIR/hosts.new > $FILE; rm -f $DIR/hosts.new; sync; echo @@OK"
+
+    data class Status(val on: Boolean, val live: Boolean, val module: Boolean, val blocked: Int, val scam: Int = 0)
 
     fun parseStatus(out: String): Status {
         val lines = out.lines().map { it.trim() }
@@ -128,6 +148,7 @@ object HostsCore {
             live = "live" in lines,
             module = "module" in lines,
             blocked = lines.firstOrNull { it.startsWith("blocked ") }?.removePrefix("blocked ")?.trim()?.toIntOrNull() ?: 0,
+            scam = lines.firstOrNull { it.startsWith("scam ") }?.removePrefix("scam ")?.trim()?.toIntOrNull() ?: 0,
         )
     }
 }
@@ -169,6 +190,14 @@ object SystemlessHosts {
 
     suspend fun writeAds(src: String): Boolean = withContext(Dispatchers.IO) {
         ok(ForeignRoot.execute(HostsCore.writeAdsCommand(src))?.output)
+    }
+
+    suspend fun writeScam(src: String): Boolean = withContext(Dispatchers.IO) {
+        ok(ForeignRoot.execute(HostsCore.writeScamCommand(src))?.output)
+    }
+
+    suspend fun clearScam(): Boolean = withContext(Dispatchers.IO) {
+        ok(ForeignRoot.execute(HostsCore.clearScamCommand())?.output)
     }
 
     suspend fun clearAds(): Boolean = withContext(Dispatchers.IO) {
