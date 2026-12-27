@@ -17,6 +17,10 @@ package com.sovereign.powermenu;
  *
  * Sovereign's "Phone menu" button sends ACTION_STOCK; the next menu request then
  * goes to the stock menu (Emergency, Lockdown and the rest).
+ *
+ * It also passes "charger plugged in / unplugged" on to Sovereign (PlugReceiver there):
+ * Android doesn't deliver that broadcast to apps that aren't running, and System UI
+ * always is. Sovereign's charge animation and charge alarm start from it.
  */
 
 import android.app.Application;
@@ -25,6 +29,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
@@ -45,6 +50,12 @@ public final class FoxgateHook {
     private static final String COMPONENT = "com.android.systemui.globalactions.GlobalActionsComponent";
     public static final String ACTION_STOCK = "com.sovereign.powermenu.SHOW_STOCK";
 
+    private static final String PLUGGED = "com.sovereign.app.PLUGGED";
+    private static final String UNPLUGGED = "com.sovereign.app.UNPLUGGED";
+    private static final String PLUG_RECEIVER = "com.sovereign.app.PlugReceiver";
+    /** How long Sovereign may start its charge alarm watcher after the message. */
+    private static final long ALLOW_MS = 10_000;
+
     private static volatile ComponentName target;
     private static volatile boolean stockOnce;
     private static Handler main;
@@ -52,6 +63,7 @@ public final class FoxgateHook {
     private static Object component;
     private static Class<?> pluginType;
     private static boolean receiverOn;
+    private static boolean plugOn;
 
     private FoxgateHook() {}
 
@@ -70,6 +82,10 @@ public final class FoxgateHook {
             try {
                 Application app = currentApplication();
                 if (app == null) continue;
+                if (!plugOn) {   // on its own: works even if the power-menu part is never found
+                    plugOn = true;
+                    watchCharger(app);
+                }
                 Object comp = findComponent(app);
                 if (comp == null) continue;
                 pluginType = Class.forName(PLUGIN, false, comp.getClass().getClassLoader());
@@ -106,6 +122,54 @@ public final class FoxgateHook {
             Log.w(TAG, "wrap failed; stock menu stays", t);
         }
         main.postDelayed(() -> wrap(app), 10_000);
+    }
+
+    private static void watchCharger(Application app) {
+        try {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
+            filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+            app.registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    tellSovereign(app, Intent.ACTION_POWER_CONNECTED.equals(i.getAction()));
+                }
+            }, filter, null, new Handler(Looper.getMainLooper()));
+            Log.i(TAG, "watching the charger");
+        } catch (Throwable t) {
+            Log.w(TAG, "can't watch the charger", t);
+        }
+    }
+
+    private static void tellSovereign(Context c, boolean plugged) {
+        ComponentName t = target;
+        if (t == null) return;
+        try {
+            Intent i = new Intent(plugged ? PLUGGED : UNPLUGGED)
+                    .setClassName(t.getPackageName(), PLUG_RECEIVER)
+                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            try {
+                UserHandle current = (UserHandle) UserHandle.class.getField("CURRENT").get(null);
+                Context.class.getMethod("sendBroadcastAsUser", Intent.class, UserHandle.class, String.class, Bundle.class)
+                        .invoke(c, i, current, null, allowWatcher());
+            } catch (ReflectiveOperationException e) {
+                c.sendBroadcast(i);
+            }
+            Log.i(TAG, plugged ? "plugged in: told Sovereign" : "unplugged: told Sovereign");
+        } catch (Throwable e) {
+            Log.w(TAG, "couldn't tell Sovereign about the charger", e);
+        }
+    }
+
+    /** Lets Sovereign start its charge alarm watcher from the message; null where Android has no such option. */
+    private static Bundle allowWatcher() {
+        try {
+            Class<?> o = Class.forName("android.app.BroadcastOptions");
+            Object opts = o.getMethod("makeBasic").invoke(null);
+            o.getMethod("setTemporaryAppAllowlist", long.class, int.class, int.class, String.class)
+                    .invoke(opts, ALLOW_MS, 0 /* may start a foreground service */, 0, "charger");
+            return (Bundle) o.getMethod("toBundle").invoke(opts);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static boolean wrapField(Context app, Object holder, String name) throws IllegalAccessException {

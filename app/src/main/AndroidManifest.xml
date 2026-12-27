@@ -202,6 +202,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- The charger's plug events, sent by Sovereign's own System UI module: the
+             permission is one only System UI (and the system) holds. -->
+        <receiver
+            android:name=".PlugReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE" />
+
         <receiver
             android:name=".BootloopGuardReceiver"
             android:exported="false">
@@ -372,6 +379,25 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+            <activity
+            android:name=".ChargeAnimActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.Sovereign" />
+
+            <service
+            android:name=".EdgeLightListener"
+            android:exported="false"
+            android:label="@string/auto_edge_lighting"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>

@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Charge Alarm: Sovereign watches while the phone charges and sounds off
@@ -216,17 +218,58 @@ class ChargeAlarmService : Service() {
     }
 }
 
+/**
+ * The charger was plugged in or out. Android doesn't deliver its own broadcast for that
+ * to an app that isn't running ("Background execution not allowed"), so it comes from
+ * Sovereign's System UI module, through [PlugReceiver].
+ */
+private fun onPlug(context: Context, plugged: Boolean) {
+    if (plugged) ChargeAnim.maybeShow(context)
+    if (ChargeAlarm.isEnabled(context)) {
+        if (plugged) ChargeAlarm.startWatcher(context) else ChargeAlarm.stopWatcher(context)
+    }
+}
+
+/** Only System UI can reach this one (see the permission in the manifest). */
+class PlugReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            "com.sovereign.app.PLUGGED" -> onPlug(context, true)
+            "com.sovereign.app.UNPLUGGED" -> onPlug(context, false)
+        }
+    }
+}
+
 class ChargeAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_POWER_CONNECTED, Intent.ACTION_BOOT_COMPLETED -> {
+            Intent.ACTION_POWER_CONNECTED -> onPlug(context, true)
+            Intent.ACTION_POWER_DISCONNECTED -> onPlug(context, false)
+            Intent.ACTION_BOOT_COMPLETED ->
                 if (ChargeAlarm.isEnabled(context)) ChargeAlarm.startWatcher(context)
-            }
-            Intent.ACTION_POWER_DISCONNECTED -> {
-                if (ChargeAlarm.isEnabled(context)) ChargeAlarm.stopWatcher(context)
-            }
         }
     }
+}
+
+/** Says what is still missing before Sovereign can notice the charger; nothing when all is set. */
+@Composable
+fun PlugTriggerNote() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf<PowerMenuIntegration.Status?>(null) }
+    LaunchedEffect(Unit) {
+        status = withContext(Dispatchers.IO) { PowerMenuIntegration.detect(context) }
+    }
+    val text = status?.let { plugNote(it) } ?: return
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(stringResource(text), color = Color(0xFFF59E0B), fontSize = 12.sp)
+}
+
+internal fun plugNote(s: PowerMenuIntegration.Status): Int? = when {
+    !s.rooted -> R.string.auto_plug_needs_root
+    !s.installed || s.installedVersion!! < PowerMenuIntegration.PLUG_VERSION -> R.string.auto_plug_needs_module
+    s.waitingForRestart -> R.string.auto_plug_needs_restart
+    s.tripped || !s.zygiskOn -> R.string.auto_plug_module_off
+    else -> null
 }
 
 @Composable
@@ -305,5 +348,6 @@ fun ChargeAlarmCard() {
                 }
             )
         }
+        if (enabled) PlugTriggerNote()
     }
 }

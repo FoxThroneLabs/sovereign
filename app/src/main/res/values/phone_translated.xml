@@ -333,4 +333,25 @@
     <string name="auto_sage_no_chats">No saved chats yet.</string>
     <string name="auto_sage_empty">Ask me about your phone or the egg hunt.</string>
     <string name="auto_sage_delete_chat">Delete this chat?</string>
+    <string name="auto_charge_animation">Charge Animation</string>
+    <string name="auto_charge_anim_desc">Sovereign takes over the screen while your phone charges, with an animation you picked. It only appears when the phone is locked or asleep - tap the screen to dismiss it.</string>
+    <string name="auto_charge_anim_off">Off</string>
+    <string name="auto_charge_anim_foxfire">Foxfire Ring</string>
+    <string name="auto_charge_anim_astral">Astral Tide</string>
+    <string name="auto_charge_anim_tails">Nine-Tails Bloom</string>
+    <string name="auto_charge_anim_ember">Ember Vortex</string>
+    <string name="auto_charge_anim_seal">Ledger Seal</string>
+    <string name="auto_charge_anim_moon">Moonrise</string>
+    <string name="auto_charge_anim_preview">Preview</string>
+    <string name="auto_charging_label">CHARGING</string>
+    <string name="auto_edge_lighting">Edge Lighting</string>
+    <string name="auto_edge_light_desc">The edge of your screen lights up when a notification lands - a run of fire around the edge, or a halo that breathes twice. Pick the color yourself.</string>
+    <string name="auto_edge_light_orbit">Orbit</string>
+    <string name="auto_edge_light_pulse">Pulse</string>
+    <string name="auto_edge_light_color">Glow color</string>
+    <string name="auto_edge_light_listener">Notification access</string>
+    <string name="auto_plug_needs_root">To notice when you plug in, Sovereign needs root and its power menu module. Without root, only the preview works.</string>
+    <string name="auto_plug_needs_module">One more step: open Throne, tap Set up or Update module on the power menu card, then restart your phone once. After that Sovereign notices when you plug in.</string>
+    <string name="auto_plug_needs_restart">Restart your phone once. After that Sovereign notices when you plug in.</string>
+    <string name="auto_plug_module_off">Sovereign\'s power menu module is not running, so it can\'t notice when you plug in. Check the power menu card in Throne.</string>
 </resources>

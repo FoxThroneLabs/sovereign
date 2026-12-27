@@ -8613,6 +8613,10 @@ fun SovereignBoost() {
         Spacer(modifier = Modifier.height(16.dp))
         ChargeAlarmCard()
         Spacer(modifier = Modifier.height(16.dp))
+        ChargeAnimCard()
+        Spacer(modifier = Modifier.height(16.dp))
+        EdgeLightCard()
+        Spacer(modifier = Modifier.height(16.dp))
         InfoCard(stringResource(R.string.lbl_cpu_tuning)) {
             val info = cpuInfo
             if (info == null) {
