@@ -4296,7 +4296,11 @@ internal fun FoxgatePortalOverlay(
             // Fox Teleport's portal sits above the buttons, so they move down to make room.
             var listHeight by remember { mutableStateOf(0.dp) }
             val localDensity = LocalDensity.current
+            // An arranged layout is fitted around the portal instead (FoxgateFit.kt).
+            val arranged = if (layoutId == "radial" || layoutId == "list") null
+                else rememberFoxgateFit(layoutId, spells, maxWidth, maxHeight, fxTeleport)
             val room = when {
+                arranged != null -> arranged.portal
                 !fxTeleport -> null
                 layoutId != "list" -> FoxTeleport.room(maxWidth.value, maxHeight.value, foxgateWheelHalf(maxWidth).value, 132f)
                 listHeight > 0.dp -> FoxTeleport.room(maxWidth.value, maxHeight.value, listHeight.value / 2f, 34f)
@@ -4327,9 +4331,10 @@ internal fun FoxgatePortalOverlay(
                     onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
                     onClose = { animateClose(onDismiss) }
                 )
-            } else if (layoutId != "list") {
+            } else if (arranged != null) {
                 FoxgateArranged(
                     layoutId = layoutId,
+                    fit = arranged,
                     scale = currentScale,
                     spells = spells,
                     accentColor = accentColor,
@@ -4337,7 +4342,6 @@ internal fun FoxgatePortalOverlay(
                     fxRunes = fxRunes,
                     fxOrbs = fxOrbs,
                     fxEyeFlare = fxEyeFlare,
-                    shift = shift,
                     isSafeModeChecked = isSafeModeChecked,
                     onSafeModeToggle = onSafeModeToggle,
                     onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
@@ -4553,7 +4557,7 @@ internal fun FoxgatePortalOverlay(
                 FoxTeleportLayer(
                     portalY = room.centerY.dp,
                     ringSize = room.ring.dp,
-                    seatY = maxHeight / 2 + shift - if (wheel) 0.dp else listHeight / 2 - 25.dp,
+                    seatY = if (arranged != null) arranged.fox.y.dp else maxHeight / 2 + shift - if (wheel) 0.dp else listHeight / 2 - 25.dp,
                     alpha = { portalScaleAnim.value }
                 )
             }

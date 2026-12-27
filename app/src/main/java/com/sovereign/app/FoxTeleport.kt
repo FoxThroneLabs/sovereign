@@ -80,6 +80,12 @@ internal object FoxTeleport {
         val ring = min(space * 0.9f, width * 0.76f).coerceAtLeast(96f)
         return Room(shift, top + maxOf(space, ring) / 2f, ring)
     }
+
+    /** The portal for an arranged layout: smaller, at the top, with the buttons fitted under it. */
+    fun roomOnTop(width: Float, height: Float): Room {
+        val ring = min(width * 0.52f, height * 0.25f)
+        return Room(0f, 40f + ring / 2f, ring)
+    }
 }
 
 private class TeleportArt(val pair: ImageBitmap?, val portal: List<ImageBitmap>)

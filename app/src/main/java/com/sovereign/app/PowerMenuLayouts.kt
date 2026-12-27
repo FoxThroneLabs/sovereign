@@ -49,7 +49,7 @@ import kotlin.math.sin
  *
  * "radial" renders through FoxgateWheel and "list" through the classic column in
  * FoxgatePortalOverlay — both unchanged. Every other layout renders through
- * FoxgateArranged below: one position engine ([positions]) places the buttons,
+ * FoxgateArranged below: [positions] gives the shape, FoxgateFit puts it on the screen,
  * a light guide drawing traces the shape, and the fox sits at the layout's
  * anchor. With no pick, the design's own shape rules (a wheel design -> radial,
  * anything else -> list), so existing users see no change.
@@ -60,7 +60,7 @@ data class PowerMenuLayout(
     val family: String
 )
 
-/** A button's centre in stage fractions (0..1 across, 0..1 down), plus its size scale. */
+/** A button's centre as fractions of the free space (0..1 across, 0..1 down), plus its size scale. */
 data class FoxgateBtnPos(val x: Float, val y: Float, val s: Float = 1f)
 
 object PowerMenuLayouts {
@@ -96,148 +96,140 @@ object PowerMenuLayouts {
         return byId(if (design?.wheel == true) "radial" else "list")!!
     }
 
-    /** Where the fox sits for a layout (stage fractions), and how big it is. */
+    /** Where the fox sits for a layout, in the same 0..1 space as [positions]. */
     fun foxAnchor(id: String): Pair<Float, Float> = when (id) {
-        "crown_arc" -> 0.5f to 0.55f
-        "carousel" -> 0.5f to 0.32f
-        "chandelier" -> 0.5f to 0.65f
-        "cascade" -> 0.87f to 0.42f
-        "side_rail" -> 0.40f to 0.47f
-        "corner_frame" -> 0.5f to 0.57f
-        "infinity" -> 0.5f to 0.86f
-        "constellation" -> 0.5f to 0.42f
-        "arc_fan" -> 0.76f to 0.18f
-        "side_rail" -> 0.40f to 0.47f
-        else -> 0.5f to 0.47f
+        "crown_arc" -> 0.5f to 0.86f
+        "carousel" -> 0.5f to 0.28f
+        "chandelier" -> 0.5f to 0.92f
+        "cascade" -> 0.92f to 0.2f
+        "side_rail" -> 0.30f to 0.5f
+        "infinity" -> 0.5f to 0.95f
+        "constellation" -> 0.5f to 0.48f
+        "arc_fan" -> 0.12f to 0.86f
+        else -> 0.5f to 0.5f
     }
 
-    fun foxSize(id: String): Dp = when (id) {
-        "cascade", "arc_fan" -> 64.dp
-        "infinity" -> 58.dp
-        "corner_frame" -> 118.dp
-        "constellation" -> 88.dp
-        else -> 96.dp
+    /** The fox's size for a layout, in dp. */
+    fun foxSize(id: String): Float = when (id) {
+        "infinity", "spiral" -> 62f
+        "cascade" -> 68f
+        "dual_ring" -> 70f
+        "diamond" -> 80f
+        "arc_fan", "constellation", "chandelier" -> 84f
+        "carousel" -> 92f
+        "twin_pillars" -> 96f
+        "side_rail", "corner_frame" -> 104f
+        else -> 88f
     }
 
-    private fun ring(count: Int, cx: Float, cy: Float, rx: Float, ry: Float, startDeg: Double = -90.0): List<FoxgateBtnPos> =
-        (0 until count).map { i ->
-            val a = Math.toRadians(startDeg + i * 360.0 / count)
-            FoxgateBtnPos(cx + rx * cos(a).toFloat(), cy + ry * sin(a).toFloat())
-        }
+    private fun ring(count: Int, rx: Float = 0.5f, ry: Float = 0.5f, startDeg: Double = -90.0): List<FoxgateBtnPos> =
+        (0 until count).map { FoxgateFit.oval(startDeg + it * 360.0 / count, rx, ry) }
 
     private fun spread(count: Int): List<Float> =
         if (count <= 1) listOf(0.5f) else (0 until count).map { it.toFloat() / (count - 1) }
 
-    /** Button centres for a layout. Any count works; fixed-point layouts add a small inner ring past their named points. */
+    /**
+     * Button centres for a layout, as fractions of the free space the buttons get
+     * (0 = its first row or column, 1 = its last). [FoxgateFit] puts them on the screen
+     * and moves apart any that would touch, so any count works.
+     */
     fun positions(id: String, count: Int): List<FoxgateBtnPos> {
         if (count <= 0) return emptyList()
+        val corners = 0.88f
         val fixed: List<FoxgateBtnPos> = when (id) {
-            "compass" -> listOf(
-                FoxgateBtnPos(0.5f, 0.15f), FoxgateBtnPos(0.85f, 0.47f),
-                FoxgateBtnPos(0.5f, 0.79f), FoxgateBtnPos(0.15f, 0.47f),
-                FoxgateBtnPos(0.75f, 0.24f, 0.85f), FoxgateBtnPos(0.75f, 0.70f, 0.85f),
-                FoxgateBtnPos(0.25f, 0.70f, 0.85f), FoxgateBtnPos(0.25f, 0.24f, 0.85f)
+            "compass" -> if (count != 8) emptyList() else listOf(
+                FoxgateBtnPos(0.5f, 0f), FoxgateBtnPos(1f, 0.5f), FoxgateBtnPos(0.5f, 1f), FoxgateBtnPos(0f, 0.5f),
+                FoxgateBtnPos(0.92f, 0.08f, corners), FoxgateBtnPos(0.92f, 0.92f, corners),
+                FoxgateBtnPos(0.08f, 0.92f, corners), FoxgateBtnPos(0.08f, 0.08f, corners)
             )
             "diamond" -> listOf(
-                FoxgateBtnPos(0.5f, 0.11f), FoxgateBtnPos(0.89f, 0.47f),
-                FoxgateBtnPos(0.5f, 0.83f), FoxgateBtnPos(0.11f, 0.47f),
-                FoxgateBtnPos(0.70f, 0.29f, 0.85f), FoxgateBtnPos(0.30f, 0.29f, 0.85f),
-                FoxgateBtnPos(0.70f, 0.65f, 0.85f), FoxgateBtnPos(0.30f, 0.65f, 0.85f)
+                FoxgateBtnPos(0.5f, 0f), FoxgateBtnPos(1f, 0.5f), FoxgateBtnPos(0.5f, 1f), FoxgateBtnPos(0f, 0.5f),
+                FoxgateBtnPos(0.80f, 0.22f, corners), FoxgateBtnPos(0.20f, 0.22f, corners),
+                FoxgateBtnPos(0.80f, 0.78f, corners), FoxgateBtnPos(0.20f, 0.78f, corners)
             )
             "corner_frame" -> listOf(
-                FoxgateBtnPos(0.12f, 0.11f), FoxgateBtnPos(0.88f, 0.11f),
-                FoxgateBtnPos(0.88f, 0.84f), FoxgateBtnPos(0.12f, 0.84f),
-                FoxgateBtnPos(0.5f, 0.08f), FoxgateBtnPos(0.92f, 0.47f),
-                FoxgateBtnPos(0.5f, 0.87f), FoxgateBtnPos(0.08f, 0.47f)
+                FoxgateBtnPos(0f, 0f), FoxgateBtnPos(1f, 0f), FoxgateBtnPos(1f, 1f), FoxgateBtnPos(0f, 1f),
+                FoxgateBtnPos(0.5f, 0f), FoxgateBtnPos(1f, 0.5f), FoxgateBtnPos(0.5f, 1f), FoxgateBtnPos(0f, 0.5f)
             )
             "constellation" -> listOf(
-                FoxgateBtnPos(0.24f, 0.16f), FoxgateBtnPos(0.78f, 0.22f),
-                FoxgateBtnPos(0.14f, 0.44f), FoxgateBtnPos(0.86f, 0.52f),
-                FoxgateBtnPos(0.34f, 0.68f), FoxgateBtnPos(0.67f, 0.80f),
-                FoxgateBtnPos(0.52f, 0.13f, 0.9f), FoxgateBtnPos(0.26f, 0.86f, 0.9f)
+                FoxgateBtnPos(0.14f, 0.06f), FoxgateBtnPos(0.90f, 0.14f),
+                FoxgateBtnPos(0f, 0.50f), FoxgateBtnPos(1f, 0.60f),
+                FoxgateBtnPos(0.26f, 0.92f), FoxgateBtnPos(0.80f, 1f),
+                FoxgateBtnPos(0.52f, 0f, 0.9f), FoxgateBtnPos(0.52f, 0.98f, 0.9f)
             )
             else -> emptyList()
         }
-        if (id == "compass" && count != 8) {
-            return ring(count, 0.5f, 0.47f, 0.36f, 0.32f)
-        }
-        if (fixed.isNotEmpty()) {
-            if (count <= fixed.size) return fixed.take(count)
-            val extra = ring(count - fixed.size, 0.5f, 0.47f, 0.30f, 0.25f)
-                .map { it.copy(s = 0.8f) }
-            return fixed + extra
-        }
+        if (fixed.isNotEmpty()) return fixed.take(count) + ring((count - fixed.size).coerceAtLeast(0), 0.3f, 0.3f)
         return when (id) {
-            "dual_ring" -> {
-                val inner = minOf(4, count)
-                ring(inner, 0.5f, 0.47f, 0.30f, 0.25f) +
-                    ring(count - inner, 0.5f, 0.47f, 0.44f, 0.37f, -45.0).map { it.copy(s = 0.85f) }
-            }
-            "lotus" -> (0 until count).map { i ->
-                val a = Math.toRadians(-90.0 + i * 360.0 / count)
-                val r = if (i % 2 == 0) 1f else 0.85f
-                FoxgateBtnPos(0.5f + 0.37f * r * cos(a).toFloat(), 0.47f + 0.31f * r * sin(a).toFloat())
+            "dual_ring" ->
+                if (count <= 4) ring(count)
+                else ring(4, 0.32f, 0.36f, -45.0) + ring(count - 4)
+            "lotus" -> (0 until count).map {
+                val r = if (it % 2 == 0) 0.5f else 0.42f
+                FoxgateFit.oval(-90.0 + it * 360.0 / count, r, r)
             }
             "arc_fan" -> spread(count).map { t ->
-                val th = Math.toRadians(10.0 + 70.0 * t)
-                FoxgateBtnPos(0.04f + 0.88f * sin(th).toFloat(), 0.99f - 0.88f * cos(th).toFloat())
+                val a = Math.toRadians(4.0 + 86.0 * t)
+                FoxgateBtnPos(sin(a).toFloat(), 1f - cos(a).toFloat())
             }
-            "crown_arc" -> spread(count).mapIndexed { i, t ->
-                FoxgateBtnPos(0.08f + 0.84f * t, if (i % 2 == 0) 0.14f else 0.31f, if (i % 2 == 0) 1f else 0.92f)
+            "crown_arc" -> spread(count).mapIndexed { i, t -> FoxgateBtnPos(t, if (i % 2 == 0) 0.12f else 0.42f) }
+            "carousel" -> spread(count).map { t ->
+                val a = Math.toRadians(180.0 - 180.0 * t)
+                FoxgateBtnPos(0.5f + 0.5f * cos(a).toFloat(), 0.12f + 0.88f * sin(a).toFloat(), 1.08f - 0.14f * FoxgateFit.fromMiddle(t))
             }
-            "carousel" -> (0 until count).map { i ->
-                val f = if (count <= 1) 0.5 else i.toDouble() / (count - 1)
-                val a = Math.toRadians(180.0 - 180.0 * f)
-                val d = kotlin.math.abs(2f * f.toFloat() - 1f)
-                FoxgateBtnPos(0.5f + 0.44f * cos(a).toFloat(), 0.28f + 0.42f * sin(a).toFloat(), 1.12f - 0.17f * d)
-            }
-            "side_rail" -> spread(count).map { t ->
-                FoxgateBtnPos(0.85f, 0.08f + 0.82f * t)
-            }
-            "twin_pillars" -> (0 until count).map { i ->
+            "side_rail" -> spread(count).map { FoxgateBtnPos(1f, it) }
+            "twin_pillars" -> {
                 val rows = (count + 1) / 2
-                val row = i / 2
-                val y = if (rows <= 1) 0.47f else 0.18f + 0.58f * row / (rows - 1)
-                FoxgateBtnPos(if (i % 2 == 0) 0.13f else 0.87f, y)
+                (0 until count).map { FoxgateBtnPos(if (it % 2 == 0) 0f else 1f, if (rows <= 1) 0.5f else (it / 2).toFloat() / (rows - 1)) }
             }
-            "cascade" -> spread(count).map { t ->
-                FoxgateBtnPos(0.5f + 0.34f * sin((t - 0.5f) * Math.PI).toFloat(), 0.13f + 0.70f * t)
+            "cascade" -> spread(count).map { FoxgateBtnPos(0.5f + 0.42f * sin((it - 0.5f) * Math.PI).toFloat(), it) }
+            "spiral" -> spread(count).map {
+                val r = 0.27f + 0.23f * it
+                FoxgateFit.oval(-90.0 + it * 330.0, r, r, 0.82f + 0.26f * it)
             }
-            "spiral" -> (0 until count).map { i ->
-                val f = if (count <= 1) 0.5f else i.toFloat() / (count - 1)
-                val a = Math.toRadians(-90.0 + f * 330.0)
-                val r = 0.19f + 0.24f * f
-                FoxgateBtnPos(0.5f + r * cos(a).toFloat(), 0.47f + r * 0.84f * sin(a).toFloat(), 0.8f + 0.35f * f)
-            }
-            "infinity" -> (0 until count).map { i ->
-                val t = (i + 0.5) * 2.0 * Math.PI / count
-                val d = 1.0 + sin(t) * sin(t)
-                val px = 0.5f + (0.45 * cos(t) / d).toFloat()
-                val py = 0.47f + (0.36 * sin(t) * cos(t) / d).toFloat()
-                val dc = kotlin.math.hypot((px - 0.5f) * 0.443f, py - 0.47f)
-                FoxgateBtnPos(px, py, if (dc < 0.09f) 0.85f else 0.95f)
+            "infinity" -> (0 until count).map {
+                val p = FoxgateFit.infinity((it + 0.5) * 2.0 * Math.PI / count)
+                FoxgateBtnPos(p.first, p.second, 0.95f)
             }
             "chandelier" -> {
-                val topCount = (count + 1) / 2
-                (0 until count).map { i ->
-                    if (i < topCount) {
-                        val t = if (topCount <= 1) 0.5f else i.toFloat() / (topCount - 1)
-                        FoxgateBtnPos(0.09f + 0.82f * t, 0.17f)
-                    } else {
-                        val botCount = count - topCount
-                        val j = i - topCount
-                        val t = if (botCount <= 1) 0.5f else j.toFloat() / (botCount - 1)
-                        FoxgateBtnPos(0.20f + 0.6f * t, 0.44f, 0.92f)
-                    }
-                }
+                val top = (count + 1) / 2
+                spread(top).map { FoxgateBtnPos(it, 0.08f) } +
+                    if (count > top) spread(count - top).map { FoxgateBtnPos(0.15f + 0.7f * it, 0.52f, 0.94f) } else emptyList()
             }
-            else -> ring(count, 0.5f, 0.47f, 0.38f, 0.32f)
+            else -> ring(count)
         }
     }
 }
 
+/** One style for measuring and drawing a button's name, so what fits is what shows. */
+private val foxgateNameStyle = androidx.compose.ui.text.TextStyle(
+    fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
+)
+
+/** The layout placed on this screen, with the names measured in the phone's language and text size. */
+@Composable
+internal fun rememberFoxgateFit(layoutId: String, spells: List<FoxgateSpellData>, width: Dp, height: Dp, teleport: Boolean): FoxgateFit.Result {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(foxgateNameStyle)
+    return androidx.compose.runtime.remember(layoutId, spells, width, height, teleport, density, style) {
+        val names = with(density) {
+            spells.map {
+                val m = measurer.measure(
+                    it.label, style, overflow = TextOverflow.Ellipsis, maxLines = 2,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = 82.dp.roundToPx())
+                )
+                // The widest line, the pill's padding, and a hair so rounding never wraps a word.
+                val wide = (0 until m.lineCount).maxOfOrNull { l -> m.getLineRight(l) - m.getLineLeft(l) } ?: 0f
+                wide.toDp().value + 14f to m.size.height.toDp().value + 4.5f
+            }
+        }
+        FoxgateFit.fit(layoutId, names, width.value, height.value, teleport)
+    }
+}
+
 /**
- * The arranged Foxgate: buttons placed by [PowerMenuLayouts.positions] over the
+ * The arranged Foxgate: buttons placed by [FoxgateFit] over the
  * full screen, a light guide tracing the layout's shape, the fox at its anchor,
  * and the Safe Mode Ward bar near the bottom — the same furniture as the wheel,
  * rearranged. Tap a button to cast it; tap the fox to close.
@@ -245,6 +237,7 @@ object PowerMenuLayouts {
 @Composable
 internal fun FoxgateArranged(
     layoutId: String,
+    fit: FoxgateFit.Result,
     scale: Float,
     spells: List<FoxgateSpellData>,
     accentColor: Color,
@@ -252,107 +245,86 @@ internal fun FoxgateArranged(
     fxRunes: Boolean,
     fxOrbs: Boolean,
     fxEyeFlare: Boolean,
-    shift: Dp,
     isSafeModeChecked: Boolean,
     onSafeModeToggle: (Boolean) -> Unit,
     onPick: (FoxgateSpellData) -> Unit,
     onClose: () -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val stageW = maxWidth
-        val stageH = maxHeight
-        val buttonSize = if (spells.size >= 7) 60.dp else 66.dp
-        // Safe band: buttons land below the Fox Teleport portal (the stage is
-        // shifted down when it shows) and above the Safe Mode Ward bar, with
-        // room at the sides for the name pills. Positions are fractions of it.
-        val topInset = if (shift > 0.dp) 108.dp else 28.dp
-        val bottomInset = 150.dp
-        val sideInset = 46.dp
-        fun mapX(f: Float): Dp = sideInset + (stageW - sideInset * 2) * f
-        fun mapY(f: Float): Dp = topInset + (stageH - topInset - bottomInset) * f
-        val labelWidth = 92.dp
-        val labelHeight = 48.dp
-        val spots = PowerMenuLayouts.positions(layoutId, spells.size)
-        val foxSpot = PowerMenuLayouts.foxAnchor(layoutId)
-        val foxSize = PowerMenuLayouts.foxSize(layoutId)
-
+        val ringsDown = ((fit.top + fit.bottom) / 2f).dp - maxHeight / 2
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(y = shift)
                 .graphicsLayer(scaleX = scale, scaleY = scale, alpha = scale.coerceIn(0f, 1f))
                 .pointerInput(Unit) { detectTapGestures { } }
         ) {
-            PortalRings(
-                accentColor = accentColor,
-                secondaryColor = secondaryColor,
-                holdProgress = 0f,
-                fxRunes = fxRunes,
-                fxOrbs = fxOrbs
-            )
+            Box(modifier = Modifier.fillMaxSize().offset(y = ringsDown)) {
+                PortalRings(
+                    accentColor = accentColor,
+                    secondaryColor = secondaryColor,
+                    holdProgress = 0f,
+                    fxRunes = fxRunes,
+                    fxOrbs = fxOrbs
+                )
+            }
 
-            // The guide: a light trace of the layout's own shape.
+            // The guide: a light trace of the layout's own shape, through the real buttons.
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val sx = sideInset.toPx()
-                val st = topInset.toPx()
-                val sw = size.width - 2 * sx
-                val sh = size.height - st - bottomInset.toPx()
-                val pts = spots.map { Offset(sx + it.x * sw, st + it.y * sh) }
+                val pts = fit.buttons.map { Offset(it.x.dp.toPx(), it.y.dp.toPx()) }
+                val c = Offset(fit.fox.x.dp.toPx(), fit.fox.y.dp.toPx())
                 val line = accentColor.copy(alpha = 0.38f)
                 val w = 1.5.dp.toPx()
-                fun pathThrough(list: List<Offset>, close: Boolean = false) {
+                fun pathThrough(list: List<Offset>, close: Boolean = false, color: Color = line, width: Float = w) {
                     if (list.size < 2) return
                     val p = Path()
                     p.moveTo(list[0].x, list[0].y)
                     for (pt in list.drop(1)) p.lineTo(pt.x, pt.y)
                     if (close) p.close()
-                    drawPath(p, line, style = Stroke(width = w))
+                    drawPath(p, color, style = Stroke(width = width))
                 }
                 when (layoutId) {
-                    "dual_ring", "lotus" -> {
-                        val inner = if (layoutId == "dual_ring") minOf(4, pts.size) else 0
-                        if (inner > 0) {
-                            pathThrough(pts.take(inner), close = true)
-                            pathThrough(pts.drop(inner), close = true)
-                        } else pathThrough(pts, close = true)
+                    "dual_ring" -> {
+                        pathThrough(pts.take(4), close = true)
+                        pathThrough(pts.drop(4), close = true)
                     }
+                    "lotus" -> pathThrough(pts, close = true)
                     "diamond" -> pathThrough(pts.take(4), close = true)
+                    "twin_pillars" -> {
+                        pathThrough(pts.filterIndexed { i, _ -> i % 2 == 0 })
+                        pathThrough(pts.filterIndexed { i, _ -> i % 2 == 1 })
+                    }
                     "constellation" -> {
                         pathThrough(pts)
-                        val c = Offset(sx + foxSpot.first * sw, st + foxSpot.second * sh)
                         pts.forEach { drawLine(line.copy(alpha = 0.18f), c, it, strokeWidth = w) }
                     }
-                    "chandelier" -> pts.forEach {
-                        drawLine(line, Offset(it.x, 0f), it, strokeWidth = w)
+                    "chandelier" -> {
+                        // Hung from just under the portal, or from the top without one.
+                        val from = fit.portal?.let { (fit.top - fit.buttons[0].r).dp.toPx() } ?: 0f
+                        pts.forEach { drawLine(line, Offset(it.x, from), it, strokeWidth = w) }
                     }
-                    "infinity" -> {
-                        val curve = (0..72).map { k ->
-                            val t = k * 2.0 * Math.PI / 72
-                            val d = 1.0 + sin(t) * sin(t)
+                    "infinity" -> pathThrough(
+                        (0..72).map { k ->
+                            val p = FoxgateFit.infinity(k * 2.0 * Math.PI / 72)
                             Offset(
-                                sx + (0.5f + (0.45 * cos(t) / d).toFloat()) * sw,
-                                st + (0.47f + (0.36 * sin(t) * cos(t) / d).toFloat()) * sh
+                                (fit.left + p.first * (fit.right - fit.left)).dp.toPx(),
+                                (fit.top + p.second * (fit.bottom - fit.top)).dp.toPx()
                             )
-                        }
-                        val ip = Path()
-                        ip.moveTo(curve[0].x, curve[0].y)
-                        for (pt in curve.drop(1)) ip.lineTo(pt.x, pt.y)
-                        ip.close()
-                        drawPath(ip, accentColor.copy(alpha = 0.55f), style = Stroke(width = 3.dp.toPx()))
-                    }
-                    "corner_frame" -> {
+                        }, close = true, color = accentColor.copy(alpha = 0.55f), width = 3.dp.toPx()
+                    )
+                    "corner_frame" -> if (pts.isNotEmpty()) {
+                        val from = Offset(pts.minOf { it.x }, pts.minOf { it.y })
+                        val to = Offset(pts.maxOf { it.x }, pts.maxOf { it.y })
                         drawRoundRect(
                             color = line,
-                            topLeft = Offset(sx, st),
-                            size = androidx.compose.ui.geometry.Size(sw, sh),
+                            topLeft = from,
+                            size = androidx.compose.ui.geometry.Size(to.x - from.x, to.y - from.y),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
                             style = Stroke(width = w)
                         )
                     }
                     "compass" -> {
-                        val c = Offset(sx + foxSpot.first * sw, st + foxSpot.second * sh)
-                        val rx = pts.maxOfOrNull { kotlin.math.abs(it.x - c.x) } ?: (size.width * 0.3f)
-                        val ry = pts.maxOfOrNull { kotlin.math.abs(it.y - c.y) } ?: (size.width * 0.3f)
+                        val rx = pts.maxOfOrNull { kotlin.math.abs(it.x - c.x) } ?: 0f
+                        val ry = pts.maxOfOrNull { kotlin.math.abs(it.y - c.y) } ?: 0f
                         drawOval(line, topLeft = Offset(c.x - rx, c.y - ry), size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f), style = Stroke(width = w))
                         drawLine(line, Offset(c.x - rx, c.y), Offset(c.x + rx, c.y), strokeWidth = w)
                         drawLine(line, Offset(c.x, c.y - ry), Offset(c.x, c.y + ry), strokeWidth = w)
@@ -362,12 +334,10 @@ internal fun FoxgateArranged(
             }
 
             // The fox at the layout's anchor. Tap it to close.
+            val foxSize = (fit.fox.r * 2f).dp
             Box(
                 modifier = Modifier
-                    .offset(
-                        x = mapX(foxSpot.first) - foxSize / 2,
-                        y = mapY(foxSpot.second) - foxSize / 2
-                    )
+                    .offset(x = (fit.fox.x - fit.fox.r).dp, y = (fit.fox.y - fit.fox.r).dp)
                     .size(foxSize)
                     .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
                 contentAlignment = Alignment.Center
@@ -392,14 +362,12 @@ internal fun FoxgateArranged(
             }
 
             spells.forEachIndexed { i, spell ->
-                val spot = spots.getOrElse(i) { FoxgateBtnPos(0.5f, 0.47f) }
-                val cx = mapX(spot.x)
-                val cy = mapY(spot.y)
+                val at = fit.buttons[i]
+                val buttonSize = (at.r * 2f).dp
                 Box(
                     modifier = Modifier
-                        .offset(x = cx - buttonSize / 2, y = cy - buttonSize / 2)
+                        .offset(x = (at.x - at.r).dp, y = (at.y - at.r).dp)
                         .size(buttonSize)
-                        .graphicsLayer(scaleX = spot.s, scaleY = spot.s)
                         .pointerInput(spell.command) {
                             detectTapGestures(onTap = { onPick(spell) })
                         },
@@ -416,26 +384,20 @@ internal fun FoxgateArranged(
                             .border(2.dp, accentColor, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(spell.icon, fontSize = 24.sp)
+                        Text(spell.icon, fontSize = (at.r * 0.76f).sp)
                     }
                 }
-                val labelAbove = (layoutId == "carousel" && i % 2 == 1 && i != spots.size / 2) || (layoutId == "crown_arc" && i % 2 == 0) || (layoutId == "infinity" && spot.y < 0.47f)
+                val name = fit.names[i]
                 Box(
                     modifier = Modifier
-                        .offset(
-                            x = cx - labelWidth / 2,
-                            y = if (labelAbove) cy - buttonSize / 2 - labelHeight else cy + buttonSize / 2
-                        )
-                        .size(width = labelWidth, height = labelHeight),
-                    contentAlignment = if (labelAbove) Alignment.BottomCenter else Alignment.TopCenter
+                        .offset(x = name.l.dp, y = name.t.dp)
+                        .size(width = (name.r - name.l).dp, height = (name.b - name.t).dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         spell.label,
                         color = Color.White,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
+                        style = foxgateNameStyle,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -451,7 +413,7 @@ internal fun FoxgateArranged(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 56.dp)
+                .padding(bottom = FoxgateFit.WARD_BOTTOM.dp)
                 .fillMaxWidth(0.8f)
                 .graphicsLayer(alpha = scale.coerceIn(0f, 1f))
                 .clip(RoundedCornerShape(18.dp))

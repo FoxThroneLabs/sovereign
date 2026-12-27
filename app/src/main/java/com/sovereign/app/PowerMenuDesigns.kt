@@ -331,14 +331,14 @@ fun PowerMenuDesignsScreen() {
                                 drawCircle(
                                     color = Color(0xFFE8B34B),
                                     radius = 3.dp.toPx(),
-                                    center = Offset(s.x * size.width, s.y * size.height)
+                                    center = Offset((0.12f + 0.76f * s.x) * size.width, (0.12f + 0.76f * s.y) * size.height)
                                 )
                             }
                             val fox = PowerMenuLayouts.foxAnchor(layout.id)
                             drawCircle(
                                 color = Color.White.copy(alpha = 0.85f),
                                 radius = 2.dp.toPx(),
-                                center = Offset(fox.first * size.width, fox.second * size.height)
+                                center = Offset((0.12f + 0.76f * fox.first) * size.width, (0.12f + 0.76f * fox.second) * size.height)
                             )
                         }
                     }
