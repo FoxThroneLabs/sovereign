@@ -73,7 +73,13 @@ object SageHuntHints {
 
         // The Court's one answer, and plain guess-confirmation asks.
         // Both are handled before the daily hint trade.
-        val confirmAsk = CONFIRM_ASKS.any { it in p }
+        // Any real/fake/decoy verification ask in hunt context counts as a
+        // confirmation ask, however it is phrased: the Court is the only
+        // real-or-fake answer there is, once a month. Everything else gets
+        // the never-confirm line and never reaches the providers.
+        val verifyAsk = listOf("real", "decoy", "fake").any { it in p } &&
+            listOf("is ", "if ", "tell", "which", "?", "ask", "confirm").any { it in p }
+        val confirmAsk = CONFIRM_ASKS.any { it in p } || verifyAsk
         if (confirmAsk || "court" in p) {
             courtReply(context, p)?.let { return it }
             if (confirmAsk) return tr(R.string.sage_hunt_never_confirm)
