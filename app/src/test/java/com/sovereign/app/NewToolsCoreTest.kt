@@ -106,6 +106,12 @@ class NewToolsCoreTest {
         assertTrue(rm.contains("-X ${FirewallCore.CHAIN}"))
         assertTrue(rm.trimEnd().endsWith("echo @@OK"))
         shParses(rm)
+        assertTrue(FirewallCore.parseStatus("com.a.b 1 0\n@@LIVE 1\n@@BOOT\n@@STALE\n").stale)
+        assertFalse(FirewallCore.parseStatus("com.a.b 1 0\n@@LIVE 1\n@@BOOT\n").stale)
+        val others = FirewallCore.parseOtherApps(
+            "package:/data/app/~~a==/com.work.app-b==/base.apk=com.work.app\nError: x\npackage:bad\n"
+        )
+        assertEquals(mapOf("com.work.app" to "/data/app/~~a==/com.work.app-b==/base.apk"), others)
         val st = FirewallCore.parseStatus("com.a.b 1 0\n@@LIVE 2\n@@BOOT\n")
         assertEquals(1, st.rules.size); assertEquals(2, st.liveRules); assertTrue(st.boot)
     }

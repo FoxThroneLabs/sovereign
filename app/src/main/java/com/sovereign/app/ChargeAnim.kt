@@ -117,6 +117,12 @@ class ChargeAnimActivity : ComponentActivity() {
     private val level = mutableStateOf(-1)
     private var receiver: BroadcastReceiver? = null
 
+    override fun attachBaseContext(newBase: Context) {
+        val wrapped = try { AutoTranslate.wrap(LocaleHelper.wrap(newBase)) } catch (e: Exception) { newBase }
+        super.attachBaseContext(wrapped)
+        L10n.init(wrapped)   // plugging in can start Sovereign's process with this screen first
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)

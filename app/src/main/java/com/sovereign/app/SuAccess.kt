@@ -92,7 +92,10 @@ object SuAccess {
         setupDone = true
         val app = context.applicationContext
         ensureChannel(app)
-        CoroutineScope(Dispatchers.IO).launch { seedWatch(app) }
+        CoroutineScope(Dispatchers.IO).launch {
+            seedWatch(app)
+            AppFirewall.refreshIfStale()
+        }
     }
 
     /**

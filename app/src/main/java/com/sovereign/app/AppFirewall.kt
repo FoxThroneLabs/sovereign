@@ -57,18 +57,43 @@ import kotlinx.coroutines.withContext
  * mobile data or everything. Firewall rules don't survive a restart, so a
  * late-boot script (service.d, run by Magisk, KernelSU and APatch once the
  * network stack is up) puts them back. Nothing on the system is changed.
+ *
+ * Android gives the same app a different uid in each user or profile (user
+ * number * 100000 + the app's own number), so every block is written once per
+ * user: a work profile or second-user copy of a blocked app is blocked too.
  */
 object FirewallCore {
     const val DIR = "/data/adb/sovereign/firewall"
     const val RULES = "$DIR/rules"
     const val APPLY = "$DIR/apply.sh"
     const val BOOT_PATH = "/data/adb/service.d/sovereign_firewall.sh"
+    /** The users the live rules were written for; a new work profile makes the rules out of date. */
+    const val USERS = "$DIR/users"
     const val SCRIPT_TAG = "Sovereign App Firewall v1"
     const val CHAIN = "sov_fw"
 
     /** Interface name patterns, iptables style ("+" = any suffix). v4-* are the IPv4-on-IPv6 (clat) links. */
     val WIFI_IFS = listOf("wlan+", "v4-wlan+")
     val DATA_IFS = listOf("rmnet+", "v4-rmnet+", "ccmni+", "v4-ccmni+", "pdp+", "v4-pdp+", "seth+", "v4-seth+", "ppp+", "r_rmnet+")
+
+    /** Apps people installed, per running user other than the main one: "package:/path/base.apk=name". */
+    const val OTHER_APPS_COMMAND =
+        "for u in \$(pm list users 2>/dev/null | grep running | sed 's/.*UserInfo{//; s/:.*//'); do " +
+            "[ \"\$u\" = 0 ] || cmd package list packages -3 -f --user \"\$u\" 2>/dev/null; done; true"
+
+    /** Package name to its app file, from [OTHER_APPS_COMMAND]. */
+    fun parseOtherApps(out: String): Map<String, String> {
+        val res = linkedMapOf<String, String>()
+        for (raw in out.lines()) {
+            val l = raw.trim()
+            if (!l.startsWith("package:/")) continue
+            val body = l.removePrefix("package:")
+            val pkg = body.substringAfterLast('=', "")
+            val apk = body.substringBeforeLast('=')
+            if (validPackage(pkg) && apk.endsWith(".apk")) res[pkg] = apk
+        }
+        return res
+    }
 
     data class Rule(val pkg: String, val wifi: Boolean, val data: Boolean)
 
@@ -92,6 +117,11 @@ object FirewallCore {
         return out
     }
 
+    /** Every user and profile on the phone, as "0 10 ". Readable before the first unlock too. */
+    private const val LIST_USERS =
+        "for f in /data/system/users/[0-9]*.xml; do u=\${f##*/}; u=\${u%.xml}; " +
+            "case \"\$u\" in ''|*[!0-9]*) ;; *) printf '%s ' \"\$u\" ;; esac; done"
+
     /**
      * Rebuilds the chain from the rules file. Each app's uid is read from its
      * data folder at run time (it changes if the app is reinstalled). The rules
@@ -108,6 +138,8 @@ object FirewallCore {
         |D="${DATA_IFS.joinToString(" ")}"
         |T4=$DIR/.rules.tmp
         |: > "${'$'}T4"
+        |U=${'$'}($LIST_USERS)
+        |[ -n "${'$'}U" ] || U="0"
         |if [ -f "${'$'}R" ]; then
         |  while read -r pkg wifi data; do
         |    case "${'$'}pkg" in ''|\#*) continue ;; esac
@@ -120,9 +152,13 @@ object FirewallCore {
         |      done < /data/system/packages.list
         |    fi
         |    [ -n "${'$'}uid" ] || uid=${'$'}(stat -c %u "/data/data/${'$'}pkg" 2>/dev/null)
+        |    [ -n "${'$'}uid" ] || uid=${'$'}(cmd package list packages -U --user all 2>/dev/null | grep "^package:${'$'}pkg uid:" | head -n 1 | sed 's/.* uid://; s/,.*//')
         |    [ -n "${'$'}uid" ] || uid=${'$'}(cmd package list packages -U 2>/dev/null | grep "^package:${'$'}pkg uid:" | sed 's/.* uid://; s/,.*//')
         |    [ -n "${'$'}uid" ] || continue
-        |    [ "${'$'}uid" -ge 10000 ] 2>/dev/null || continue
+        |    app=${'$'}((uid % 100000))
+        |    [ "${'$'}app" -ge 10000 ] 2>/dev/null || continue
+        |    for user in ${'$'}U; do
+        |    uid=${'$'}((user * 100000 + app))
         |    if [ "${'$'}wifi" = 1 ] && [ "${'$'}data" = 1 ]; then
         |      echo "-A $CHAIN ! -o lo -m owner --uid-owner ${'$'}uid -j @J@" >> "${'$'}T4"
         |    else
@@ -131,6 +167,7 @@ object FirewallCore {
         |      [ "${'$'}data" = 1 ] && ifs="${'$'}D"
         |      for i in ${'$'}ifs; do echo "-A $CHAIN -o ${'$'}i -m owner --uid-owner ${'$'}uid -j @J@" >> "${'$'}T4"; done
         |    fi
+        |    done
         |  done < "${'$'}R"
         |fi
         |rc=0
@@ -146,7 +183,7 @@ object FirewallCore {
         |  ${'$'}T -w -D $CHAIN -m owner --uid-owner 99999 -j ${'$'}J 2>/dev/null
         |done
         |rm -f "${'$'}T4"
-        |[ ${'$'}rc = 0 ] && echo @@OK
+        |[ ${'$'}rc = 0 ] && { echo "${'$'}U" > $USERS; echo @@OK; }
         |""".trimMargin() + "\n"
 
     /** Late-boot script: wait for the network stack's own chains, then apply. */
@@ -193,14 +230,16 @@ object FirewallCore {
     fun statusCommand(): String =
         "cat $RULES 2>/dev/null; " +
             "echo \"@@LIVE $(iptables -w -S $CHAIN 2>/dev/null | grep -c '^-A')\"; " +
-            "grep -q '$SCRIPT_TAG' $BOOT_PATH 2>/dev/null && echo @@BOOT; true"
+            "grep -q '$SCRIPT_TAG' $BOOT_PATH 2>/dev/null && echo @@BOOT; " +
+            "[ \"\$(cat $USERS 2>/dev/null)\" = \"\$($LIST_USERS)\" ] || echo @@STALE; true"
 
-    data class Status(val rules: Map<String, Rule>, val liveRules: Int, val boot: Boolean)
+    /** [stale]: the live rules don't cover every user on the phone (new profile, or rules from an older Sovereign). */
+    data class Status(val rules: Map<String, Rule>, val liveRules: Int, val boot: Boolean, val stale: Boolean = false)
 
     fun parseStatus(out: String): Status {
         val body = out.lines().filterNot { it.startsWith("@@") }.joinToString("\n")
         val live = out.lines().firstOrNull { it.startsWith("@@LIVE ") }?.removePrefix("@@LIVE ")?.trim()?.toIntOrNull() ?: 0
-        return Status(parse(body), live, out.lines().any { it.trim() == "@@BOOT" })
+        return Status(parse(body), live, out.lines().any { it.trim() == "@@BOOT" }, out.lines().any { it.trim() == "@@STALE" })
     }
 }
 
@@ -209,7 +248,7 @@ object AppFirewall {
 
     data class State(val lane: Lane, val status: FirewallCore.Status)
 
-    data class AppRow(val pkg: String, val label: String, val system: Boolean)
+    data class AppRow(val pkg: String, val label: String, val system: Boolean, val otherProfile: Boolean = false)
 
     private fun ok(out: String?) = out?.trim()?.endsWith("@@OK") == true
 
@@ -227,6 +266,44 @@ object AppFirewall {
 
     suspend fun removeAll(): Boolean = withContext(Dispatchers.IO) {
         ok(ForeignRoot.execute(FirewallCore.removeAllCommand())?.output)
+    }
+
+    fun installedPackages(context: Context): Set<String> = try {
+        context.packageManager.getInstalledPackages(0).mapTo(HashSet()) { it.packageName }
+    } catch (_: Exception) {
+        emptySet()
+    }
+
+    /** At app start: rewrite the blocks when they don't cover every profile on the phone yet. */
+    suspend fun refreshIfStale() = withContext(Dispatchers.IO) {
+        if (!ForeignRoot.isRooted()) return@withContext
+        val st = FirewallCore.parseStatus(ForeignRoot.execute(FirewallCore.statusCommand())?.output.orEmpty())
+        if (st.stale && st.rules.isNotEmpty()) save(st.rules.values)
+    }
+
+    /**
+     * Apps that are only in a work profile or another user. Android hides those from
+     * a normal app, so root lists them; the name comes from the app's own file. Only
+     * users that are running are asked, so a locked private space stays private.
+     */
+    suspend fun otherProfileApps(context: Context, known: Set<String>): List<AppRow> = withContext(Dispatchers.IO) {
+        val out = ForeignRoot.execute(FirewallCore.OTHER_APPS_COMMAND)?.output.orEmpty()
+        val pm = context.packageManager
+        FirewallCore.parseOtherApps(out).filterKeys { it !in known && it != context.packageName }.mapNotNull { (pkg, apk) ->
+            try {
+                @Suppress("DEPRECATION")
+                val pi = pm.getPackageArchiveInfo(apk, PackageManager.GET_PERMISSIONS)
+                if (pi != null && pi.requestedPermissions?.contains(Manifest.permission.INTERNET) != true) return@mapNotNull null
+                val label = pi?.applicationInfo?.let { ai ->
+                    ai.sourceDir = apk
+                    ai.publicSourceDir = apk
+                    pm.getApplicationLabel(ai).toString()
+                }
+                AppRow(pkg, label ?: pkg, system = false, otherProfile = true)
+            } catch (_: Exception) {
+                AppRow(pkg, pkg, system = false, otherProfile = true)
+            }
+        }
     }
 
     /** Apps that ask for internet access (an app without it can't go online anyway). */
@@ -343,7 +420,11 @@ private fun AppFirewallDialog(initial: Map<String, FirewallCore.Rule>, onDismiss
     var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) { AppFirewall.internetApps(context) }
+        val own = withContext(Dispatchers.IO) { AppFirewall.internetApps(context) }
+        apps = own
+        val all = withContext(Dispatchers.IO) { AppFirewall.installedPackages(context) }
+        val more = AppFirewall.otherProfileApps(context, all)
+        if (more.isNotEmpty()) apps = (own + more).sortedBy { it.label.lowercase() }
     }
 
     fun toggle(pkg: String, wifi: Boolean) {
@@ -385,6 +466,7 @@ private fun AppFirewallDialog(initial: Map<String, FirewallCore.Rule>, onDismiss
                     }
                 }
                 Text(tr(R.string.fw_dialog_hint), color = Color.Gray, fontSize = 12.sp)
+                Text(tr(R.string.auto_fw_all_profiles), color = Color.Gray, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = query,
@@ -418,6 +500,7 @@ private fun AppFirewallDialog(initial: Map<String, FirewallCore.Rule>, onDismiss
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(app.label, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (app.otherProfile) Text(tr(R.string.auto_fw_other_profile), color = theme.accent, fontSize = 11.sp)
                                     Text(app.pkg, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 FirewallChip(tr(R.string.fw_wifi), r?.wifi == true) { toggle(app.pkg, wifi = true) }

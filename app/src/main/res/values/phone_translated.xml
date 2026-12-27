@@ -354,6 +354,8 @@
     <string name="auto_plug_needs_module">One more step: open Throne, tap Set up or Update module on the power menu card, then restart your phone once. After that Sovereign notices when you plug in.</string>
     <string name="auto_plug_needs_restart">Restart your phone once. After that Sovereign notices when you plug in.</string>
     <string name="auto_plug_module_off">Sovereign\'s power menu module is not running, so it can\'t notice when you plug in. Check the power menu card in Throne.</string>
+    <string name="auto_fw_all_profiles">A block also covers the same app in a work profile or for a second user.</string>
+    <string name="auto_fw_other_profile">Only in another profile</string>
     <string name="auto_vol_title">Fox volume panel</string>
     <string name="auto_vol_desc">The volume keys show the fox in its portal instead of the phone\'s volume slider, in the design you pick below. The three dots on the panel open the phone\'s own slider.</string>
     <string name="auto_vol_needs_root">The fox volume panel needs root and Sovereign\'s power menu module.</string>

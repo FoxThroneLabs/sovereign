@@ -99,6 +99,26 @@ object ModuleInstallGate {
     }
 
     /**
+     * The verdict on a zip that did not come from the Store row itself (a module's
+     * own update address): is the release it claims to be, or [announcedVersion],
+     * revoked, and does it match the catalog's signature when the catalog has it?
+     */
+    fun decideForZip(
+        id: String,
+        zipVersion: Long,
+        announcedVersion: Long,
+        zipBytes: ByteArray?,
+        signature: ModuleSigning.Info?,
+        revocations: ModuleRevocation.Status,
+    ): Decision {
+        val revoked = revocations.revocationFor(id, zipVersion) != null ||
+            revocations.revocationFor(id, announcedVersion) != null
+        val state = if (zipBytes == null) ModuleSigning.State.SIGNED_UNVERIFIED
+        else ModuleSigning.stateFor(signature, zipBytes)
+        return decide(Source.LOCAL, state, revoked)
+    }
+
+    /**
      * Reads module.prop out of a module zip (top level, or inside
      * the single wrapping folder — the same two shapes the engine
      * accepts) and parses it with the engine's own parser. Null

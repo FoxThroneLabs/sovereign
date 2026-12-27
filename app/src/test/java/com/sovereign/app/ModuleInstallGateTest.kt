@@ -104,6 +104,36 @@ class ModuleInstallGateTest {
         assertEquals(ModuleInstallGate.BLOCK_REVOKED, (d as ModuleInstallGate.Decision.Block).reason)
     }
 
+    // --- a module's own update address ------------------------------------
+
+    private val info = ModuleSigning.Info("SHA256withRSA", "AAAA", ModuleSigning.PINNED_FINGERPRINT)
+    private val none = ModuleRevocation.Status(emptyList(), ModuleRevocation.Source.LIVE)
+
+    private fun revoked(version: Long) = ModuleRevocation.Status(
+        listOf(ModuleRevocation.Entry("mod", version, "bad", "2026-12-27")), ModuleRevocation.Source.LIVE
+    )
+
+    private fun update(zipVersion: Long, announced: Long, sig: ModuleSigning.Info?, rev: ModuleRevocation.Status) =
+        ModuleInstallGate.decideForZip("mod", zipVersion, announced, "zip".toByteArray(), sig, rev)
+
+    @Test
+    fun updateOfAnUnsignedModuleAsksFirst() {
+        assertEquals(ModuleInstallGate.Decision.NeedsConfirmation, update(5, 5, null, none))
+    }
+
+    @Test
+    fun updateThatFailsTheCatalogSignatureIsBlocked() {
+        assertEquals(ModuleInstallGate.Decision.Block(ModuleInstallGate.BLOCK_MISMATCH), update(5, 5, info, none))
+    }
+
+    @Test
+    fun revokedUpdateIsBlockedWhateverVersionItClaims() {
+        val blocked = ModuleInstallGate.Decision.Block(ModuleInstallGate.BLOCK_REVOKED)
+        assertEquals(blocked, update(5, 5, null, revoked(5)))
+        assertEquals(blocked, update(6, 5, null, revoked(5)))
+        assertEquals(blocked, update(5, 6, null, revoked(5)))
+    }
+
     // --- readModuleProp ---------------------------------------------------
 
     private fun zipWith(entries: Map<String, String>): File {

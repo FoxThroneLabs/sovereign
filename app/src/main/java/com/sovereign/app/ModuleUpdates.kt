@@ -211,15 +211,27 @@ object ModuleUpdates {
         }
     }
 
-    /** Download and install [u]. Returns null when done, or a message to show. */
-    suspend fun install(context: Context, u: ModuleUpdateCore.Update): String? = withContext(Dispatchers.IO) {
+    /** What came of downloading an update: ready, needs the unsigned-module question first, or refused. */
+    sealed class Fetched {
+        data class Ready(val zip: File) : Fetched()
+        data class Ask(val zip: File) : Fetched()
+        data class Refused(val message: String) : Fetched()
+    }
+
+    /**
+     * Download [u] and put it through the same gate as every other module install:
+     * a revoked release or a signature that doesn't match is refused, and an
+     * unsigned module is only installed after the user says yes.
+     */
+    suspend fun fetch(context: Context, u: ModuleUpdateCore.Update): Fetched = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "module-updates").apply { mkdirs() }
         val zip = File(dir, "${u.module.id}.zip")
+        var keep = false
         try {
             val c = open(u.remote.zipUrl)
             try {
                 if (c.responseCode != 200 || c.url.protocol != "https") {
-                    return@withContext context.getString(R.string.mu_download_failed)
+                    return@withContext Fetched.Refused(context.getString(R.string.mu_download_failed))
                 }
                 c.inputStream.use { i ->
                     zip.outputStream().use { o ->
@@ -229,7 +241,7 @@ object ModuleUpdates {
                             val n = i.read(buf)
                             if (n < 0) break
                             total += n
-                            if (total > MAX_ZIP) return@withContext context.getString(R.string.mu_download_failed)
+                            if (total > MAX_ZIP) return@withContext Fetched.Refused(context.getString(R.string.mu_download_failed))
                             o.write(buf, 0, n)
                         }
                     }
@@ -238,11 +250,35 @@ object ModuleUpdates {
                 c.disconnect()
             }
             val prop = ModuleInstallGate.readModuleProp(zip)
-            if (prop?.get("id") != u.module.id) return@withContext context.getString(R.string.mu_wrong_module)
+            if (prop?.get("id") != u.module.id) return@withContext Fetched.Refused(context.getString(R.string.mu_wrong_module))
+            val signature = ModuleRepositoryClient.fetchAvailableModules().firstOrNull { it.id == u.module.id }?.signature
+            val decision = ModuleInstallGate.decideForZip(
+                id = u.module.id,
+                zipVersion = prop["versionCode"]?.toLongOrNull() ?: 0L,
+                announcedVersion = u.remote.versionCode,
+                zipBytes = try { zip.readBytes() } catch (_: Exception) { null },
+                signature = signature,
+                revocations = ModuleRevocationClient.load(context),
+            )
+            when (decision) {
+                is ModuleInstallGate.Decision.Block -> Fetched.Refused(decision.reason)
+                ModuleInstallGate.Decision.NeedsConfirmation -> { keep = true; Fetched.Ask(zip) }
+                ModuleInstallGate.Decision.Allow -> { keep = true; Fetched.Ready(zip) }
+            }
+        } catch (e: Exception) {
+            Fetched.Refused(context.getString(R.string.mu_download_failed))
+        } finally {
+            if (!keep) zip.delete()
+        }
+    }
+
+    /** Install a zip [fetch] let through. Returns null when done, or a message to show. */
+    suspend fun install(context: Context, u: ModuleUpdateCore.Update, zip: File): String? = withContext(Dispatchers.IO) {
+        try {
             val res = if (u.module.engine) ModuleEngine.installZip(context, zip) else MagiskModuleEngine.installZip(context, zip)
             if (res.startsWith("Error")) res else null
         } catch (e: Exception) {
-            context.getString(R.string.mu_download_failed)
+            "Error: ${e.message ?: e.javaClass.simpleName}"
         } finally {
             zip.delete()
         }
@@ -314,8 +350,20 @@ fun ModuleUpdatesCard() {
     var done by remember { mutableStateOf(setOf<String>()) }
     var notify by remember { mutableStateOf(ModuleUpdates.notifyOn(context)) }
     var pending by remember { mutableStateOf<ModuleUpdateCore.Update?>(null) }
+    // A downloaded update that isn't signed by Sovereign, waiting for a yes.
+    var unsigned by remember { mutableStateOf<Pair<ModuleUpdateCore.Update, File>?>(null) }
 
     LaunchedEffect(Unit) { tracked = ModuleUpdates.installed().size }
+
+    suspend fun install(u: ModuleUpdateCore.Update, zip: File) {
+        val err = ModuleUpdates.install(context, u, zip)
+        if (err == null) {
+            done = done + u.module.id
+            Toast.makeText(context, context.getString(R.string.mu_installed), Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+        }
+    }
 
     fun check() {
         if (checking) return
@@ -398,17 +446,35 @@ fun ModuleUpdatesCard() {
                 pending = null
                 installing = u.module.id
                 scope.launch {
-                    val err = ModuleUpdates.install(context, u)
-                    installing = null
-                    if (err == null) {
-                        done = done + u.module.id
-                        Toast.makeText(context, context.getString(R.string.mu_installed), Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                    when (val r = ModuleUpdates.fetch(context, u)) {
+                        is ModuleUpdates.Fetched.Ready -> install(u, r.zip)
+                        is ModuleUpdates.Fetched.Ask -> unsigned = u to r.zip
+                        is ModuleUpdates.Fetched.Refused -> Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
                     }
+                    installing = null
                 }
             },
             onDismiss = { pending = null },
+        )
+    }
+
+    unsigned?.let { (u, zip) ->
+        ConfirmActionDialog(
+            title = ModuleInstallGate.CONFIRM_TITLE,
+            message = ModuleInstallGate.CONFIRM_BODY,
+            confirmText = tr(R.string.install_anyway),
+            onConfirm = {
+                unsigned = null
+                installing = u.module.id
+                scope.launch {
+                    install(u, zip)
+                    installing = null
+                }
+            },
+            onDismiss = {
+                unsigned = null
+                zip.delete()
+            },
         )
     }
 }
