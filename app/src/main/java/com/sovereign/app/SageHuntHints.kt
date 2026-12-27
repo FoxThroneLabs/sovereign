@@ -49,6 +49,7 @@ object SageHuntHints {
     private const val PREF_LAST_DAY = "sage_hunt_hint_last_day"
     private const val PREF_COURT_PENDING_DOOR = "sage_court_pending_door"
     private const val PREF_COURT_PENDING_DAY = "sage_court_pending_day"
+    private const val PREF_COURT_SPENT_SET = "sage_court_spent_set"
 
     /** Depth by day of the hunt month: plainer as the month ages. */
     fun tierForDay(dayOfMonth: Int): HintTier = when {
@@ -69,6 +70,13 @@ object SageHuntHints {
 
     suspend fun reply(context: Context, prompt: String): String? {
         val p = prompt.lowercase().trim()
+
+        // "How many trades do I have left" - hunters ask in trade language,
+        // which carries no hunt word, so this is routed before the hunt-word
+        // gate and answered from the real counters, never the providers.
+        if ("trade" in p && ("how many" in p || "left" in p || "remain" in p)) {
+            return tradesLeft(context)
+        }
         if (HUNT_WORDS.none { it in p }) return null
 
         // The Court's one answer, and plain guess-confirmation asks.
@@ -125,6 +133,17 @@ object SageHuntHints {
 
     /** The door a prompt names, by number ("door 7") or by the
      *  distinctive word of its title ("the margin door"). */
+    /** The hunter's remaining trades: today's hint and this set's Court question. */
+    private fun tradesLeft(context: Context): String {
+        val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+        val cal = Calendar.getInstance()
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+        val hintLeft = if (prefs.getString(PREF_LAST_DAY, "") == today) 0 else 1
+        val setKey = "${BetaEggBoardRules.HUNT_YEAR}-${BetaEggBoardRules.HUNT_MONTH}"
+        val courtLeft = if (prefs.getString(PREF_COURT_SPENT_SET, "") == setKey) 0 else 1
+        return tr(R.string.sage_trades_left, hintLeft, courtLeft)
+    }
+
     private fun parseDoor(prompt: String): BetaEggCandidate? {
         val doors = BetaHuntKey.candidates()
         if (doors.isEmpty()) return null
@@ -191,7 +210,13 @@ object SageHuntHints {
         } catch (e: Exception) {
             null
         } ?: return tr(R.string.sage_court_silent)
-        return when (verdict.optString("result", "")) {
+        val result = verdict.optString("result", "")
+        if (result == "real" || result == "decoy" || result == "already_used") {
+            val setKey = "${BetaEggBoardRules.HUNT_YEAR}-${BetaEggBoardRules.HUNT_MONTH}"
+            context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+                .edit().putString(PREF_COURT_SPENT_SET, setKey).apply()
+        }
+        return when (result) {
             "real" -> tr(R.string.sage_court_real, door.title)
             "decoy" -> tr(R.string.sage_court_decoy, door.title)
             "already_used" -> {

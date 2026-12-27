@@ -3245,4 +3245,5 @@
     <string name="dns_wrong_address">That isn\'t a DNS name. Use one like dns.example.com, not numbers.</string>
     <string name="dns_changed">DNS changed.</string>
     <string name="dns_trying">Trying it on this network…</string>
+    <string name="sage_trades_left">Counted plainly, hunter: %1$d hint trade left today - one each day, and a hint never names the real egg. Court questions left this month: %2$d of 1 - the Court answer is the only real-or-decoy word there is.</string>
 </resources>
