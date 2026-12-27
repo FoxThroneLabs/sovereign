@@ -144,6 +144,9 @@ fun PowerMenuDesignsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE) }
     var selectedId by remember { mutableStateOf(prefs.getString("power_menu_preset", null)) }
+    var layoutPick by remember { mutableStateOf(prefs.getString("power_menu_layout", null)) }
+    val effectiveLayoutId = layoutPick
+        ?: if (PowerMenuPresets.ALL.firstOrNull { it.id == selectedId }?.wheel == true) "radial" else "list"
     val cardFill = currentTheme().cardFill
 
     fun choose(id: String?) {
@@ -270,6 +273,109 @@ fun PowerMenuDesignsScreen() {
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
+        }
+
+
+        Spacer(modifier = Modifier.height(18.dp))
+        Text(
+            text = "Menu layout",
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "The shape of the Foxgate menu. The design above picks the colours and effects; the layout picks where the buttons sit.",
+            color = Color.Gray,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        PowerMenuLayouts.FAMILIES.forEach { family ->
+            Text(
+                text = family,
+                color = currentTheme().accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            PowerMenuLayouts.ALL.filter { it.family == family }.forEach { layout ->
+                val isActive = layout.id == effectiveLayoutId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardFill)
+                        .border(
+                            width = if (isActive) 2.dp else 1.dp,
+                            color = if (isActive) currentTheme().accent else currentTheme().accent.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable {
+                            layoutPick = layout.id
+                            prefs.edit().putString("power_menu_layout", layout.id).apply()
+                        }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF0B0B10)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val spots = PowerMenuLayouts.positions(layout.id, 7)
+                            spots.forEach { s ->
+                                drawCircle(
+                                    color = Color(0xFFE8B34B),
+                                    radius = 3.dp.toPx(),
+                                    center = Offset(s.x * size.width, s.y * size.height)
+                                )
+                            }
+                            val fox = PowerMenuLayouts.foxAnchor(layout.id)
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.85f),
+                                radius = 2.dp.toPx(),
+                                center = Offset(fox.first * size.width, fox.second * size.height)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = layout.name,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isActive) {
+                        Box(
+                            modifier = Modifier
+                                .background(currentTheme().accent, CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = tr(R.string.pmd_active),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+        if (layoutPick != null) {
+            TextButton(onClick = {
+                layoutPick = null
+                prefs.edit().remove("power_menu_layout").apply()
+            }) {
+                Text("Let the design choose the layout", color = currentTheme().accent)
+            }
         }
 
         Spacer(modifier = Modifier.height(4.dp))

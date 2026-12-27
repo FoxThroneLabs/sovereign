@@ -4043,6 +4043,7 @@ internal fun FoxgateSession(
     val fxOrbs = remember { prefs.getBoolean("foxgate_fx_orbs", true) }
     // A design picked in the Designs tab colours the Foxgate; none keeps the app's colours.
     val design = remember { PowerMenuPresets.chosen(context) }
+    val layout = remember { PowerMenuLayouts.chosen(context, design) }
     val accent = design?.accent ?: accentColor
     val secondary = design?.secondary ?: secondaryColor
     var pendingSafeMode by remember { mutableStateOf<Boolean?>(null) }
@@ -4073,9 +4074,10 @@ internal fun FoxgateSession(
             fxRunes = fxRunes,
             fxOrbs = fxOrbs,
             fxTeleport = fxTeleport,
-            wheel = design?.wheel == true,
+            wheel = layout.id != "list",
             backdrop = design?.background,
             design = design,
+            layoutId = layout.id,
             isSafeModeChecked = isSafeModeChecked,
             onSafeModeToggle = { newChecked ->
                 if (locked) pendingSafeMode = newChecked else askSafeMode(newChecked)
@@ -4238,7 +4240,9 @@ internal fun FoxgatePortalOverlay(
     wheel: Boolean = false,
     backdrop: Color? = null,
     // The design's own moving background (FoxgateEffects.kt), behind either layout.
-    design: PowerMenuPreset? = null
+    design: PowerMenuPreset? = null,
+    // The menu's shape (PowerMenuLayouts.kt): "radial", "list", or an arranged layout.
+    layoutId: String = "list"
 ) {
     val spells = remember(fxDanger, spellsBefore, spellsAfter) {
         spellsBefore + listOf(
@@ -4294,7 +4298,7 @@ internal fun FoxgatePortalOverlay(
             val localDensity = LocalDensity.current
             val room = when {
                 !fxTeleport -> null
-                wheel -> FoxTeleport.room(maxWidth.value, maxHeight.value, foxgateWheelHalf(maxWidth).value, 132f)
+                layoutId != "list" -> FoxTeleport.room(maxWidth.value, maxHeight.value, foxgateWheelHalf(maxWidth).value, 132f)
                 listHeight > 0.dp -> FoxTeleport.room(maxWidth.value, maxHeight.value, listHeight.value / 2f, 34f)
                 else -> null
             }
@@ -4307,13 +4311,29 @@ internal fun FoxgatePortalOverlay(
                 )
             }
 
-            if (wheel) {
+            if (layoutId == "radial") {
                 FoxgateWheel(
                     scale = currentScale,
                     spells = spells,
                     accentColor = accentColor,
                     secondaryColor = secondaryColor,
                     fxTails = fxTails,
+                    fxRunes = fxRunes,
+                    fxOrbs = fxOrbs,
+                    fxEyeFlare = fxEyeFlare,
+                    shift = shift,
+                    isSafeModeChecked = isSafeModeChecked,
+                    onSafeModeToggle = onSafeModeToggle,
+                    onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
+                    onClose = { animateClose(onDismiss) }
+                )
+            } else if (layoutId != "list") {
+                FoxgateArranged(
+                    layoutId = layoutId,
+                    scale = currentScale,
+                    spells = spells,
+                    accentColor = accentColor,
+                    secondaryColor = secondaryColor,
                     fxRunes = fxRunes,
                     fxOrbs = fxOrbs,
                     fxEyeFlare = fxEyeFlare,
