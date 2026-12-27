@@ -74,10 +74,25 @@ object SageHuntHints {
         // "How many trades do I have left" - hunters ask in trade language,
         // which carries no hunt word, so this is routed before the hunt-word
         // gate and answered from the real counters, never the providers.
-        if ("trade" in p && ("how many" in p || "left" in p || "remain" in p)) {
+        if (("trade" in p || "clue" in p || "hint" in p || "question" in p || "court" in p) &&
+            ("how many" in p || "left" in p || "remain" in p)
+        ) {
             return tradesLeft(context)
         }
-        if (HUNT_WORDS.none { it in p }) return null
+
+        // "How do I get clues" / "how does the Court work" - teach the trades
+        // in her own words, so hunters learn the canonical asks from Sage
+        // herself instead of guessing phrasings the guard cannot hear.
+        if (("how do i" in p || "how does" in p || "how can i" in p ||
+                "what can you do" in p || "explain" in p) &&
+            ("clue" in p || "hint" in p || "court" in p || "trade" in p || "egg" in p || "hunt" in p)
+        ) {
+            return tr(R.string.sage_hunt_rules)
+        }
+
+        // A clue or hint ask on its own is hunt enough to enter: the canonical
+        // ask "what clue can you give me today" carries no hunt word.
+        if (HUNT_WORDS.none { it in p } && HINT_ASKS.none { it in p }) return null
 
         // The Court's one answer, and plain guess-confirmation asks.
         // Both are handled before the daily hint trade.

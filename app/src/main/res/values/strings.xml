@@ -3246,4 +3246,5 @@
     <string name="dns_changed">DNS changed.</string>
     <string name="dns_trying">Trying it on this network…</string>
     <string name="sage_trades_left">Counted plainly, hunter: %1$d hint trade left today - one each day, and a hint never names the real egg. Court questions left this month: %2$d of 1 - the Court answer is the only real-or-decoy word there is.</string>
+    <string name="sage_hunt_rules">How my trades work, hunter. For a clue, ask: what clue can you give me today. I trade one hint a day - a whisper early in the month, plainer as the month ages - and a hint never names the real egg. For the one answer that matters, name a door and ask me to consult the Court: once a month the Court, and only the Court, answers real or decoy. I never confirm a guess.</string>
 </resources>
