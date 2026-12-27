@@ -71,4 +71,22 @@ class FoxgateFitTest {
             assertTrue(r.buttons.all { it.x.isFinite() && it.y.isFinite() })
         }
     }
+
+    // An infinity sign lies on its side, with the same buttons on both loops.
+    @Test
+    fun theInfinityLoopLooksLikeOne() {
+        for ((w, h) in screens) for (n in 5..7) for (teleport in listOf(true, false)) {
+            val r = FoxgateFit.fit("infinity", names(n, false), w, h, teleport)
+            val what = "$n buttons, ${w}x$h, teleport $teleport"
+            assertTrue("$what: taller than wide", r.loop * (r.bottom - r.top) < 0.7f * (r.right - r.left))
+            val each = n / 2
+            for (i in 0 until each) {
+                val a = r.buttons[i]
+                val b = r.buttons[n - each + i]
+                assertEquals("$what: sides differ", w - a.x, b.x, 1f)
+                assertEquals("$what: sides differ", a.y, b.y, 1f)
+            }
+            if (n % 2 == 1) assertEquals("$what: middle one", w / 2f, r.buttons[each].x, 1f)
+        }
+    }
 }

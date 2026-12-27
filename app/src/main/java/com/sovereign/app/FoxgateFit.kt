@@ -7,6 +7,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * FoxgateFit places an arranged Foxgate layout on a real screen, in dp.
@@ -21,6 +22,8 @@ internal object FoxgateFit {
     const val WARD_HEIGHT = 64f
     private const val SIDE = 46f
     private const val GAP = 6f
+    private const val LOOP_SHAPE = 0.64f    // height for its width
+    private const val LOOP_MIDDLE = 0.42f
 
     data class Circle(val x: Float, val y: Float, val r: Float)
     data class Box(val l: Float, val t: Float, val r: Float, val b: Float)
@@ -36,7 +39,9 @@ internal object FoxgateFit {
         val top: Float,
         val bottom: Float,
         val scale: Float,
-        val trouble: Float
+        val trouble: Float,
+        /** The Infinity Loop's height, as a share of the space between [top] and [bottom]. */
+        val loop: Float
     )
 
     /** [names] are the measured (width, height) of the button names, in menu order. */
@@ -72,7 +77,9 @@ internal object FoxgateFit {
         fun mapX(f: Float) = SIDE + f * (w - 2 * SIDE)
         fun mapY(f: Float) = top + f * (bottom - top)
 
-        val spots = PowerMenuLayouts.positions(id, n)
+        // The Infinity Loop lies on its side at any screen size, instead of stretching to fill it.
+        val loop = min(0.8f, LOOP_SHAPE * (w - 2 * SIDE) / max(1f, bottom - top))
+        val spots = PowerMenuLayouts.positions(id, n, loop)
         val x = FloatArray(n) { mapX(spots[it].x) }
         val y = FloatArray(n) { mapY(spots[it].y) }
         val r = FloatArray(n) { spots[it].s * size / 2f }
@@ -129,7 +136,7 @@ internal object FoxgateFit {
             val order = when {
                 id == "side_rail" -> intArrayOf(3, 0, 1, 2)
                 id == "cascade" -> intArrayOf(2, 3, 0, 1)
-                id == "infinity" && y[i] < mapY(0.42f) -> intArrayOf(1, 0, 2, 3)
+                id == "infinity" && y[i] < mapY(LOOP_MIDDLE) - 4f -> intArrayOf(1, 0, 2, 3)
                 else -> intArrayOf(0, 1, 2, 3)
             }
             order.mapIndexed { q, side ->
@@ -165,7 +172,7 @@ internal object FoxgateFit {
             trouble += touch(buttons[i], fox)
             if (portal != null) trouble += touch(buttons[i], portal)
         }
-        return Result(buttons, bestNames, fox, room, SIDE, w - SIDE, top, bottom, k, if (trouble < 0.5f) 0f else trouble)
+        return Result(buttons, bestNames, fox, room, SIDE, w - SIDE, top, bottom, k, if (trouble < 0.5f) 0f else trouble, loop)
     }
 
     /** How far two circles run into each other. */
@@ -185,10 +192,26 @@ internal object FoxgateFit {
         return if (x > 0f && y > 0f) x * y else 0f
     }
 
-    /** The Infinity Loop at [turn] radians, in the same 0..1 space as the button positions. */
-    fun infinity(turn: Double): Pair<Float, Float> {
+    /**
+     * The Infinity Loop at [turn] radians, in the same 0..1 space as the button positions.
+     * [tall] is the loop's height there. 0 is the far right, half a turn the far left.
+     */
+    fun infinity(turn: Double, tall: Float): Pair<Float, Float> {
         val d = 1.0 + sin(turn) * sin(turn)
-        return (0.5 + 0.5 * cos(turn) / d).toFloat() to (0.42 + 1.05 * sin(turn) * cos(turn) / d).toFloat()
+        // sin * cos / d peaks at 1 / (2 * sqrt(2)), so this spans exactly [tall].
+        return (0.5 + 0.5 * cos(turn) / d).toFloat() to (LOOP_MIDDLE + tall * sqrt(2.0) * sin(turn) * cos(turn) / d).toFloat()
+    }
+
+    /**
+     * Where the buttons sit on the Infinity Loop: the same on both loops, read left loop
+     * then right loop, top to bottom, with an odd one on the crossing between them.
+     */
+    fun loopTurns(count: Int): List<Double> {
+        val each = count / 2
+        // Up to this turn from the loop's far end; the top of a loop is at about 0.615.
+        val reach = when { each <= 1 -> 0.0; each == 2 -> 0.5; each == 3 -> 0.68; else -> 0.95 }
+        val side = List(each) { if (each == 1) 0.0 else reach - 2 * reach * it / (each - 1) }
+        return side.map { PI - it } + (if (count % 2 == 1) listOf(PI / 2) else emptyList()) + side.map { -it }
     }
 
     /** A point on an oval that fills [rx] by [ry] around the middle, [deg] clockwise from the right. */

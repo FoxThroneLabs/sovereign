@@ -131,9 +131,10 @@ object PowerMenuLayouts {
     /**
      * Button centres for a layout, as fractions of the free space the buttons get
      * (0 = its first row or column, 1 = its last). [FoxgateFit] puts them on the screen
-     * and moves apart any that would touch, so any count works.
+     * and moves apart any that would touch, so any count works. [loop] is the Infinity
+     * Loop's height.
      */
-    fun positions(id: String, count: Int): List<FoxgateBtnPos> {
+    fun positions(id: String, count: Int, loop: Float = 0.5f): List<FoxgateBtnPos> {
         if (count <= 0) return emptyList()
         val corners = 0.88f
         val fixed: List<FoxgateBtnPos> = when (id) {
@@ -187,9 +188,9 @@ object PowerMenuLayouts {
                 val r = 0.27f + 0.23f * it
                 FoxgateFit.oval(-90.0 + it * 330.0, r, r, 0.82f + 0.26f * it)
             }
-            "infinity" -> (0 until count).map {
-                val p = FoxgateFit.infinity((it + 0.5) * 2.0 * Math.PI / count)
-                FoxgateBtnPos(p.first, p.second, 0.95f)
+            "infinity" -> FoxgateFit.loopTurns(count).map {
+                val p = FoxgateFit.infinity(it, loop)
+                FoxgateBtnPos(p.first, p.second)
             }
             "chandelier" -> {
                 val top = (count + 1) / 2
@@ -304,7 +305,7 @@ internal fun FoxgateArranged(
                     }
                     "infinity" -> pathThrough(
                         (0..72).map { k ->
-                            val p = FoxgateFit.infinity(k * 2.0 * Math.PI / 72)
+                            val p = FoxgateFit.infinity(k * 2.0 * Math.PI / 72, fit.loop)
                             Offset(
                                 (fit.left + p.first * (fit.right - fit.left)).dp.toPx(),
                                 (fit.top + p.second * (fit.bottom - fit.top)).dp.toPx()
