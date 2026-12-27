@@ -180,7 +180,7 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.04f + 0.88f * sin(th).toFloat(), 0.99f - 0.88f * cos(th).toFloat())
             }
             "crown_arc" -> spread(count).mapIndexed { i, t ->
-                FoxgateBtnPos(0.14f + 0.72f * t, 0.21f - 0.10f * (1f - (2f * t - 1f) * (2f * t - 1f)) + if (i % 2 == 1) 0.07f else 0f)
+                FoxgateBtnPos(0.14f + 0.72f * t, 0.21f - 0.10f * (1f - (2f * t - 1f) * (2f * t - 1f)) + if (i % 2 == 1) 0.09f else 0f)
             }
             "carousel" -> spread(count).mapIndexed { i, t ->
                 val d = kotlin.math.abs(2f * t - 1f)
@@ -205,15 +205,26 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.5f + r * cos(a).toFloat(), 0.47f + r * 0.84f * sin(a).toFloat(), 0.8f + 0.35f * f)
             }
             "infinity" -> (0 until count).map { i ->
-                val t = i * 2.0 * Math.PI / count
+                val t = (i + 0.5) * 2.0 * Math.PI / count
                 val d = 1.0 + sin(t) * sin(t)
                 FoxgateBtnPos(
-                    0.5f + (0.37 * cos(t) / d).toFloat(),
-                    0.47f + (0.30 * sin(t) * cos(t) / d).toFloat()
+                    0.5f + (0.42 * cos(t) / d).toFloat(),
+                    0.44f + (0.52 * sin(t) * cos(t) / d).toFloat()
                 )
             }
-            "chandelier" -> spread(count).mapIndexed { i, t ->
-                FoxgateBtnPos(0.14f + 0.72f * t, 0.15f + 0.21f * (1f - (2f * t - 1f) * (2f * t - 1f)) + if (i % 2 == 1) 0.05f else 0f)
+            "chandelier" -> {
+                val topCount = (count + 1) / 2
+                (0 until count).map { i ->
+                    if (i < topCount) {
+                        val t = if (topCount <= 1) 0.5f else i.toFloat() / (topCount - 1)
+                        FoxgateBtnPos(0.12f + 0.76f * t, 0.17f)
+                    } else {
+                        val botCount = count - topCount
+                        val j = i - topCount
+                        val t = if (botCount <= 1) 0.5f else j.toFloat() / (botCount - 1)
+                        FoxgateBtnPos(0.25f + 0.5f * t, 0.42f, 0.92f)
+                    }
+                }
             }
             else -> ring(count, 0.5f, 0.47f, 0.38f, 0.32f)
         }
@@ -309,6 +320,17 @@ internal fun FoxgateArranged(
                     "chandelier" -> pts.forEach {
                         drawLine(line, Offset(it.x, 0f), it, strokeWidth = w)
                     }
+                    "infinity" -> {
+                        val curve = (0..72).map { k ->
+                            val t = k * 2.0 * Math.PI / 72
+                            val d = 1.0 + sin(t) * sin(t)
+                            Offset(
+                                sx + (0.5f + (0.42 * cos(t) / d).toFloat()) * sw,
+                                st + (0.44f + (0.52 * sin(t) * cos(t) / d).toFloat()) * sh
+                            )
+                        }
+                        pathThrough(curve, close = true)
+                    }
                     "corner_frame" -> {
                         drawRoundRect(
                             color = line,
@@ -320,11 +342,11 @@ internal fun FoxgateArranged(
                     }
                     "compass" -> {
                         val c = Offset(sx + foxSpot.first * sw, st + foxSpot.second * sh)
-                        drawCircle(line, radius = if (pts.size >= 3) (pts[2].y - pts[0].y) / 2f else size.width * 0.3f, center = c, style = Stroke(width = w))
-                        if (pts.size >= 4) {
-                            drawLine(line, pts[0], pts[2], strokeWidth = w)
-                            drawLine(line, pts[1], pts[3], strokeWidth = w)
-                        }
+                        val rx = pts.maxOfOrNull { kotlin.math.abs(it.x - c.x) } ?: (size.width * 0.3f)
+                        val ry = pts.maxOfOrNull { kotlin.math.abs(it.y - c.y) } ?: (size.width * 0.3f)
+                        drawOval(line, topLeft = Offset(c.x - rx, c.y - ry), size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f), style = Stroke(width = w))
+                        drawLine(line, Offset(c.x - rx, c.y), Offset(c.x + rx, c.y), strokeWidth = w)
+                        drawLine(line, Offset(c.x, c.y - ry), Offset(c.x, c.y + ry), strokeWidth = w)
                     }
                     else -> pathThrough(pts)
                 }
@@ -388,14 +410,15 @@ internal fun FoxgateArranged(
                         Text(spell.icon, fontSize = 24.sp)
                     }
                 }
+                val labelAbove = (layoutId == "carousel" || layoutId == "crown_arc") && i % 2 == 1
                 Box(
                     modifier = Modifier
                         .offset(
                             x = cx - labelWidth / 2,
-                            y = cy + buttonSize / 2
+                            y = if (labelAbove) cy - buttonSize / 2 - labelHeight else cy + buttonSize / 2
                         )
                         .size(width = labelWidth, height = labelHeight),
-                    contentAlignment = Alignment.TopCenter
+                    contentAlignment = if (labelAbove) Alignment.BottomCenter else Alignment.TopCenter
                 ) {
                     Text(
                         spell.label,
