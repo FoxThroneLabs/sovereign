@@ -102,6 +102,7 @@ object PowerMenuLayouts {
         "carousel" -> 0.5f to 0.32f
         "chandelier" -> 0.5f to 0.65f
         "cascade" -> 0.85f to 0.45f
+        "corner_frame" -> 0.5f to 0.52f
         "infinity" -> 0.5f to 0.86f
         "arc_fan" -> 0.76f to 0.18f
         "side_rail" -> 0.40f to 0.47f
@@ -148,10 +149,10 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.5f, 0.87f), FoxgateBtnPos(0.08f, 0.47f)
             )
             "constellation" -> listOf(
-                FoxgateBtnPos(0.24f, 0.16f), FoxgateBtnPos(0.74f, 0.24f),
+                FoxgateBtnPos(0.24f, 0.16f), FoxgateBtnPos(0.78f, 0.22f),
                 FoxgateBtnPos(0.14f, 0.44f), FoxgateBtnPos(0.86f, 0.52f),
-                FoxgateBtnPos(0.34f, 0.68f), FoxgateBtnPos(0.64f, 0.82f),
-                FoxgateBtnPos(0.55f, 0.16f, 0.9f), FoxgateBtnPos(0.26f, 0.86f, 0.9f)
+                FoxgateBtnPos(0.34f, 0.68f), FoxgateBtnPos(0.67f, 0.80f),
+                FoxgateBtnPos(0.52f, 0.13f, 0.9f), FoxgateBtnPos(0.26f, 0.86f, 0.9f)
             )
             else -> emptyList()
         }
@@ -180,11 +181,13 @@ object PowerMenuLayouts {
                 FoxgateBtnPos(0.04f + 0.88f * sin(th).toFloat(), 0.99f - 0.88f * cos(th).toFloat())
             }
             "crown_arc" -> spread(count).mapIndexed { i, t ->
-                FoxgateBtnPos(0.14f + 0.72f * t, 0.21f - 0.10f * (1f - (2f * t - 1f) * (2f * t - 1f)) + if (i % 2 == 1) 0.09f else 0f)
+                FoxgateBtnPos(0.08f + 0.84f * t, if (i % 2 == 0) 0.14f else 0.31f, if (i % 2 == 0) 1f else 0.92f)
             }
-            "carousel" -> spread(count).mapIndexed { i, t ->
-                val d = kotlin.math.abs(2f * t - 1f)
-                FoxgateBtnPos(0.13f + 0.74f * t, 0.62f + 0.10f * d * d + if (i % 2 == 1) 0.11f else 0f, 1.22f - 0.27f * d)
+            "carousel" -> (0 until count).map { i ->
+                val f = if (count <= 1) 0.5 else i.toDouble() / (count - 1)
+                val a = Math.toRadians(180.0 - 180.0 * f)
+                val d = kotlin.math.abs(2f * f.toFloat() - 1f)
+                FoxgateBtnPos(0.5f + 0.42f * cos(a).toFloat(), 0.30f + 0.38f * sin(a).toFloat(), 1.12f - 0.17f * d)
             }
             "side_rail" -> spread(count).map { t ->
                 FoxgateBtnPos(0.85f, 0.16f + 0.64f * t)
@@ -208,8 +211,8 @@ object PowerMenuLayouts {
                 val t = (i + 0.5) * 2.0 * Math.PI / count
                 val d = 1.0 + sin(t) * sin(t)
                 FoxgateBtnPos(
-                    0.5f + (0.42 * cos(t) / d).toFloat(),
-                    0.44f + (0.52 * sin(t) * cos(t) / d).toFloat()
+                    0.5f + (0.44 * cos(t) / d).toFloat(),
+                    0.42f + (0.40 * sin(t) * cos(t) / d).toFloat()
                 )
             }
             "chandelier" -> {
@@ -217,12 +220,12 @@ object PowerMenuLayouts {
                 (0 until count).map { i ->
                     if (i < topCount) {
                         val t = if (topCount <= 1) 0.5f else i.toFloat() / (topCount - 1)
-                        FoxgateBtnPos(0.12f + 0.76f * t, 0.17f)
+                        FoxgateBtnPos(0.09f + 0.82f * t, 0.17f)
                     } else {
                         val botCount = count - topCount
                         val j = i - topCount
                         val t = if (botCount <= 1) 0.5f else j.toFloat() / (botCount - 1)
-                        FoxgateBtnPos(0.25f + 0.5f * t, 0.42f, 0.92f)
+                        FoxgateBtnPos(0.20f + 0.6f * t, 0.44f, 0.92f)
                     }
                 }
             }
@@ -325,11 +328,15 @@ internal fun FoxgateArranged(
                             val t = k * 2.0 * Math.PI / 72
                             val d = 1.0 + sin(t) * sin(t)
                             Offset(
-                                sx + (0.5f + (0.42 * cos(t) / d).toFloat()) * sw,
-                                st + (0.44f + (0.52 * sin(t) * cos(t) / d).toFloat()) * sh
+                                sx + (0.5f + (0.44 * cos(t) / d).toFloat()) * sw,
+                                st + (0.42f + (0.40 * sin(t) * cos(t) / d).toFloat()) * sh
                             )
                         }
-                        pathThrough(curve, close = true)
+                        val ip = Path()
+                        ip.moveTo(curve[0].x, curve[0].y)
+                        for (pt in curve.drop(1)) ip.lineTo(pt.x, pt.y)
+                        ip.close()
+                        drawPath(ip, accentColor.copy(alpha = 0.55f), style = Stroke(width = 3.dp.toPx()))
                     }
                     "corner_frame" -> {
                         drawRoundRect(
