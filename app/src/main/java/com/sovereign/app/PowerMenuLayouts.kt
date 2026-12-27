@@ -417,7 +417,7 @@ internal fun FoxgateArranged(
                         Text(spell.icon, fontSize = 24.sp)
                     }
                 }
-                val labelAbove = (layoutId == "carousel" || layoutId == "crown_arc") && i % 2 == 1
+                val labelAbove = (layoutId == "carousel" && i % 2 == 1) || (layoutId == "crown_arc" && i % 2 == 0)
                 Box(
                     modifier = Modifier
                         .offset(
