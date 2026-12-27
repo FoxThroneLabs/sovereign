@@ -4220,33 +4220,33 @@ private fun FoxgateTeleportLayer(
     val chloeAlpha: Float
     when {
         p < 0.30f -> {
-            chloeCenterX = centerX + 32.dp
+            chloeCenterX = centerX + 44.dp
             chloeCenterY = bottomY
             chloeScale = 1f
             chloeAlpha = (p / 0.15f).coerceIn(0f, 1f) * 0.95f
         }
         p < 0.45f -> {
             val t = (p - 0.30f) / 0.15f
-            chloeCenterX = centerX + 32.dp
+            chloeCenterX = centerX + 44.dp
             chloeCenterY = bottomY
             chloeScale = 1f - 0.8f * t
             chloeAlpha = (1f - t) * 0.95f
         }
         p < 0.60f -> {
-            chloeCenterX = centerX + 36.dp
+            chloeCenterX = centerX + 48.dp
             chloeCenterY = topY
             chloeScale = 0.2f
             chloeAlpha = 0f
         }
         p < 0.78f -> {
             val t = (p - 0.60f) / 0.18f
-            chloeCenterX = centerX + 36.dp
+            chloeCenterX = centerX + 48.dp
             chloeCenterY = topY
             chloeScale = 0.2f + 0.8f * t
             chloeAlpha = t * 0.95f
         }
         else -> {
-            chloeCenterX = centerX + 36.dp
+            chloeCenterX = centerX + 48.dp
             chloeCenterY = topY
             chloeScale = 1f
             chloeAlpha = 0.95f
@@ -4261,14 +4261,14 @@ private fun FoxgateTeleportLayer(
     val anonAlpha: Float
     when {
         p < 0.30f -> {
-            anonCenterX = centerX - 32.dp
+            anonCenterX = centerX - 44.dp
             anonCenterY = bottomY
             anonScale = 1f
             anonAlpha = 1f
         }
         p < 0.45f -> {
             val t = (p - 0.30f) / 0.15f
-            anonCenterX = centerX - 32.dp
+            anonCenterX = centerX - 44.dp
             anonCenterY = bottomY
             anonScale = 1f - 0.8f * t
             anonAlpha = 1f - t
@@ -4303,13 +4303,13 @@ private fun FoxgateTeleportLayer(
     // A burst ring at the bottom where Anon blinks out.
     val burstT = ((p - 0.28f) / 0.22f).coerceIn(0f, 1f)
     val burstAlpha = if (burstT <= 0f || burstT >= 1f) 0f else (1f - burstT) * 0.8f
-    val burstSize = 48.dp + 46.dp * burstT
+    val burstSize = 76.dp + 50.dp * burstT
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (burstAlpha > 0f) {
             Box(
                 modifier = Modifier
-                    .offset(x = centerX - 32.dp - burstSize / 2, y = bottomY - burstSize / 2)
+                    .offset(x = centerX - 44.dp - burstSize / 2, y = bottomY - burstSize / 2)
                     .size(burstSize)
                     .border(2.dp, accentColor.copy(alpha = burstAlpha), CircleShape)
             )
@@ -4318,7 +4318,7 @@ private fun FoxgateTeleportLayer(
         if (burstAlpha > 0f) {
             Box(
                 modifier = Modifier
-                    .offset(x = centerX + 32.dp - burstSize / 2, y = bottomY - burstSize / 2)
+                    .offset(x = centerX + 44.dp - burstSize / 2, y = bottomY - burstSize / 2)
                     .size(burstSize)
                     .border(2.dp, secondaryColor.copy(alpha = burstAlpha), CircleShape)
             )
@@ -4344,12 +4344,12 @@ private fun FoxgateTeleportLayer(
         // Chloe - smaller, secondary ring, lands at the top beside the portal.
         if (chloeAlpha > 0f) {
             Image(
-                painter = painterResource(id = R.drawable.fox_logo),
+                painter = painterResource(id = R.drawable.fox_teleport_chloe),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .offset(x = chloeCenterX - 17.dp, y = chloeCenterY - 17.dp)
-                    .size(34.dp)
+                    .offset(x = chloeCenterX - 28.dp, y = chloeCenterY - 28.dp)
+                    .size(56.dp)
                     .graphicsLayer(scaleX = chloeScale, scaleY = chloeScale, alpha = chloeAlpha)
                     .clip(CircleShape)
                     .border(2.dp, secondaryColor, CircleShape)
@@ -4359,12 +4359,12 @@ private fun FoxgateTeleportLayer(
         // Anon - the traveler.
         if (anonAlpha > 0f) {
             Image(
-                painter = painterResource(id = R.drawable.fox_logo),
+                painter = painterResource(id = R.drawable.fox_teleport_anon),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .offset(x = anonCenterX - 24.dp, y = anonCenterY - 24.dp)
-                    .size(48.dp)
+                    .offset(x = anonCenterX - 36.dp, y = anonCenterY - 36.dp)
+                    .size(72.dp)
                     .graphicsLayer(scaleX = anonScale, scaleY = anonScale, alpha = anonAlpha)
                     .clip(CircleShape)
                     .border(2.dp, accentColor, CircleShape)
