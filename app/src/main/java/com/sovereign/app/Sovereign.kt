@@ -4411,19 +4411,17 @@ internal fun FoxgatePortalOverlay(
 
 
     LaunchedEffect(Unit) {
-        if (fxTeleport) {
-            launch {
-                teleportAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
-                )
-            }
-            kotlinx.coroutines.delay(430)
-        }
         portalScaleAnim.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 330, easing = FastOutSlowInEasing)
         )
+        if (fxTeleport) {
+            kotlinx.coroutines.delay(150)
+            teleportAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 2400, easing = FastOutSlowInEasing)
+            )
+        }
     }
 
     fun animateClose(onComplete: () -> Unit) {
