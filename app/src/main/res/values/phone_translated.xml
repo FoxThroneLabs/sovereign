@@ -413,6 +413,7 @@
     <string name="auto_mem_size">Size of the compressed memory</string>
     <string name="auto_mem_eager">How early to use it</string>
     <string name="auto_mem_own">Phone\'s own</string>
+    <string name="auto_mem_own_size">Phone\'s own (%1$s)</string>
     <string name="auto_mem_low">Late</string>
     <string name="auto_mem_mid">Earlier</string>
     <string name="auto_mem_high">Very early</string>

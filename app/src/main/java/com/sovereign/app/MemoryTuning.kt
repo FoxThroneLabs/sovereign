@@ -74,7 +74,8 @@ object MemoryCore {
             |free=${'$'}(sed -n 's/^MemAvailable: *\([0-9]*\) kB/\1/p' /proc/meminfo)
             |want=${'$'}((ram / 100 * pct * 1024)); want=${'$'}((want / 4096 * 4096))
             |cur=${'$'}(cat ${'$'}Z/disksize)
-            |[ "${'$'}want" = "${'$'}cur" ] && { say ok; exit 0; }
+            |# As good as that already (phones round the size their own way): leave it alone.
+            |[ ${'$'}((want / 50 * 49)) -lt "${'$'}cur" ] && [ ${'$'}((want / 50 * 51)) -gt "${'$'}cur" ] && { say ok; exit 0; }
             |# Everything in it has to fit back into normal memory, with room to spare.
             |[ ${'$'}((used + 524288)) -lt "${'$'}free" ] || { say full; exit 0; }
             |alg=${'$'}(sed 's/.*\[//; s/\].*//' ${'$'}Z/comp_algorithm)
@@ -119,14 +120,19 @@ object MemoryCore {
             "echo \"@@SWAPS $(grep '/zram0[[:space:]]' /proc/swaps)\"; " +
             "echo \"@@SWP $(cat /proc/sys/vm/swappiness)\"; " +
             "echo \"@@RAM $(sed -n 's/^MemTotal: *\\([0-9]*\\) kB/\\1/p' /proc/meminfo)\"; " +
+            "echo \"@@STOCK $(cat $STOCK 2>/dev/null)\"; " +
             "echo \"@@CONF $(cat $CONFIG 2>/dev/null)\"; echo \"@@RESULT $(cat $DIR/result 2>/dev/null)\"; " +
             "[ -f $DIR/paused ] && echo @@PAUSED; true"
 
     /** Sizes in bytes; [size] 0 = the phone has no compressed memory. */
     data class Status(
         val ram: Long, val size: Long, val used: Long, val swappiness: Int,
-        val config: Config, val result: String, val paused: Boolean,
+        val config: Config, val result: String, val paused: Boolean, val stockSize: Long = size,
     ) {
+        /** Sizes worth offering: not the one the phone uses by itself. */
+        val choices: List<Int>
+            get() = SIZES.filter { it == 0 || it == config.size || kotlin.math.abs(stockSize - ram / 100 * it) > ram / 20 }
+
         /** The chosen size isn't the live one yet. */
         val waiting: Boolean
             get() = config.size > 0 && size > 0 && kotlin.math.abs(size - ram / 100 * config.size) > ram / 50
@@ -136,9 +142,11 @@ object MemoryCore {
         fun v(k: String) = out.lines().firstOrNull { it.startsWith("@@$k ") }?.removePrefix("@@$k ")?.trim().orEmpty()
         val swaps = v("SWAPS").split(Regex("\\s+"))
         val conf = v("CONF").split(' ').mapNotNull { it.toIntOrNull() }
+        val live = if (swaps.size >= 4) v("DISK").toLongOrNull() ?: 0 else 0
         return Status(
+            stockSize = v("STOCK").substringBefore(' ').toLongOrNull()?.takeIf { it > 0 } ?: live,
             ram = (v("RAM").toLongOrNull() ?: 0) * 1024,
-            size = if (swaps.size >= 4) v("DISK").toLongOrNull() ?: 0 else 0,
+            size = live,
             used = (swaps.getOrNull(3)?.toLongOrNull() ?: 0) * 1024,
             swappiness = v("SWP").toIntOrNull() ?: -1,
             config = if (conf.size == 2) Config(conf[0], conf[1]) else Config(),
@@ -224,9 +232,9 @@ fun MemoryTuningCard() {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(tr(R.string.auto_mem_size), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (p in MemoryCore.SIZES) FilterChip(
+                    for (p in m.choices) FilterChip(
                         selected = m.config.size == p, enabled = !busy, onClick = { save(m.config.copy(size = p)) },
-                        label = { Text(if (p == 0) tr(R.string.auto_mem_own) else gb(m.ram / 100 * p), color = theme.bodyText, fontSize = 13.sp) },
+                        label = { Text(if (p == 0) tr(R.string.auto_mem_own_size, gb(m.stockSize)) else gb(m.ram / 100 * p), color = theme.bodyText, fontSize = 13.sp) },
                     )
                 }
                 Text(tr(R.string.auto_mem_eager), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)

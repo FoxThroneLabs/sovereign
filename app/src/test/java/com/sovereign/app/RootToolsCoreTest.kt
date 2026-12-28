@@ -75,6 +75,11 @@ class RootToolsCoreTest {
         assertEquals(3915501568L, m.size); assertEquals(3821156L * 1024, m.used); assertEquals(60, m.swappiness)
         assertEquals(MemoryCore.Config(75, 100), m.config); assertEquals("full", m.result); assertTrue(m.waiting)
         assertFalse(m.copy(config = MemoryCore.Config(50, 0)).waiting)
+        // This phone's own size is half its memory already, so half isn't offered as a change...
+        assertEquals(listOf(0, 75, 100), m.choices)
+        // ...unless it was chosen before; and the phone's own size survives a change.
+        assertEquals(listOf(0, 50, 75, 100), m.copy(config = MemoryCore.Config(50, 0)).choices)
+        assertEquals(100L, MemoryCore.parseStatus("@@DISK 900\n@@SWAPS /dev/block/zram0 partition 1 1 -2\n@@STOCK 100 60\n").stockSize)
         val none = MemoryCore.parseStatus("@@DISK 0\n@@SWAPS \n@@SWP 60\n@@RAM 100\n@@CONF \n@@RESULT \n")
         assertEquals(0L, none.size); assertTrue(none.config.stock)
         assertTrue(MemoryCore.saveCommand(MemoryCore.Config()).contains("rm -f ${MemoryCore.BOOT_PATH}"))
