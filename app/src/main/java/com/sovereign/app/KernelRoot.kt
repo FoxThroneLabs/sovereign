@@ -109,6 +109,18 @@ object KernelRoot {
         return kpatchSu(context, timeoutSec, command)
     }
 
+    /** Like [exec], but hands over the running process (see ForeignRoot.start). */
+    fun start(context: Context, command: String): Process? {
+        if (!isActive(context)) return null
+        val bin = lib(context, "libkpatch.so")
+        return try {
+            ProcessBuilder(bin.absolutePath, superKey(context), "su", "-M", "-c", command).start()
+        } catch (e: Exception) {
+            Log.w(TAG, "start failed: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
     private fun savedGrants(context: Context): Set<Int> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet(GRANTS_PREF, emptySet())!!

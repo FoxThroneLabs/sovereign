@@ -319,6 +319,7 @@ fun SovereignTweaks() {
         BootScriptsCard()
         MemoryTuningCard()
         RescueBackupCard()
+        CrashCatcherCard()
         DeviceInfoCard()
     }
 

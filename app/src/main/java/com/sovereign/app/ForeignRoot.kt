@@ -137,6 +137,16 @@ object ForeignRoot {
             run(listOf(su, "-c", cmd), TIMEOUT_SECONDS)
         }
 
+    /**
+     * Starts [command] as root and hands over the process, for a command that is fed on
+     * standard input or answers with raw bytes. The caller closes it. Null without root.
+     */
+    suspend fun start(command: String): Process? = withContext(Dispatchers.IO) {
+        val su = firstWorkingSu()
+            ?: return@withContext KernelRoot.context()?.let { KernelRoot.start(it, command) }
+        try { ProcessBuilder(su, "-c", command).start() } catch (_: Exception) { null }
+    }
+
     /** True when a foreign su proves root right now (`<su> -c id` => uid=0). */
     suspend fun isRooted(): Boolean = withContext(Dispatchers.IO) {
         firstWorkingSu() != null || KernelRoot.context()?.let { KernelRoot.isActive(it) } == true

@@ -328,6 +328,7 @@ fun WakelockCard() {
     var heldNow by remember { mutableStateOf<List<String>?>(null) }
     var history by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var round by remember { mutableStateOf(0) }
 
     FeatureCard(
         stringResource(R.string.fp_wakelock_title),
@@ -363,6 +364,7 @@ fun WakelockCard() {
                         stats.isBlank() -> context.getString(R.string.fp_no_wakelock_lines)
                         else -> stats
                     }
+                    round++
                     scanning = false
                 }
             },
@@ -373,6 +375,7 @@ fun WakelockCard() {
         }
         if (heldNow != null) {
             Spacer(modifier = Modifier.height(8.dp))
+            WakeBlockList(round)
             Text(stringResource(R.string.held_right_now), color = theme.bodyText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             for (l in heldNow!!) {
                 Text(l, color = theme.mutedText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)

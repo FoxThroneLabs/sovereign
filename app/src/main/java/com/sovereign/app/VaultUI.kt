@@ -774,6 +774,24 @@ fun VaultEditorScreen(
             colors = vaultTextFieldColors()
         )
 
+        // Type it on a computer over USB: only with root and a phone that can be a keyboard.
+        var usbCan by remember { mutableStateOf(false) }
+        var usbOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { usbCan = UsbKeyboard.available() }
+        if (usbCan && entry.id.isNotBlank() && (username.isNotEmpty() || password.isNotEmpty())) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                // The same fresh check as showing the password.
+                onClick = { if (onRevealRequest != null) onRevealRequest { usbOpen = true } else usbOpen = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = currentTheme().accent, contentColor = currentTheme().buttonText),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(tr(R.string.auto_usb_button), fontWeight = FontWeight.Bold)
+            }
+        }
+        if (usbOpen) UsbTypeDialog(username, password) { usbOpen = false }
+
         if (entry.id.isNotBlank()) {
             Spacer(modifier = Modifier.height(24.dp))
             Button(
