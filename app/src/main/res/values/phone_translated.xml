@@ -583,4 +583,23 @@
     <string name="auto_aset_rot_auto">Auto-rotate</string>
     <string name="auto_aset_rot_up">Upright</string>
     <string name="auto_aset_rot_side">Sideways</string>
+    <string name="auto_vote_time_title">App time machine</string>
+    <string name="auto_vote_time_1">Keeps the old version of an app before it updates (root)</string>
+    <string name="auto_vote_time_2">One tap brings the old version back if the update is bad</string>
+    <string name="auto_vote_time_3">Saves a copy of the app\'s data first</string>
+    <string name="auto_vote_time_4">Built only if the community votes for it</string>
+    <string name="auto_vote_time_more">The app time machine is not built yet. Some apps can\'t read their data in an older version, so Sovereign would save a copy first and warn you before going back. Vote in the Sovereign Discord or on Patreon.</string>
+    <string name="auto_vote_usb_title">USB guard</string>
+    <string name="auto_vote_usb_1">While your phone is locked, the USB port only charges (root)</string>
+    <string name="auto_vote_usb_2">A stranger\'s computer or charger can\'t reach your data</string>
+    <string name="auto_vote_usb_3">Opens again when you unlock your phone</string>
+    <string name="auto_vote_usb_4">Built only if the community votes for it</string>
+    <string name="auto_vote_usb_more">USB guard is not built yet. It depends on your phone\'s kernel, so it may not work on every phone. Vote in the Sovereign Discord or on Patreon.</string>
+    <string name="auto_vote_oc_title">Overclocking</string>
+    <string name="auto_vote_oc_1">Change the speed of your phone\'s processor and graphics (root)</string>
+    <string name="auto_vote_oc_2">Only on phones whose kernel allows it</string>
+    <string name="auto_vote_oc_3">Meant to go back to normal by itself if the phone crashes or won\'t start</string>
+    <string name="auto_vote_oc_4">It can cause heat, crashes and battery drain, and in rare cases damage</string>
+    <string name="auto_vote_oc_5">Built only if the community votes for it</string>
+    <string name="auto_vote_oc_more">Overclocking is not built yet. It is for people who know what they are doing. If it wins the vote, the part that puts the speeds back after a crash comes first. Vote in the Sovereign Discord or on Patreon.</string>
 </resources>

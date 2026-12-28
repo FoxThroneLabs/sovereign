@@ -16768,6 +16768,43 @@ val roadmapItems get() = listOf(
             tr(R.string.sov4_this_one_is_built_only_if)
         ),
         expandedText = tr(R.string.sov2_face_unlock_is_not_active_and)
+    ),
+    RoadmapItem(
+        id = "app_time_machine",
+        title = tr(R.string.auto_vote_time_title),
+        badge = tr(R.string.sov2_community_vote),
+        bulletPoints = listOf(
+            tr(R.string.auto_vote_time_1),
+            tr(R.string.auto_vote_time_2),
+            tr(R.string.auto_vote_time_3),
+            tr(R.string.auto_vote_time_4)
+        ),
+        expandedText = tr(R.string.auto_vote_time_more)
+    ),
+    RoadmapItem(
+        id = "usb_guard",
+        title = tr(R.string.auto_vote_usb_title),
+        badge = tr(R.string.sov2_community_vote),
+        bulletPoints = listOf(
+            tr(R.string.auto_vote_usb_1),
+            tr(R.string.auto_vote_usb_2),
+            tr(R.string.auto_vote_usb_3),
+            tr(R.string.auto_vote_usb_4)
+        ),
+        expandedText = tr(R.string.auto_vote_usb_more)
+    ),
+    RoadmapItem(
+        id = "overclocking",
+        title = tr(R.string.auto_vote_oc_title),
+        badge = tr(R.string.sov2_community_vote),
+        bulletPoints = listOf(
+            tr(R.string.auto_vote_oc_1),
+            tr(R.string.auto_vote_oc_2),
+            tr(R.string.auto_vote_oc_3),
+            tr(R.string.auto_vote_oc_4),
+            tr(R.string.auto_vote_oc_5)
+        ),
+        expandedText = tr(R.string.auto_vote_oc_more)
     )
 )
 
