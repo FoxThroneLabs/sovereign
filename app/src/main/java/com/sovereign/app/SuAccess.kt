@@ -96,6 +96,7 @@ object SuAccess {
             seedWatch(app)
             AppFirewall.refreshIfStale()
             AppParts.reapply(app)
+            BootDefaults.refresh(app)
         }
     }
 

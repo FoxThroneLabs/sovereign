@@ -621,8 +621,7 @@ suspend fun clearAdBlockHosts(): Boolean {
 
 suspend fun applyChargeLimitToggle(context: Context, isOn: Boolean) {
     val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
-    val limit = if (isOn) prefs.getInt("charge_limit", 85) else 100
-    RootShell.execute("settings put global battery_charge_limit $limit")
+    ChargeLimit.set(context, if (isOn) prefs.getInt("charge_limit", 85) else 100)
 }
 
 
@@ -8521,6 +8520,7 @@ fun SovereignBoost() {
     var hasExecutor by remember { mutableStateOf(false) }
 
     var chargeLimit by remember { mutableStateOf(prefs.getInt("charge_limit", 85)) }
+    var chargeTaken by remember { mutableStateOf<Boolean?>(null) }
     var cpuMaxFreqPct by remember { mutableStateOf(prefs.getFloat("cpu_max_freq", 1.0f)) }
     var bigMaxFreqKhz by remember { mutableStateOf(0L) }
 
@@ -8707,17 +8707,21 @@ fun SovereignBoost() {
                 onValueChange = { newValue ->
                     val n = newValue.roundToInt()
                     chargeLimit = n
-                    prefs.edit().putInt("charge_limit", n).apply()
-                    coroutineScope.launch {
-                        RootShell.execute("settings put global battery_charge_limit $n")
-                    }
+                },
+                onValueChangeFinished = {
+                    prefs.edit().putInt("charge_limit", chargeLimit).apply()
+                    coroutineScope.launch { chargeTaken = ChargeLimit.set(context, chargeLimit) }
                 },
                 valueRange = 60f..100f,
                 steps = 39,
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                stringResource(R.string.this_writes_a_charge_limit_setting_directly_on_s),
+                tr(when (chargeTaken) {
+                    true -> R.string.auto_charge_taken
+                    false -> R.string.auto_charge_not_taken
+                    null -> R.string.auto_charge_note
+                }),
                 color = Color(0xFF9CA3AF), fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -15179,6 +15183,7 @@ fun SmartFreezeCard() {
                         val out = RootShell.executeWithErr(
                             if (freeze) "pm disable-user --user 0 ${app.packageName}" else "pm enable ${app.packageName}"
                         )
+                        if (!freeze) BootDefaults.forgetApp(app.packageName)
                         actionMessage = when {
                             out.startsWith("Error") -> out
                             out.contains("new state") -> if (freeze) tr(R.string.auto_froze, app.label) else tr(R.string.auto_unfroze, app.label)

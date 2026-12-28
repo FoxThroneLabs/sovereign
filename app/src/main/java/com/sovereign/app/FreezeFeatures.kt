@@ -167,6 +167,7 @@ fun FreezeScreen(onBack: () -> Unit) {
             } else {
                 note = "${app.label} ${if (freeze) "frozen" else "unfrozen"}."
                 noteIsError = false
+                if (!freeze) BootDefaults.forgetApp(app.packageName)
             }
             busyPkg = null
             reload()

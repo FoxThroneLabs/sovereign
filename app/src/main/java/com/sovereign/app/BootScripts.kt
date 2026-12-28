@@ -89,7 +89,11 @@ object ScriptsCore {
     const val DIR = "/data/adb/sovereign/scripts"
     const val RUNNER = "$DIR/.run.sh"
     const val BOOT_PATH = "/data/adb/service.d/sovereign_scripts.sh"
-    const val SCRIPT_TAG = "Sovereign Boot Scripts v1"
+    const val SCRIPT_TAG = "Sovereign Boot Scripts v2"
+    /** The master switch: while this file is there nothing runs at start. */
+    const val OFF = "$DIR/off"
+    private const val APPS = "$DIR/${DefaultsCore.APPS}"
+    private const val LOGS = "$DIR/${DefaultsCore.LOGS}"
     /** Fits a command line once encoded. */
     const val MAX_BYTES = 64 * 1024
 
@@ -128,6 +132,17 @@ object ScriptsCore {
             "# $SCRIPT_TAG - installed by the Sovereign app. Runs the scripts\n" +
             "# you turned on in Sovereign after every start. Delete this file to stop them.\n" +
             "[ -f $RUNNER ] || exit 0\n" +
+            // Starts keep going wrong: switch back on what the app freezer had just switched off.
+            "if [ -s $APPS.did ]; then\n" +
+            "  n=\$(cat $DIR/fails 2>/dev/null)\n" +
+            "  case \"\$n\" in ''|*[!0-9]*) n=0 ;; esac\n" +
+            "  if [ \"\$n\" -ge 2 ] || [ -f $DIR/paused ] || [ -f /data/adb/sovereign/bootguard/tripped ]; then\n" +
+            "    sh $APPS.sh undo >/dev/null 2>&1 </dev/null &\n" +
+            "  fi\n" +
+            "fi\n" +
+            "[ -f $OFF ] && exit 0\n" +
+            // The boot log saver listens from here on, so a start that never finishes leaves a log.
+            "if [ -f $LOGS.on ] && [ ! -f $DIR/paused ]; then sh $LOGS.sh early >/dev/null 2>&1 </dev/null & fi\n" +
             LateBoot.guard(DIR) + "\n" +
             "for f in \$D/*.on; do\n" +
             "  [ -f \"\$f\" ] || continue\n" +
@@ -136,10 +151,11 @@ object ScriptsCore {
             "done\n" +
             "exit 0\n"
 
-    private fun put(text: String, path: String, mode: String) =
+    fun put(text: String, path: String, mode: String) =
         "echo ${SovBind.b64(text)} | base64 -d > $path && chmod $mode $path"
 
-    private val SETUP =
+    /** (Re)writes the runner and the boot script, so an app update brings its own along. */
+    val SETUP: String =
         "mkdir -p $DIR /data/adb/service.d && chmod 0700 $DIR && ${put(RUN_ONE, RUNNER, "0700")} && ${put(BOOT_SCRIPT, BOOT_PATH, "0755")}"
 
     fun saveCommand(name: String, text: String): String {
@@ -169,18 +185,21 @@ object ScriptsCore {
         return "cat $DIR/$name.$ext 2>/dev/null"
     }
 
+    fun masterCommand(on: Boolean): String = "$SETUP && " + (if (on) "rm -f $OFF" else "touch $OFF") + " && echo @@OK"
+
     fun resumeCommand() = LateBoot.resume(DIR) + "; echo @@OK"
 
     fun listCommand(): String =
         "for f in $DIR/*.sh; do [ -f \"\$f\" ] || continue; s=\${f##*/}; s=\${s%.sh}; " +
             "o=0; [ -f $DIR/\$s.on ] && o=1; " +
             "echo \"@@S|\$s|\$o|\$(cat $DIR/\$s.time 2>/dev/null)|\$(cat $DIR/\$s.rc 2>/dev/null)\"; done; " +
-            "[ -f $DIR/paused ] && echo @@PAUSED; true"
+            "[ -f $DIR/paused ] && echo @@PAUSED; [ -f $OFF ] && echo @@OFF; true"
 
     /** [lastRun] in seconds, null when never; [exit] null while it runs or when it was cut off. */
     data class Script(val name: String, val on: Boolean, val lastRun: Long?, val exit: Int?)
 
-    data class Listing(val scripts: List<Script>, val paused: Boolean)
+    /** [scripts] are the user's own, [defaults] the ready-made ones that have been set up. */
+    data class Listing(val scripts: List<Script>, val paused: Boolean, val defaults: List<Script> = emptyList(), val master: Boolean = true)
 
     fun parseList(out: String): Listing {
         val list = out.lines().filter { it.startsWith("@@S|") }.mapNotNull { l ->
@@ -188,21 +207,23 @@ object ScriptsCore {
             if (p.size != 5 || !validName(p[1])) null
             else Script(p[1], p[2] == "1", p[3].toLongOrNull(), p[4].toIntOrNull())
         }
-        return Listing(list, out.lines().any { it.trim() == "@@PAUSED" })
+        val (ready, own) = list.partition { it.name in DefaultsCore.ALL }
+        return Listing(own, out.lines().any { it.trim() == "@@PAUSED" }, ready, out.lines().none { it.trim() == "@@OFF" })
     }
 }
 
 object BootScripts {
     enum class Lane { READY, NO_ROOT, NO_BOOT_SCRIPTS }
 
-    data class State(val lane: Lane, val listing: ScriptsCore.Listing)
+    data class State(val lane: Lane, val listing: ScriptsCore.Listing, val extra: DefaultsCore.Extra = DefaultsCore.Extra())
 
     suspend fun state(): State = withContext(Dispatchers.IO) {
         val none = ScriptsCore.Listing(emptyList(), false)
         if (!ForeignRoot.isRooted()) return@withContext State(Lane.NO_ROOT, none)
         val runner = ForeignRoot.execute(SovBind.RUNNER_COMMAND)?.output?.trim()?.lines()?.lastOrNull()?.trim()
         if (runner != "yes") return@withContext State(Lane.NO_BOOT_SCRIPTS, none)
-        State(Lane.READY, ScriptsCore.parseList(ForeignRoot.execute(ScriptsCore.listCommand())?.output.orEmpty()))
+        val out = ForeignRoot.execute(ScriptsCore.listCommand() + "; " + DefaultsCore.extraCommand())?.output.orEmpty()
+        State(Lane.READY, ScriptsCore.parseList(out), DefaultsCore.parseExtra(out))
     }
 
     suspend fun run(command: String): Boolean = withContext(Dispatchers.IO) {
@@ -281,21 +302,26 @@ fun BootScriptsCard() {
                         Text(tr(R.string.auto_bscr_resume), color = theme.accent, fontWeight = FontWeight.Bold)
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(tr(R.string.auto_bdef_master), color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(tr(if (s.listing.master) R.string.auto_bdef_master_on else R.string.auto_bdef_master_off), color = theme.mutedText, fontSize = 12.sp)
+                    }
+                    Switch(checked = s.listing.master, enabled = !busy, onCheckedChange = { act(command = ScriptsCore.masterCommand(it)) })
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                BootDefaultsList(
+                    s, busy, onBusy = { busy = it }, reload = { reload() },
+                    onLog = { title, name -> scope.launch { reload(); output = title to BootScripts.read(name, "log") } },
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(tr(R.string.auto_bdef_yours), color = theme.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 if (s.listing.scripts.isEmpty()) Text(tr(R.string.auto_bscr_none), color = theme.bodyText, fontSize = 14.sp)
                 for (one in s.listing.scripts) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(one.name, color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val t = one.lastRun?.let { android.text.format.DateUtils.formatDateTime(context, it * 1000, android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_ALL) }
-                            Text(
-                                when {
-                                    t == null -> tr(R.string.auto_bscr_never)
-                                    one.exit == null -> tr(R.string.auto_bscr_running, t)
-                                    one.exit == 0 -> tr(R.string.auto_bscr_ok, t)
-                                    else -> tr(R.string.auto_bscr_error, t, one.exit)
-                                },
-                                color = theme.mutedText, fontSize = 12.sp,
-                            )
+                            Text(lastRunText(context, one), color = theme.mutedText, fontSize = 12.sp)
                         }
                         Switch(checked = one.on, enabled = !busy, onCheckedChange = { if (it) turnOn = one.name else act(command = ScriptsCore.enableCommand(one.name, false)) })
                     }
@@ -348,7 +374,7 @@ fun BootScriptsCard() {
     editing?.let { (saved, firstName, firstText) ->
         var name by remember(saved, firstName) { mutableStateOf(firstName) }
         var text by remember(saved, firstText) { mutableStateOf(firstText) }
-        val taken = saved == null && state?.listing?.scripts?.any { it.name == ScriptsCore.cleanName(name) } == true
+        val taken = saved == null && ScriptsCore.cleanName(name).let { n -> n in DefaultsCore.ALL || state?.listing?.scripts?.any { it.name == n } == true }
         ScriptDialog(saved ?: tr(R.string.auto_bscr_new), onDismiss = { editing = null }) {
             if (saved == null) {
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr(R.string.auto_bscr_name), color = Color.Gray) },
@@ -370,8 +396,18 @@ fun BootScriptsCard() {
     }
 }
 
+fun lastRunText(context: Context, one: ScriptsCore.Script?): String {
+    val t = one?.lastRun?.let { android.text.format.DateUtils.formatDateTime(context, it * 1000, android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_ALL) }
+    return when {
+        t == null -> tr(R.string.auto_bscr_never)
+        one.exit == null -> tr(R.string.auto_bscr_running, t)
+        one.exit == 0 -> tr(R.string.auto_bscr_ok, t)
+        else -> tr(R.string.auto_bscr_error, t, one.exit)
+    }
+}
+
 @Composable
-private fun ScriptDialog(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun ScriptDialog(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.8f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF14141A)).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
