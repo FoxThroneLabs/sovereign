@@ -113,6 +113,16 @@ locked phones. Open source under GPL-3.0.
 - Boot scripts (root), in the Tweaks tab: write or import your own commands,
   try them, read their output, and have them run after each start. They pause
   by themselves if the phone keeps going down after starting (new in 1.1.52)
+- Ready-made boot scripts (root), in the same card, all off until you turn
+  them on, with one Run at start switch for everything (new in 1.1.53):
+  - Settings keeper: puts animation speed, display size, refresh rate and
+    private DNS back when an update resets them
+  - App freezer: freezes the apps you pick again after each start
+  - Charge limiter: stops charging at 80, 85 or 90%, on phones whose kernel
+    has a control for it, such as Pixels
+  - Performance profile: uses the processor and storage mode you pick
+  - Boot log saver: keeps the logs of your last 5 starts, usually also of one
+    that never finished. Logs are private, so look through one before sharing
 - Memory tuning (root), in the Tweaks tab: choose how big Android's compressed
   memory is and how early it is used. A new size starts after a restart, and it
   pauses by itself like boot scripts do (new in 1.1.52)
