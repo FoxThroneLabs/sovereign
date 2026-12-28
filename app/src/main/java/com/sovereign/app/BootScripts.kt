@@ -303,7 +303,7 @@ fun BootScriptsCard() {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(tr(R.string.auto_bdef_master), color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text(tr(if (s.listing.master) R.string.auto_bdef_master_on else R.string.auto_bdef_master_off), color = theme.mutedText, fontSize = 12.sp)
                     }
