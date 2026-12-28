@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -14,6 +15,8 @@ import org.junit.Test
  * pin the identity logic that decides what the user is told before they flash.
  */
 class BootImageIdentifierTest {
+
+    @get:Rule val texts = EnglishTexts()
 
     private fun props(text: String): Map<String, String> {
         val m = linkedMapOf<String, String>()

@@ -3,9 +3,12 @@ package com.sovereign.app
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class ModuleCodeViewerTest {
+
+    @get:Rule val texts = EnglishTexts()
 
     // ---- extension / name classification ----
 

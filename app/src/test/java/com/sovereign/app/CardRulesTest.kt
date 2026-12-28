@@ -4,9 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class CardRulesTest {
+
+    @get:Rule val texts = EnglishTexts()
 
     // Well-known issuer test numbers, all Luhn-valid.
     @Test

@@ -4,9 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
 
 class PassphrasePolicyTest {
+
+    @get:Rule val texts = EnglishTexts()
 
     @Test
     fun emptyAndBlankAreRejected() {

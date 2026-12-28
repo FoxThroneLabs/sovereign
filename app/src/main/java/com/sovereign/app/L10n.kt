@@ -2,6 +2,8 @@ package com.sovereign.app
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
+import java.util.Locale
 
 /**
  * L10n — the app's localized-string source for code that has no Context or
@@ -27,11 +29,19 @@ object L10n {
     }
 
     fun context(): Context? = ctx
+
+    /** Only for unit tests, which run without Android: gives the raw text of an id. Always null in the app. */
+    @VisibleForTesting
+    @Volatile internal var testTexts: ((Int) -> String)? = null
 }
 
 /** Localized string from anywhere. Same contract as Context.getString. */
 fun tr(@StringRes id: Int, vararg args: Any?): String {
-    val c = L10n.context() ?: return ""
+    val c = L10n.context()
+    if (c == null) {
+        val text = L10n.testTexts?.invoke(id) ?: return ""
+        return if (args.isEmpty()) text else String.format(Locale.US, text, *args)
+    }
     return if (args.isEmpty()) c.getString(id) else c.getString(id, *args)
 }
 
