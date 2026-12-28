@@ -539,7 +539,7 @@
     <string name="auto_stick_unsupported">This phone\'s kernel can\'t be a USB stick.</string>
     <string name="auto_stick_choose">Choose a file</string>
     <string name="auto_stick_on">In use: %1$s</string>
-    <string name="auto_stick_how">Put an ISO or IMG file anywhere in your phone\'s storage, for example in Download, and connect the phone to the computer with a USB cable. File transfer and USB debugging stop for a moment when you start and stop.</string>
+    <string name="auto_stick_how">Put an ISO or IMG file anywhere in your phone\'s storage, for example in Download, and connect the phone to the computer with a USB cable. File transfer and USB debugging pause while it is in use, because many computers only start from a plain USB stick.</string>
     <string name="auto_stick_none">No ISO or IMG file for a computer was found on this phone.</string>
     <string name="auto_stick_use">Use</string>
     <string name="auto_stick_disc">Shown to the computer as a CD drive.</string>

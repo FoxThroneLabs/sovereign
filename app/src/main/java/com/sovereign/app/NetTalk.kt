@@ -152,7 +152,7 @@ private object NetTalk {
     /** [pkg] is null for the parts of Android that are not an app. */
     fun talkers(context: Context, seen: Map<TalkCore.Link, Boolean>): List<Talker> {
         val pm = context.packageManager
-        return seen.entries.groupBy { TalkCore.appId(it.key.uid) }.map { (id, entries) ->
+        return seen.entries.groupBy { TalkCore.appId(it.key.uid).let { id -> if (id < 10000) 0 else id } }.map { (id, entries) ->
             val links = entries.map { it.key to it.value }.sortedByDescending { it.second }
             val pkgs = if (id < 10000) emptyList() else pm.getPackagesForUid(id)?.sorted().orEmpty()
             val info = pkgs.firstNotNullOfOrNull { try { pm.getApplicationInfo(it, 0) } catch (_: Exception) { null } }

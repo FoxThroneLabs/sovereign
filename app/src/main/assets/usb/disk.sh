@@ -6,8 +6,10 @@
 # is taken out or the phone restarts; Sovereign does not have to keep running. What it
 # needs to know is in $D, which is in memory only.
 #
-# It is a function of Android's own gadget, for the reason given in keyboard.sh. Android
-# rebuilds that gadget now and then and drops the function; "watch" puts it back.
+# It is a function of Android's own gadget, for the reason given in keyboard.sh, and the only
+# one while it is in: a PC's firmware skips a phone that is also a debugger or a media player
+# (seen with UEFI: no drive at all). What was there is kept in $D/links and comes back after.
+# Android rebuilds the gadget now and then; "watch" puts the stick back.
 #
 # Prints: @@none (no USB gadget to add to), @@nodisk (kernel can't be a USB stick),
 #         @@typing (the USB keyboard is on), @@badfile, @@busy, @@ok,
@@ -57,8 +59,24 @@ others() {
   return 1
 }
 
+# Takes Android's own functions off; the last ones it asked for are the ones to give back.
+alone() {
+  others || return 0
+  for l in "$CFG"/*; do
+    [ -L "$l" ] && [ "$l" != "$L" ] && echo "$l $(readlink -f "$l")" && rm "$l"
+  done > "$D/links.new" 2>/dev/null
+  mv -f "$D/links.new" "$D/links"
+}
+
+give_back() {
+  [ -e "$D/links" ] || return 0
+  others || while read -r l t; do [ -e "$t" ] && ln -s "$t" "$l" 2>/dev/null; done < "$D/links"
+  rm -f "$D/links"
+}
+
 link() {
   let_go
+  alone
   ln -s "$F" "$L" 2>/dev/null
   [ -L "$L" ] && bind 50
 }
@@ -69,6 +87,7 @@ take_out() {
   rm "$L" 2>/dev/null
   echo "" > "$LUN/file" 2>/dev/null
   rmdir "$F" 2>/dev/null
+  give_back
   others || return 0
   bind 25 || svc usb resetUsbGadget >/dev/null 2>&1
   # Debugging closing its side late lets the port go once more.
@@ -89,6 +108,7 @@ probe)
 start)
   MODE=$2
   FILE=$3
+  mkdir -p "$D"; chmod 0700 "$D"
   [ -f "$FILE" ] || { say badfile; exit 5; }
   # A keyboard that was just closed needs a few seconds to give the port back.
   n=0
@@ -108,7 +128,6 @@ start)
   echo "$FILE" > "$LUN/file" 2>/dev/null
   [ "$(cat "$LUN/ro")" = 1 ] && [ -n "$(cat "$LUN/file" 2>/dev/null)" ] || { take_out; say badfile; exit 5; }
   link || { take_out; say busy; exit 4; }
-  mkdir -p "$D"; chmod 0700 "$D"
   echo "$MODE" > "$D/mode"
   echo "$FILE" > "$D/file"
   # Out of the app's process group, which Android ends together with the app.
@@ -123,7 +142,7 @@ watch)
   loose=0
   while sleep 1; do
     [ "$(cat "$D/pid" 2>/dev/null)" = $$ ] && [ -e "$F" ] || exit 0
-    if [ -L "$L" ]; then gone=0; else gone=$((gone + 1)); fi
+    if [ -L "$L" ] && ! others; then gone=0; else gone=$((gone + 1)); fi
     if bound; then loose=0; else loose=$((loose + 1)); fi
     # Twice in a row: Android may be in the middle of its own change.
     if [ $gone -ge 2 ]; then link; gone=0; loose=0

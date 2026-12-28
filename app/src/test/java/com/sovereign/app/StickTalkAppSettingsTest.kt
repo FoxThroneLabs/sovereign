@@ -79,6 +79,8 @@ class StickTalkAppSettingsTest {
         val gadget = File(dir, "gadget/g1")
         val function = File(gadget, "functions/mass_storage.sov")
         val link = File(gadget, "configs/b.1/mass_storage.sov")
+        /** What Android itself has on the cable. */
+        val debugging = File(gadget, "configs/b.1/f1")
         val image = File(dir, "it's a disc.iso").apply { writeText("x") }
 
         init {
@@ -128,6 +130,8 @@ class StickTalkAppSettingsTest {
             assertEquals("1", p.lun("ro")); assertEquals("1", p.lun("cdrom")); assertEquals("1", p.lun("removable"))
             assertEquals(p.image.path, p.lun("file"))
             assertTrue(p.link.exists())
+            // Alone on the cable, or a PC's firmware does not see it.
+            assertFalse(p.debugging.exists())
             assertEquals("port.0", p.udc())
             assertEquals(StickCore.Status(p.image.path, StickCore.Link.SEEN), StickCore.parseStatus(p.run("status")))
             // Another image takes its place, this time as a stick.
@@ -136,10 +140,13 @@ class StickTalkAppSettingsTest {
             // Android drops it when it rebuilds its gadget; it comes back.
             assertTrue(p.until { File(p.dir, "state/pid").exists() })
             p.link.delete()
-            assertTrue(p.until { p.link.exists() })
+            java.nio.file.Files.createSymbolicLink(p.debugging.toPath(), File(p.gadget, "functions/ffs.adb").toPath())
+            assertTrue(p.until { p.link.exists() && !p.debugging.exists() })
             val watcher = File(p.dir, "state/pid").readText().trim()
             assertEquals("@@ok", p.run("stop"))
             assertFalse(p.function.exists()); assertFalse(p.link.exists())
+            assertEquals(File(p.gadget, "functions/ffs.adb").canonicalPath, p.debugging.canonicalPath)
+            assertTrue(java.nio.file.Files.isSymbolicLink(p.debugging.toPath()))
             assertEquals("port.0", p.udc())
             assertEquals("@@off", p.run("status"))
             assertTrue(p.until { !File("/proc/$watcher").exists() })
@@ -220,7 +227,7 @@ class StickTalkAppSettingsTest {
         val o = TalkCore.Owners(File("src/main/assets/net/owners.txt").readText())
         for ((a, name) in listOf(
             "8.8.8.8" to "Google", "2001:4860:4860::8888" to "Google", "1.1.1.1" to "Cloudflare", "2606:4700:4700::1111" to "Cloudflare",
-            "9.9.9.9" to "Quad9", "157.240.1.35" to "Meta (Facebook)", "17.253.144.10" to "Apple", "149.154.167.50" to "Telegram", "151.101.1.140" to "Fastly",
+            "9.9.9.9" to "Quad9", "2607:6bc0::10" to "Anthropic (Claude)", "157.240.1.35" to "Meta (Facebook)", "17.253.144.10" to "Apple", "149.154.167.50" to "Telegram", "151.101.1.140" to "Fastly",
         )) assertEquals(a, name, o.of(b(a)))
         assertEquals("", o.of(b("192.0.2.1")))
         val small = TalkCore.Owners("@Big\n10.0.0.0/8\n@Small\n10.1.0.0/17\n2001:db8::/33")
