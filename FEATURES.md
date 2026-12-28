@@ -145,6 +145,12 @@ locked phones. Open source under GPL-3.0.
   back when you leave them (new in 1.1.54)
 - Wakelock blocker (root), in Wakelock Detective in the Boost tab: stop an app
   that keeps your phone awake from running in the background (new in 1.1.54)
+- What woke my phone (root or Foxlink), in the Boost tab: what turned your
+  screen on and which apps woke your phone from sleep, when and why, with a
+  button to block an app (new in 1.1.55)
+- Leftover cleaner (root or Foxlink), in the Spirit tab: finds folders left
+  behind by apps you deleted, also on SD cards. It warns you when photos or
+  documents are inside and asks before it deletes (new in 1.1.55)
 - Device name editor (root): change the model, brand and maker name that
   apps see, with a button to go back to the original (new in 1.1.39)
 - App Lock: lock the apps you pick behind your fingerprint or screen lock.
