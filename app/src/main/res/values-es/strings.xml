@@ -196,7 +196,6 @@
     <string name="confirm">Confirmar</string>
     <string name="confirm_25th_word">Confirmar la palabra 25</string>
     <string name="confirm_decoy_pin">Confirmar el PIN señuelo</string>
-    <string name="confirm_delete">Confirmar la eliminación</string>
     <string name="confirm_it_s_you">Confirma que eres tú</string>
     <string name="confirm_master_password">Confirmar la contraseña maestra</string>
     <string name="confirm_new_decoy_pin">Confirmar el nuevo PIN señuelo</string>
@@ -264,7 +263,6 @@
     <string name="delete_this_security_key_record">¿Eliminar este registro de llave de seguridad?</string>
     <string name="delete_this_vault">¿Eliminar esta bóveda?</string>
     <string name="delete_vault">Eliminar la bóveda</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">Eliminar es permanente y pasa por el canal o por root. Solo se listan las carpetas de aplicaciones que no están instaladas.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Eliminar la bóveda borra cada inicio de sesión, passkey y código 2FA que contiene. No hay forma de deshacerlo ni de recuperarla.</string>
     <string name="deny">Denegar</string>
 
@@ -469,7 +467,6 @@
     <string name="no_grant_snapshot_recorded">No se registró ninguna instantánea de permisos.</string>
     <string name="no_installed_modules_found">No se encontraron módulos instalados</string>
     <string name="no_interfaces_found">No se encontraron interfaces.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">Sin restos — cada carpeta pertenece a una aplicación instalada.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">No se encontró aplicación de correo — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">No se encontraron archivos multimedia.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">No se encontraron módulos — ¿está en vivo el repositorio sovereign-modules?</string>
@@ -1301,8 +1298,6 @@
     <string name="fmt_expires_in">⏱ Caduca en %1$d:%2$s — no responder es denegar</string>
     <string name="fmt_red_flags">⚠ %1$d señal(es) de alerta - léelas antes de instalar:</string>
     <string name="fmt_and_n_more_files">…y %1$d archivos más.</string>
-    <string name="fmt_leftover_folders">%1$d carpeta(s) sobrante(s):</string>
-    <string name="fmt_deleted">Eliminado %1$s</string>
     <string name="fmt_current_grants">Concesiones actuales: %1$d</string>
     <string name="fmt_renamed_to">Renombrado a %1$s</string>
     <string name="fmt_showing_first_80">Mostrando los primeros 80 de %1$d entradas.</string>
@@ -1383,10 +1378,6 @@
     <string name="fp_pkg_gained">+%1$s ganó %2$s</string>
     <string name="fp_pkg_lost">-%1$s ya no tiene %2$s</string>
     <string name="fp_and_n_more_period">…y %1$d más.</string>
-    <string name="fp_corpse_title">Buscador de restos</string>
-    <string name="fp_corpse_desc">Carpetas dejadas en Android/data y Android/media por aplicaciones que ya desinstalaste.</string>
-    <string name="fp_cant_read_base">No se puede leer %1$s sin la vía o root: %2$s</string>
-    <string name="fp_scan_leftovers">Buscar restos</string>
     <string name="fp_rootprofiles_title">Perfiles de root</string>
     <string name="fp_rootprofiles_desc">Guarda la lista actual de concesiones de root como un perfil con nombre. Aplicarlo luego revoca toda concesión que no esté en la instantánea.</string>
     <string name="fp_grant_bullet">• %1$s · usado %2$dx</string>
@@ -1422,7 +1413,6 @@
     <string name="fp_paste_failed">Error al pegar: %1$s</string>
     <string name="fp_pick_newname">Elige un nombre nuevo sin barras.</string>
     <string name="fp_rename_failed">Error al renombrar: %1$s</string>
-    <string name="fp_delete_failed">Error al eliminar: %1$s</string>
     <string name="fp_sideload_title">Rastreador de sideload</string>
     <string name="fp_sideload_desc">Aplicaciones que no vinieron de Play Store, y una marca cuando cambia la versión de alguna.</string>
     <string name="fp_updated">actualizado %1$s</string>

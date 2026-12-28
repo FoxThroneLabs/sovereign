@@ -194,7 +194,6 @@
     <string name="confirm">Confirm</string>
     <string name="confirm_25th_word">Confirm 25th word</string>
     <string name="confirm_decoy_pin">Confirm Decoy PIN</string>
-    <string name="confirm_delete">Confirm delete</string>
     <string name="confirm_it_s_you">Confirm it\'s you</string>
     <string name="confirm_master_password">Confirm Master Password</string>
     <string name="confirm_new_decoy_pin">Confirm New Decoy PIN</string>
@@ -262,7 +261,6 @@
     <string name="delete_this_security_key_record">Delete this security key record?</string>
     <string name="delete_this_vault">Delete this vault?</string>
     <string name="delete_vault">Delete Vault</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">Deleting is permanent and goes through the lane or root. Only folders of apps that are not installed are listed.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Deleting the vault erases every login, passkey and 2FA code in it. There is no undo and no recovery.</string>
     <string name="deny">Deny</string>
     <string name="deny_all">Deny all</string>
@@ -465,7 +463,6 @@
     <string name="no_grant_snapshot_recorded">No grant snapshot recorded.</string>
     <string name="no_installed_modules_found">No installed modules found</string>
     <string name="no_interfaces_found">No interfaces found.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">No leftovers - every folder belongs to an installed app.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">No mail app found — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">No media files found.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">No modules found — is the sovereign-modules repo live?</string>
@@ -1293,8 +1290,6 @@
     <string name="fmt_expires_in">⏱ Expires in %1$d:%2$s — no answer is a denial</string>
     <string name="fmt_red_flags">⚠ %1$d red flag(s) - read these before installing:</string>
     <string name="fmt_and_n_more_files">…and %1$d more files.</string>
-    <string name="fmt_leftover_folders">%1$d leftover folder(s):</string>
-    <string name="fmt_deleted">Deleted %1$s</string>
     <string name="fmt_current_grants">Current grants: %1$d</string>
     <string name="fmt_renamed_to">Renamed to %1$s</string>
     <string name="fmt_showing_first_80">Showing the first 80 of %1$d entries.</string>
@@ -1375,10 +1370,6 @@
     <string name="fp_pkg_gained">+%1$s gained %2$s</string>
     <string name="fp_pkg_lost">-%1$s no longer has %2$s</string>
     <string name="fp_and_n_more_period">…and %1$d more.</string>
-    <string name="fp_corpse_title">Corpse Finder</string>
-    <string name="fp_corpse_desc">Folders left behind in Android/data and Android/media by apps you already uninstalled.</string>
-    <string name="fp_cant_read_base">Can\'t read %1$s without the lane or root: %2$s</string>
-    <string name="fp_scan_leftovers">Scan for leftovers</string>
     <string name="fp_rootprofiles_title">Root Profiles</string>
     <string name="fp_rootprofiles_desc">Save the current root grant list as a named profile. Applying it later revokes every grant that isn\'t in the snapshot.</string>
     <string name="fp_grant_bullet">• %1$s · used %2$dx</string>
@@ -1414,7 +1405,6 @@
     <string name="fp_paste_failed">Paste failed: %1$s</string>
     <string name="fp_pick_newname">Pick a new name with no slashes.</string>
     <string name="fp_rename_failed">Rename failed: %1$s</string>
-    <string name="fp_delete_failed">Delete failed: %1$s</string>
     <string name="fp_sideload_title">Sideload Tracker</string>
     <string name="fp_sideload_desc">Apps that didn\'t come from the Play Store, and a flag when one\'s version changes.</string>
     <string name="fp_updated">updated %1$s</string>

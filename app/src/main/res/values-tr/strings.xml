@@ -194,7 +194,6 @@
     <string name="confirm">Onayla</string>
     <string name="confirm_25th_word">25. kelimeyi onayla</string>
     <string name="confirm_decoy_pin">Yem PIN\'ini Onayla</string>
-    <string name="confirm_delete">Silmeyi onayla</string>
     <string name="confirm_it_s_you">Sen olduğunu onayla</string>
     <string name="confirm_master_password">Ana Parolayı Onayla</string>
     <string name="confirm_new_decoy_pin">Yeni Yem PIN\'ini Onayla</string>
@@ -262,7 +261,6 @@
     <string name="delete_this_security_key_record">Bu güvenlik anahtarı kaydı silinsin mi?</string>
     <string name="delete_this_vault">Bu kasa silinsin mi?</string>
     <string name="delete_vault">Kasayı Sil</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">Silmek kalıcıdır ve hat ya da root üzerinden yapılır. Yalnızca kurulu olmayan uygulamaların klasörleri listelenir.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Kasayı silmek, içindeki her girişi, passkey\'i ve 2FA kodunu siler. Geri alma yok ve kurtarma yok.</string>
     <string name="deny">Reddet</string>
     <string name="deny_all">Tümünü reddet</string>
@@ -465,7 +463,6 @@
     <string name="no_grant_snapshot_recorded">Kaydedilmiş izin anlık görüntüsü yok.</string>
     <string name="no_installed_modules_found">Kurulu modül bulunamadı</string>
     <string name="no_interfaces_found">Hiçbir arayüz bulunamadı.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">Artık yok - her klasör kurulu bir uygulamaya ait.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">Posta uygulaması bulunamadı — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">Hiçbir medya dosyası bulunamadı.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">Hiç modül bulunamadı — sovereign-modules deposu yayında mı?</string>
@@ -1292,8 +1289,6 @@
     <string name="fmt_expires_in">⏱ %1$d:%2$s içinde sona eriyor – yanıt vermemek ret sayılır</string>
     <string name="fmt_red_flags">⚠ %1$d uyarı işareti – yüklemeden önce oku:</string>
     <string name="fmt_and_n_more_files">…ve %1$d dosya daha.</string>
-    <string name="fmt_leftover_folders">%1$d artık klasör:</string>
-    <string name="fmt_deleted">%1$s silindi</string>
     <string name="fmt_current_grants">Geçerli izinler: %1$d</string>
     <string name="fmt_renamed_to">Yeni ad: %1$s</string>
     <string name="fmt_showing_first_80">%1$d kayıttan ilk 80 tanesi gösteriliyor.</string>
@@ -1374,10 +1369,6 @@
     <string name="fp_pkg_gained">+%1$s şunu kazandı: %2$s</string>
     <string name="fp_pkg_lost">-%1$s artık şuna sahip değil: %2$s</string>
     <string name="fp_and_n_more_period">…ve %1$d tane daha.</string>
-    <string name="fp_corpse_title">Kalıntı bulucu</string>
-    <string name="fp_corpse_desc">Kaldırdığın uygulamaların Android/data ve Android/media içinde bıraktığı klasörler.</string>
-    <string name="fp_cant_read_base">%1$s, kanal veya root olmadan okunamaz: %2$s</string>
-    <string name="fp_scan_leftovers">Kalıntıları tara</string>
     <string name="fp_rootprofiles_title">Root profilleri</string>
     <string name="fp_rootprofiles_desc">Geçerli root izin listesini adlandırılmış bir profil olarak kaydet. Sonra uygulandığında, görüntüde olmayan her izin geri alınır.</string>
     <string name="fp_grant_bullet">• %1$s · %2$d× kullanıldı</string>
@@ -1413,7 +1404,6 @@
     <string name="fp_paste_failed">Yapıştırma başarısız: %1$s</string>
     <string name="fp_pick_newname">Eğik çizgi içermeyen yeni bir ad seç.</string>
     <string name="fp_rename_failed">Yeniden adlandırma başarısız: %1$s</string>
-    <string name="fp_delete_failed">Silme başarısız: %1$s</string>
     <string name="fp_sideload_title">Sideload izleyici</string>
     <string name="fp_sideload_desc">Play Store\'dan gelmeyen uygulamalar; birinin sürümü değişince uyarı verir.</string>
     <string name="fp_updated">güncellendi %1$s</string>

@@ -8611,6 +8611,7 @@ fun SovereignBoost() {
     ) {
         TabHeader("⚡", "BOOST", tr(R.string.sv_tune_your_phone_to_the_max))
         WakelockCard()
+        WokeUpCard()
         BatteryGuardianCard()
         Spacer(modifier = Modifier.height(16.dp))
         ChargeAlarmCard()
@@ -15553,7 +15554,7 @@ fun SovereignSpiritLink() {
     ) {
         TabHeader("✨", tr(R.string.sv_spirit_link), tr(R.string.sv_system_api_bridge))
         PermissionDriftCard()
-        CorpseFinderCard()
+        LeftoversCard()
 
         var nativeConnected by remember { mutableStateOf(false) }
         var nativeVersion by remember { mutableStateOf("—") }

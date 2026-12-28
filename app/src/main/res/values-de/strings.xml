@@ -194,7 +194,6 @@
     <string name="confirm">Bestätigen</string>
     <string name="confirm_25th_word">25. Wort bestätigen</string>
     <string name="confirm_decoy_pin">Decoy-PIN bestätigen</string>
-    <string name="confirm_delete">Löschen bestätigen</string>
     <string name="confirm_it_s_you">Bestätige, dass du es bist</string>
     <string name="confirm_master_password">Master-Passwort bestätigen</string>
     <string name="confirm_new_decoy_pin">Neue Decoy-PIN bestätigen</string>
@@ -262,7 +261,6 @@
     <string name="delete_this_security_key_record">Diesen Sicherheitsschlüssel-Datensatz löschen?</string>
     <string name="delete_this_vault">Diesen Vault löschen?</string>
     <string name="delete_vault">Vault löschen</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">Löschen ist endgültig und läuft über die Lane oder Root. Es werden nur Ordner von Apps aufgelistet, die nicht installiert sind.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Das Löschen des Vault löscht jeden Login, Passkey und 2FA-Code darin. Es gibt kein Rückgängig und keine Wiederherstellung.</string>
     <string name="deny">Verweigern</string>
     <string name="deny_all">Alle verweigern</string>
@@ -465,7 +463,6 @@
     <string name="no_grant_snapshot_recorded">Kein Erteilungs-Schnappschuss aufgezeichnet.</string>
     <string name="no_installed_modules_found">Keine installierten Module gefunden</string>
     <string name="no_interfaces_found">Keine Schnittstellen gefunden.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">Keine Überreste - jeder Ordner gehört zu einer installierten App.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">Keine Mail-App gefunden — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">Keine Mediendateien gefunden.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">Keine Module gefunden — ist das sovereign-modules-Repo live?</string>
@@ -1292,8 +1289,6 @@
     <string name="fmt_expires_in">⏱ Läuft ab in %1$d:%2$s – keine Antwort gilt als Ablehnung</string>
     <string name="fmt_red_flags">⚠ %1$d Warnsignal(e) – vor dem Installieren lesen:</string>
     <string name="fmt_and_n_more_files">…und %1$d weitere Dateien.</string>
-    <string name="fmt_leftover_folders">%1$d übrig gebliebene(r) Ordner:</string>
-    <string name="fmt_deleted">%1$s gelöscht</string>
     <string name="fmt_current_grants">Aktuelle Freigaben: %1$d</string>
     <string name="fmt_renamed_to">Umbenannt in %1$s</string>
     <string name="fmt_showing_first_80">Die ersten 80 von %1$d Einträgen werden angezeigt.</string>
@@ -1374,10 +1369,6 @@
     <string name="fp_pkg_gained">+%1$s hat %2$s bekommen</string>
     <string name="fp_pkg_lost">-%1$s hat %2$s nicht mehr</string>
     <string name="fp_and_n_more_period">…und %1$d weitere.</string>
-    <string name="fp_corpse_title">Leichenfinder</string>
-    <string name="fp_corpse_desc">Ordner in Android/data und Android/media, die bereits deinstallierte Apps zurückgelassen haben.</string>
-    <string name="fp_cant_read_base">%1$s kann ohne Lane oder Root nicht gelesen werden: %2$s</string>
-    <string name="fp_scan_leftovers">Nach Überresten suchen</string>
     <string name="fp_rootprofiles_title">Root-Profile</string>
     <string name="fp_rootprofiles_desc">Speichere die aktuelle Liste der Root-Freigaben als benanntes Profil. Wendest du es später an, wird jede Freigabe entzogen, die nicht im Snapshot ist.</string>
     <string name="fp_grant_bullet">• %1$s · %2$d× verwendet</string>
@@ -1413,7 +1404,6 @@
     <string name="fp_paste_failed">Einfügen fehlgeschlagen: %1$s</string>
     <string name="fp_pick_newname">Wähle einen neuen Namen ohne Schrägstriche.</string>
     <string name="fp_rename_failed">Umbenennen fehlgeschlagen: %1$s</string>
-    <string name="fp_delete_failed">Löschen fehlgeschlagen: %1$s</string>
     <string name="fp_sideload_title">Sideload-Tracker</string>
     <string name="fp_sideload_desc">Apps, die nicht aus dem Play Store stammen, mit Hinweis, wenn sich ihre Version ändert.</string>
     <string name="fp_updated">aktualisiert %1$s</string>

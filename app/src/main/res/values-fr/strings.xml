@@ -194,7 +194,6 @@
     <string name="confirm">Confirmer</string>
     <string name="confirm_25th_word">Confirmer le 25e mot</string>
     <string name="confirm_decoy_pin">Confirmer le PIN leurre</string>
-    <string name="confirm_delete">Confirmer la suppression</string>
     <string name="confirm_it_s_you">Confirmez que c\'est vous</string>
     <string name="confirm_master_password">Confirmer le mot de passe principal</string>
     <string name="confirm_new_decoy_pin">Confirmer le nouveau PIN leurre</string>
@@ -262,7 +261,6 @@
     <string name="delete_this_security_key_record">Supprimer cet enregistrement de clé de sécurité ?</string>
     <string name="delete_this_vault">Supprimer ce vault ?</string>
     <string name="delete_vault">Supprimer le Vault</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">La suppression est permanente et passe par la voie ou le root. Seuls les dossiers des applications non installées sont listés.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Supprimer le vault efface chaque identifiant, passkey et code 2FA qu\'il contient. Il n\'y a ni annulation ni récupération.</string>
     <string name="deny">Refuser</string>
     <string name="deny_all">Tout refuser</string>
@@ -465,7 +463,6 @@
     <string name="no_grant_snapshot_recorded">Aucun instantané d\'autorisations enregistré.</string>
     <string name="no_installed_modules_found">Aucun module installé trouvé</string>
     <string name="no_interfaces_found">Aucune interface trouvée.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">Aucun reste - chaque dossier appartient à une application installée.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">Aucune application de messagerie trouvée — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">Aucun fichier multimédia trouvé.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">Aucun module trouvé — le dépôt sovereign-modules est-il en ligne ?</string>
@@ -1292,8 +1289,6 @@
     <string name="fmt_expires_in">⏱ Expire dans %1$d:%2$s – sans réponse, c\'est un refus</string>
     <string name="fmt_red_flags">⚠ %1$d signal(aux) d\'alerte – à lire avant l\'installation :</string>
     <string name="fmt_and_n_more_files">…et %1$d fichiers de plus.</string>
-    <string name="fmt_leftover_folders">%1$d dossier(s) résiduel(s) :</string>
-    <string name="fmt_deleted">%1$s supprimé</string>
     <string name="fmt_current_grants">Autorisations actuelles : %1$d</string>
     <string name="fmt_renamed_to">Renommé en %1$s</string>
     <string name="fmt_showing_first_80">Affichage des 80 premières entrées sur %1$d.</string>
@@ -1374,10 +1369,6 @@
     <string name="fp_pkg_gained">+%1$s a obtenu %2$s</string>
     <string name="fp_pkg_lost">-%1$s n\'a plus %2$s</string>
     <string name="fp_and_n_more_period">…et %1$d de plus.</string>
-    <string name="fp_corpse_title">Chasseur de restes</string>
-    <string name="fp_corpse_desc">Dossiers laissés dans Android/data et Android/media par des apps déjà désinstallées.</string>
-    <string name="fp_cant_read_base">Impossible de lire %1$s sans la voie ou le root : %2$s</string>
-    <string name="fp_scan_leftovers">Chercher les restes</string>
     <string name="fp_rootprofiles_title">Profils root</string>
     <string name="fp_rootprofiles_desc">Enregistrez la liste actuelle des autorisations root comme profil nommé. L\'appliquer plus tard retire toute autorisation absente de l\'instantané.</string>
     <string name="fp_grant_bullet">• %1$s · utilisé %2$d×</string>
@@ -1413,7 +1404,6 @@
     <string name="fp_paste_failed">Échec du collage : %1$s</string>
     <string name="fp_pick_newname">Choisissez un nouveau nom sans barre oblique.</string>
     <string name="fp_rename_failed">Échec du renommage : %1$s</string>
-    <string name="fp_delete_failed">Échec de la suppression : %1$s</string>
     <string name="fp_sideload_title">Suivi des sideloads</string>
     <string name="fp_sideload_desc">Les apps qui ne viennent pas du Play Store, avec une alerte quand leur version change.</string>
     <string name="fp_updated">mis à jour %1$s</string>

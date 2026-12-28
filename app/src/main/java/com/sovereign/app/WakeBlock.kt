@@ -109,8 +109,11 @@ object WakeBlock {
 
     private suspend fun blocked(): Set<String> = WakeCore.parseBlocked(RootShell.execute(WakeCore.blockedCommand(user)))
 
-    suspend fun scan(context: Context): List<App> = withContext(Dispatchers.IO) {
-        val awake = WakeCore.parse(RootShell.execute(WakeCore.STATS_COMMAND))
+    suspend fun scan(context: Context): List<App> =
+        list(context, WakeCore.parse(RootShell.execute(WakeCore.STATS_COMMAND)))
+
+    /** The apps behind these uids, plus every blocked one. */
+    suspend fun list(context: Context, awake: Map<Int, Long>): List<App> = withContext(Dispatchers.IO) {
         val off = blocked()
         val needed = needed(context)
         val pm = context.packageManager

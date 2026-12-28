@@ -194,7 +194,6 @@
     <string name="confirm">Подтвердить</string>
     <string name="confirm_25th_word">Подтвердить 25-е слово</string>
     <string name="confirm_decoy_pin">Подтвердить PIN приманки</string>
-    <string name="confirm_delete">Подтвердить удаление</string>
     <string name="confirm_it_s_you">Подтверди, что это ты</string>
     <string name="confirm_master_password">Подтвердить главный пароль</string>
     <string name="confirm_new_decoy_pin">Подтвердить новый PIN приманки</string>
@@ -262,7 +261,6 @@
     <string name="delete_this_security_key_record">Удалить эту запись ключа безопасности?</string>
     <string name="delete_this_vault">Удалить этот сейф?</string>
     <string name="delete_vault">Удалить сейф</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">Удаление необратимо и выполняется через канал или рут. Перечислены только папки приложений, которые не установлены.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Удаление сейфа стирает каждый логин, ключ доступа и код 2FA в нём. Отмены и восстановления нет.</string>
     <string name="deny">Запретить</string>
     <string name="deny_all">Запретить всё</string>
@@ -465,7 +463,6 @@
     <string name="no_grant_snapshot_recorded">Снимок разрешений не записан.</string>
     <string name="no_installed_modules_found">Установленные модули не найдены</string>
     <string name="no_interfaces_found">Интерфейсы не найдены.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">Нет остатков — каждая папка принадлежит установленному приложению.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">Почтовое приложение не найдено — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">Медиафайлы не найдены.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">Модули не найдены — репозиторий sovereign-modules работает?</string>
@@ -1292,8 +1289,6 @@
     <string name="fmt_expires_in">⏱ Истекает через %1$d:%2$s – без ответа считается отказом</string>
     <string name="fmt_red_flags">⚠ Тревожных признаков: %1$d – прочитай перед установкой:</string>
     <string name="fmt_and_n_more_files">…и ещё файлов: %1$d.</string>
-    <string name="fmt_leftover_folders">Оставшихся папок: %1$d:</string>
-    <string name="fmt_deleted">Удалено: %1$s</string>
     <string name="fmt_current_grants">Текущих разрешений: %1$d</string>
     <string name="fmt_renamed_to">Переименовано в %1$s</string>
     <string name="fmt_showing_first_80">Показаны первые 80 из %1$d записей.</string>
@@ -1374,10 +1369,6 @@
     <string name="fp_pkg_gained">+%1$s получил %2$s</string>
     <string name="fp_pkg_lost">-%1$s больше не имеет %2$s</string>
     <string name="fp_and_n_more_period">…и ещё %1$d.</string>
-    <string name="fp_corpse_title">Поиск остатков</string>
-    <string name="fp_corpse_desc">Папки в Android/data и Android/media, оставленные уже удалёнными приложениями.</string>
-    <string name="fp_cant_read_base">Невозможно прочитать %1$s без канала или рута: %2$s</string>
-    <string name="fp_scan_leftovers">Искать остатки</string>
     <string name="fp_rootprofiles_title">Профили рута</string>
     <string name="fp_rootprofiles_desc">Сохрани текущий список рут-разрешений как именованный профиль. Применение профиля позже отзовёт все разрешения, которых нет в снимке.</string>
     <string name="fp_grant_bullet">• %1$s · использовано %2$d×</string>
@@ -1413,7 +1404,6 @@
     <string name="fp_paste_failed">Не удалось вставить: %1$s</string>
     <string name="fp_pick_newname">Выбери новое имя без косых черт.</string>
     <string name="fp_rename_failed">Не удалось переименовать: %1$s</string>
-    <string name="fp_delete_failed">Не удалось удалить: %1$s</string>
     <string name="fp_sideload_title">Слежение за sideload</string>
     <string name="fp_sideload_desc">Приложения не из Play Маркета, с отметкой при смене версии.</string>
     <string name="fp_updated">обновлено %1$s</string>

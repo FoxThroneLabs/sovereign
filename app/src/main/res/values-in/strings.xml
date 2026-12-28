@@ -194,7 +194,6 @@
     <string name="confirm">Konfirmasi</string>
     <string name="confirm_25th_word">Konfirmasi kata ke-25</string>
     <string name="confirm_decoy_pin">Konfirmasi PIN Umpan</string>
-    <string name="confirm_delete">Konfirmasi hapus</string>
     <string name="confirm_it_s_you">Konfirmasi ini kamu</string>
     <string name="confirm_master_password">Konfirmasi Kata Sandi Utama</string>
     <string name="confirm_new_decoy_pin">Konfirmasi PIN Umpan Baru</string>
@@ -262,7 +261,6 @@
     <string name="delete_this_security_key_record">Hapus catatan kunci keamanan ini?</string>
     <string name="delete_this_vault">Hapus vault ini?</string>
     <string name="delete_vault">Hapus Vault</string>
-    <string name="deleting_is_permanent_and_goes_through_the_lane">Penghapusan bersifat permanen dan berjalan melalui jalur atau root. Hanya folder aplikasi yang tidak terpasang yang dicantumkan.</string>
     <string name="deleting_the_vault_erases_every_login_passkey_an">Menghapus vault akan menghapus semua login, passkey, dan kode 2FA di dalamnya. Tidak ada cara membatalkan dan tidak ada pemulihan.</string>
     <string name="deny">Tolak</string>
     <string name="deny_all">Tolak semua</string>
@@ -465,7 +463,6 @@
     <string name="no_grant_snapshot_recorded">Tidak ada snapshot pemberian yang tercatat.</string>
     <string name="no_installed_modules_found">Tidak ada modul terpasang ditemukan</string>
     <string name="no_interfaces_found">Tidak ada antarmuka ditemukan.</string>
-    <string name="no_leftovers_every_folder_belongs_to_an_installe">Tidak ada sisa - setiap folder milik aplikasi terpasang.</string>
     <string name="no_mail_app_found_teamsovereignlabs_gmail_com">Tidak ada aplikasi email ditemukan — teamsovereignlabs@gmail.com</string>
     <string name="no_media_files_found">Tidak ada file media ditemukan.</string>
     <string name="no_modules_found_is_the_sovereign_modules_repo_l">Tidak ada modul ditemukan — apakah repo sovereign-modules live?</string>
@@ -1292,8 +1289,6 @@
     <string name="fmt_expires_in">⏱ Berakhir dalam %1$d:%2$s – tidak menjawab berarti menolak</string>
     <string name="fmt_red_flags">⚠ %1$d tanda bahaya – baca sebelum memasang:</string>
     <string name="fmt_and_n_more_files">…dan %1$d file lagi.</string>
-    <string name="fmt_leftover_folders">%1$d folder sisa:</string>
-    <string name="fmt_deleted">%1$s dihapus</string>
     <string name="fmt_current_grants">Izin saat ini: %1$d</string>
     <string name="fmt_renamed_to">Diganti nama menjadi %1$s</string>
     <string name="fmt_showing_first_80">Menampilkan 80 pertama dari %1$d entri.</string>
@@ -1374,10 +1369,6 @@
     <string name="fp_pkg_gained">+%1$s mendapat %2$s</string>
     <string name="fp_pkg_lost">-%1$s tidak lagi punya %2$s</string>
     <string name="fp_and_n_more_period">…dan %1$d lagi.</string>
-    <string name="fp_corpse_title">Pencari sisa</string>
-    <string name="fp_corpse_desc">Folder di Android/data dan Android/media yang ditinggalkan aplikasi yang sudah kamu hapus.</string>
-    <string name="fp_cant_read_base">Tidak bisa membaca %1$s tanpa jalur atau root: %2$s</string>
-    <string name="fp_scan_leftovers">Pindai sisa</string>
     <string name="fp_rootprofiles_title">Profil root</string>
     <string name="fp_rootprofiles_desc">Simpan daftar izin root saat ini sebagai profil bernama. Menerapkannya nanti akan mencabut setiap izin yang tidak ada di snapshot.</string>
     <string name="fp_grant_bullet">• %1$s · dipakai %2$d×</string>
@@ -1413,7 +1404,6 @@
     <string name="fp_paste_failed">Gagal menempel: %1$s</string>
     <string name="fp_pick_newname">Pilih nama baru tanpa garis miring.</string>
     <string name="fp_rename_failed">Gagal mengganti nama: %1$s</string>
-    <string name="fp_delete_failed">Gagal menghapus: %1$s</string>
     <string name="fp_sideload_title">Pelacak sideload</string>
     <string name="fp_sideload_desc">Aplikasi yang tidak berasal dari Play Store, dengan tanda saat versinya berubah.</string>
     <string name="fp_updated">diperbarui %1$s</string>

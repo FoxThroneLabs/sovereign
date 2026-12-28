@@ -1,0 +1,18 @@
+# Folders apps make in the main storage, outside Android/, and who makes them.
+# folder|app name|package package ("com.name.*" = every package starting so)
+# Only well-known ones. No backup tools, emulators or recoveries: those folders are kept on purpose.
+WhatsApp|WhatsApp|com.whatsapp
+WhatsApp Business|WhatsApp Business|com.whatsapp.w4b
+Telegram|Telegram|org.telegram.* org.thunderdog.challegram tw.nekomimi.* nekox.messenger org.forkgram.* org.forkclient.* com.exteragram.* com.radolyn.* uz.unnarsx.* xyz.nextalone.* it.octogram.*
+viber|Viber|com.viber.voip
+Xender|Xender|cn.xender
+SHAREit|SHAREit|com.lenovo.anyshare.*
+UCDownloads|UC Browser|com.UCMobile.*
+CamScanner|CamScanner|com.intsig.camscanner
+PicsArt|Picsart|com.picsart.studio
+BeautyPlus|BeautyPlus|com.commsource.beautyplus
+zedge|Zedge|net.zedge.android
+netease|NetEase|com.netease.*
+BaiduMap|Baidu Maps|com.baidu.BaiduMap
+gameloft|Gameloft|com.gameloft.*
+osmand|OsmAnd|net.osmand net.osmand.*
