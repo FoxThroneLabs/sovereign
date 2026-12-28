@@ -56,6 +56,15 @@ class FoxgateFitTest {
     }
 
     @Test
+    fun theCarouselsFoxIsInTheMiddleOfTheRings() {
+        for ((w, h) in screens) for (n in 5..7) for (teleport in listOf(true, false)) {
+            val r = FoxgateFit.fit("carousel", names(n, false), w, h, teleport)
+            assertEquals(w / 2f, r.fox.x, 0.5f)
+            assertEquals((r.top + r.bottom) / 2f, r.fox.y, 0.5f)
+        }
+    }
+
+    @Test
     fun aTinyScreenLosesThePortalNotAButton() {
         val r = FoxgateFit.fit("side_rail", names(8, true), 320f, 568f, true)
         assertEquals(null, r.portal)

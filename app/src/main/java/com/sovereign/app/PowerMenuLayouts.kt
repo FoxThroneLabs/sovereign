@@ -99,7 +99,7 @@ object PowerMenuLayouts {
     /** Where the fox sits for a layout, in the same 0..1 space as [positions]. */
     fun foxAnchor(id: String): Pair<Float, Float> = when (id) {
         "crown_arc" -> 0.5f to 0.86f
-        "carousel" -> 0.5f to 0.28f
+        "carousel" -> 0.5f to 0.5f
         "chandelier" -> 0.5f to 0.92f
         "cascade" -> 0.92f to 0.2f
         "side_rail" -> 0.30f to 0.5f
