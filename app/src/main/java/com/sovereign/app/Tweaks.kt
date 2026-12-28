@@ -315,6 +315,10 @@ fun SovereignTweaks() {
         BootAnimationCard()
         SystemFontCard()
         AppFirewallCard()
+        AppPartsCard()
+        BootScriptsCard()
+        MemoryTuningCard()
+        RescueBackupCard()
         DeviceInfoCard()
     }
 

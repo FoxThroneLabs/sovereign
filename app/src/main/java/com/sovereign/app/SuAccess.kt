@@ -95,6 +95,7 @@ object SuAccess {
         CoroutineScope(Dispatchers.IO).launch {
             seedWatch(app)
             AppFirewall.refreshIfStale()
+            AppParts.reapply(app)
         }
     }
 
