@@ -73,6 +73,8 @@ locked phones. Open source under GPL-3.0.
 - Passkeys
 - QR code scanning and CSV import
 - Vault backups
+- Type by USB (root): the phone types a saved login into a computer like a USB
+  keyboard, with nothing to install there. Seven keyboard layouts (new in 1.1.54)
 
 ## Backups
 
@@ -130,6 +132,19 @@ locked phones. Open source under GPL-3.0.
   can't be downloaded again, such as the ones for IMEI and signal, plus the boot
   parts, in one zip that is checked after saving. It only reads; there is no
   restore button (new in 1.1.52)
+- Crash Catcher (root), in the Tweaks tab: which apps crash or freeze, how often
+  and why, from the records Android keeps for a few days (new in 1.1.54)
+- Phone as a USB stick (root), in the Tweaks tab: start a computer from an ISO
+  file on your phone. The computer can only read it. Discs that only work as a
+  CD, such as Windows ones, can be 2.3 GB at most (new in 1.1.54)
+- Who's Talking (root), in the Tweaks tab: which apps are online right now and
+  which company is at the other end, with a Block button. No VPN, and the list
+  of companies is on your phone (new in 1.1.54)
+- Per-app settings (root, Shizuku or Foxlink), in the Tweaks tab: a refresh
+  rate, brightness or screen rotation for just the apps you pick, which goes
+  back when you leave them (new in 1.1.54)
+- Wakelock blocker (root), in Wakelock Detective in the Boost tab: stop an app
+  that keeps your phone awake from running in the background (new in 1.1.54)
 - Device name editor (root): change the model, brand and maker name that
   apps see, with a button to go back to the original (new in 1.1.39)
 - App Lock: lock the apps you pick behind your fingerprint or screen lock.
