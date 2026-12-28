@@ -609,7 +609,7 @@
     <string name="auto_woke_look">Look now</string>
     <string name="auto_woke_failed">Couldn\'t read Android\'s records. This needs root or Foxlink.</string>
     <string name="auto_woke_since">Since %1$s</string>
-    <string name="auto_woke_screen_total">The screen turned on %1$d times</string>
+    <string name="auto_woke_screen_total">Times the screen turned on: %1$d</string>
     <string name="auto_woke_pickup">You picked up or moved the phone: %1$d</string>
     <string name="auto_woke_tap">You tapped the screen: %1$d</string>
     <string name="auto_woke_power">Power button: %1$d</string>
@@ -617,12 +617,12 @@
     <string name="auto_woke_other_you">Other buttons and gestures: %1$d</string>
     <string name="auto_woke_android">Android itself: %1$d</string>
     <string name="auto_woke_apps">Apps, by themselves: %1$d</string>
-    <string name="auto_woke_sleep_total">Woken from sleep in the last day: %1$d times</string>
+    <string name="auto_woke_sleep_total">Woken from sleep in the last day: %1$d</string>
     <string name="auto_woke_who">Which apps did it</string>
     <string name="auto_woke_who_desc">Tap an app to see when and why. Block stops it from running unless you have it open.</string>
     <string name="auto_woke_none">No app woke your phone. Look again after a night on battery.</string>
-    <string name="auto_woke_screen_times">Turned the screen on: %1$d times</string>
-    <string name="auto_woke_sleep_times">Woke it from sleep in the last day: %1$d times</string>
+    <string name="auto_woke_screen_times">Turned the screen on: %1$d</string>
+    <string name="auto_woke_sleep_times">Woke it from sleep in the last day: %1$d</string>
     <string name="auto_woke_alarm_times">Wake-up alarms since the last full charge: %1$d</string>
     <string name="auto_woke_by_alarm">By an alarm or timer</string>
     <string name="auto_woke_by_wifi">Over Wi-Fi</string>
@@ -636,10 +636,10 @@
     <string name="auto_left_look">Look for leftovers</string>
     <string name="auto_left_failed">Couldn\'t get the full list of your apps and folders, so nothing is shown. This needs root or Foxlink.</string>
     <string name="auto_left_none">No leftovers. Every app folder belongs to an app on your phone.</string>
-    <string name="auto_left_found">%1$d folders without their app, %2$s</string>
-    <string name="auto_left_all">Delete %1$d folders without personal files</string>
-    <string name="auto_left_personal">Has %1$d photos, videos, music files or documents that may be yours</string>
-    <string name="auto_left_confirm_personal">There are %1$d photos, videos, music files or documents in here. They may be your own. Save the ones you want to keep first.</string>
+    <string name="auto_left_found">Folders without their app: %1$d (%2$s)</string>
+    <string name="auto_left_all">Delete all without personal files (%1$d)</string>
+    <string name="auto_left_personal">Photos, videos, music files or documents inside: %1$d. They may be yours.</string>
+    <string name="auto_left_confirm_personal">Photos, videos, music files or documents in here: %1$d. They may be your own. Save the ones you want to keep first.</string>
     <string name="auto_left_confirm">This deletes %1$s for good. It can\'t be undone.</string>
     <string name="auto_left_not_all">Some folders were left alone. Their app may be back, or the phone didn\'t allow it.</string>
 </resources>
