@@ -299,7 +299,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Каждое установленное тобой приложение может уведомлять вовремя. Чистый телефон.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Каждый логин, ключ доступа и код 2FA в этом сейфе стирается навсегда. Отмены и восстановления нет — сначала экспортируй резервную копию, если что-то из этого может понадобиться.\n\nТвой сейф-приманка отдельный и НЕ удаляется.\n\nВведи главный пароль для подтверждения.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Каждый логин, ключ доступа и код 2FA в этом сейфе стирается навсегда. Отмены и восстановления нет.\n\nВведи PIN сейфа для подтверждения.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Всё на этой странице запланировано для v2. Ничего из этого ещё не активно — значок v2 означает именно это.</string>
     <string name="expiry_mm_yy">Срок действия (ММ/ГГ)</string>
     <string name="export">Экспорт</string>
     <string name="export_backup">Экспорт резервной копии</string>

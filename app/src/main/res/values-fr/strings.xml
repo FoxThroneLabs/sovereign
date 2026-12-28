@@ -299,7 +299,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Chaque application que vous avez installée peut vous notifier à temps. Téléphone propre.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Chaque identifiant, passkey et code 2FA de ce vault est effacé, définitivement. Il n\'y a ni annulation ni récupération — exportez d\'abord une sauvegarde si vous pourriez avoir besoin de quoi que ce soit.\n\nVotre vault leurre est distinct et n\'est PAS supprimé.\n\nSaisissez votre mot de passe principal pour confirmer.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Chaque identifiant, passkey et code 2FA de ce vault est effacé, définitivement. Il n\'y a ni annulation ni récupération.\n\nSaisissez le PIN de votre vault pour confirmer.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Tout sur cette page est prévu pour la v2. Rien n\'est encore actif — le badge v2 signifie exactement cela.</string>
     <string name="expiry_mm_yy">Expiration (MM/AA)</string>
     <string name="export">Exporter</string>
     <string name="export_backup">Exporter la sauvegarde</string>

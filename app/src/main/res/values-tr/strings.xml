@@ -299,7 +299,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Kurduğun her uygulama sana zamanında bildirim gönderebilir. Temiz telefon.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Bu kasadaki her giriş, passkey ve 2FA kodu silinir, sonsuza dek. Geri alma yok ve kurtarma yok — herhangi birine ihtiyacın olabilecekse önce bir yedek dışa aktar.\n\nYem kasan ayrıdır ve silinMEZ.\n\nOnaylamak için ana parolanı gir.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Bu kasadaki her giriş, passkey ve 2FA kodu silinir, sonsuza dek. Geri alma yok ve kurtarma yok.\n\nOnaylamak için kasa PIN\'ini gir.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Bu sayfadaki her şey v2 için planlanmıştır. Henüz hiçbiri aktif değil — v2 rozeti tam olarak bunu ifade eder.</string>
     <string name="expiry_mm_yy">Son kullanma (AA/YY)</string>
     <string name="export">Dışa Aktar</string>
     <string name="export_backup">Yedeği Dışa Aktar</string>

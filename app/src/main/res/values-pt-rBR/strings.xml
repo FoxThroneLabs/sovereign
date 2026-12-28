@@ -299,7 +299,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Todos os apps que você instalou podem notificá-lo a tempo. Telefone limpo.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Todos os logins, passkeys e códigos 2FA neste cofre serão apagados, para sempre. Não há como desfazer nem recuperar — exporte um backup primeiro se você puder precisar de algo.\n\nSeu cofre de isca é separado e NÃO será excluído.\n\nDigite sua senha mestra para confirmar.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Todos os logins, passkeys e códigos 2FA neste cofre serão apagados, para sempre. Não há como desfazer nem recuperar.\n\nDigite o PIN do seu cofre para confirmar.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Tudo nesta página está planejado para a v2. Nada disso está ativo ainda — o selo v2 significa exatamente isso.</string>
     <string name="expiry_mm_yy">Validade (MM/AA)</string>
     <string name="export">Exportar</string>
     <string name="export_backup">Exportar backup</string>

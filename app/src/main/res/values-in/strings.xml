@@ -299,7 +299,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Setiap aplikasi yang kamu pasang bisa memberitahumu tepat waktu. Ponsel bersih.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Setiap login, passkey, dan kode 2FA di vault ini dihapus, untuk selamanya. Tidak ada urungkan dan tidak ada pemulihan — ekspor cadangan terlebih dahulu jika kamu mungkin memerlukan salah satunya.\n\nVault umpan kamu terpisah dan TIDAK dihapus.\n\nMasukkan kata sandi utama kamu untuk mengonfirmasi.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Setiap login, passkey, dan kode 2FA di vault ini dihapus, untuk selamanya. Tidak ada urungkan dan tidak ada pemulihan.\n\nMasukkan PIN vault kamu untuk mengonfirmasi.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Semua yang ada di halaman ini direncanakan untuk v2. Belum ada yang aktif — lencana v2 berarti tepat itu.</string>
     <string name="expiry_mm_yy">Kedaluwarsa (BB/TT)</string>
     <string name="export">Ekspor</string>
     <string name="export_backup">Ekspor Cadangan</string>

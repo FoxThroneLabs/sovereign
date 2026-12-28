@@ -302,7 +302,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Cada aplicación que instalaste puede avisarte a tiempo. Teléfono limpio.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Cada inicio de sesión, passkey y código 2FA de esta bóveda se borrará, para siempre. No hay forma de deshacerlo ni de recuperarla — exporta primero una copia si podrías necesitar algo de su contenido.\n\nTu bóveda señuelo es independiente y NO se eliminará.\n\nIntroduce tu contraseña maestra para confirmar.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Cada inicio de sesión, passkey y código 2FA de esta bóveda se borrará, para siempre. No hay forma de deshacerlo ni de recuperarla.\n\nIntroduce el PIN de tu bóveda para confirmar.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Todo lo de esta página está planeado para la v2. Nada está activo aún — la insignia v2 significa exactamente eso.</string>
     <string name="expiry_mm_yy">Caducidad (MM/AA)</string>
     <string name="export">Exportar</string>
     <string name="export_backup">Exportar copia de seguridad</string>

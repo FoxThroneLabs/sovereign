@@ -299,7 +299,6 @@
     <string name="every_app_you_installed_can_notify_you_on_time_c">Jede App, die du installiert hast, kann dich pünktlich benachrichtigen. Sauberes Telefon.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i">Jeder Login, Passkey und 2FA-Code in diesem Vault wird gelöscht, für immer. Es gibt kein Rückgängig und keine Wiederherstellung — exportiere zuerst ein Backup, falls du irgendetwas davon noch brauchen könntest.\n\nDein Decoy-Vault ist separat und wird NICHT gelöscht.\n\nGib dein Master-Passwort zur Bestätigung ein.</string>
     <string name="every_login_passkey_and_2fa_code_in_this_vault_i_2">Jeder Login, Passkey und 2FA-Code in diesem Vault wird gelöscht, für immer. Es gibt kein Rückgängig und keine Wiederherstellung.\n\nGib deine Vault-PIN zur Bestätigung ein.</string>
-    <string name="everything_on_this_page_is_planned_for_v2_none_o">Alles auf dieser Seite ist für v2 geplant. Nichts davon ist bisher aktiv — das v2-Abzeichen bedeutet genau das.</string>
     <string name="expiry_mm_yy">Gültig bis (MM/JJ)</string>
     <string name="export">Exportieren</string>
     <string name="export_backup">Backup exportieren</string>

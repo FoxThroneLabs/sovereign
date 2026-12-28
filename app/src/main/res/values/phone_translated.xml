@@ -583,6 +583,7 @@
     <string name="auto_aset_rot_auto">Auto-rotate</string>
     <string name="auto_aset_rot_up">Upright</string>
     <string name="auto_aset_rot_side">Sideways</string>
+    <string name="auto_vote_page">Features on this page require community votes. Vote in the Sovereign Discord or on Patreon. None of them is active yet.</string>
     <string name="auto_vote_time_title">App time machine</string>
     <string name="auto_vote_time_1">Keeps the old version of an app before it updates (root)</string>
     <string name="auto_vote_time_2">One tap brings the old version back if the update is bad</string>

@@ -16923,7 +16923,7 @@ fun RoadmapScreen(onBack: () -> Unit) {
         TabHeader("🗺️", "v2 Roadmap", tr(R.string.what_s_coming_in_the_next_version))
 
         Text(
-            text = stringResource(R.string.everything_on_this_page_is_planned_for_v2_none_o),
+            text = tr(R.string.auto_vote_page),
             color = Color.Gray,
             fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
