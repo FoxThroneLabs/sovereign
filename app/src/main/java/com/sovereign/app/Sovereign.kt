@@ -16307,7 +16307,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = stringResource(R.string.what_s_coming_in_the_next_version),
+                                text = tr(R.string.auto_vote_subtitle),
                                 color = Color.Gray,
                                 fontSize = 12.sp
                             )
@@ -16920,7 +16920,7 @@ fun RoadmapScreen(onBack: () -> Unit) {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        TabHeader("🗺️", "v2 Roadmap", tr(R.string.what_s_coming_in_the_next_version))
+        TabHeader("🗺️", "v2 Roadmap", tr(R.string.auto_vote_subtitle))
 
         Text(
             text = tr(R.string.auto_vote_page),
