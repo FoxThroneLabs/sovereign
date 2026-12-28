@@ -9,7 +9,7 @@
 # the second gadget goes, which breaks USB until a restart.
 #
 # Prints: @@none (no USB gadget to add to), @@nohid (kernel can't be a keyboard),
-#         @@busy, @@ready, @@state <what the computer did>, @@back
+#         @@stick (the phone is a USB stick now), @@busy, @@ready, @@state <what the computer did>, @@back
 
 G=${SOV_GADGET:-/config/usb_gadget}
 C=${SOV_UDC:-/sys/class/udc}
@@ -61,6 +61,9 @@ take_out() {
   # Debugging closing its side late lets the port go once more.
   for i in 1 2 3 4 5 6; do sleep 0.5; bind 10; done
 }
+
+# Taking the port now would pull a USB stick out of a computer that runs from it.
+[ -L "$CFG/mass_storage.sov" ] && { say stick; exit 5; }
 
 # Left over from a time this was killed.
 take_out

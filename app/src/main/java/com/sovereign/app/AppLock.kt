@@ -356,9 +356,11 @@ class AppLockService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenOffReceiver, filter)
         refreshImes()
+        AppSettings.reset(this)
     }
 
     override fun onDestroy() {
+        AppSettings.reset(this)
         try { unregisterReceiver(screenOffReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
@@ -401,6 +403,7 @@ class AppLockService : AccessibilityService() {
         if (AppLock.authInProgress) return
         if (pkg in AppLockCore.TRANSIENT || pkg in imes) return
         if (!isForeground(pkg, cls)) return
+        AppSettings.front(this, pkg, isActivity(pkg, cls))
         if (!AppLock.needsLock(this, pkg)) return
         cover(pkg, retries = 3)
     }

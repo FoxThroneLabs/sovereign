@@ -311,15 +311,18 @@ fun SovereignTweaks() {
         StatusBarCard()
         PowerMenuTweaksCard()
         DisplayTweaksCard()
+        AppSettingsCard()
         SystemlessHostsCard()
         BootAnimationCard()
         SystemFontCard()
         AppFirewallCard()
+        NetTalkCard()
         AppPartsCard()
         BootScriptsCard()
         MemoryTuningCard()
         RescueBackupCard()
         CrashCatcherCard()
+        UsbStickCard()
         DeviceInfoCard()
     }
 

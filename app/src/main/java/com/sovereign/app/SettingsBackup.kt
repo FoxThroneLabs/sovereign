@@ -24,7 +24,7 @@ import java.io.File
  */
 object SettingsBackup {
 
-    private val EXCLUDED_FILES = setOf("sage_keys_secure")
+    private val EXCLUDED_FILES = setOf("sage_keys_secure", AppSettings.BEFORE_PREFS)
     private const val KIND = "sovereign-settings-backup"
 
     private fun keyExcluded(key: String): Boolean = key.startsWith("beta_")

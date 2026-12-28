@@ -151,7 +151,7 @@ object UsbKeysCore {
 
 /** One time of being a keyboard. */
 class UsbKeyboard {
-    enum class State { STARTING, WAITING, READY, UNSUPPORTED, FAILED, CLOSED }
+    enum class State { STARTING, WAITING, READY, UNSUPPORTED, FAILED, STICK, CLOSED }
 
     private val _state = MutableStateFlow(State.STARTING)
     val state: StateFlow<State> = _state
@@ -174,7 +174,7 @@ class UsbKeyboard {
                     p.inputStream.bufferedReader().forEachLine { line -> heard(line.trim()) }
                     p.waitFor()
                 } catch (_: Exception) { }
-                if (_state.value != State.UNSUPPORTED && _state.value != State.FAILED) _state.value = State.CLOSED
+                if (_state.value !in setOf(State.UNSUPPORTED, State.FAILED, State.STICK)) _state.value = State.CLOSED
             }
         }
     }
@@ -182,6 +182,7 @@ class UsbKeyboard {
     private fun heard(line: String) {
         when {
             line == "@@none" || line == "@@nohid" -> _state.value = State.UNSUPPORTED
+            line == "@@stick" -> _state.value = State.STICK
             line == "@@busy" -> _state.value = State.FAILED
             line == "@@ready" -> _state.value = State.WAITING
             line.startsWith("@@state ") -> _state.value = if (line == "@@state configured") State.READY else State.WAITING
@@ -282,6 +283,7 @@ fun UsbTypeDialog(username: String, password: String, onDismiss: () -> Unit) {
                 UsbKeyboard.State.READY -> R.string.auto_usb_ready
                 UsbKeyboard.State.UNSUPPORTED -> R.string.auto_usb_unsupported
                 UsbKeyboard.State.FAILED -> R.string.auto_usb_failed
+                UsbKeyboard.State.STICK -> R.string.auto_usb_stick
                 UsbKeyboard.State.CLOSED -> R.string.auto_usb_closed
             }),
             color = if (state == UsbKeyboard.State.READY) Color(0xFF4ADE80) else Color(0xFFFBBF24), fontSize = 14.sp, fontWeight = FontWeight.Bold,
