@@ -39,7 +39,8 @@ locked phones. Open source under GPL-3.0.
   app store
 - Module repository search
 - View a module's code before you install it
-- Install gate with signing and revocation checks
+- Install gate with signing and revocation checks, for module updates too
+  (updates since 1.1.52)
 - Virtual spaces: switch between module sets to find which module is
   causing a conflict
 - WebUI support for modules that use it
@@ -104,7 +105,21 @@ locked phones. Open source under GPL-3.0.
 - System font changer (root): pick your own font file for the phone's text
   and emoji, or go back to the phone's own. No module needed (new in 1.1.39)
 - Per-app internet blocker (root): cut any app off from Wi-Fi, mobile data
-  or both. Blocks stay after a restart, and no VPN is used (new in 1.1.39)
+  or both. Blocks stay after a restart, and no VPN is used (new in 1.1.39).
+  Also covers apps in a work profile (new in 1.1.52)
+- Tracker & autostart blocker (root), in the Tweaks tab: switch off the ad and
+  tracking parts inside your apps and stop apps from starting themselves, one
+  app at a time or all trackers at once, with one tap to undo (new in 1.1.52)
+- Boot scripts (root), in the Tweaks tab: write or import your own commands,
+  try them, read their output, and have them run after each start. They pause
+  by themselves if the phone keeps going down after starting (new in 1.1.52)
+- Memory tuning (root), in the Tweaks tab: choose how big Android's compressed
+  memory is and how early it is used. A new size starts after a restart, and it
+  pauses by itself like boot scripts do (new in 1.1.52)
+- Rescue backup (root), in the Tweaks tab: saves the parts of your phone that
+  can't be downloaded again, such as the ones for IMEI and signal, plus the boot
+  parts, in one zip that is checked after saving. It only reads; there is no
+  restore button (new in 1.1.52)
 - Device name editor (root): change the model, brand and maker name that
   apps see, with a button to go back to the original (new in 1.1.39)
 - App Lock: lock the apps you pick behind your fingerprint or screen lock.
@@ -176,6 +191,10 @@ locked phones. Open source under GPL-3.0.
   when you plug in a locked phone. Tap or unplug to close it. Plugging in is
   noticed by Sovereign's power menu module, so it needs root with Zygisk;
   the preview works without (new in 1.1.51)
+- Fox volume panel (Designs tab, root with Zygisk): the volume keys show the fox
+  in its portal instead of the phone's slider, in your Foxgate design. The three
+  dots open every volume and the ring, vibrate and silent buttons. Off until you
+  turn it on (new in 1.1.52)
 - Edge Lighting (Boost tab): the edge of the screen lights up when a
   notification arrives, in the color you pick (new in 1.1.51)
 - A store for root apps
