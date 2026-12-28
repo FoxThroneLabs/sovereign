@@ -187,6 +187,8 @@ class NewRootToolsTest {
         assertTrue(on.startsWith("cmd appops set --user 0 com.a RUN_ANY_IN_BACKGROUND ignore && "))
         assertTrue(on.contains("deviceidle whitelist -com.a"))
         assertFalse(on.contains("WAKE_LOCK"))
+        assertTrue(on.contains("stop-app --user 0 com.a"))
+        assertFalse(WakeCore.command("com.a", 0, block = false, exempt = false, old = false).contains("stop-app"))
         val off = WakeCore.command("com.a", 10, block = false, exempt = true, old = true)
         assertTrue(off.contains("--user 10 com.a RUN_IN_BACKGROUND default"))
         assertTrue(off.contains("deviceidle whitelist +com.a"))

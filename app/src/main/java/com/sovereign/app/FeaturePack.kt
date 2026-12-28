@@ -358,7 +358,7 @@ fun WakelockCard() {
                             if (out.isEmpty()) listOf(context.getString(R.string.fp_no_wakelocks_held)) else out
                         }
                     }
-                    val stats = RootShell.execute("dumpsys batterystats | grep -i \"wake lock\" | head -n 40")
+                    val stats = RootShell.execute("dumpsys batterystats | grep -i \"wake lock\" | grep -v \" realtime *$\" | head -n 40")
                     history = when {
                         stats.startsWith("Error") -> context.getString(R.string.fp_battery_stats_unavail, stats)
                         stats.isBlank() -> context.getString(R.string.fp_no_wakelock_lines)

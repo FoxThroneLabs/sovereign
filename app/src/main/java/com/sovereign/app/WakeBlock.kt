@@ -82,8 +82,9 @@ object WakeCore {
         val ops = listOfNotNull("RUN_ANY_IN_BACKGROUND", "RUN_IN_BACKGROUND".takeIf { old })
         return ops.joinToString(" && ") { "cmd appops set --user $user $pkg $it $mode" } +
             (if (exempt) " && cmd deviceidle whitelist ${if (block) "-" else "+"}$pkg >/dev/null" else "") +
-            // Else Android waits a minute before it treats the app as being in the background.
-            (if (block) " && { cmd activity make-uid-idle --user $user $pkg >/dev/null 2>&1; true; }" else "") + " && echo @@OK"
+            // The limit keeps things from starting; what already runs with a notification has to be
+            // closed. stop-app came with Android 13 and, unlike force-stop, leaves the app's alarms alone.
+            (if (block) " && { cmd activity stop-app --user $user $pkg || cmd activity make-uid-idle --user $user $pkg; true; } >/dev/null 2>&1" else "") + " && echo @@OK"
     }
 
     fun parseExempt(out: String): Set<String> =

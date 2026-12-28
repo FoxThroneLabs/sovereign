@@ -531,5 +531,5 @@
     <string name="auto_wake_more">Show all</string>
     <string name="auto_wake_less">Show less</string>
     <string name="auto_wake_failed">Android didn\'t take this change.</string>
-    <string name="auto_wake_confirm">It can only run while it\'s open. Messages, calls, alarms and music from it can stop or come late. Don\'t block messengers, alarm clocks or health apps. Tap Blocked to undo it.</string>
+    <string name="auto_wake_confirm">It closes now, and from then on it only runs while it\'s open. Messages, calls, alarms and music from it can stop or come late. Don\'t block messengers, alarm clocks or health apps. Tap Blocked to undo it.</string>
 </resources>
