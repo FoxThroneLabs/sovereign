@@ -11,12 +11,13 @@ package com.sovereign.powermenu;
  *
  * Off unless Sovereign wrote its design to Settings.Global (KEY). Android's slider
  * shows when that is empty, when Sovereign isn't installed (the pictures are in its
- * APK), while a screen reader explores by touch, after the panel's "..." button, and
- * after any failure here.
+ * APK), while a screen reader explores by touch, and after any failure here.
  */
 
 import android.app.Application;
+import android.app.KeyguardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.AssetManager;
 import android.database.ContentObserver;
 import android.graphics.Bitmap;
@@ -24,7 +25,6 @@ import android.graphics.BitmapFactory;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.util.SparseArray;
@@ -36,6 +36,8 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -44,7 +46,7 @@ final class FoxVolume {
     /** "effect;background;accent;secondary;ring" (colours RRGGBB), written by Sovereign; empty = off. */
     static final String KEY = "sovereign_fox_volume";
     private static final String CALLBACKS = "com.android.systemui.plugins.VolumeDialogController$Callbacks";
-    private static final long STOCK_MS = 5_000;
+    private static final int FIRST_REMOTE = 100;   // volumes of other devices start here
 
     private static Application app;
     private static String pkg;
@@ -55,13 +57,24 @@ final class FoxVolume {
 
     private static volatile FoxVolumePanel.Look look;   // null: off
     private static volatile boolean broken;
-    private static volatile long stockUntil;
     private static FoxVolumePanel panel;
 
-    // The volume that is being changed, as System UI last reported it.
-    static int stream = AudioManager.STREAM_MUSIC, level, min, max = 1;
-    static boolean muted;
-    static String label = "";
+    /** One volume, as System UI last reported it. */
+    static final class Row {
+        int stream = AudioManager.STREAM_MUSIC, level, min, max = 1;
+        boolean muted;
+        String label = "";
+
+        boolean silent() { return muted || level == 0; }
+        boolean remote() { return stream >= FIRST_REMOTE; }
+        float share() { return silent() ? 0 : (level - min) / (float) (max - min); }
+    }
+
+    /** The volume that is being changed. */
+    static Row now = new Row();
+    /** The volumes the full panel shows, left to right. */
+    static List<Row> rows = new ArrayList<>();
+    static int ringer = AudioManager.RINGER_MODE_NORMAL;
     private static final SparseArray<Integer> lastLoud = new SparseArray<>();
 
     private FoxVolume() {}
@@ -128,50 +141,57 @@ final class FoxVolume {
 
     private static boolean foxTurn() {
         if (look == null || broken) return false;
-        long now = SystemClock.uptimeMillis();
-        if (now < stockUntil) {
-            stockUntil = now + STOCK_MS;   // still on Android's slider: stay there
-            return false;
-        }
         AccessibilityManager am = app.getSystemService(AccessibilityManager.class);
         return am == null || !am.isTouchExplorationEnabled();
     }
 
     // ---- what the panel asks for ----
 
-    static void setLevel(int want) {
-        want = Math.max(min, Math.min(max, want));
-        if (want > min) lastLoud.put(stream, want);
-        ask("setStreamVolume", stream, want);
+    static void setLevel(Row row, int want) {
+        want = Math.max(row.min, Math.min(row.max, want));
+        if (want > row.min) lastLoud.put(row.stream, want);
+        ask("setStreamVolume", row.stream, want);
+    }
+
+    /** The volume keys follow the slider that was touched last. */
+    static void setActive(Row row) {
+        if (row.stream != now.stream) ask("setActiveStream", row.stream);
     }
 
     static void toggleMute() {
-        if (stream == AudioManager.STREAM_RING) {
-            AudioManager am = app.getSystemService(AudioManager.class);
-            boolean normal = am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
-            boolean canVibrate = Boolean.TRUE.equals(ask("hasVibrator"));
-            ask("setRingerMode", !normal ? AudioManager.RINGER_MODE_NORMAL
-                    : canVibrate ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_SILENT);
-        } else if (isSilent()) {
-            Integer back = lastLoud.get(stream);
-            setLevel(back != null ? back : min + Math.max(1, (max - min) / 3));
+        if (now.stream == AudioManager.STREAM_RING) {
+            setRinger(ringer != AudioManager.RINGER_MODE_NORMAL ? AudioManager.RINGER_MODE_NORMAL
+                    : canVibrate() ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_SILENT);
+        } else if (now.silent()) {
+            Integer back = lastLoud.get(now.stream);
+            setLevel(now, back != null ? back : now.min + Math.max(1, (now.max - now.min) / 3));
         } else {
-            setLevel(min);
+            setLevel(now, now.min);
         }
     }
 
-    static boolean isSilent() { return muted || level == 0; }
+    static boolean canVibrate() { return Boolean.TRUE.equals(ask("hasVibrator")); }
+
+    static void setRinger(int mode) { ask("setRingerMode", mode); }
+
+    /** The settings can't open over the lock screen. */
+    static boolean canOpenSettings() {
+        KeyguardManager km = app.getSystemService(KeyguardManager.class);
+        return km == null || !km.isKeyguardLocked();
+    }
+
+    static void openSettings() {
+        panel.hide(false);
+        try {
+            app.startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "no sound settings", e);
+        }
+    }
 
     static void visible(boolean on) { ask("notifyVisible", on); }
 
     static void touched() { ask("userActivity"); }
-
-    /** The "..." button: Android's own slider, with its other volumes and settings. */
-    static void showStock() {
-        stockUntil = SystemClock.uptimeMillis() + STOCK_MS;
-        panel.hide(false);
-        toOthers("onShowRequested", lastShow);
-    }
 
     private static Object[] lastShow;
 
@@ -180,10 +200,6 @@ final class FoxVolume {
         try {
             if (panel != null && panel.look != look) { panel.hide(false); panel = null; }
             if (panel == null) panel = new FoxVolumePanel(app, look);
-            if (stockUntil != 0) {
-                stockUntil = 0;
-                toOthers("onDismissRequested", new Object[]{1});
-            }
             panel.show();
         } catch (Throwable t) {
             fail("show", t);
@@ -296,22 +312,51 @@ final class FoxVolume {
     private static void state(Object s) throws Exception {
         int active = (int) get(s, "activeStream");
         SparseArray<?> all = (SparseArray<?>) get(s, "states");
-        Object st = all.get(active);
-        if (st == null) return;   // nothing is being changed yet
-        stream = active;
-        level = (int) get(st, "level");
-        min = (int) get(st, "levelMin");
-        max = Math.max(min + 1, (int) get(st, "levelMax"));
-        muted = (boolean) get(st, "muted");
-        if (!isSilent() && level > min) lastLoud.put(stream, level);
+        ringer = (int) get(s, "ringerModeInternal");
+        Row current = row(all, active);
+        if (current != null) now = current;   // else nothing is being changed yet
+
+        List<Row> list = new ArrayList<>();
+        add(list, all, AudioManager.STREAM_ALARM);
+        add(list, all, AudioManager.STREAM_NOTIFICATION);
+        add(list, all, AudioManager.STREAM_RING);
+        if (active == AudioManager.STREAM_VOICE_CALL || active == 6 /* a call over Bluetooth */) add(list, all, active);
+        add(list, all, AudioManager.STREAM_MUSIC);
+        // Volumes of other devices; the one in use always, and not so many that the panel is too wide.
+        for (int i = 0; i < all.size() && list.size() < 6; i++) {
+            int id = all.keyAt(i);
+            if (id >= FIRST_REMOTE && id != active) add(list, all, id);
+        }
+        if (active >= FIRST_REMOTE) {
+            if (list.size() == 6) list.remove(5);
+            add(list, all, active);
+        }
+        rows = list;
+        if (panel != null) panel.changed();
+    }
+
+    private static void add(List<Row> list, SparseArray<?> all, int stream) throws Exception {
+        Row r = row(all, stream);
+        if (r != null) list.add(r);
+    }
+
+    private static Row row(SparseArray<?> all, int stream) throws Exception {
+        Object st = all.get(stream);
+        if (st == null) return null;
+        Row r = new Row();
+        r.stream = stream;
+        r.level = (int) get(st, "level");
+        r.min = (int) get(st, "levelMin");
+        r.max = Math.max(r.min + 1, (int) get(st, "levelMax"));
+        r.muted = (boolean) get(st, "muted");
+        if (!r.silent() && r.level > r.min) lastLoud.put(stream, r.level);
         String remote = (String) get(st, "remoteLabel");
         int name = (int) get(st, "name");
-        String l = remote;
-        if (l == null || l.isEmpty()) {
-            try { l = name > 0 ? app.getString(name) : ""; } catch (RuntimeException e) { l = ""; }
+        r.label = remote;
+        if (r.label == null || r.label.isEmpty()) {
+            try { r.label = name > 0 ? app.getString(name) : ""; } catch (RuntimeException e) { r.label = ""; }
         }
-        label = l;
-        if (panel != null) panel.changed();
+        return r;
     }
 
     // Calls the controller by name. Newer versions add a flag at the end (do it now

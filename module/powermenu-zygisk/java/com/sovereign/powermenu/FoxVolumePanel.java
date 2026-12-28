@@ -3,7 +3,8 @@ package com.sovereign.powermenu;
 /*
  * The fox volume panel: draws and handles one volume bar at the edge of the screen,
  * in the look of the Foxgate design picked in Sovereign. The handle is the fox in the
- * burning portal ring; it turns to stone when muted.
+ * burning portal ring; it turns to stone when muted. The three dots open the full
+ * panel: the ring / vibrate / silent buttons and a bar with its own fox per volume.
  *
  * Two windows, so the effects never block the app underneath: a wide one that only
  * draws, and a narrow one over the bar that takes the touches.
@@ -30,6 +31,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.media.AudioManager;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -43,6 +45,7 @@ import android.view.accessibility.AccessibilityManager;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -51,7 +54,10 @@ final class FoxVolumePanel {
     private static final float MUTE_Y = BOT + 70, MORE_Y = BOT + 116, BUTTON_R = 19, TOUCH_W = 104, CARD = 52;
     private static final float TAU = (float) (Math.PI * 2);
     private static final int WINDOW_TYPE = 2020;   // TYPE_VOLUME_OVERLAY
-    private static final int SHOW_MS = 3000;
+    private static final int SHOW_MS = 3000, SHOW_FULL_MS = 5000;
+    // The full panel, on the same heights as the single bar (it starts FULL_UP above it).
+    private static final float FULL_UP = 66, FULL_H = 524, STEP = 62, FULL_HW = 15, FULL_MR = 25, MARGIN = 10;
+    private static final float RINGER_Y = -26, PERCENT_Y = 30, ICON_Y = BOT + 48, FOOT_Y = BOT + 96;
 
     /** One design: its effect, colours and ready-made pictures. */
     static final class Look {
@@ -141,6 +147,88 @@ final class FoxVolumePanel {
         }
     }
 
+    /** Google's Material icons (Apache License 2.0), on a 24 x 24 board. */
+    private enum Icon {
+        BELL("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32V4c0,-0.83 "
+            + "-0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z"),
+        BELL_OFF("M20,18.69L7.84,6.14 5.27,3.49 4,4.76l2.8,2.8v0.01c-0.52,0.99 -0.8,2.16 "
+            + "-0.8,3.42v5l-2,2v1h13.73l2,2L21,19.72l-1,-1.03zM12,22c1.11,0 2,-0.89 2,-2h-4c0,1.11 0.89,2 "
+            + "2,2zM18,14.68V11c0,-3.08 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 "
+            + "-1.5,1.5v0.68c-0.5,0.12 -0.98,0.3 -1.43,0.55L18,14.68z"),
+        VIBRATE("M0,15h2V9H0v6zM3,17h2V7H3v10zM22,9v6h2V9h-2zM19,17h2V7h-2v10zM16.5,3h-9C6.67,3 6,3.67 "
+            + "6,4.5v15c0,0.83 0.67,1.5 1.5,1.5h9c0.83,0 1.5,-0.67 1.5,-1.5v-15c0,-0.83 -0.67,-1.5 "
+            + "-1.5,-1.5zM16,19H8V5h8v14z"),
+        ALARM("M22,5.72l-4.6,-3.86 -1.29,1.53 4.6,3.86L22,5.72zM7.88,3.39L6.6,1.86 2,5.71l1.29,1.53 "
+            + "4.59,-3.85zM12.5,8H11v6l4.75,2.85 0.75,-1.23 -4,-2.37V8zM12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9c4.97,0 "
+            + "9,-4.03 9,-9s-4.03,-9 -9,-9zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7 -3.13,7 -7,7z"),
+        RING("M23.71,16.67C20.66,13.78 16.54,12 12,12 7.46,12 3.34,13.78 0.29,16.67c-0.18,0.18 -0.29,0.43 "
+            + "-0.29,0.71 0,0.28 0.11,0.53 0.29,0.71l2.48,2.48c0.18,0.18 0.43,0.29 0.71,0.29 0.27,0 0.52,-0.11 "
+            + "0.7,-0.28 0.79,-0.74 1.69,-1.36 2.66,-1.85 0.33,-0.16 0.56,-0.5 0.56,-0.9v-3.1c1.45,-0.48 3,-0.73 "
+            + "4.6,-0.73s3.15,0.25 4.6,0.72v3.1c0,0.39 0.23,0.74 0.56,0.9 0.98,0.49 1.87,1.12 2.66,1.85 0.18,0.18 "
+            + "0.43,0.28 0.7,0.28 0.28,0 0.53,-0.11 0.71,-0.29l2.48,-2.48c0.18,-0.18 0.29,-0.43 0.29,-0.71 0,-0.28 "
+            + "-0.12,-0.52 -0.3,-0.7zM21.16,6.26l-1.41,-1.41 -3.56,3.55 1.41,1.41zM13,2h-2v5h2V2zM6.4,9.81L7.81,8.4 "
+            + "4.26,4.84 2.84,6.26z"),
+        MUSIC("M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"),
+        CALL("M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 "
+            + "2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 "
+            + "0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 "
+            + "-0.25,1.02l-2.2,2.2z"),
+        SCREEN("M20,18c1.1,0 1.99,-0.9 1.99,-2L22,6c0,-1.1 -0.9,-2 -2,-2H4c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 "
+            + "2,2H0v2h24v-2h-4zM4,6h16v10H4V6z"),
+        GEAR("M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94 0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 "
+            + "0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 "
+            + "-1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 "
+            + "-0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 "
+            + "-0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 "
+            + "0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 "
+            + "0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 "
+            + "0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 "
+            + "0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 "
+            + "-3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z");
+
+        final Path shape = new Path();
+
+        Icon(String d) {
+            // The few path commands these icons use: M m L l H h V v C c S s Z z.
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("([A-Za-z])([^A-Za-z]*)").matcher(d);
+            float x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0;   // the pen, the figure's start, the last curve's handle
+            while (m.find()) {
+                char op = m.group(1).charAt(0), kind = Character.toLowerCase(op);
+                boolean rel = op == kind;
+                if (kind == 'z') { shape.close(); x = sx; y = sy; cx = x; cy = y; continue; }
+                String[] n = m.group(2).trim().split("[ ,]+");
+                int take = kind == 'c' ? 6 : kind == 's' ? 4 : kind == 'h' || kind == 'v' ? 1 : 2;
+                for (int i = 0; i + take <= n.length; i += take) {
+                    float[] v = new float[take];
+                    for (int j = 0; j < take; j++) {
+                        boolean across = kind == 'h' || kind != 'v' && j % 2 == 0;
+                        v[j] = Float.parseFloat(n[i + j]) + (rel ? across ? x : y : 0);
+                    }
+                    float hx = 2 * x - cx, hy = 2 * y - cy;
+                    if (kind == 'h') x = v[0];
+                    else if (kind == 'v') y = v[0];
+                    else { x = v[take - 2]; y = v[take - 1]; }
+                    cx = x; cy = y;
+                    if (kind == 'c') { shape.cubicTo(v[0], v[1], v[2], v[3], x, y); cx = v[2]; cy = v[3]; }
+                    else if (kind == 's') { shape.cubicTo(hx, hy, v[0], v[1], x, y); cx = v[0]; cy = v[1]; }
+                    else if (kind == 'm' && i == 0) { shape.moveTo(x, y); sx = x; sy = y; }
+                    else shape.lineTo(x, y);
+                }
+            }
+        }
+
+        static Icon of(FoxVolume.Row r) {
+            if (r.remote()) return SCREEN;
+            switch (r.stream) {
+                case AudioManager.STREAM_ALARM: return ALARM;
+                case AudioManager.STREAM_NOTIFICATION: return BELL;
+                case AudioManager.STREAM_RING: return RING;
+                case AudioManager.STREAM_MUSIC: return MUSIC;
+                default: return CALL;
+            }
+        }
+    }
+
     final Look look;
     private final Context context;
     private final WindowManager wm;
@@ -150,8 +238,13 @@ final class FoxVolumePanel {
 
     private boolean on, leaving, left;
     private float u = 1, x0 = W - EDGE;        // px per board unit, the bar's centre
-    private float shown, appear;               // what is drawn now, 0..1
+    private float appear;                      // 0..1
+    private final Map<Integer, Float> shown = new HashMap<>();   // the drawn share per volume, 0..1
+    private boolean full, gear, vibrates;
+    private float boardW = W;
+    private List<FoxVolume.Row> rows = Collections.emptyList();
     private boolean dragging;
+    private FoxVolume.Row drag;                // the volume under the finger
     private float finger;
     private long born, lastFrame;
     private int sentLevel = -1;
@@ -178,23 +271,46 @@ final class FoxVolumePanel {
         if (!on) {
             DisplayMetrics dm = new DisplayMetrics();
             wm.getDefaultDisplay().getRealMetrics(dm);
-            u = dm.density * Math.min(1f, dm.heightPixels / dm.density / (H + 20));
+            rows = FoxVolume.rows;
+            full = full && !rows.isEmpty();
+            float room = Math.min(1f, dm.heightPixels / dm.density / ((full ? FULL_H : H) + 20));
+            if (full) room = Math.min(room, dm.widthPixels / dm.density / (cardWidth() + 2 * MARGIN));
+            u = dm.density * room;
+            boardW = full ? dm.widthPixels / u : W;
             left = FoxVolume.onLeft(context);
             x0 = left ? EDGE : W - EDGE;
+            gear = full && FoxVolume.canOpenSettings();
+            vibrates = full && FoxVolume.canVibrate();
             mutedText = FoxVolume.mutedText(context);
             appear = 0;
-            shown = target();
+            shown.clear();
             sentLevel = -1;
             dragging = false;
             born = lastFrame = SystemClock.uptimeMillis();
-            wm.addView(board, window(W, H + 2 * PAD, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, "SovereignVolume"));
+            wm.addView(board, window(boardW, (full ? FULL_H : H) + 2 * PAD, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, "SovereignVolume"));
             on = true;
-            wm.addView(grip, window(TOUCH_W, H, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            wm.addView(grip, window(full ? cardWidth() + MARGIN : TOUCH_W, full ? FULL_H : H, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, "SovereignVolumeTouch"));
             FoxVolume.visible(true);
         }
         stay();
         board.invalidate();
+    }
+
+    private float cardWidth() { return rows.size() * STEP + 18; }
+
+    /** The centre of a bar in the full panel, on the board. */
+    private float columnX(int i) {
+        float x = MARGIN + 9 + STEP / 2;
+        return left ? x + i * STEP : boardW - x - (rows.size() - 1 - i) * STEP;
+    }
+
+    /** The three dots: the same windows again, bigger. */
+    private void expand() {
+        hide(false);
+        full = true;
+        show();
+        appear = 0.3f;
     }
 
     private WindowManager.LayoutParams window(float width, float height, int flags, String title) {
@@ -217,7 +333,7 @@ final class FoxVolumePanel {
 
     private void stay() {
         board.removeCallbacks(leave);
-        int ms = SHOW_MS;
+        int ms = full ? SHOW_FULL_MS : SHOW_MS;
         AccessibilityManager am = context.getSystemService(AccessibilityManager.class);
         if (am != null) ms = am.getRecommendedTimeoutMillis(ms, AccessibilityManager.FLAG_CONTENT_CONTROLS);
         board.postDelayed(leave, ms);
@@ -237,24 +353,36 @@ final class FoxVolumePanel {
         on = false;
         leaving = false;
         dragging = false;
+        full = false;
         try { wm.removeViewImmediate(board); } catch (RuntimeException ignored) {}
         try { wm.removeViewImmediate(grip); } catch (RuntimeException ignored) {}
         FoxVolume.visible(false);
     }
 
     /** System UI reported a new volume. */
-    void changed() { if (on) board.invalidate(); }
-
-    private float target() {
-        if (dragging) return finger;
-        if (FoxVolume.isSilent()) return 0;
-        return (FoxVolume.level - FoxVolume.min) / (float) (FoxVolume.max - FoxVolume.min);
+    void changed() {
+        if (!on) return;
+        if (full && !leaving) {
+            boolean same = rows.size() == FoxVolume.rows.size();
+            for (int i = 0; same && i < rows.size(); i++) same = rows.get(i).stream == FoxVolume.rows.get(i).stream;
+            if (same) {
+                rows = FoxVolume.rows;
+            } else if (!dragging) {   // a volume came or went (a call, another device): lay out again
+                expand();
+                appear = 1;
+            }
+        }
+        board.invalidate();
     }
+
+    private boolean held(FoxVolume.Row r) { return dragging && drag != null && drag.stream == r.stream; }
+
+    private float target(FoxVolume.Row r) { return held(r) ? finger : r.share(); }
 
     // ---- touch ----
 
     private final class Grip extends View {
-        private int button;   // 1 mute, 2 more
+        private int button;   // 1 mute, 2 more, 3 the ringer row, 4 settings
 
         Grip(Context c) {
             super(c);
@@ -275,16 +403,23 @@ final class FoxVolumePanel {
         }
 
         private boolean touch(MotionEvent e) {
-            float y = e.getY() / u;
+            float y = e.getY() / u - (full ? FULL_UP : 0);
+            float x = full ? e.getX() / u + (left ? 0 : boardW - cardWidth() - MARGIN) : 0;   // on the board
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_OUTSIDE:
                     hide(true);
                     return true;
                 case MotionEvent.ACTION_DOWN:
                     if (leaving) show();
-                    button = y > (MUTE_Y + MORE_Y) / 2 ? 2 : y > MUTE_Y - BUTTON_R - 5 ? 1 : 0;
+                    if (full) button = y < RINGER_Y + 30 ? 3 : y > FOOT_Y - 24 ? 4 : 0;
+                    else button = y > (MUTE_Y + MORE_Y) / 2 ? 2 : y > MUTE_Y - BUTTON_R - 5 ? 1 : 0;
                     dragging = button == 0;
-                    if (dragging) slide(y);
+                    if (dragging) {
+                        drag = full ? rows.get(nearest(x)) : FoxVolume.now;
+                        sentLevel = -1;
+                        if (full) FoxVolume.setActive(drag);
+                        slide(y);
+                    }
                     FoxVolume.touched();
                     break;
                 case MotionEvent.ACTION_MOVE:
@@ -298,7 +433,17 @@ final class FoxVolumePanel {
                         FoxVolume.toggleMute();
                     } else if (button == 2 && Math.abs(y - MORE_Y) < BUTTON_R + 8) {
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                        FoxVolume.showStock();
+                        expand();
+                        return true;
+                    } else if (button == 3 && y < RINGER_Y + 34) {
+                        for (int mode = 0; mode < 3; mode++) {
+                            if (mode == AudioManager.RINGER_MODE_VIBRATE && !vibrates || Math.abs(x - ringerX(mode)) > 32) continue;
+                            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                            FoxVolume.setRinger(mode);
+                        }
+                    } else if (button == 4 && gear && Math.abs(x - gearX()) < 32) {
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        FoxVolume.openSettings();
                         return true;
                     }
                     break;
@@ -314,12 +459,28 @@ final class FoxVolumePanel {
 
         private void slide(float y) {
             finger = Math.max(0, Math.min(1, (BOT - y) / (BOT - TOP)));
-            int want = FoxVolume.min + Math.round(finger * (FoxVolume.max - FoxVolume.min));
+            int want = drag.min + Math.round(finger * (drag.max - drag.min));
             if (want == sentLevel) return;
             if (sentLevel != -1) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             sentLevel = want;
-            FoxVolume.setLevel(want);
+            FoxVolume.setLevel(drag, want);
         }
+
+        private int nearest(float x) {
+            int best = 0;
+            for (int i = 1; i < rows.size(); i++) if (Math.abs(x - columnX(i)) < Math.abs(x - columnX(best))) best = i;
+            return best;
+        }
+    }
+
+    private float cardMiddle() { return (columnX(0) + columnX(rows.size() - 1)) / 2; }
+
+    private float gearX() { return cardMiddle() + cardWidth() / 2 - 31; }
+
+    /** Ring, vibrate, silent from left to right (AudioManager counts them the other way round). */
+    private float ringerX(int mode) {
+        float step = vibrates ? cardWidth() * 0.29f : cardWidth() * 0.2f;
+        return cardMiddle() + (mode == AudioManager.RINGER_MODE_NORMAL ? -step : mode == AudioManager.RINGER_MODE_SILENT ? step : 0);
     }
 
     // ---- drawing ----
@@ -370,25 +531,119 @@ final class FoxVolumePanel {
                 long now = SystemClock.uptimeMillis();
                 float dt = Math.min(0.05f, (now - lastFrame) / 1000f);
                 lastFrame = now;
-                float want = target();
-                shown = moving ? shown + (want - shown) * (1 - (float) Math.exp(-dt * 16)) : want;
-                if (Math.abs(want - shown) < 0.003f) shown = want;
+                if (full) for (FoxVolume.Row r : rows) follow(r, dt, moving);
+                else follow(FoxVolume.now, dt, moving);
                 appear = moving ? Math.max(0, Math.min(1, appear + (leaving ? -dt : dt) / 0.2f)) : (leaving ? 0 : 1);
-                paint(c, moving ? (now - born) / 1000f + 3 : 7.3f);
+                float t = moving ? (now - born) / 1000f + 3 : 7.3f;
+                show = appear * appear * (3 - 2 * appear);
+                if (show > 0) {
+                    c.scale(u, u);
+                    c.translate((left ? -1 : 1) * (1 - show) * 40, PAD + (full ? FULL_UP : 0));
+                    if (full) paintFull(c, t); else paint(c, t);
+                }
                 if (moving) postInvalidateOnAnimation();
             } catch (Throwable t) {
                 post(() -> FoxVolume.fail("draw", t));
             }
         }
 
+        /** Moves the drawn level towards the real one. */
+        private void follow(FoxVolume.Row r, float dt, boolean moving) {
+            float want = target(r);
+            Float at = shown.get(r.stream);
+            float v = at == null || !moving ? want : at + (want - at) * (1 - (float) Math.exp(-dt * 16));
+            shown.put(r.stream, Math.abs(want - v) < 0.003f ? want : v);
+        }
+
+        private float drawn(FoxVolume.Row r) {
+            Float v = shown.get(r.stream);
+            return v == null ? target(r) : v;
+        }
+
+        private boolean live(FoxVolume.Row r) { return held(r) ? finger > 0 : !r.silent(); }
+
+        private String percent(FoxVolume.Row r) {
+            return Math.round(100f * (held(r) ? Math.round(finger * r.max) : r.silent() ? 0 : r.level) / r.max) + "%";
+        }
+
+        private final boolean behind = look.effect.equals("aurora") || look.effect.equals("rays") || look.effect.equals("smoke");
+
+        /** Every volume with its own fox, the ringer buttons on top. */
+        private void paintFull(Canvas c, float t) {
+            float middle = cardMiddle(), half = cardWidth() / 2;
+            int lit = rows.size() - 1;
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i).stream == (dragging ? drag : FoxVolume.now).stream) lit = i;
+            FoxVolume.Row main = rows.get(lit);
+            float f = drawn(main), my = BOT - (BOT - TOP) * f;
+            x0 = columnX(lit);   // the design's effect plays around the volume in use
+            boolean live = live(main);
+            float halo = live ? (look.light ? 0.3f : 0.12f + 0.3f * f) : 0;
+
+            add = false;
+            glow(c, x0, my, 150, look.accent, halo);
+            box.set(middle - half, -FULL_UP + 6, middle + half, FULL_H - FULL_UP - 6);
+            card(c, 36);
+            c.save();
+            path.rewind();
+            path.addRoundRect(box, 36, 36, Path.Direction.CW);
+            c.clipPath(path);
+            glow(c, x0, my, 130, look.accent, halo);
+            c.restore();
+
+            float e = live ? 0.35f + 0.65f * f : 0;
+            add = !look.light;
+            if (behind) effect(c, t, f, my, e);
+            for (int i = 0; i < rows.size(); i++) {
+                FoxVolume.Row r = rows.get(i);
+                float x = columnX(i);
+                bar(c, t + i * 1.7f, x, drawn(r), live(r), FULL_HW, FULL_MR, i == lit ? 18 : 9);
+                words(small, Paint.Align.CENTER, i == lit ? 1 : 0.8f);
+                c.drawText(percent(r), x, PERCENT_Y, small);
+                icon(c, Icon.of(r), x, ICON_Y, i == lit ? 25 : 22, i == lit ? 1 : 0.8f);
+            }
+            add = !look.light && !look.effect.equals("sakura");
+            if (!behind) effect(c, t, f, my, e);
+            add = false;
+
+            // Ring, vibrate, silent: the portal burns around the one in use.
+            for (int mode = 0; mode < 3; mode++) {
+                if (mode == AudioManager.RINGER_MODE_VIBRATE && !vibrates) continue;
+                boolean chosen = mode == FoxVolume.ringer;
+                float x = ringerX(mode);
+                if (chosen) glow(c, x, RINGER_Y, 40, look.accent, 0.4f);
+                button(c, x, RINGER_Y);
+                if (chosen) {
+                    c.save();
+                    c.rotate((float) Math.toDegrees(t * 0.4f), x, RINGER_Y);
+                    picture(c, look.ringLive, x, RINGER_Y, 29, 29, 1);
+                    c.restore();
+                    fill.setColor(alpha(look.light ? 0xFFFCF5 : 0x0A080C, 0.9f * show));   // keeps the icon clear
+                    c.drawCircle(x, RINGER_Y, 18.5f, fill);
+                }
+                icon(c, mode == AudioManager.RINGER_MODE_NORMAL ? Icon.BELL : mode == AudioManager.RINGER_MODE_VIBRATE ? Icon.VIBRATE : Icon.BELL_OFF,
+                        x, RINGER_Y, 21, chosen ? 1 : 0.8f);
+            }
+
+            // Which volume is in use, and the way to the phone's sound settings.
+            float room = half * 2 - 36 - (gear ? 48 : 0);
+            words(small, Paint.Align.LEFT, 0.85f);
+            c.drawText(TextUtils.ellipsize(main.label, small, room, TextUtils.TruncateAt.END).toString(), middle - half + 20, FOOT_Y + 5, small);
+            if (gear) {
+                button(c, gearX(), FOOT_Y);
+                icon(c, Icon.GEAR, gearX(), FOOT_Y, 20, 1);
+            }
+        }
+
+        private void words(TextPaint p, Paint.Align side, float a) {
+            p.setTextAlign(side);
+            p.setColor(alpha(ink, a * show));
+            p.setShadowLayer(5, 0, 0, alpha(look.light ? 0xFFF8E8 : 0, 0.9f * show));
+        }
+
         private void paint(Canvas c, float t) {
-            show = appear * appear * (3 - 2 * appear);
-            if (show <= 0) return;
-            c.scale(u, u);
-            c.translate((left ? -1 : 1) * (1 - show) * 40, PAD);
-            float f = shown, X = x0, my = BOT - (BOT - TOP) * f;
-            boolean live = !FoxVolume.isSilent() || dragging && f > 0;
-            boolean behind = look.effect.equals("aurora") || look.effect.equals("rays") || look.effect.equals("smoke");
+            FoxVolume.Row row = FoxVolume.now;
+            float f = drawn(row), X = x0, my = BOT - (BOT - TOP) * f;
+            boolean live = live(row);
 
             // A halo, then a card in the design's own background colour: reads over any app.
             add = false;
@@ -407,57 +662,13 @@ final class FoxVolumePanel {
             add = !look.light;
             if (behind) effect(c, t, f, my, e);
 
-            // The bar and what fills it.
-            add = false;
-            fill.setBlendMode(null);
-            fill.setColor(alpha(look.light ? 0xFFFCF5 : 0x0A080C, 0.84f * show));
-            pill(X, TOP - HW, BOT + HW, HW);
-            c.drawRoundRect(box, HW, HW, fill);
-            line.setColor(alpha(look.ring, 0.75f * show));
-            line.setStrokeWidth(1.4f);
-            c.drawRoundRect(box, HW, HW, line);
-            if (live) {
-                c.save();
-                pill(X, TOP - HW + 4, BOT + HW - 4, HW - 4);
-                path.rewind();
-                path.addRoundRect(box, HW - 4, HW - 4, Path.Direction.CW);
-                c.clipPath(path);
-                matrix.setScale(1, BOT + HW - my);
-                matrix.postTranslate(0, my);
-                liquidShade.setLocalMatrix(matrix);
-                liquid.setAlpha(Math.round(255 * show));
-                c.drawRect(X - HW, my, X + HW, BOT + HW, liquid);
-                for (int i = 0; i < 16; i++) {
-                    float[] k = seeds[i + 30];
-                    float p = loop(t, 0.22f + k[1] * 0.25f, k[2]);
-                    glow(c, X + (k[0] - 0.5f) * 32, BOT + HW - p * (BOT + HW - my), 7 + k[3] * 10,
-                            k[5] > 0.5f ? 0xFFFFFF : look.soft, 0.34f * sin(p * TAU / 2));
-                }
-                c.restore();
-            }
-
-            // The handle: flames, the portal ring, the fox.
-            add = !look.light;
-            if (live) for (int i = 0; i < 22; i++) {
-                float an = i / 22f * TAU, n = 0.5f + 0.5f * sin(t * (5 + i % 4) + i * 2.1f);
-                float len = MR - 1 + (5 + 15 * f) * n;
-                glow(c, X + cos(an) * len, my + sin(an) * len - 3 * f, 7 + 8 * f, i % 2 == 1 ? look.accent : look.soft,
-                        0.32f * (0.4f + f * 0.6f));
-            }
-            add = false;
-            fill.setColor(alpha(0x08070A, show));
-            c.drawCircle(X, my, MR * 0.86f, fill);
-            c.save();
-            if (live) c.rotate((float) Math.toDegrees(t * 0.4f), X, my);
-            picture(c, live ? look.ringLive : look.ringStone, X, my, MR * 1.13f, MR * 1.13f, 1);
-            c.restore();
-            picture(c, live ? look.foxLive : look.foxStone, X, my, MR * 0.79f, MR * 0.79f, 1);
+            bar(c, t, X, f, live, HW, MR, 22);
 
             add = !look.light && !look.effect.equals("sakura");
             if (!behind) effect(c, t, f, my, e);
             add = false;
 
-            text(c, live, X, my);
+            text(c, row, live, X, my);
             button(c, X, MUTE_Y);
             speaker(c, X, MUTE_Y, live);
             button(c, X, MORE_Y);
@@ -465,11 +676,70 @@ final class FoxVolumePanel {
             for (int i = -1; i < 2; i++) c.drawCircle(X + i * 6.5f, MORE_Y, 2, fill);
         }
 
+        /** One bar, what fills it, and its fox; hw and mr: half its width and the fox's radius. */
+        private void bar(Canvas c, float t, float X, float f, boolean live, float hw, float mr, int flames) {
+            float my = BOT - (BOT - TOP) * f, size = mr / MR;
+            add = false;
+            fill.setBlendMode(null);
+            fill.setColor(alpha(look.light ? 0xFFFCF5 : 0x0A080C, 0.84f * show));
+            pill(X, TOP - hw, BOT + hw, hw);
+            c.drawRoundRect(box, hw, hw, fill);
+            line.setColor(alpha(look.ring, 0.75f * show));
+            line.setStrokeWidth(1.4f);
+            c.drawRoundRect(box, hw, hw, line);
+            if (live) {
+                c.save();
+                pill(X, TOP - hw + 4, BOT + hw - 4, hw - 4);
+                path.rewind();
+                path.addRoundRect(box, hw - 4, hw - 4, Path.Direction.CW);
+                c.clipPath(path);
+                matrix.setScale(1, BOT + hw - my);
+                matrix.postTranslate(0, my);
+                liquidShade.setLocalMatrix(matrix);
+                liquid.setAlpha(Math.round(255 * show));
+                c.drawRect(X - hw, my, X + hw, BOT + hw, liquid);
+                for (int i = 0; i < 16; i++) {
+                    float[] k = seeds[i + 30];
+                    float p = loop(t, 0.22f + k[1] * 0.25f, k[2]);
+                    glow(c, X + (k[0] - 0.5f) * 1.5f * hw, BOT + hw - p * (BOT + hw - my), (7 + k[3] * 10) * size,
+                            k[5] > 0.5f ? 0xFFFFFF : look.soft, 0.34f * sin(p * TAU / 2));
+                }
+                c.restore();
+            }
+
+            // The handle: flames, the portal ring, the fox.
+            add = !look.light;
+            if (live) for (int i = 0; i < flames; i++) {
+                float an = i / (float) flames * TAU, n = 0.5f + 0.5f * sin(t * (5 + i % 4) + i * 2.1f);
+                float len = mr - 1 + (5 + 15 * f) * n * size;
+                glow(c, X + cos(an) * len, my + sin(an) * len - 3 * f, (7 + 8 * f) * (0.35f + 0.65f * size), i % 2 == 1 ? look.accent : look.soft,
+                        0.32f * (0.4f + f * 0.6f));
+            }
+            add = false;
+            fill.setColor(alpha(0x08070A, show));
+            c.drawCircle(X, my, mr * 0.86f, fill);
+            c.save();
+            if (live) c.rotate((float) Math.toDegrees(t * 0.4f), X, my);
+            picture(c, live ? look.ringLive : look.ringStone, X, my, mr * 1.13f, mr * 1.13f, 1);
+            c.restore();
+            picture(c, live ? look.foxLive : look.foxStone, X, my, mr * 0.79f, mr * 0.79f, 1);
+
+        }
+
+        private void icon(Canvas c, Icon icon, float x, float y, float size, float a) {
+            fill.setColor(alpha(look.icon, a * show));
+            c.save();
+            c.translate(x - size / 2, y - size / 2);
+            c.scale(size / 24, size / 24);
+            c.drawPath(icon.shape, fill);
+            c.restore();
+        }
+
         private void pill(float x, float top, float bottom, float half) { box.set(x - half, top, x + half, bottom); }
 
         /** Fills [box] as a card in the design's background colour. */
         private void card(Canvas c, float corner) {
-            fill.setColor(alpha(look.bg, 0.9f * show));
+            fill.setColor(alpha(look.bg, (full ? 0.965f : 0.9f) * show));
             c.drawRoundRect(box, corner, corner, fill);
             line.setColor(alpha(look.ring, 0.35f * show));
             line.setStrokeWidth(1);
@@ -494,24 +764,21 @@ final class FoxVolumePanel {
             fill.setBlendMode(null);
         }
 
-        private void text(Canvas c, boolean live, float X, float my) {
+        private void text(Canvas c, FoxVolume.Row row, boolean live, float X, float my) {
             float x = left ? X + CARD + 22 : X - CARD - 22;
             Paint.Align side = left ? Paint.Align.LEFT : Paint.Align.RIGHT;
-            String s = live ? Math.round(100f * (dragging ? Math.round(shown * FoxVolume.max) : FoxVolume.level) / FoxVolume.max) + "%" : mutedText;
-            for (TextPaint p : new TextPaint[]{big, small}) {
-                p.setTextAlign(side);
-                p.setColor(alpha(ink, (p == big ? 1 : 0.85f) * show));
-                p.setShadowLayer(5, 0, 0, alpha(look.light ? 0xFFF8E8 : 0, 0.9f * show));
-            }
+            String s = live ? percent(row) : mutedText;
+            words(big, side, 1);
+            words(small, side, 0.85f);
             float room = W - EDGE - CARD - 40;
             big.setTextSize(30);
             float w = big.measureText(s);
             if (w > room) big.setTextSize(30 * room / w);
-            float wide = Math.max(big.measureText(s), Math.min(room, small.measureText(FoxVolume.label)));
+            float wide = Math.max(big.measureText(s), Math.min(room, small.measureText(row.label)));
             box.set(left ? x - 14 : x - wide - 14, my - 36, left ? x + wide + 14 : x + 14, my + 26);
             card(c, 20);
             c.drawText(s, x, my + 14, big);
-            c.drawText(TextUtils.ellipsize(FoxVolume.label, small, room, TextUtils.TruncateAt.END).toString(), x, my - 17, small);
+            c.drawText(TextUtils.ellipsize(row.label, small, room, TextUtils.TruncateAt.END).toString(), x, my - 17, small);
         }
 
         private void button(Canvas c, float x, float y) {

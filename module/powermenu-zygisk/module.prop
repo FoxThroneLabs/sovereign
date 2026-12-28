@@ -1,6 +1,6 @@
 id=sovereign_powermenu
 name=Sovereign Power Menu
-version=5.0
-versionCode=5
+version=6.0
+versionCode=6
 author=FoxThrone Labs
 description=Holding power opens Sovereign's Foxgate. Sovereign's own System UI hook (no LSPosed). On the lock screen it asks for your Sovereign lock code first. It also tells Sovereign when the charger is plugged in, for the charge animation and charge alarm, and it can show Sovereign's fox volume panel in place of Android's volume slider. The phone's own menu shows when the Foxgate is off in Sovereign.
