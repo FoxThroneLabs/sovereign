@@ -172,6 +172,9 @@ object AppSettings {
     /** The service starts or stops: whatever is still changed goes back. */
     fun reset(c: Context) { fronts.trySend(Front(c.applicationContext, null, true)) }
 
+    /** Force-stopping Sovereign takes the service away without a word; then this puts things back. */
+    fun leftovers(c: Context) { if (before(c).isNotEmpty() && !AppLock.isServiceRunning(c)) reset(c) }
+
     @Suppress("UNCHECKED_CAST")
     private fun before(c: Context): Map<String, String> = beforePrefs(c).all.filterValues { it is String } as Map<String, String>
 
@@ -209,7 +212,7 @@ fun AppSettingsCard() {
     var tick by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shell = DisplayTweaks.hasShell() }
+    LaunchedEffect(Unit) { shell = DisplayTweaks.hasShell(); AppSettings.leftovers(context) }
     val cfg = remember(tick) { AppSettings.config(context) }
     val watching = remember(tick) { AppLock.isServiceRunning(context) }
 

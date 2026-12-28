@@ -1270,6 +1270,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashReporter.installHandler(applicationContext)
         super.onCreate(savedInstanceState)
+        AppSettings.leftovers(this)
         loadSavedLook(applicationContext)
         val prefs = getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         if (getSharedPreferences("sovereign_prefs", MODE_PRIVATE).getBoolean("sage_alerts_enabled", true)) {
