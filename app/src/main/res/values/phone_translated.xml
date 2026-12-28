@@ -516,6 +516,7 @@
     <string name="auto_crash_too_slow">It took too long to do something Android was waiting for.</string>
     <string name="auto_crash_engine">A crash deep in the app\'s own engine.</string>
     <string name="auto_crash_froze">It stopped answering.</string>
+    <string name="auto_crash_android">Android itself went down and took the app with it. The app is not to blame.</string>
     <string name="auto_crash_own_mistake">A mistake in the app itself. An update may fix it.</string>
     <string name="auto_wake_apps">Apps that kept the phone awake</string>
     <string name="auto_wake_apps_desc">With the screen off, since the last full charge. Blocked apps can only run while you have them open, so they can\'t keep the phone awake.</string>

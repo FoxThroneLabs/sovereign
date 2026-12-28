@@ -60,6 +60,12 @@ object CrashCore {
 
     private val NAME = Regex("^(?:data_app|system_app|system_server)_(crash|anr|native_crash)@([0-9]+)\\.txt(\\.gz)?$")
 
+    /** Only says that the error above it came from another process; it is not the reason. */
+    private const val REMOTE = "Caused by: android.os.RemoteException: Remote stack trace"
+
+    /** "ProcessRecord{b61fec9 23692:com.app/u0a7}": only the name in it helps anyone. */
+    private val RECORD = Regex("ProcessRecord\\{\\S+ [0-9]+:([^/}]+)[^}]*\\}")
+
     fun validName(file: String) = NAME.matches(file)
 
     /** One tar stream: hundreds of separate reads would take ten seconds. */
@@ -77,9 +83,9 @@ object CrashCore {
         val version = Regex("\\((.*)\\)\\s*$").find(pack)?.groupValues?.get(1).orEmpty()
         val body = lines.dropWhile { it.isNotBlank() }.dropWhile { it.isBlank() }
         val reason = when (kind) {
-            Kind.FREEZE -> field("Subject")
+            Kind.FREEZE -> field("Subject").replace(RECORD, "$1")
             Kind.NATIVE -> lines.firstOrNull { it.startsWith("Abort message:") || it.startsWith("signal ") }?.trim().orEmpty()
-            Kind.CRASH -> (body.lastOrNull { it.startsWith("Caused by: ") }?.removePrefix("Caused by: ") ?: body.firstOrNull().orEmpty()).trim()
+            Kind.CRASH -> (body.lastOrNull { it.startsWith("Caused by: ") && !it.startsWith(REMOTE) }?.removePrefix("Caused by: ") ?: body.firstOrNull().orEmpty()).trim()
         }
         return Entry(file, kind, m.groupValues[2].toLong(), pkg, version, reason)
     }
@@ -115,7 +121,7 @@ object CrashCore {
         return found
     }
 
-    enum class Why { MEMORY, NOT_ALLOWED, DATA, MISSING_PART, TOO_SLOW, ENGINE, FROZE, OWN_MISTAKE }
+    enum class Why { MEMORY, NOT_ALLOWED, DATA, MISSING_PART, TOO_SLOW, ENGINE, FROZE, ANDROID, OWN_MISTAKE }
 
     /** Plain words for the usual reasons; only what the record really says. */
     fun why(e: Entry): Why {
@@ -124,7 +130,8 @@ object CrashCore {
             e.kind == Kind.FREEZE -> Why.FROZE
             e.kind == Kind.NATIVE -> Why.ENGINE
             name == "OutOfMemoryError" -> Why.MEMORY
-            name == "SecurityException" -> Why.NOT_ALLOWED
+            name.startsWith("DeadSystem") -> Why.ANDROID
+            name == "SecurityException" || name.endsWith("ServiceStartNotAllowedException") -> Why.NOT_ALLOWED
             name.startsWith("SQLite") -> Why.DATA
             name in setOf("UnsatisfiedLinkError", "ClassNotFoundException", "NoClassDefFoundError", "NoSuchMethodError") -> Why.MISSING_PART
             "DidNotStartInTime" in name || "DidNotStopInTime" in name || name == "TimeoutException" -> Why.TOO_SLOW
@@ -168,6 +175,7 @@ private fun whyText(e: CrashCore.Entry): String = tr(when (CrashCore.why(e)) {
     CrashCore.Why.TOO_SLOW -> R.string.auto_crash_too_slow
     CrashCore.Why.ENGINE -> R.string.auto_crash_engine
     CrashCore.Why.FROZE -> R.string.auto_crash_froze
+    CrashCore.Why.ANDROID -> R.string.auto_crash_android
     CrashCore.Why.OWN_MISTAKE -> R.string.auto_crash_own_mistake
 })
 

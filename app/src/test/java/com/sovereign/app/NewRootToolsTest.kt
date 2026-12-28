@@ -142,6 +142,21 @@ class NewRootToolsTest {
     }
 
     @Test
+    fun crashReasonsNameTheRealCause() {
+        fun crashed(body: String) = CrashCore.parse("system_app_crash@5.txt", "Process: a.b\n\n$body")!!
+        val refused = crashed("java.lang.RuntimeException: Unable to start receiver a.b.C\n\tat x\nCaused by: java.lang.SecurityException: needs a permission\n\tat y\nCaused by: android.os.RemoteException: Remote stack trace:\n\tat z")
+        assertEquals("java.lang.SecurityException: needs a permission", refused.reason)
+        assertEquals(CrashCore.Why.NOT_ALLOWED, CrashCore.why(refused))
+        val direct = crashed("java.lang.SecurityException: no\n\tat y\nCaused by: android.os.RemoteException: Remote stack trace:")
+        assertEquals("java.lang.SecurityException: no", direct.reason)
+        assertEquals(CrashCore.Why.ANDROID, CrashCore.why(crashed("android.os.DeadSystemRuntimeException: android.os.DeadSystemException")))
+        assertEquals(CrashCore.Why.NOT_ALLOWED, CrashCore.why(crashed("android.app.BackgroundServiceStartNotAllowedException: Not allowed to start service")))
+        assertEquals(CrashCore.Why.OWN_MISTAKE, CrashCore.why(crashed("java.io.IOException: Unable to create parent directories of /data/data/a.b/files")))
+        val slow = CrashCore.parse("data_app_anr@5.txt", "Process: a.b\nSubject: Process ProcessRecord{b61fec9 23692:a.b/u0a737} failed to complete startup\n")!!
+        assertEquals("Process a.b failed to complete startup", slow.reason)
+    }
+
+    @Test
     fun crashRecordsComeThroughTar() {
         val dir = createTempDir()
         try {
