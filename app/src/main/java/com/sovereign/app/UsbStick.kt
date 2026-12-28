@@ -53,7 +53,12 @@ object StickCore {
     data class Image(val path: String, val size: Long, val kind: Kind, val label: String) {
         val name get() = path.substringAfterLast('/')
         val mode get() = if (kind == Kind.STICK) "disk" else "cd"
+        /** Windows discs, mostly: the computer would find the end of the disc missing. */
+        val tooBig get() = kind != Kind.STICK && size > DISC_LIMIT
     }
+
+    /** Android's kernel shows a CD drive as 256 minutes of disc at most and leaves the rest out. */
+    const val DISC_LIMIT = (256L * 60 * 75 - 1) * 2048
 
     /** Enough of the start of an image to tell what it is: the disc's boot record is sector 17. */
     const val HEAD = 36864
@@ -102,8 +107,9 @@ object StickCore {
 
     fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
+    /** The script is swapped in whole: the watcher may be reading it at that moment. */
     fun command(script: String, args: String) =
-        "mkdir -p $DIR && chmod 0700 $DIR && echo ${SovBind.b64(script)} | base64 -d > $DIR/run.sh && sh $DIR/run.sh $args"
+        "mkdir -p $DIR && chmod 0700 $DIR && echo ${SovBind.b64(script)} | base64 -d > $DIR/run.$$ && mv -f $DIR/run.$$ $DIR/run.sh && sh $DIR/run.sh $args"
 
     fun startArgs(i: Image) = "start ${i.mode} ${quote(i.path)}"
 
@@ -264,13 +270,14 @@ private fun UsbStickDialog(onDismiss: () -> Unit) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(i.name, color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(listOf(StickCore.size(i.size), i.label).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    when (i.kind) {
+                    if (i.tooBig) Text(tr(R.string.auto_stick_too_big), color = Color(0xFFFBBF24), fontSize = 11.sp)
+                    else when (i.kind) {
                         StickCore.Kind.STICK -> Unit
                         StickCore.Kind.DISC -> Text(tr(R.string.auto_stick_disc), color = Color(0xFFFBBF24), fontSize = 11.sp)
                         StickCore.Kind.FILES -> Text(tr(R.string.auto_stick_files), color = Color(0xFFFBBF24), fontSize = 11.sp)
                     }
                 }
-                StickButton(R.string.auto_stick_use, !busy) { change { UsbStick.start(context, i) } }
+                StickButton(R.string.auto_stick_use, !busy && !i.tooBig) { change { UsbStick.start(context, i) } }
             }
         }
     } }

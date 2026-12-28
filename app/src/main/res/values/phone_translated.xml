@@ -544,6 +544,7 @@
     <string name="auto_stick_use">Use</string>
     <string name="auto_stick_disc">Shown to the computer as a CD drive.</string>
     <string name="auto_stick_files">A computer can read this one, but can\'t start from it.</string>
+    <string name="auto_stick_too_big">Too big: this file only works as a CD, and Android\'s limit for those is 2.3 GB. Windows discs are like this. Most Linux ones work at any size.</string>
     <string name="auto_stick_bad_file">The phone couldn\'t open this file.</string>
     <string name="auto_stick_seen">Connected. The computer sees a USB drive.</string>
     <string name="auto_stick_ejected">The computer ejected it. Take it out here and use it again if you still need it.</string>

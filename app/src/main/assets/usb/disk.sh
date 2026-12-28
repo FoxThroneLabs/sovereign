@@ -103,7 +103,8 @@ start)
   echo 1 > "$LUN/removable"
   echo 1 > "$LUN/ro"
   if [ "$MODE" = cd ]; then echo 1 > "$LUN/cdrom"; else echo 0 > "$LUN/cdrom"; fi
-  echo "Sovereign" > "$LUN/inquiry_string" 2>/dev/null
+  # The name in a computer's boot menu: 8 letters for the maker, 16 for the thing.
+  printf '%-8s%-16s' Phone Sovereign > "$LUN/inquiry_string" 2>/dev/null
   echo "$FILE" > "$LUN/file" 2>/dev/null
   [ "$(cat "$LUN/ro")" = 1 ] && [ -n "$(cat "$LUN/file" 2>/dev/null)" ] || { take_out; say badfile; exit 5; }
   link || { take_out; say busy; exit 4; }
