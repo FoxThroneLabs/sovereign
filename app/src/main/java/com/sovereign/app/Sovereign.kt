@@ -1679,15 +1679,11 @@ fun SovereignApp() {
         }
     }
 
-    // Widget door: the Sage widget opens the chat, over the Boost tab. Not from the
-    // Sage card there: it only exists once the list is scrolled down to it.
-    var sageFromWidget by remember { mutableStateOf(false) }
+    // Widget door: the Sage widget routes to the Boost tab; the Sage
+    // card there sees the flag and opens the dialog.
     LaunchedEffect(WidgetLaunch.sageRequested) {
         if (WidgetLaunch.sageRequested) {
-            isVaultOpen = false
             selectedTab = 1
-            sageFromWidget = true
-            WidgetLaunch.sageRequested = false
         }
     }
 
@@ -1825,7 +1821,6 @@ fun SovereignApp() {
             if (!uiVisible) {
                 SleepingFoxIdleEgg()
             }
-            if (sageFromWidget && !betaLockState.locked) SageChatScreen(coroutineScope) { sageFromWidget = false }
 
             // Idle View keeps the UI composed (only faded out) so scroll
             // positions and tab state survive a wake tap. Disposing the
@@ -8804,6 +8799,12 @@ fun SovereignBoost() {
         OneTapCleanupCard()
         InfoCard(stringResource(R.string.lbl_sage_ai)) {
             var showSageDialog by remember { mutableStateOf(false) }
+            LaunchedEffect(WidgetLaunch.sageRequested) {
+                if (WidgetLaunch.sageRequested) {
+                    showSageDialog = true
+                    WidgetLaunch.sageRequested = false
+                }
+            }
             val selectedProvider = remember {
                 prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
             }
