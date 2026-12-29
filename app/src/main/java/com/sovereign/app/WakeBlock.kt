@@ -109,21 +109,21 @@ object WakeBlock {
 
     private suspend fun blocked(): Set<String> = WakeCore.parseBlocked(RootShell.execute(WakeCore.blockedCommand(user)))
 
-    suspend fun scan(context: Context): List<App> =
+    suspend fun scan(context: Context): List<App>? =
         list(context, WakeCore.parse(RootShell.execute(WakeCore.STATS_COMMAND)))
 
-    /** The apps behind these uids, plus every blocked one. */
-    suspend fun list(context: Context, awake: Map<Int, Long>): List<App> = withContext(Dispatchers.IO) {
+    /** The apps behind these uids, plus every blocked one. Null when Android didn't give the list of apps. */
+    suspend fun list(context: Context, awake: Map<Int, Long>): List<App>? = withContext(Dispatchers.IO) {
         val off = blocked()
         val needed = needed(context)
         val pm = context.packageManager
-        pm.getInstalledApplications(0).filter { it.uid in awake || it.packageName in off }.map { ai ->
+        InstalledApps.apps(context)?.filter { it.uid in awake || it.packageName in off }?.map { ai ->
             val system = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             App(
                 ai.packageName, pm.getApplicationLabel(ai).toString(), ai.uid, awake[ai.uid] ?: 0L, ai.packageName in off,
                 can = ai.packageName in off || !system && ai.packageName !in needed, system = system,
             )
-        }.let(::oneLineEach).sortedWith(compareByDescending<App> { it.awake }.thenBy { it.label.lowercase() })
+        }?.let(::oneLineEach)?.sortedWith(compareByDescending<App> { it.awake }.thenBy { it.label.lowercase() })
     }
 
     /** Android counts per uid, and parts of the system share one: a line for each would show the same time again and again. */
@@ -170,13 +170,20 @@ fun WakeBlockList(round: Int) {
     var busy by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
 
-    LaunchedEffect(round) { apps = WakeBlock.scan(context) }
+    var failed by remember { mutableStateOf(false) }
+
+    suspend fun load() {
+        failed = false
+        apps = WakeBlock.scan(context)
+        failed = apps == null
+    }
+    LaunchedEffect(round) { load() }
 
     fun set(app: WakeBlock.App, block: Boolean) {
         busy = true
         scope.launch {
             if (!WakeBlock.set(context, app.pkg, block)) Toast.makeText(context, context.getString(R.string.auto_wake_failed), Toast.LENGTH_LONG).show()
-            apps = WakeBlock.scan(context)
+            load()
             busy = false
         }
     }
@@ -184,7 +191,8 @@ fun WakeBlockList(round: Int) {
     Text(tr(R.string.auto_wake_apps), color = theme.bodyText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     Text(tr(R.string.auto_wake_apps_desc), color = theme.mutedText, fontSize = 12.sp)
     val list = apps
-    if (busy || list == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = theme.accent)
+    if (failed) Text(tr(R.string.auto_apps_list_failed), color = theme.mutedText, fontSize = 13.sp, modifier = Modifier.clickable { scope.launch { load() } }.padding(vertical = 6.dp))
+    else if (busy || list == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = theme.accent)
     if (list == null) return
     if (list.isEmpty()) Text(tr(R.string.auto_wake_none), color = theme.mutedText, fontSize = 13.sp)
     // A limited app stays in sight, also when it kept the phone awake for no time.

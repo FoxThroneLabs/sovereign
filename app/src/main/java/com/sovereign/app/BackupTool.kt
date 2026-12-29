@@ -135,9 +135,10 @@ private fun packageVersionCode(pm: PackageManager, packageName: String): Long {
     }
 }
 
-private fun loadInstalledUserApps(context: Context): List<BackupAppInfo> {
+/** Null when Android didn't give the list of apps. */
+private fun loadInstalledUserApps(context: Context): List<BackupAppInfo>? {
     val pm = context.packageManager
-    val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+    val apps = InstalledApps.apps(context, PackageManager.GET_META_DATA) ?: return null
     val result = mutableListOf<BackupAppInfo>()
     for (app in apps) {
         if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) continue
@@ -759,6 +760,7 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
     // Backup state
     var apps by remember { mutableStateOf<List<BackupAppInfo>>(emptyList()) }
     var appsLoaded by remember { mutableStateOf(false) }
+    var appsFailed by remember { mutableStateOf(false) }
     val selected = remember { mutableStateMapOf<String, Boolean>() }
     var extraFiles by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var exporting by remember { mutableStateOf(false) }
@@ -782,7 +784,9 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            apps = loadInstalledUserApps(context)
+            val list = loadInstalledUserApps(context)
+            apps = list.orEmpty()
+            appsFailed = list == null
         }
         appsLoaded = true
         rootedForRestore = withContext(Dispatchers.IO) { RootBackup.available() }
@@ -1009,6 +1013,8 @@ fun SovereignBackupScreen(onBack: () -> Unit) {
                 InfoCard(tr(R.string.lbl_your_apps)) {
                     if (!appsLoaded) {
                         M3Text(text = tr(R.string.auto_reading_your_apps), color = Color.Gray, fontSize = 13.sp)
+                    } else if (appsFailed) {
+                        M3Text(text = tr(R.string.auto_apps_list_failed_reopen), color = Color.Gray, fontSize = 13.sp)
                     } else {
                         M3Text(
                             text = tr(R.string.auto_apps_installed_picked_to_back_up, apps.size, chosenCount, formatBackupBytes(chosenBytes)),

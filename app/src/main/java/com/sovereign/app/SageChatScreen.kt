@@ -2,6 +2,7 @@ package com.sovereign.app
 
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -43,7 +45,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -112,6 +116,7 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                     onClick = { if (showChats) showChats = false else onDismiss() },
                     modifier = Modifier.semantics { contentDescription = closeText }
                 ) { Text("←", color = theme.accent, fontSize = 24.sp) }
+                if (!showChats) SageAvatarImage(32.dp, Modifier.padding(end = 8.dp))
                 Text(
                     if (showChats) tr(R.string.auto_sage_chats) else tr(R.string.sage_ai_assistant),
                     color = theme.headingText, fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -179,24 +184,48 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                 }
                 if (shown.isEmpty()) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("🧙‍♂️\n" + tr(R.string.auto_sage_empty), color = theme.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(
+                                painter = painterResource(R.drawable.sage_main),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                // Smaller when the keyboard leaves little room.
+                                modifier = Modifier.weight(1f, fill = false).heightIn(max = 240.dp)
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(tr(R.string.auto_sage_empty), color = theme.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center)
+                        }
                     }
                 } else LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(shown.size) { i ->
                         val turn = shown[i]
                         val mine = turn.role == "user"
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                            Text(
-                                turn.text,
-                                color = if (turn.role == "thinking") theme.accent else theme.bodyText, fontSize = 15.sp, lineHeight = 21.sp,
-                                modifier = Modifier
-                                    .widthIn(max = 320.dp)
-                                    .background(
-                                        if (mine) theme.accent.copy(alpha = 0.25f) else theme.cardFill,
-                                        RoundedCornerShape(16.dp, 16.dp, if (mine) 4.dp else 16.dp, if (mine) 16.dp else 4.dp)
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
+                        if (mine) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                Text(
+                                    turn.text,
+                                    color = theme.bodyText, fontSize = 15.sp, lineHeight = 21.sp,
+                                    modifier = Modifier
+                                        .widthIn(max = 320.dp)
+                                        .background(theme.accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
+                        } else {
+                            // Sage's face reacts to what the user just said (see SageFace.kt).
+                            val face = if (turn.role == "thinking") SageFace.THINKING
+                                else sageFaceFor(shown.subList(0, i).lastOrNull { it.role == "user" }?.text ?: "")
+                            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+                                SageFaceImage(face, 36.dp, Modifier.padding(top = 2.dp, end = 8.dp))
+                                Text(
+                                    turn.text,
+                                    color = if (turn.role == "thinking") theme.accent else theme.bodyText, fontSize = 15.sp, lineHeight = 21.sp,
+                                    modifier = Modifier
+                                        .widthIn(max = 288.dp)
+                                        .background(theme.cardFill, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -14881,7 +14881,8 @@ data class NotifHealthApp(
     val atRisk: Boolean get() = notificationsOff || (daysSinceUse >= 30 && batteryThrottled)
 }
 
-fun scanNotificationHealth(context: Context): List<NotifHealthApp> {
+/** Null when Android didn't give the list of apps. */
+fun scanNotificationHealth(context: Context): List<NotifHealthApp>? {
     val pm = context.packageManager
     val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
     val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
@@ -14900,7 +14901,7 @@ fun scanNotificationHealth(context: Context): List<NotifHealthApp> {
     } catch (e: Exception) { }
     val nowMs = System.currentTimeMillis()
     val out = ArrayList<NotifHealthApp>()
-    for (ai in pm.getInstalledApplications(0)) {
+    for (ai in InstalledApps.apps(context) ?: return null) {
         if (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) continue
         val pkg = ai.packageName
         val label = try { pm.getApplicationLabel(ai).toString() } catch (e: Exception) { pkg }
@@ -14937,12 +14938,16 @@ fun NotificationHealthCard() {
     val coroutineScope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<NotifHealthApp>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val granted = usageAccessGranted(context)
 
     fun refresh() {
         coroutineScope.launch {
-            apps = withContext(Dispatchers.Default) { scanNotificationHealth(context) }
+            loaded = false
+            val list = withContext(Dispatchers.Default) { scanNotificationHealth(context) }
+            apps = list.orEmpty()
+            failed = list == null
             loaded = true
         }
     }
@@ -14970,7 +14975,7 @@ fun NotificationHealthCard() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                    .clickable { expanded = !expanded }
+                    .clickable { if (failed) refresh() else expanded = !expanded }
                     .padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -14981,6 +14986,7 @@ fun NotificationHealthCard() {
                     Text(
                         text = when {
                             !loaded -> tr(R.string.scanning)
+                            failed -> tr(R.string.auto_apps_list_failed)
                             atRisk.isEmpty() -> tr(R.string.sv_nothing_at_risk_across_apps, apps.size)
                             else -> tr(R.string.auto_apps_at_risk_of_late_or_silent_notificatio, atRisk.size)
                         },
@@ -14988,7 +14994,7 @@ fun NotificationHealthCard() {
                     )
                 }
             }
-            if (expanded && loaded) {
+            if (expanded && loaded && !failed) {
                 if (atRisk.isEmpty()) {
                     Text(stringResource(R.string.every_app_you_installed_can_notify_you_on_time_c), color = Color(0xFF4ADE80), fontSize = 12.sp)
                 } else {
@@ -15037,7 +15043,8 @@ fun NotificationHealthCard() {
 
 data class FreezeApp(val label: String, val packageName: String, val frozen: Boolean)
 
-fun scanFreezeApps(context: Context): List<FreezeApp> {
+/** Null when Android didn't give the list of apps. */
+fun scanFreezeApps(context: Context): List<FreezeApp>? {
     val pm = context.packageManager
     val homePkg = try {
         val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
@@ -15046,7 +15053,7 @@ fun scanFreezeApps(context: Context): List<FreezeApp> {
             ?.activityInfo?.packageName
     } catch (e: Exception) { null }
     val out = ArrayList<FreezeApp>()
-    for (ai in pm.getInstalledApplications(0)) {
+    for (ai in InstalledApps.apps(context) ?: return null) {
         if (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) continue
         val pkg = ai.packageName
         if (pkg == context.packageName) continue
@@ -15068,6 +15075,7 @@ fun SmartFreezeCard() {
     val coroutineScope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<FreezeApp>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var busyPkg by remember { mutableStateOf<String?>(null) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
@@ -15075,7 +15083,10 @@ fun SmartFreezeCard() {
 
     fun refresh() {
         coroutineScope.launch {
-            apps = withContext(Dispatchers.Default) { scanFreezeApps(context) }
+            loaded = false
+            val list = withContext(Dispatchers.Default) { scanFreezeApps(context) }
+            apps = list.orEmpty()
+            failed = list == null
             loaded = true
         }
     }
@@ -15092,7 +15103,7 @@ fun SmartFreezeCard() {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                .clickable { expanded = !expanded }
+                .clickable { if (failed) refresh() else expanded = !expanded }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -15103,6 +15114,7 @@ fun SmartFreezeCard() {
                 Text(
                     text = when {
                         !loaded -> tr(R.string.scanning)
+                        failed -> tr(R.string.auto_apps_list_failed)
                         frozenCount == 0 -> tr(R.string.auto_freezable_apps_none_frozen, apps.size)
                         else -> tr(R.string.sv_of_apps_frozen, frozenCount, apps.size)
                     },
@@ -15192,7 +15204,9 @@ fun SmartFreezeCard() {
                             out.isBlank() -> tr(R.string.sv_no_answer_from_spirit_link_is)
                             else -> out
                         }
-                        apps = withContext(Dispatchers.Default) { scanFreezeApps(context) }
+                        val list = withContext(Dispatchers.Default) { scanFreezeApps(context) }
+                        apps = list.orEmpty()
+                        failed = list == null
                         busyPkg = null
                     }
                 }) { Text(if (freeze) tr(R.string.tg_freeze) else tr(R.string.fz_unfreeze), color = sovereignAccent) }
@@ -15206,11 +15220,12 @@ fun SmartFreezeCard() {
 
 data class AbandonedApp(val label: String, val packageName: String, val lastUpdateMs: Long, val daysAgo: Int)
 
-fun scanAbandonedApps(context: Context): List<AbandonedApp> {
+/** Null when Android didn't give the list of apps. */
+fun scanAbandonedApps(context: Context): List<AbandonedApp>? {
     val pm = context.packageManager
     val now = System.currentTimeMillis()
     val out = ArrayList<AbandonedApp>()
-    for (ai in pm.getInstalledApplications(0)) {
+    for (ai in InstalledApps.apps(context) ?: return null) {
         if (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) continue
         val pi = try { pm.getPackageInfo(ai.packageName, 0) } catch (e: Exception) { continue }
         val days = ((now - pi.lastUpdateTime) / 86_400_000L).toInt()
@@ -15227,11 +15242,18 @@ fun AbandonedAppsCard() {
     val coroutineScope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<AbandonedApp>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.Default) { scanAbandonedApps(context) }
-        loaded = true
+    fun refresh() {
+        coroutineScope.launch {
+            loaded = false
+            val list = withContext(Dispatchers.Default) { scanAbandonedApps(context) }
+            apps = list.orEmpty()
+            failed = list == null
+            loaded = true
+        }
     }
+    LaunchedEffect(Unit) { refresh() }
     InfoCard(stringResource(R.string.lbl_abandoned_apps)) {
         Text(
             stringResource(R.string.apps_that_have_not_been_updated_in_six_months_or),
@@ -15242,7 +15264,7 @@ fun AbandonedAppsCard() {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                .clickable { expanded = !expanded }
+                .clickable { if (failed) refresh() else expanded = !expanded }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -15253,6 +15275,7 @@ fun AbandonedAppsCard() {
                 Text(
                     text = when {
                         !loaded -> tr(R.string.scanning)
+                        failed -> tr(R.string.auto_apps_list_failed)
                         apps.isEmpty() -> tr(R.string.sv_every_app_you_installed_is_still)
                         else -> tr(R.string.auto_apps_untouched_for_6_months, apps.size)
                     },
@@ -15260,7 +15283,7 @@ fun AbandonedAppsCard() {
                 )
             }
         }
-        if (expanded && loaded) {
+        if (expanded && loaded && !failed) {
             if (apps.isEmpty()) {
                 Text(stringResource(R.string.nothing_abandoned_clean_phone), color = Color(0xFF4ADE80), fontSize = 12.sp)
             } else {
@@ -16219,7 +16242,7 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
             withContext(Dispatchers.IO) {
                 try {
                     val pm = context.packageManager
-                    val installed = pm.getInstalledApplications(0)
+                    val installed = InstalledApps.apps(context).orEmpty()
                     val filtered = installed.filter { SAFE_BLOATWARE_LIST.contains(it.packageName) }
                         .map { it.packageName to pm.getApplicationLabel(it).toString() }
                         .sortedBy { it.second }
@@ -16566,11 +16589,13 @@ fun SovereignTools(onOpenVault: () -> Unit = {}) {
                                     } else {
                                         android.widget.Toast.makeText(context, context.getString(R.string.fmt_couldnt_remove, name), android.widget.Toast.LENGTH_SHORT).show()
                                     }
-                                    val pm = context.packageManager
-                                    val installed = pm.getInstalledApplications(0)
-                                    safeApps = installed.filter { SAFE_BLOATWARE_LIST.contains(it.packageName) }
-                                        .map { it.packageName to pm.getApplicationLabel(it).toString() }
-                                        .sortedBy { it.second }
+                                    val left = withContext(Dispatchers.IO) {
+                                        val pm = context.packageManager
+                                        InstalledApps.apps(context)?.filter { SAFE_BLOATWARE_LIST.contains(it.packageName) }
+                                            ?.map { it.packageName to pm.getApplicationLabel(it).toString() }
+                                            ?.sortedBy { it.second }
+                                    }
+                                    safeApps = left ?: if (res.contains("Success")) safeApps.filter { it.first != pkg } else safeApps
                                 }
                             }
                         ) {

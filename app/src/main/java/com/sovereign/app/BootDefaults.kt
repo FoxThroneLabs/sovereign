@@ -181,14 +181,14 @@ object BootDefaults {
     data class OffApp(val pkg: String, val label: String, val off: Boolean)
 
     /** The apps switched off by the user on this phone, and the [chosen] ones even when they are on. */
-    suspend fun offApps(context: Context, chosen: List<String>): List<OffApp> = withContext(Dispatchers.IO) {
+    suspend fun offApps(context: Context, chosen: List<String>): List<OffApp>? = withContext(Dispatchers.IO) {
         val pm = context.packageManager
-        pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { a ->
+        InstalledApps.apps(context, PackageManager.MATCH_DISABLED_COMPONENTS)?.mapNotNull { a ->
             val state = runCatching { pm.getApplicationEnabledSetting(a.packageName) }.getOrNull() ?: return@mapNotNull null
             val off = state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             if (!off && a.packageName !in chosen) null
             else OffApp(a.packageName, runCatching { pm.getApplicationLabel(a).toString() }.getOrDefault(a.packageName), off)
-        }.sortedBy { it.label.lowercase() }
+        }?.sortedBy { it.label.lowercase() }
     }
 
     /** Switches a frozen app on and opens it. It stays on until the next start. */
@@ -346,8 +346,9 @@ fun BootDefaultsList(
 
     if (choosing) {
         var apps by remember { mutableStateOf<List<BootDefaults.OffApp>?>(null) }
+        var failed by remember { mutableStateOf(false) }
         var picked by remember { mutableStateOf(x.apps.toSet()) }
-        LaunchedEffect(Unit) { apps = BootDefaults.offApps(context, x.apps) }
+        LaunchedEffect(Unit) { apps = BootDefaults.offApps(context, x.apps); failed = apps == null }
         fun done() {
             choosing = false
             if (picked == x.apps.toSet()) return
@@ -358,7 +359,7 @@ fun BootDefaultsList(
         ScriptDialog(tr(R.string.auto_bdef_apps), onDismiss = { done() }) {
             Text(tr(R.string.auto_bdef_apps_help), color = Color.Gray, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
             val list = apps
-            if (list == null) Text(tr(R.string.ba_checking), color = Color.Gray, fontSize = 13.sp)
+            if (list == null) Text(tr(if (failed) R.string.auto_apps_list_failed_reopen else R.string.ba_checking), color = Color.Gray, fontSize = 13.sp)
             else if (list.isEmpty()) Text(tr(R.string.auto_bdef_apps_none), color = Color.White, fontSize = 14.sp)
             else LazyColumn(modifier = Modifier.weight(1f)) {
                 items(list, key = { it.pkg }) { a ->

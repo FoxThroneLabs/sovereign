@@ -123,11 +123,12 @@ object RootBackup {
     // running app, and the APK is delivered by the updater, not a snapshot.
     // -----------------------------------------------------------------------
 
-    fun enumerateUserApps(context: Context): List<SnapApp> {
+    /** Null when Android didn't give the list of apps. */
+    fun enumerateUserApps(context: Context): List<SnapApp>? {
         val pm = context.packageManager
         val self = context.packageName
         val out = mutableListOf<SnapApp>()
-        for (app in pm.getInstalledApplications(0)) {
+        for (app in InstalledApps.apps(context) ?: return null) {
             if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) continue
             if (app.packageName == self) continue
             val apks = mutableListOf<String>()
@@ -428,13 +429,14 @@ object RootBackup {
 
         val tree = treeUri
         val rootId = DocumentsContract.getTreeDocumentId(tree)
+        // Before any folder is made: a snapshot without the apps would look complete.
+        val apps = enumerateUserApps(context) ?: return@withContext Outcome(false, tr(R.string.auto_apps_list_failed_reopen))
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
         val snapId = mkdir(context, tree, rootId, "SovereignSnapshot-$stamp")
             ?: return@withContext Outcome(false, tr(R.string.auto_couldnt_create_the_snapshot_folder_where_y))
         val appsId = mkdir(context, tree, snapId, "apps")
             ?: return@withContext Outcome(false, tr(R.string.auto_couldnt_create_the_apps_folder_in_the_snap))
 
-        val apps = enumerateUserApps(context)
         val tmp = tempDir(context)
         val manifestApps = JSONArray()
         var count = 0

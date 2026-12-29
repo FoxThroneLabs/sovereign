@@ -141,13 +141,14 @@ object WokeUp {
         val app: WakeBlock.App, val screens: List<WokeCore.Screen>, val sleep: Map<String, Int>, val alarms: Int,
     )
 
-    data class Found(val report: WokeCore.Report, val rows: List<Row>)
+    /** [rows] is null when Android didn't give the list of apps. */
+    data class Found(val report: WokeCore.Report, val rows: List<Row>?)
 
     suspend fun scan(context: Context): Found? {
         val report = WokeCore.parse(RootShell.execute(WokeCore.COMMAND), System.currentTimeMillis()) ?: return null
         val screens = report.screens.filter { it.by == WokeCore.By.APP || it.by == WokeCore.By.ANDROID }.groupBy { it.uid }
         val uids = screens.keys + report.sleep.keys + report.alarms.keys
-        val apps = WakeBlock.list(context, uids.associateWith { 0L }).filter { it.uid in uids }.distinctBy { it.uid }
+        val apps = (WakeBlock.list(context, uids.associateWith { 0L }) ?: return Found(report, null)).filter { it.uid in uids }.distinctBy { it.uid }
         return Found(report, apps.map { app ->
             val u = app.uid
             Row(app, screens[u].orEmpty(), report.sleep[u].orEmpty(), report.alarms[u] ?: 0)
@@ -200,7 +201,7 @@ private fun WokeDialog(onDismiss: () -> Unit) {
         busy = true
         scope.launch {
             if (!WakeBlock.set(context, app.pkg, block)) Toast.makeText(context, context.getString(R.string.auto_wake_failed), Toast.LENGTH_LONG).show()
-            else found = found?.let { f -> f.copy(rows = f.rows.map { if (it.app.pkg == app.pkg) it.copy(app = it.app.copy(blocked = block)) else it }) }
+            else found = found?.let { f -> f.copy(rows = f.rows?.map { if (it.app.pkg == app.pkg) it.copy(app = it.app.copy(blocked = block)) else it }) }
             busy = false
         }
     }
@@ -227,9 +228,9 @@ private fun WokeDialog(onDismiss: () -> Unit) {
                     }
                     if (r.hasSleep) Text(tr(R.string.auto_woke_sleep_total, r.woken), color = Color(0xFFD4D4D8), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                     Text(tr(R.string.auto_woke_who), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-                    Text(tr(if (f.rows.isEmpty()) R.string.auto_woke_none else R.string.auto_woke_who_desc), color = Color.Gray, fontSize = 12.sp)
+                    Text(tr(if (f.rows == null) R.string.auto_apps_list_failed_reopen else if (f.rows.isEmpty()) R.string.auto_woke_none else R.string.auto_woke_who_desc), color = Color.Gray, fontSize = 12.sp)
                 }
-                items(f.rows, key = { it.app.uid }) { row ->
+                items(f.rows.orEmpty(), key = { it.app.uid }) { row ->
                     val app = row.app
                     Column(modifier = Modifier.fillMaxWidth().clickable { expanded = if (expanded == app.uid) null else app.uid }.padding(vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
