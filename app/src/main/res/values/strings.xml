@@ -663,7 +663,7 @@
     <string name="s_4_h">4 h</string>
     <string name="safety_rule_sovereign_only_ever_writes_the_slot">Safety rule: Sovereign only ever writes the slot that is NOT running. The running system is never touched.</string>
     <string name="sage">"Sage: "</string>
-    <string name="sage_ai_assistant">Sage AI Assistant 🧙‍♂️</string>
+    <string name="sage_ai_assistant">Sage AI Assistant</string>
     <string name="sage_alerts">Sage Alerts</string>
     <string name="sage_taps_your_shoulder_when_something_needs_you">Sage taps your shoulder when something needs you (low battery, low storage, a crash report waiting). At most one alert per issue per day.</string>
     <string name="sample_card">Sample Card</string>

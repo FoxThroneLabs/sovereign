@@ -663,7 +663,7 @@
     <string name="s_4_h">4 h</string>
     <string name="safety_rule_sovereign_only_ever_writes_the_slot">Regra de segurança: o Sovereign só grava no slot que NÃO está em execução. O sistema em execução nunca é tocado.</string>
     <string name="sage">"Sage: "</string>
-    <string name="sage_ai_assistant">Assistente de IA Sage 🧙‍♂️</string>
+    <string name="sage_ai_assistant">Assistente de IA Sage</string>
     <string name="sage_alerts">Alertas do Sage</string>
     <string name="sage_taps_your_shoulder_when_something_needs_you">O Sage toca no seu ombro quando algo precisa de você (bateria fraca, pouco armazenamento, um relatório de falha aguardando). No máximo um alerta por problema por dia.</string>
     <string name="sample_card">Cartão de exemplo</string>

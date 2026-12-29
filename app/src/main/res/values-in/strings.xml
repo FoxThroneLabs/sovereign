@@ -663,7 +663,7 @@
     <string name="s_4_h">4 j</string>
     <string name="safety_rule_sovereign_only_ever_writes_the_slot">Aturan keselamatan: Sovereign hanya pernah menulis slot yang TIDAK sedang berjalan. Sistem yang berjalan tidak pernah disentuh.</string>
     <string name="sage">"Sage: "</string>
-    <string name="sage_ai_assistant">Asisten AI Sage 🧙‍♂️</string>
+    <string name="sage_ai_assistant">Asisten AI Sage</string>
     <string name="sage_alerts">Peringatan Sage</string>
     <string name="sage_taps_your_shoulder_when_something_needs_you">Sage menepuk bahumu saat ada yang membutuhkanmu (baterai lemah, penyimpanan rendah, laporan crash menunggu). Paling banyak satu peringatan per masalah per hari.</string>
     <string name="sample_card">Kartu Contoh</string>

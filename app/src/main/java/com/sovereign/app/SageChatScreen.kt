@@ -2,13 +2,16 @@ package com.sovereign.app
 
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,9 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -116,7 +124,6 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                     onClick = { if (showChats) showChats = false else onDismiss() },
                     modifier = Modifier.semantics { contentDescription = closeText }
                 ) { Text("←", color = theme.accent, fontSize = 24.sp) }
-                if (!showChats) SageAvatarImage(32.dp, Modifier.padding(end = 8.dp))
                 Text(
                     if (showChats) tr(R.string.auto_sage_chats) else tr(R.string.sage_ai_assistant),
                     color = theme.headingText, fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -196,38 +203,42 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                             Text(tr(R.string.auto_sage_empty), color = theme.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center)
                         }
                     }
-                } else LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(shown.size) { i ->
-                        val turn = shown[i]
-                        val mine = turn.role == "user"
-                        if (mine) {
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                                Text(
-                                    turn.text,
-                                    color = theme.bodyText, fontSize = 15.sp, lineHeight = 21.sp,
-                                    modifier = Modifier
-                                        .widthIn(max = 320.dp)
-                                        .background(theme.accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp))
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                                )
-                            }
-                        } else {
-                            // Sage's face reacts to what the user just said (see SageFace.kt).
-                            val face = if (turn.role == "thinking") SageFace.THINKING
-                                else sageFaceFor(shown.subList(0, i).lastOrNull { it.role == "user" }?.text ?: "")
-                            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-                                SageFaceImage(face, 36.dp, Modifier.padding(top = 2.dp, end = 8.dp))
+                } else BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // Smaller, and without his name, while the keyboard is up. Messages pass out of sight behind him.
+                    val small = maxHeight < 420.dp
+                    val sage by animateDpAsState(if (small) 88.dp else 116.dp, label = "sage size")
+                    val top = sage + if (small) 24.dp else 34.dp
+                    LazyColumn(
+                        state = list, contentPadding = PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (sage * 0.85f).toPx(), endY = top.toPx()),
+                                size = Size(size.width, top.toPx()), blendMode = BlendMode.DstIn
+                            )
+                        }
+                    ) {
+                        items(shown.size) { i ->
+                            val turn = shown[i]
+                            val mine = turn.role == "user"
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                                 Text(
                                     turn.text,
                                     color = if (turn.role == "thinking") theme.accent else theme.bodyText, fontSize = 15.sp, lineHeight = 21.sp,
                                     modifier = Modifier
-                                        .widthIn(max = 288.dp)
-                                        .background(theme.cardFill, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
+                                        .widthIn(max = 320.dp)
+                                        .background(
+                                            if (mine) theme.accent.copy(alpha = 0.25f) else theme.cardFill,
+                                            RoundedCornerShape(16.dp, 16.dp, if (mine) 4.dp else 16.dp, if (mine) 16.dp else 4.dp)
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 )
                             }
                         }
                     }
+                    // His face follows what the user said last (see SageFace.kt).
+                    val face = if (thinking) SageFace.THINKING else sageFaceFor(shown.lastOrNull { it.role == "user" }?.text.orEmpty())
+                    LivingSage(face, thinking, sage, named = !small, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     OutlinedTextField(

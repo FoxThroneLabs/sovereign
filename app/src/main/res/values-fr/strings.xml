@@ -663,7 +663,7 @@
     <string name="s_4_h">4 h</string>
     <string name="safety_rule_sovereign_only_ever_writes_the_slot">Règle de sécurité : Sovereign n\'écrit jamais que sur l\'emplacement qui n\'est PAS en cours d\'exécution. Le système en cours d\'exécution n\'est jamais touché.</string>
     <string name="sage">"Sage : "</string>
-    <string name="sage_ai_assistant">Assistant IA Sage 🧙‍♂️</string>
+    <string name="sage_ai_assistant">Assistant IA Sage</string>
     <string name="sage_alerts">Alertes Sage</string>
     <string name="sage_taps_your_shoulder_when_something_needs_you">Sage vous tape sur l\'épaule quand quelque chose a besoin de vous (batterie faible, stockage faible, un rapport de plantage en attente). Au plus une alerte par problème et par jour.</string>
     <string name="sample_card">Carte d\'exemple</string>

@@ -663,7 +663,7 @@
     <string name="s_4_h">4 sa</string>
     <string name="safety_rule_sovereign_only_ever_writes_the_slot">Güvenlik kuralı: Sovereign yalnızca çalışMAYAN slota yazar. Çalışan sisteme asla dokunulmaz.</string>
     <string name="sage">"Sage: "</string>
-    <string name="sage_ai_assistant">Sage AI Asistanı 🧙‍♂️</string>
+    <string name="sage_ai_assistant">Sage AI Asistanı</string>
     <string name="sage_alerts">Sage Uyarıları</string>
     <string name="sage_taps_your_shoulder_when_something_needs_you">Sage, bir şey sana ihtiyaç duyduğunda omzuna dokunur (düşük pil, düşük depolama, bekleyen bir çökme raporu). Sorun başına günde en fazla bir uyarı.</string>
     <string name="sample_card">Örnek Kart</string>

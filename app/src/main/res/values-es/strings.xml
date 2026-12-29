@@ -669,7 +669,7 @@
     <string name="s_4_h">4 h</string>
     <string name="safety_rule_sovereign_only_ever_writes_the_slot">Regla de seguridad: Sovereign solo escribe en la partición que NO está en ejecución. El sistema en marcha nunca se toca.</string>
     <string name="sage">"Sage: "</string>
-    <string name="sage_ai_assistant">Asistente de IA Sage 🧙‍♂️</string>
+    <string name="sage_ai_assistant">Asistente de IA Sage</string>
     <string name="sage_alerts">Alertas de Sage</string>
     <string name="sage_taps_your_shoulder_when_something_needs_you">Sage te toca el hombro cuando algo te necesita (batería baja, poco almacenamiento, un informe de fallo esperando). Como máximo una alerta por problema y día.</string>
     <string name="sample_card">Tarjeta de ejemplo</string>
