@@ -294,7 +294,7 @@ fun ChargeAlarmCard() {
             color = Color(0xFF9CA3AF), fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
-        StatusRow(stringResource(R.string.lbl_battery_now), if (snapshot.first >= 0) "${snapshot.first}%${if (snapshot.second) " (charging)" else ""}" else "Unknown", snapshot.first >= 0)
+        StatusRow(stringResource(R.string.lbl_battery_now), if (snapshot.first >= 0) "${snapshot.first}%${if (snapshot.second) stringResource(R.string.sv_suffix_charging) else ""}" else "Unknown", snapshot.first >= 0)
         StatusRow(stringResource(R.string.lbl_watcher), if (enabled) "On" else "Off", enabled)
         if (lastFired.isNotBlank()) {
             StatusRow(stringResource(R.string.lbl_last_alarm), lastFired, true)

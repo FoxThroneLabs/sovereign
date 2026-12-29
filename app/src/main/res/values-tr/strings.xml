@@ -747,7 +747,7 @@
     <string name="sovereign_needs_usage_access_to_read_when_each_a">Sovereign\'ın, her uygulamanın en son ne zaman açıldığını okumak için Kullanım Erişimine ihtiyacı var.</string>
     <string name="sovereign_pulled_this_release_it_has_not_been_re">Sovereign bu sürümü geri çekti. KALDIRILMADI — o seçim senin kalır. Aşağıdaki KALDIR, bir sonraki yeniden başlatmada etkili olur.</string>
     <string name="sovereign_s_own_wireless_bridge_pair_once_with_w">Sovereign\'ın kendi kablosuz köprüsü. Kablosuz hata ayıklamayla bir kez eşleştir, sonra Sovereign kendi anahtarıyla bağlanır. Root yok, üçüncü taraf uygulama yok.</string>
-    <string name="sovereign_snapshots_your_free_space_once_a_day_a">Sovereign, boş alanının günde bir kez anlık görüntüsünü alır ve eğilimi projekte eder; böylece dolan bir telefon, bir yolculuktan önceki gece yerine haftalar önce seni uyarır.</string>
+    <string name="sovereign_snapshots_your_free_space_once_a_day_a">Sovereign, boş alanının günde bir kez anlık görüntüsünü alır ve eğilimi ileriye yansıtır; böylece dolan bir telefon, bir yolculuktan önceki gece yerine haftalar önce seni uyarır.</string>
     <string name="sovereign_watches_while_your_phone_charges_and_s">Sovereign, telefonun şarj olurken izler ve hedefine ulaştığında ses çıkarır - telefon başka bir odada şarj olurken kullanışlı. Her taktığında yeniden kurulur.</string>
     <string name="space_applied">Alan uygulandı</string>
     <string name="spirit_link_lane_tools">Spirit Link hat araçları</string>
@@ -800,7 +800,7 @@
     <string name="test_request_simulated">Test isteği (simüle edildi)</string>
     <string name="tests_each_saved_key_with_a_tiny_request_so_you">Kaydedilen her anahtarı küçük bir istekle test eder, böylece sohbet etmeden önce çalıştığını bilirsin.</string>
     <string name="text_size">Metin Boyutu</string>
-    <string name="text_size_applies_everywhere_in_the_app_card_hid">Metin boyutu, uygulamanın her yerinde geçerlidir. Kart gizleme, ana Ana Sayfa düzeni için geçerlidir.</string>
+    <string name="text_size_applies_everywhere_in_the_app_card_hid">Metin boyutu, uygulamanın her yerinde geçerlidir. Kart gizleme, asıl Ana Sayfa düzeni için geçerlidir.</string>
     <string name="that_badge_is_checked_live_not_assumed_and_every">O rozet canlı kontrol edilir, varsayılmaz — ve aşağıdaki her sonuç, onu kimin çalıştırdığıyla etiketlenir.</string>
     <string name="that_file_is_not_a_valid_ui_pack">O dosya geçerli bir arayüz paketi değil.</string>
     <string name="that_only_means_it_is_not_in_the_public_breach_d">Bu yalnızca, bunun kontrol ettiği herkese açık ihlal verisinde olmadığı anlamına gelir - hiçbir yerde asla sızmadığının sözü değil.</string>
@@ -3035,8 +3035,8 @@
     <string name="al_turn_on">Uygulama Kilidi\'ni aç</string>
     <string name="al_turned_on">Uygulama Kilidi açık.</string>
     <string name="al_turn_on_manually">Listede Sovereign Uygulama Kilidi\'ni bul ve aç.</string>
-    <string name="al_restricted_hint">Android bunun kısıtlanmış bir ayar olduğunu söylerse: Uygulama bilgileri\'ni aç, üst köşedeki ⋮ simgesine dokun, Kısıtlanmış ayarlara izin ver\'i seç ve tekrar dene.</string>
-    <string name="al_open_app_info">Uygulama bilgileri\'ni aç</string>
+    <string name="al_restricted_hint">Android bunun kısıtlanmış bir ayar olduğunu söylerse: Uygulama bilgilerini aç, üst köşedeki ⋮ simgesine dokun, Kısıtlanmış ayarlara izin ver\'i seç ve tekrar dene.</string>
+    <string name="al_open_app_info">Uygulama bilgilerini aç</string>
     <string name="al_on">Açık</string>
     <string name="al_paused">Duraklatıldı</string>
     <string name="al_lock_apps">Uygulamaları kilitle</string>

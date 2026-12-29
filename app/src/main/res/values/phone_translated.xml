@@ -303,7 +303,7 @@
     <string name="auto_battery">Battery:</string>
     <string name="auto_battery_2">Battery: -</string>
     <string name="auto_cleaning">Cleaning...</string>
-    <string name="auto_apps">%1$s apps</string>
+    <string name="auto_apps">Apps: %1$s</string>
     <string name="auto_none_queued">None queued</string>
     <string name="auto_queued">%1$s queued</string>
     <string name="auto_pinned">(pinned)</string>
@@ -645,4 +645,5 @@
     <string name="auto_left_not_all">Some folders were left alone. Their app may be back, or the phone didn\'t allow it.</string>
     <string name="auto_apps_list_failed">Android didn\'t send the list of your apps. Tap to try again.</string>
     <string name="auto_apps_list_failed_reopen">Android didn\'t send the list of your apps. Close this and try again.</string>
+    <string name="auto_daemon_not_ready">The Sovereign daemon is not running</string>
 </resources>

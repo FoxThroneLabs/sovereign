@@ -1877,11 +1877,11 @@
     <string name="sv_needs_usage_access_to_read_per">Braucht Nutzungszugriff, um Daten pro App zu lesen</string>
     <string name="sv_reading_this_month">Dieser Monat wird gelesen...</string>
     <string name="sv_no_data_recorded_this_month">Diesen Monat keine Daten erfasst</string>
-    <string name="sv_this_month_across_apps">%1$s diesen Monat über %2$s Apps</string>
+    <string name="sv_this_month_across_apps">%1$s diesen Monat · Apps: %2$s</string>
     <string name="sv_needs_usage_access_to_read_cache">Braucht Nutzungszugriff, um Cache-Größen zu lesen</string>
     <string name="sv_measuring_caches">Caches werden gemessen...</string>
     <string name="sv_no_app_caches_over_1_mb">Keine App-Caches über 1 MB</string>
-    <string name="sv_of_cache_across_apps">%1$s Cache über %2$s Apps</string>
+    <string name="sv_of_cache_across_apps">%1$s Cache · Apps: %2$s</string>
     <string name="sv_clipboard_auto_cleared">Zwischenablage automatisch geleert.</string>
     <string name="sv_clipboard_has_text_wiping_in_s">Zwischenablage enthält Text – wird in %1$s s geleert</string>
     <string name="sv_clipboard_has_text">Zwischenablage enthält Text</string>
@@ -1908,10 +1908,10 @@
     <string name="sv_of_5_doors_open_to_apps">%1$s von 5 Türen stehen von dir installierten Apps offen</string>
     <string name="sv_no_store_recorded_sideloaded">Kein Store erfasst (per Sideload)</string>
     <string name="sv_every_app_came_from_the_play">Alle Apps stammen aus dem Play Store</string>
-    <string name="sv_apps_did_not_come_from_the">%1$s Apps stammen nicht aus dem Play Store</string>
+    <string name="sv_apps_did_not_come_from_the">Apps, die nicht aus dem Play Store stammen: %1$s</string>
     <string name="sv_used_of">%1$s von %2$s belegt</string>
     <string name="sv_no_app_time_recorded_yet_today">Heute noch keine App-Zeit erfasst</string>
-    <string name="sv_on_screen_across_apps">%1$s auf dem Bildschirm über %2$s Apps</string>
+    <string name="sv_on_screen_across_apps">%1$s auf dem Bildschirm · Apps: %2$s</string>
     <string name="sv_nothing_opened_yet_today">Heute noch nichts geöffnet</string>
     <string name="sv_last_opened">Zuletzt geöffnet: %1$s</string>
     <string name="sv_over_voltage_2">Überspannung</string>
