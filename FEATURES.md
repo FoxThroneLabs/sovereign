@@ -234,6 +234,10 @@ locked phones. Open source under GPL-3.0.
 - Quick-settings reboot tile and power-menu integration
 - Sage, the in-app assistant: full-screen chat, with new chats and a list of
   your saved ones (new in 1.1.51)
+- Sage has a face: a moving fox at the top of the chat whose expression follows
+  what you write (new in 1.1.56)
+- Sage can answer with Claude Opus 5.6 when you add your own Claude key with API
+  credits (new in 1.1.56)
 - Sage and the egg hunt: ask for one hint a day, plainer as the month goes on,
   and once a month the Court tells you if a door is real or a decoy (new in 1.1.50)
 - Egg hunt leaderboard: share the doors you find and see the top hunters, only
