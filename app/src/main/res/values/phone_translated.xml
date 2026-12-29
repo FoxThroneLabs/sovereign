@@ -209,6 +209,7 @@
     <string name="auto_local_working">Local: WORKING</string>
     <string name="auto_local_failed">Local: FAILED -</string>
     <string name="auto_claude_answered_with_no_content">Claude answered with no content</string>
+    <string name="auto_claude_declined">Claude declined to answer this one</string>
     <string name="auto_groq_returned_an_empty_reply">Groq returned an empty reply</string>
     <string name="auto_groq_answered_with_no_choices">Groq answered with no choices</string>
     <string name="auto_local_model_answered_with_no_choices">Local model answered with no choices</string>

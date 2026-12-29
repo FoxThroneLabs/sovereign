@@ -21,8 +21,8 @@ object SageAI {
     // Claude credit ledger (founder request, Dec 5, 2026): Anthropic gives
     // apps no way to read the real balance, so Sage keeps its own count.
     // The user tells Sage when they top up; every Claude reply reports its
-    // exact token usage, and Sage subtracts the real Sonnet 4 cost
-    // ($3 per 1M input tokens, $15 per 1M output = 3 / 15 micro-dollars
+    // exact token usage, and Sage subtracts the real Opus 5.6 cost
+    // ($4 per 1M input tokens, $20 per 1M output = 4 / 20 micro-dollars
     // per token). Honest estimate, labeled as Sage's own count.
     @Volatile var claudeOutOfCredits: Boolean = false
 
@@ -55,8 +55,11 @@ object SageAI {
         claudeOutOfCredits = false
     }
 
+    internal fun claudeCostMicro(inputTokens: Int, outputTokens: Int): Long =
+        inputTokens.toLong() * 4L + outputTokens.toLong() * 20L
+
     private fun recordClaudeUsage(ctx: Context, inputTokens: Int, outputTokens: Int) {
-        val costMicro = inputTokens.toLong() * 3L + outputTokens.toLong() * 15L
+        val costMicro = claudeCostMicro(inputTokens, outputTokens)
         if (costMicro <= 0) return
         ledgerPrefs(ctx).edit().putLong("claude_spent_micro", claudeSpentMicro(ctx) + costMicro).apply()
         claudeOutOfCredits = false
@@ -258,6 +261,39 @@ object SageAI {
         }
     }
 
+    // Every Claude model is switched off some day (Sonnet 4 was, on June 15, 2026);
+    // the dates are at platform.claude.com/docs/en/about-claude/model-deprecations.
+    internal const val CLAUDE_MODEL = "claude-opus-5-6"
+
+    /**
+     * This model always thinks before it answers and the thinking counts towards
+     * max_tokens, so the limit is far above the length of a reply. Low effort keeps
+     * a chat quick. A question it declines goes to the model Anthropic recommends.
+     */
+    internal fun claudeRequest(history: List<Turn>, prompt: String, system: String): JSONObject = JSONObject().apply {
+        put("model", CLAUDE_MODEL)
+        put("max_tokens", 16000)
+        put("output_config", JSONObject().put("effort", "low"))
+        put("fallbacks", "default")
+        put("system", system)
+        put("messages", JSONArray().apply {
+            history.forEach { t ->
+                put(JSONObject().put("role", if (t.role == "user") "user" else "assistant").put("content", t.text))
+            }
+            put(JSONObject().put("role", "user").put("content", prompt))
+        })
+    }
+
+    /** The words of an answer: its text blocks, without the thinking in front. Null when there are none or Claude declined. */
+    internal fun claudeText(answer: JSONObject): String? {
+        if (answer.optString("stop_reason") == "refusal") return null
+        val blocks = answer.optJSONArray("content") ?: return null
+        return (0 until blocks.length()).mapNotNull { blocks.optJSONObject(it) }
+            .filter { it.optString("type") == "text" }
+            .joinToString("") { it.optString("text") }
+            .trim().ifEmpty { null }
+    }
+
     private fun callClaude(apiKey: String, history: List<Turn>, prompt: String, system: String = SYSTEM_PROMPT, ctx: Context? = null): String? {
         return try {
             val url = URL("https://api.anthropic.com/v1/messages")
@@ -265,28 +301,13 @@ object SageAI {
             conn.requestMethod = "POST"
             conn.setRequestProperty("x-api-key", apiKey)
             conn.setRequestProperty("anthropic-version", "2023-06-01")
+            conn.setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01")
             conn.setRequestProperty("Content-Type", "application/json")
             conn.connectTimeout = 10000
-            conn.readTimeout = 10000
+            conn.readTimeout = 60000
             conn.doOutput = true
 
-            val bodyJson = JSONObject().apply {
-                put("model", "claude-sonnet-4-20250514")
-                put("max_tokens", 500)
-                put("system", system)
-                put("messages", JSONArray().apply {
-                    history.forEach { t ->
-                        put(JSONObject().apply {
-                            put("role", if (t.role == "user") "user" else "assistant")
-                            put("content", t.text)
-                        })
-                    }
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("content", prompt)
-                    })
-                })
-            }
+            val bodyJson = claudeRequest(history, prompt, system)
 
             conn.outputStream.use { os ->
                 os.write(bodyJson.toString().toByteArray(Charsets.UTF_8))
@@ -300,17 +321,13 @@ object SageAI {
                 if (ctx != null && usage != null) {
                     recordClaudeUsage(ctx, usage.optInt("input_tokens", 0), usage.optInt("output_tokens", 0))
                 }
-                val contentArray = json.optJSONArray("content")
-                if (contentArray != null && contentArray.length() > 0) {
-                    val text = contentArray.optJSONObject(0)?.optString("text")
-                    if (text.isNullOrBlank()) {
-                        lastError = "Claude answered with no text (stop reason: " + json.optString("stop_reason", "unknown") + ")"
-                        null
-                    } else text
-                } else {
-                    lastError = tr(R.string.auto_claude_answered_with_no_content)
-                    null
+                val text = claudeText(json)
+                if (text == null) {
+                    val stop = json.optString("stop_reason", "unknown")
+                    lastError = if (stop == "refusal") tr(R.string.auto_claude_declined)
+                    else tr(R.string.auto_claude_answered_with_no_content) + " (" + stop + ")"
                 }
+                text
             } else {
                 val errText = try { conn.errorStream?.bufferedReader()?.readText()?.take(220) ?: "" } catch (e2: Exception) { "" }
                 lastError = "HTTP " + conn.responseCode + if (errText.isNotBlank()) ": " + errText else ""
