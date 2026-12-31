@@ -1,49 +1,26 @@
 package com.sovereign.app
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Root Profiles — KernelSU's "App Profile" idea, built on the levers Sovereign's
- * Magisk engine can actually ENFORCE per app, so a profile is a dial, not a
- * decoration.
+ * Root Profiles: named presets of the per-app root settings the Magisk engine
+ * enforces, put on many apps at once.
  *
- * KernelSU's App Profile can drop Linux capabilities and switch the SELinux
- * domain of each root app, because KernelSU enforces that inside its kernel
- * module. Sovereign's phones are rooted by the forked Magisk engine (a su daemon
- * reading magisk.db), which has no per-app capability or SELinux-domain control:
- * its `policies` row is only uid / policy / until / logging / notification. So
- * this feature deliberately does NOT offer capability dropping or domain
- * switching — a toggle that doesn't enforce would be a lie. What the Magisk
- * engine does enforce, and what a Root Profile here bundles, is real:
+ *   - grant:  ALLOW, DENY, or ASK (undecided and watched, so the next request prompts)
+ *   - expiry: an ALLOW that magiskd stops honoring after N hours
+ *   - hide:   the app goes on the DenyList. Only with DENY: an app on that list has
+ *             su taken out of its view, so "allowed and hidden" would be no root.
  *
- *   - grant:   ALLOW (rooted), DENY (blocked), or ASK (undecided + watched, so
- *              the next su request can prompt)
- *   - expiry:  a timed ALLOW that magiskd stops honoring after N hours
- *   - hide:    add every process of the app to Magisk's DenyList, so it can't
- *              see root or module changes (banking / payment apps)
- *   - notify:  turn magiskd's su-request notification on for the app
+ * Not offered, because the engine can't do it: dropping capabilities or changing the
+ * SELinux domain per app (its policies row has no such fields), and a request
+ * notification for allowed apps (MagiskGrants.QUIET_ALLOWED: it froze the phone).
  *
- * A [Template] is a named preset of those four settings. The point is to apply
- * one preset to many apps at once ("lock down every banking app", "trust my
- * automation apps forever"), which is the workflow KernelSU's templates gave and
- * Sovereign lacked.
- *
- * [RootProfilesCore] is pure (no Android, unit-tested): it serializes templates
- * and, given an app's current engine state, computes the exact list of engine
- * actions needed to bring that app to a template. [RootProfiles] is the thin I/O
- * layer that reads the current state from [MagiskGrants] / [MagiskDenyList],
- * runs the plan, and persists templates + per-app assignments. All of it is
- * Magisk-engine only; the daemon and kernel lanes have no expiry/DenyList, so
- * the UI gates to the Magisk backend.
- *
- * The companion read-only view is [CapabilityCore]: it decodes the capability
- * mask and SELinux context of an app's live root process from /proc, so a user
- * can SEE what an app's root is really using even though the engine can't cap it.
+ * [RootProfilesCore] is pure and unit-tested, [RootProfiles] does the reading and
+ * writing. [CapabilityCore] is the read-only "who has root right now" list.
  */
 object RootProfilesCore {
 
@@ -51,20 +28,15 @@ object RootProfilesCore {
     enum class Grant { ALLOW, DENY, ASK }
 
     /**
-     * A named preset of the four enforceable per-app settings.
-     *
-     * [id] is a stable slug (used as the key an app is assigned to); [name] is
-     * what the user sees. [expiryHours] applies only when [grant] is ALLOW; 0
-     * means "forever". [builtIn] marks the shipped starter presets, which can be
-     * applied but not edited or deleted.
+     * [id] is the stable key an app is assigned to. [expiryHours] counts only with ALLOW
+     * (0 = forever), [hide] only with DENY. [builtIn] presets can't be edited or deleted.
      */
     data class Template(
         val id: String,
         val name: String,
         val grant: Grant,
         val expiryHours: Int = 0,
-        val hideModules: Boolean = false,
-        val notify: Boolean = false,
+        val hide: Boolean = false,
         val builtIn: Boolean = false,
     )
 
@@ -76,8 +48,6 @@ object RootProfilesCore {
         val untilSec: Long = 0L,
         /** The app has at least one process on the DenyList. */
         val hidden: Boolean = false,
-        /** magiskd's su-request notification is on for the app. */
-        val watched: Boolean = false,
     )
 
     /** One engine change [plan] asks for. [RootProfiles] turns each into a call. */
@@ -86,8 +56,6 @@ object RootProfilesCore {
         data class SetPolicy(val policy: Int, val untilSec: Long) : Action()
         /** Add the app to the DenyList ([add] true) or remove it. */
         data class Deny(val add: Boolean) : Action()
-        /** Turn su-request notification on for the app. */
-        object WatchOn : Action()
     }
 
     // ---- name validation & slugs -------------------------------------------
@@ -122,8 +90,7 @@ object RootProfilesCore {
         put("name", t.name)
         put("grant", t.grant.name)
         put("expiryHours", t.expiryHours)
-        put("hide", t.hideModules)
-        put("notify", t.notify)
+        put("hide", t.hide)
     }
 
     /** Null when the object is missing a field or carries a bad value. */
@@ -139,10 +106,8 @@ object RootProfilesCore {
             id = id,
             name = name,
             grant = grant,
-            expiryHours = o.optInt("expiryHours", 0).coerceAtLeast(0),
-            hideModules = o.optBoolean("hide", false),
-            notify = o.optBoolean("notify", false),
-            builtIn = false,
+            expiryHours = if (grant == Grant.ALLOW) o.optInt("expiryHours", 0).coerceAtLeast(0) else 0,
+            hide = grant == Grant.DENY && o.optBoolean("hide", false),
         )
     }
 
@@ -183,16 +148,12 @@ object RootProfilesCore {
 
     // ---- starter presets ----------------------------------------------------
 
-    /**
-     * The shipped presets. Chosen to cover the common intents: full trust, a
-     * time-boxed grant, "make it ask me", and "no root and hidden" for apps that
-     * must never see root. These can be applied to apps but not edited/deleted.
-     */
+    /** The shipped presets. The screen shows their names translated (see builtInName). */
     fun starterTemplates(): List<Template> = listOf(
-        Template("trusted", "Trusted (root forever)", Grant.ALLOW, 0, false, false, builtIn = true),
-        Template("session", "One hour, then re-ask", Grant.ALLOW, 1, false, true, builtIn = true),
-        Template("ask", "Ask every time", Grant.ASK, 0, false, true, builtIn = true),
-        Template("locked", "No root, and hidden", Grant.DENY, 0, true, false, builtIn = true),
+        Template("trusted", "Root forever", Grant.ALLOW, builtIn = true),
+        Template("session", "Root for one hour", Grant.ALLOW, expiryHours = 1, builtIn = true),
+        Template("ask", "Ask me", Grant.ASK, builtIn = true),
+        Template("locked", "No root, and hidden", Grant.DENY, hide = true, builtIn = true),
     )
 
     /** Built-ins first, then user templates, with any id clash resolved to the user one dropped. */
@@ -236,11 +197,8 @@ object RootProfilesCore {
             }
         }
 
-        if (t.hideModules != cur.hidden) out.add(Action.Deny(add = t.hideModules))
-
-        // ASK is only meaningful if the app is watched, so a request can reach us.
-        val wantWatch = t.notify || t.grant == Grant.ASK
-        if (wantWatch && !cur.watched) out.add(Action.WatchOn)
+        val wantHidden = t.hide && t.grant == Grant.DENY
+        if (wantHidden != cur.hidden) out.add(Action.Deny(add = wantHidden))
 
         return out
     }
@@ -288,8 +246,7 @@ object RootProfiles {
         name: String,
         grant: RootProfilesCore.Grant,
         expiryHours: Int,
-        hideModules: Boolean,
-        notify: Boolean,
+        hide: Boolean,
     ): RootProfilesCore.Template? {
         if (!RootProfilesCore.validName(name)) return null
         val user = userTemplates(context).toMutableList()
@@ -298,7 +255,7 @@ object RootProfiles {
         val t = RootProfilesCore.Template(
             id = id, name = name.trim(), grant = grant,
             expiryHours = if (grant == RootProfilesCore.Grant.ALLOW) expiryHours.coerceAtLeast(0) else 0,
-            hideModules = hideModules, notify = notify, builtIn = false,
+            hide = hide && grant == RootProfilesCore.Grant.DENY,
         )
         val idx = user.indexOfFirst { it.id == id }
         if (idx >= 0) user[idx] = t else user.add(t)
@@ -327,113 +284,94 @@ object RootProfiles {
 
     // ---- reading current state & applying -----------------------------------
 
-    /** Read one app's current engine state (policy, expiry, hidden, watched). */
-    private suspend fun stateFor(
-        context: Context,
-        uid: Int,
-        policies: Map<Int, Int>,
-        expiries: Map<Int, Long>,
-        hiddenPkgs: Set<String>,
-        pkgs: List<String>,
-    ): RootProfilesCore.AppState {
-        val pol = policies[uid] ?: MagiskGrants.QUERY
-        val until = expiries[uid] ?: 0L
-        val hidden = pkgs.any { it in hiddenPkgs }
-        // "watched" means at least an undecided row exists with notify on; the
-        // policy map only tells us ALLOW/DENY/QUERY, so treat any non-QUERY (or a
-        // present row) as already reachable. A QUERY app with no row is unwatched.
-        val watched = pol != MagiskGrants.QUERY || uid in policies
-        return RootProfilesCore.AppState(policy = pol, untilSec = until, hidden = hidden, watched = watched)
+    /** What the engine holds right now, read in one go. */
+    class Snapshot(
+        private val policies: Map<Int, Int>,
+        private val expiries: Map<Int, Long>,
+        private val hidden: Set<String>,
+        /** The DenyList is switched on. When off, nothing on it is hidden. */
+        val hidingOn: Boolean,
+    ) {
+        fun state(pkg: String, uid: Int) = RootProfilesCore.AppState(
+            policy = policies[uid] ?: MagiskGrants.QUERY,
+            untilSec = expiries[uid] ?: 0L,
+            hidden = pkg in hidden,
+        )
     }
 
-    /**
-     * Apply [template] to each (pkg, uid) in [targets]. Reads the current state
-     * once, plans per app, and runs the actions. Returns how many apps were
-     * changed. Magisk backend only.
-     */
+    /** Null when the Magisk engine doesn't answer. */
+    suspend fun snapshot(): Snapshot? = withContext(Dispatchers.IO) {
+        if (!MagiskGrants.isAvailable()) null
+        else Snapshot(
+            MagiskGrants.allPolicies(), MagiskGrants.grantExpiries(),
+            MagiskDenyList.packages(), MagiskDenyList.isEnforced(),
+        )
+    }
+
+    data class Outcome(val changed: Int, val already: Int, val failed: Set<String>, val hidingOff: Boolean)
+
+    /** Put [template] on each (package, uid). */
     suspend fun applyToApps(
         context: Context,
         template: RootProfilesCore.Template,
         targets: List<Pair<String, Int>>,
-    ): Int = withContext(Dispatchers.IO) {
-        if (targets.isEmpty()) return@withContext 0
-        val policies = MagiskGrants.allPolicies()
-        val expiries = MagiskGrants.grantExpiries()
-        val hiddenPkgs = MagiskDenyList.packages()
+    ): Outcome = withContext(Dispatchers.IO) {
+        val snap = snapshot()
+            ?: return@withContext Outcome(0, 0, targets.map { it.first }.toSet(), hidingOff = false)
         val now = System.currentTimeMillis() / 1000L
-        val toWatch = ArrayList<Int>()
         var changed = 0
-
+        var already = 0
+        val failed = LinkedHashSet<String>()
         for ((pkg, uid) in targets) {
-            val cur = stateFor(context, uid, policies, expiries, hiddenPkgs, listOf(pkg))
-            val actions = RootProfilesCore.plan(template, cur, now)
-            if (actions.isEmpty()) {
-                setAssignment(context, pkg, template.id)
-                continue
-            }
-            var ok = true
-            for (a in actions) {
+            val actions = RootProfilesCore.plan(template, snap.state(pkg, uid), now)
+            var ok = actions.map { a ->
                 when (a) {
+                    // A blocked app stays quiet, as when the user says no in the prompt.
                     is RootProfilesCore.Action.SetPolicy ->
-                        if (!MagiskGrants.setPolicy(uid, a.policy, a.untilSec)) ok = false
+                        if (a.policy == MagiskGrants.DENY)
+                            MagiskGrants.setPolicyFull(uid, a.policy, logging = false, notification = false)
+                        else MagiskGrants.setPolicy(uid, a.policy, a.untilSec)
                     is RootProfilesCore.Action.Deny ->
-                        if (a.add) {
-                            if (!MagiskDenyList.add(context, pkg)) ok = false
-                        } else {
-                            if (!MagiskDenyList.remove(pkg)) ok = false
-                        }
-                    RootProfilesCore.Action.WatchOn -> toWatch.add(uid)
+                        if (a.add) MagiskDenyList.add(context, pkg) else MagiskDenyList.remove(pkg)
                 }
-            }
-            if (ok) {
-                setAssignment(context, pkg, template.id)
-                changed++
-            }
+            }.all { it }
+            // The engine only asks about an app that is watched; a lapsed grant isn't.
+            if (template.grant == RootProfilesCore.Grant.ASK && !MagiskGrants.enableWatch(listOf(uid))) ok = false
+            if (!ok) { failed.add(pkg); continue }
+            setAssignment(context, pkg, template.id)
+            if (actions.isEmpty()) already++ else changed++
         }
-        if (toWatch.isNotEmpty()) MagiskGrants.enableWatch(toWatch)
-        changed
+        Outcome(changed, already, failed, hidingOff = template.hide && !snap.hidingOn)
     }
 
     /**
-     * Scan /proc for processes running in a su domain (`u:r:magisk:s0` /
-     * `u:r:su:s0`) — i.e. root granted to an app and in use right now — and
-     * report each with its SELinux context, effective capabilities, and the
-     * owning app uid (nearest app-range ancestor). Read-only; nothing is changed.
-     * Runs through the foreign-root lane, so it works on any Magisk root.
+     * Root shells are started by magiskd, so their parent says nothing about the app.
+     * But the app's own `su` hands its input and output over, so both hold the same pipes.
+     * R lines are root processes, U lines the apps' `su`. The scan leaves itself out.
      */
-    private val SCAN = """
-        for d in /proc/[0-9]*; do
-          s="${'$'}d/status"
-          [ -r "${'$'}s" ] || continue
-          ctx=${'$'}(cat "${'$'}d/attr/current" 2>/dev/null | tr -d '\000')
-          case "${'$'}ctx" in
-            u:r:magisk:s0|u:r:su:s0) ;;
-            *) continue ;;
+    internal val SCAN = """
+        me=${'$'}${'$'}
+        links() { for n in 0 1 2; do readlink "/proc/${'$'}1/fd/${'$'}n" 2>/dev/null; done | tr '\n' ' '; }
+        ps -A -o PID=,PPID=,UID=,LABEL=,CMD= | while read -r pid ppid uid label cmd; do
+          case "${'$'}label" in
+            u:r:magisk:s0|u:r:su:s0)
+              [ "${'$'}pid" = "${'$'}me" ] && continue
+              [ "${'$'}ppid" = "${'$'}me" ] && continue
+              [ "${'$'}cmd" = magiskd ] && continue
+              cap=
+              while read -r k v; do [ "${'$'}k" = CapEff: ] && cap=${'$'}v; done 2>/dev/null < "/proc/${'$'}pid/status"
+              [ -n "${'$'}cap" ] && echo "R ${'$'}pid ${'$'}ppid ${'$'}label ${'$'}cap ${'$'}{cmd%% *} ${'$'}(links ${'$'}pid)" ;;
+            *)
+              [ "${'$'}cmd" = su ] && [ "${'$'}uid" -ge 10000 ] && echo "U ${'$'}uid ${'$'}(links ${'$'}pid)" ;;
           esac
-          eff=${'$'}(sed -n 's/^CapEff:[[:space:]]*//p' "${'$'}s")
-          [ -n "${'$'}eff" ] || continue
-          pid=${'$'}{d#/proc/}
-          echo "PID ${'$'}pid"
-          echo "CTX ${'$'}ctx"
-          up=${'$'}pid; n=0
-          while [ ${'$'}n -lt 6 ]; do
-            us="/proc/${'$'}up/status"
-            [ -r "${'$'}us" ] || break
-            uid=${'$'}(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "${'$'}us")
-            if [ "${'$'}uid" -ge 10000 ] 2>/dev/null; then echo "APP ${'$'}uid"; break; fi
-            ppid=${'$'}(sed -n 's/^PPid:[[:space:]]*//p' "${'$'}us")
-            [ "${'$'}ppid" = "0" ] && break
-            up=${'$'}ppid; n=${'$'}((n+1))
-          done
-          echo "CAP ${'$'}eff"
         done
+        echo END
     """.trimIndent()
 
-    /** Live root sessions right now, newest attribution best-effort. Empty when none / no root. */
-    suspend fun liveRootSessions(): List<CapabilityCore.Session> = withContext(Dispatchers.IO) {
-        val r = ForeignRoot.execute(SCAN) ?: return@withContext emptyList()
-        if (r.exitCode != 0) return@withContext emptyList()
-        CapabilityCore.parseSessions(r.output)
+    /** Who has root right now. Null when that couldn't be read. */
+    suspend fun liveRootSessions(): List<CapabilityCore.Session>? = withContext(Dispatchers.IO) {
+        val out = ForeignRoot.execute(SCAN)?.output ?: return@withContext null
+        if (out.lineSequence().none { it.trim() == "END" }) null else CapabilityCore.parseSessions(out)
     }
 }
 
@@ -441,7 +379,7 @@ object RootProfiles {
  * CapabilityCore — decode the Linux capability mask and SELinux context of a
  * process, so Sovereign can SHOW what an app's live root session is actually
  * using. Read-only and pure (no Android), so it is unit-tested against sample
- * /proc text; [RootProfiles]'s inspector runs the root command that gathers it.
+ * scan output; [RootProfiles.liveRootSessions] runs the root command that gathers it.
  *
  * Why read-only: the Magisk engine grants full uid 0 and cannot narrow an app's
  * capabilities, so there is nothing honest to toggle here — only to reveal.
@@ -487,64 +425,34 @@ object CapabilityCore {
     /** True when every known capability is held — i.e. unrestricted root. */
     fun isFullRoot(mask: Long): Boolean = (mask and FULL_MASK) == FULL_MASK
 
-    /** Pull the "CapEff:" hex value out of /proc/<pid>/status text. */
-    fun capEffFromStatus(statusText: String): String? =
-        statusText.lineSequence()
-            .firstOrNull { it.startsWith("CapEff:") }
-            ?.substringAfter(':')?.trim()
-            ?.takeIf { it.isNotEmpty() }
-
-    /** Pull the "Uid:" real uid (first field) out of /proc/<pid>/status text. */
-    fun uidFromStatus(statusText: String): Int? =
-        statusText.lineSequence()
-            .firstOrNull { it.startsWith("Uid:") }
-            ?.substringAfter(':')?.trim()?.split(Regex("\\s+"))?.firstOrNull()
-            ?.toIntOrNull()
-
-    /**
-     * One live root process in a su domain, as the inspector shows it.
-     * [ownerUid] is the app uid the inspector attributed it to (the nearest
-     * app-range ancestor), or null when it could not be resolved.
-     */
+    /** One live root process. [ownerUid] is the app that started it, null when unknown. */
     data class Session(
         val pid: Int,
+        val name: String,
         val context: String,
         val caps: List<String>,
         val fullRoot: Boolean,
         val ownerUid: Int? = null,
     )
 
-    /** Android assigns normal apps uids at or above this. */
-    const val APP_UID_MIN = 10000
+    /** Only these belong to one app and its shell; /dev/null and terminals are shared. */
+    private fun pipes(links: List<String>) = links.filter { it.startsWith("pipe:[") || it.startsWith("socket:[") }
 
-    /**
-     * Parse the inspector command's output. Each process is a block:
-     *   PID <pid>
-     *   CTX <selinux context>
-     *   APP <owner app uid>     (optional; omitted when unresolved)
-     *   CAP <capEff hex>        (closes the block)
-     * Robust to extra/blank lines and missing optional lines; a process missing
-     * its CAP line is skipped.
-     */
+    /** Reads what RootProfiles.SCAN prints. A child without own pipes gets its parent's app. */
     fun parseSessions(out: String): List<Session> {
-        val sessions = ArrayList<Session>()
-        var pid: Int? = null
-        var ctx = ""
-        var owner: Int? = null
-        for (raw in out.lineSequence()) {
-            val line = raw.trim()
-            when {
-                line.startsWith("PID ") -> { pid = line.removePrefix("PID ").trim().toIntOrNull(); ctx = ""; owner = null }
-                line.startsWith("CTX ") -> ctx = line.removePrefix("CTX ").trim()
-                line.startsWith("APP ") -> owner = line.removePrefix("APP ").trim().toIntOrNull()?.takeIf { it >= APP_UID_MIN }
-                line.startsWith("CAP ") -> {
-                    val p = pid ?: continue
-                    val mask = parseMask(line.removePrefix("CAP ").trim()) ?: continue
-                    sessions.add(Session(p, ctx, names(mask), isFullRoot(mask), owner))
-                    pid = null; ctx = ""; owner = null
-                }
-            }
+        val lines = out.lineSequence().map { it.trim().split(Regex("\\s+")) }.toList()
+        val appOf = HashMap<String, Int>()
+        lines.filter { it[0] == "U" && it.size > 2 }.forEach { f ->
+            f[1].toIntOrNull()?.let { uid -> pipes(f.drop(2)).forEach { appOf[it] = uid } }
         }
-        return sessions
+        val roots = lines.filter { it[0] == "R" && it.size >= 6 }
+        val parent = roots.associate { it[1] to it[2] }
+        val direct = roots.associate { f -> f[1] to pipes(f.drop(6)).firstNotNullOfOrNull { appOf[it] } }
+        return roots.mapNotNull { f ->
+            val pid = f[1].toIntOrNull() ?: return@mapNotNull null
+            val mask = parseMask(f[4]) ?: return@mapNotNull null
+            val owner = generateSequence(f[1]) { parent[it] }.take(10).firstNotNullOfOrNull { direct[it] }
+            Session(pid, f[5], f[3], names(mask), isFullRoot(mask), owner)
+        }
     }
 }

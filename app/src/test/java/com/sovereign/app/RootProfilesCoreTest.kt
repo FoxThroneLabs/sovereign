@@ -18,11 +18,10 @@ class RootProfilesCoreTest {
         grant: RootProfilesCore.Grant,
         expiry: Int = 0,
         hide: Boolean = false,
-        notify: Boolean = false,
-    ) = RootProfilesCore.Template("x", "X", grant, expiry, hide, notify)
+    ) = RootProfilesCore.Template("x", "X", grant, expiry, hide)
 
-    private fun state(policy: Int, until: Long = 0L, hidden: Boolean = false, watched: Boolean = false) =
-        RootProfilesCore.AppState(policy, until, hidden, watched)
+    private fun state(policy: Int, until: Long = 0L, hidden: Boolean = false) =
+        RootProfilesCore.AppState(policy, until, hidden)
 
     // ---- validation & slugs ----
 
@@ -45,9 +44,10 @@ class RootProfilesCoreTest {
     // ---- JSON round-trips ----
 
     @Test fun templateJsonRoundTrip() {
-        val orig = RootProfilesCore.Template("sess", "One hour", RootProfilesCore.Grant.ALLOW, 1, true, true)
-        val back = RootProfilesCore.parseTemplate(RootProfilesCore.templateToJson(orig))!!
-        assertEquals(orig.copy(builtIn = false), back)
+        for (orig in listOf(
+            RootProfilesCore.Template("sess", "One hour", RootProfilesCore.Grant.ALLOW, expiryHours = 1),
+            RootProfilesCore.Template("no", "Bank", RootProfilesCore.Grant.DENY, hide = true),
+        )) assertEquals(orig, RootProfilesCore.parseTemplate(RootProfilesCore.templateToJson(orig)))
     }
 
     @Test fun parseTemplateRejectsJunk() {
@@ -140,16 +140,10 @@ class RootProfilesCoreTest {
         assertEquals(listOf(RootProfilesCore.Action.SetPolicy(DENY, 0L)), p)
     }
 
-    @Test fun askFromAllowSetsQueryAndWatches() {
-        val p = RootProfilesCore.plan(t(RootProfilesCore.Grant.ASK), state(ALLOW, watched = false), NOW)
-        assertEquals(
-            listOf(RootProfilesCore.Action.SetPolicy(QUERY, 0L), RootProfilesCore.Action.WatchOn),
-            p,
-        )
-    }
-
-    @Test fun askAlreadyQueryButWatchedIsNoOp() {
-        assertTrue(RootProfilesCore.plan(t(RootProfilesCore.Grant.ASK), state(QUERY, watched = true), NOW).isEmpty())
+    @Test fun askFromAllowSetsQuery() {
+        val p = RootProfilesCore.plan(t(RootProfilesCore.Grant.ASK), state(ALLOW), NOW)
+        assertEquals(listOf(RootProfilesCore.Action.SetPolicy(QUERY, 0L)), p)
+        assertTrue(RootProfilesCore.plan(t(RootProfilesCore.Grant.ASK), state(QUERY), NOW).isEmpty())
     }
 
     // ---- plan: hide + notify ----
@@ -161,17 +155,16 @@ class RootProfilesCoreTest {
         assertEquals(listOf(RootProfilesCore.Action.Deny(false)), rm)
     }
 
-    @Test fun notifyOnlyWatchesWhenNotAlready() {
-        val p = RootProfilesCore.plan(t(RootProfilesCore.Grant.ALLOW, notify = true), state(QUERY, watched = false), NOW)
-        assertTrue(p.contains(RootProfilesCore.Action.WatchOn))
-        val p2 = RootProfilesCore.plan(t(RootProfilesCore.Grant.ALLOW, notify = true), state(ALLOW, 0L, watched = true), NOW)
-        assertFalse(p2.contains(RootProfilesCore.Action.WatchOn))
+    /** A hidden app can't use su, so giving it root also takes it off the list. */
+    @Test fun allowedAppsAreNeverHidden() {
+        val p = RootProfilesCore.plan(t(RootProfilesCore.Grant.ALLOW, hide = true), state(QUERY, hidden = true), NOW)
+        assertEquals(listOf(RootProfilesCore.Action.SetPolicy(ALLOW, 0L), RootProfilesCore.Action.Deny(false)), p)
     }
 
     @Test fun lockedPresetOnAnOpenApp() {
         // "No root, and hidden" on an app that currently holds root, not hidden.
         val locked = RootProfilesCore.starterTemplates().first { it.id == "locked" }
-        val p = RootProfilesCore.plan(locked, state(ALLOW, 0L, hidden = false, watched = true), NOW)
+        val p = RootProfilesCore.plan(locked, state(ALLOW, 0L, hidden = false), NOW)
         assertEquals(
             listOf(RootProfilesCore.Action.SetPolicy(DENY, 0L), RootProfilesCore.Action.Deny(true)),
             p,

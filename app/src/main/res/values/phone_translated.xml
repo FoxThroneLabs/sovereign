@@ -647,10 +647,10 @@
     <string name="auto_apps_list_failed_reopen">Android didn\'t send the list of your apps. Close this and try again.</string>
     <!-- Root Profiles -->
     <string name="auto_rp_card_title">Root Profiles</string>
-    <string name="auto_rp_card_desc">Save a root preset — grant, timeout, hide, prompt — and put many apps on it at once.</string>
+    <string name="auto_rp_card_desc">Save root settings as a profile and put many apps on it at once: root forever, root for some hours, ask me, or no root.</string>
     <string name="auto_rp_open">Open Root Profiles</string>
     <string name="auto_rp_title">Root Profiles</string>
-    <string name="auto_rp_hint">Pick a profile, then the apps to put on it. A profile only changes what this engine can enforce: grant, timeout, hide root, and prompt.</string>
+    <string name="auto_rp_hint">Pick a profile, then the apps to put on it. Apps you hide are closed.</string>
     <string name="auto_rp_profiles">Profiles</string>
     <string name="auto_rp_new">New profile</string>
     <string name="auto_rp_builtin">Built-in</string>
@@ -658,28 +658,24 @@
     <string name="auto_rp_delete">Delete</string>
     <string name="auto_rp_apps">Apps</string>
     <string name="auto_rp_apply">Apply to %1$d selected</string>
-    <string name="auto_rp_pick_first">Pick a profile and at least one app.</string>
-    <string name="auto_rp_applied">Updated %1$d app(s).</string>
-    <string name="auto_rp_apply_failed">Couldn\'t apply the profile. This needs the Magisk engine and root.</string>
+    <string name="auto_rp_applied">Changed: %1$d.</string>
+    <string name="auto_rp_apply_failed">Didn\'t work: %1$d. They are still ticked.</string>
     <string name="auto_rp_search">Search apps</string>
     <string name="auto_rp_loading">Loading apps…</string>
     <string name="auto_rp_show_system">Show system apps</string>
     <string name="auto_rp_sum_allow_forever">Root forever</string>
     <string name="auto_rp_sum_allow_hours">Root for %1$d h</string>
     <string name="auto_rp_sum_deny">No root</string>
-    <string name="auto_rp_sum_ask">Ask each time</string>
-    <string name="auto_rp_sum_hidden">hidden</string>
-    <string name="auto_rp_sum_notify">notify</string>
+    <string name="auto_rp_sum_ask">Asks when the app wants root</string>
+    <string name="auto_rp_sum_hidden">root hidden</string>
     <string name="auto_rp_sessions_title">Who has root right now</string>
-    <string name="auto_rp_sessions_desc">Live root sessions, with the real capabilities and SELinux context each one holds. Read-only — the Magisk engine grants full root and can\'t narrow it.</string>
+    <string name="auto_rp_sessions_desc">Everything running as root at this moment, and what it is allowed to do. This only looks, it changes nothing.</string>
     <string name="auto_rp_sessions_check">Check live root</string>
     <string name="auto_rp_sessions_none">No app is using root right now.</string>
-    <string name="auto_rp_sessions_need">This needs the Magisk engine and root.</string>
-    <string name="auto_rp_full_root">Full root — every capability</string>
+    <string name="auto_rp_sessions_need">Couldn\'t read this. It needs root with the Magisk engine.</string>
+    <string name="auto_rp_full_root">Full root: can do everything</string>
     <string name="auto_rp_caps">Capabilities: %1$s</string>
     <string name="auto_rp_context">Context: %1$s</string>
-    <string name="auto_rp_owner_unknown">Unknown app</string>
-    <string name="auto_rp_pid">pid %1$d</string>
     <string name="auto_rp_ed_new">New profile</string>
     <string name="auto_rp_ed_edit">Edit profile</string>
     <string name="auto_rp_ed_name">Name</string>
@@ -689,8 +685,13 @@
     <string name="auto_rp_grant_ask">Ask each time</string>
     <string name="auto_rp_ed_expiry">Expires after (hours, 0 = never)</string>
     <string name="auto_rp_ed_hide">Hide root from the app</string>
-    <string name="auto_rp_ed_notify">Notify on a root request</string>
     <string name="auto_rp_save">Save</string>
     <string name="auto_rp_cancel">Cancel</string>
+    <string name="auto_rp_already">Already set: %1$d.</string>
+    <string name="auto_rp_hiding_off">Hiding is switched off in the DenyList, so nothing is hidden yet.</string>
+    <string name="auto_rp_p_trusted">Root forever</string>
+    <string name="auto_rp_p_session">Root for one hour</string>
+    <string name="auto_rp_p_ask">Ask me</string>
+    <string name="auto_rp_p_locked">No root, and hidden</string>
     <string name="auto_rp_name_bad">Enter a name.</string>
 </resources>

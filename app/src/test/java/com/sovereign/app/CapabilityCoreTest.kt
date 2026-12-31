@@ -42,72 +42,37 @@ class CapabilityCoreTest {
         assertEquals(3, CapabilityCore.names(mask).size)
     }
 
-    @Test fun statusParsing() {
-        val status = """
-            Name:   sh
-            Uid:    10234   10234   10234   10234
-            CapEff: 000001ffffffffff
-            CapBnd: 000001ffffffffff
-        """.trimIndent()
-        assertEquals("000001ffffffffff", CapabilityCore.capEffFromStatus(status))
-        assertEquals(10234, CapabilityCore.uidFromStatus(status))
-        assertTrue(CapabilityCore.isFullRoot(CapabilityCore.parseMask(CapabilityCore.capEffFromStatus(status)!!)!!))
+    private val full = "000001ffffffffff"
+
+    /** Shape seen on the Pixel 7: the root shell's parent is magiskd, only the pipes tie it to the app. */
+    @Test fun rootShellIsTiedToTheAppByItsPipes() {
+        val s = CapabilityCore.parseSessions("""
+            U 10889 pipe:[111] pipe:[112] pipe:[112]
+            U 10500 pipe:[211] pipe:[212] pipe:[213]
+            R 11878 942 u:r:magisk:s0 $full sh pipe:[111] pipe:[112] pipe:[112]
+            R 11900 11878 u:r:magisk:s0 $full logcat /dev/null /dev/null /dev/null
+            R 14759 1 u:r:magisk:s0 00000000000000c0 sovereign_shizu /dev/null /dev/null /dev/null
+            END
+        """.trimIndent())
+        assertEquals(listOf(10889, 10889, null), s.map { it.ownerUid })
+        assertEquals(listOf("sh", "logcat", "sovereign_shizu"), s.map { it.name })
+        assertEquals(listOf(true, true, false), s.map { it.fullRoot })
+        assertEquals(listOf("SETGID", "SETUID"), s[2].caps)
     }
 
-    @Test fun statusMissingLines() {
-        assertNull(CapabilityCore.capEffFromStatus("Name: sh"))
-        assertNull(CapabilityCore.uidFromStatus("Name: sh"))
+    @Test fun sharedPlacesDontTieAnything() {
+        val s = CapabilityCore.parseSessions("U 10889 /dev/null /dev/pts/0\nR 5 942 u:r:magisk:s0 1 sh /dev/null /dev/pts/0\nEND")
+        assertNull(s.single().ownerUid)
     }
 
-    @Test fun sessionsParsing() {
-        val out = """
-            PID 4321
-            CTX u:r:magisk:s0
-            CAP 000001ffffffffff
-            PID 4400
-            CTX u:r:untrusted_app:s0
-            CAP 00000000000000c0
-        """.trimIndent()
-        val s = CapabilityCore.parseSessions(out)
-        assertEquals(2, s.size)
-        assertEquals(4321, s[0].pid)
-        assertEquals("u:r:magisk:s0", s[0].context)
-        assertTrue(s[0].fullRoot)
-        assertFalse(s[1].fullRoot)
-        // 0xc0 = bits 6,7 = SETGID + SETUID
-        assertEquals(listOf("SETGID", "SETUID"), s[1].caps)
-    }
-
-    @Test fun sessionsWithOwnerAttribution() {
-        val out = """
-            PID 4321
-            CTX u:r:magisk:s0
-            APP 10234
-            CAP 000001ffffffffff
-            PID 4400
-            CTX u:r:su:s0
-            CAP 1
-        """.trimIndent()
-        val s = CapabilityCore.parseSessions(out)
-        assertEquals(2, s.size)
-        assertEquals(10234, s[0].ownerUid)
-        assertNull(s[1].ownerUid)
-    }
-
-    @Test fun ownerBelowAppRangeIsDropped() {
-        val out = "PID 9\nCTX u:r:magisk:s0\nAPP 2000\nCAP 1\n"
-        assertNull(CapabilityCore.parseSessions(out)[0].ownerUid)
-    }
-
-    @Test fun sessionsSkipIncomplete() {
-        // A PID with no CAP line is dropped; blank lines are ignored.
-        val out = "PID 1\nCTX x\n\nPID 2\nCTX y\nCAP 1\n"
-        val s = CapabilityCore.parseSessions(out)
-        assertEquals(1, s.size)
-        assertEquals(2, s[0].pid)
-    }
-
-    @Test fun sessionsEmpty() {
+    @Test fun brokenLinesAreSkipped() {
         assertTrue(CapabilityCore.parseSessions("").isEmpty())
+        assertTrue(CapabilityCore.parseSessions("R 5 1 u:r:su:s0\nR x 1 u:r:su:s0 1 sh\nR 5 1 u:r:su:s0 zz sh\nU\nEND").isEmpty())
+    }
+
+    @Test fun theScanIsAValidShellText() {
+        val p = ProcessBuilder("sh", "-n", "-c", RootProfiles.SCAN).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText()
+        assertEquals(out, 0, p.waitFor())
     }
 }
