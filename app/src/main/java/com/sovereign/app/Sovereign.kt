@@ -9883,6 +9883,7 @@ fun SovereignSuperuser() {
     var grantBackend by remember { mutableStateOf(GrantSource.Backend.NONE) }
     var showAppList by remember { mutableStateOf(false) }
     var showDenyList by remember { mutableStateOf(false) }
+    var showProfiles by remember { mutableStateOf(false) }
 
     val refreshData = {
         isLoading = true
@@ -10043,11 +10044,33 @@ fun SovereignSuperuser() {
                 }
             }
 
+            // Root Profiles: a saved preset of the per-app settings this engine
+            // enforces (grant, timeout, hide, prompt), applied to many apps at
+            // once — KernelSU's App Profile idea on the levers Magisk has. Also
+            // holds the read-only "who has root right now" inspector. Magisk only.
+            if (grantBackend == GrantSource.Backend.MAGISK) InfoCard(stringResource(R.string.auto_rp_card_title)) {
+                Text(stringResource(R.string.auto_rp_card_desc), color = Color.Gray, fontSize = 13.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { showProfiles = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF97316))
+                ) {
+                    Text(stringResource(R.string.auto_rp_open), fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+
             AdbRootCard(backend = grantBackend)
         }
 
         if (showDenyList) {
             DenyListDialog(onDismiss = { showDenyList = false })
+        }
+
+        if (showProfiles) {
+            RootProfilesDialog(onDismiss = {
+                showProfiles = false
+                refreshData()
+            })
         }
 
         if (showAppList) {
