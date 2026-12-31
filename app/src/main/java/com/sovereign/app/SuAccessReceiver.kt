@@ -40,7 +40,7 @@ class SuAccessReceiver : BroadcastReceiver() {
                 SuAccess.ensureChannel(app)
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
-                    try { SuAccess.seedWatch(app) } finally { pending.finish() }
+                    try { SuAccess.seedWatch(app); SlowBoot.atBoot() } finally { pending.finish() }
                 }
             }
             Intent.ACTION_PACKAGE_ADDED -> {

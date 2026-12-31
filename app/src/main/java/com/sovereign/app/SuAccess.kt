@@ -97,6 +97,7 @@ object SuAccess {
             AppFirewall.refreshIfStale()
             AppParts.reapply(app)
             BootDefaults.refresh(app)
+            Buttons.refresh(app)
         }
     }
 

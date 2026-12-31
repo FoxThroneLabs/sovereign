@@ -5,12 +5,15 @@ package com.sovereign.powermenu;
  * System UI. This class decides what it shows; FoxIslandView draws it.
  *
  *   chip    the time left of the camera, the battery right of it (the normal state)
- *   card    "Charging", for a few seconds after the charger is plugged in
+ *           the song's cover or a download's progress joins the time, a running timer
+ *           takes the battery's place (FoxIslandFeed)
+ *   card    "Charging", for a few seconds after the charger is plugged in, or the song,
+ *           when another one starts and its player isn't the open app
  *   hidden  screen off, lock screen, full-screen apps, sideways
  *
- * Nothing here runs on a timer: Android's own broadcasts (minute tick, battery,
- * charger, screen, unlock) drive every change, and they are only listened to while the
- * island is on.
+ * Android's own broadcasts (minute tick, battery, charger, screen, unlock) and the feed
+ * drive every change, and they are only listened to while the island is on. Only a
+ * countdown on the screen is redrawn every second.
  *
  * With Sovereign's charge animation: that one plays when the phone is locked or asleep
  * (ChargeAnim.maybeShow), the card only when the phone is in use, so just one of them
@@ -20,6 +23,7 @@ package com.sovereign.powermenu;
  * and leaves System UI as it was.
  */
 
+import android.app.ActivityManager;
 import android.app.Application;
 import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
@@ -50,17 +54,21 @@ final class FoxIsland {
     static final String TAG = "SovereignIsland";
     /** "Charging;Fully charged;Full in %s" in the app's language, each URL-encoded; empty = off. */
     static final String KEY = "sovereign_island";
-    private static final long CARD_MS = 6000;
+    /** What the user switched off, separated by commas: "music", "progress". */
+    static final String KEY_WITHOUT = "sovereign_island_without";
+    private static final long CARD_MS = 6000, SONG_MS = 4500;
 
     private static Application app;
     private static String pkg;
     private static Handler main, worker;
 
     private static FoxIslandView view;      // null: off
+    private static FoxIslandFeed feed;
+    private static String without = "";
     private static BroadcastReceiver receiver;
     private static String charging, charged, fullIn;
 
-    private static boolean screenOn, locked, plugged, card;
+    private static boolean screenOn, locked, plugged, card, songCard;
     private static int level = -1;
     private static boolean full;
     private static String eta = "";
@@ -72,10 +80,11 @@ final class FoxIsland {
         app = a;
         pkg = sovereign;
         main = new Handler(Looper.getMainLooper());
-        a.getContentResolver().registerContentObserver(Settings.Global.getUriFor(KEY), false,
-                new ContentObserver(main) {
-                    @Override public void onChange(boolean self) { reload(); }
-                });
+        ContentObserver o = new ContentObserver(main) {
+            @Override public void onChange(boolean self) { reload(); }
+        };
+        a.getContentResolver().registerContentObserver(Settings.Global.getUriFor(KEY), false, o);
+        a.getContentResolver().registerContentObserver(Settings.Global.getUriFor(KEY_WITHOUT), false, o);
         a.registerComponentCallbacks(new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { if (view != null) guard("turn", () -> view.measureScreen()); }
             @Override public void onLowMemory() {}
@@ -95,8 +104,46 @@ final class FoxIsland {
             charged = URLDecoder.decode(p[1], "UTF-8");
             fullIn = URLDecoder.decode(p[2], "UTF-8");
             if (view == null) start();
+            String w = String.valueOf(Settings.Global.getString(app.getContentResolver(), KEY_WITHOUT));
+            if (feed == null || !w.equals(without)) {
+                without = w;
+                if (feed != null) feed.stop();
+                songCard = false;
+                feed = new FoxIslandFeed(app, main, worker, !w.contains("music"), !w.contains("progress"));
+                feed.start();
+            }
             words();
         });
+    }
+
+    /** The feed has something new; [another]: another song has started. */
+    static void fed(boolean another) {
+        guard("feed", () -> {
+            if (view == null || feed == null) return;
+            if (another && screenOn && !isLocked() && !card) {
+                FoxIslandFeed.Song s = feed.song();
+                worker.post(() -> {
+                    boolean front = inFront(s.pkg);
+                    main.post(() -> guard("song card", () -> {
+                        if (view == null || feed == null || card || front || feed.song() == null) return;
+                        songCard = true;
+                        main.removeCallbacks(closeCard);
+                        main.postDelayed(closeCard, SONG_MS);
+                        words();
+                    }));
+                });
+            }
+            words();
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean inFront(String pkg) {
+        try {
+            for (ActivityManager.RunningTaskInfo t : app.getSystemService(ActivityManager.class).getRunningTasks(1))
+                return t.topActivity != null && t.topActivity.getPackageName().equals(pkg);
+        } catch (RuntimeException ignored) {}
+        return false;
     }
 
     private static boolean installed() {
@@ -114,7 +161,7 @@ final class FoxIsland {
         worker = new Handler(t.getLooper());
         screenOn = app.getSystemService(PowerManager.class).isInteractive();
         locked = isLocked();
-        card = false;
+        card = songCard = false;
         eta = "";
         view = new FoxIslandView(app);
         view.attach();
@@ -134,6 +181,9 @@ final class FoxIsland {
     private static void stop() {
         if (view == null) return;
         main.removeCallbacks(closeCard);
+        main.removeCallbacks(second);
+        if (feed != null) feed.stop();
+        feed = null;
         if (receiver != null) try { app.unregisterReceiver(receiver); } catch (RuntimeException ignored) {}
         receiver = null;
         worker.getLooper().quit();
@@ -153,6 +203,7 @@ final class FoxIsland {
                 if (!screenOn || isLocked()) break;
                 eta = "";
                 card = true;
+                songCard = false;
                 askTimeToFull();
                 main.removeCallbacks(closeCard);
                 main.postDelayed(closeCard, CARD_MS);
@@ -163,7 +214,7 @@ final class FoxIsland {
                 return;
             case Intent.ACTION_SCREEN_OFF:
                 screenOn = false;
-                card = false;
+                card = songCard = false;
                 break;
             case Intent.ACTION_SCREEN_ON:
                 screenOn = true;
@@ -186,7 +237,7 @@ final class FoxIsland {
     }
 
     private static final Runnable closeCard = () -> guard("close", () -> {
-        FoxIsland.card = false;
+        FoxIsland.card = songCard = false;
         words();
     });
 
@@ -195,8 +246,24 @@ final class FoxIsland {
         if (view == null) return;
         String time = DateFormat.format(DateFormat.is24HourFormat(app) ? "HH:mm" : "h:mm", new Date()).toString();
         view.text(time, level, plugged, full ? charged : charging, full ? "" : eta);
-        view.state(!screenOn || locked ? FoxIslandView.State.HIDDEN
-                : card ? FoxIslandView.State.CARD : FoxIslandView.State.CHIP);
+        FoxIslandFeed.Song song = feed == null ? null : feed.song();
+        if (song == null) songCard = false;
+        long[] timer = feed == null ? null : feed.timer();
+        view.extras(song == null ? null : song.art, song != null, feed == null ? -1 : feed.progress(),
+                timer == null ? "" : clock(timer[0]), timer == null ? 0 : timer[0] / (float) Math.max(1, timer[1]));
+        if (songCard) view.song(song.title, song.artist, song.share());
+        boolean seen = screenOn && !locked;
+        view.state(!seen ? FoxIslandView.State.HIDDEN : card ? FoxIslandView.State.CARD
+                : songCard ? FoxIslandView.State.SONG : FoxIslandView.State.CHIP);
+        main.removeCallbacks(second);
+        if (timer != null && seen) main.postDelayed(second, (timer[0] + 999) % 1000 + 1);
+    }
+
+    private static final Runnable second = () -> guard("second", FoxIsland::words);
+
+    /** "4:05" or "1:04:05"; rounded up, like Android's own countdowns. */
+    private static String clock(long ms) {
+        return android.text.format.DateUtils.formatElapsedTime((ms + 999) / 1000).replaceFirst("^0(\\d:\\d\\d)$", "$1");
     }
 
     /** Asks Android how long charging takes, away from the main thread. */

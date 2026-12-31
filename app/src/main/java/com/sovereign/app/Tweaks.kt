@@ -318,6 +318,7 @@ fun SovereignTweaks() {
         AppFirewallCard()
         NetTalkCard()
         AppPartsCard()
+        ButtonsCard()
         BootScriptsCard()
         MemoryTuningCard()
         RescueBackupCard()

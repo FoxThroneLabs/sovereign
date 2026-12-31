@@ -44,7 +44,8 @@ object RomFeed {
      * Feed addresses of known ROMs, used when the updater app can't be read
      * (some ROMs hide it, others ship their own updater). Same placeholders as
      * LineageOS Updater, plus {android} (Android major version), {evo_branch}
-     * (Evolution X's branch for this Android version) - see [fill].
+     * (Evolution X's branch for this Android version), {rising_type} (RisingOS's
+     * flavour) - see [fill].
      */
     private val KNOWN_FEEDS = mapOf(
         "AuroraOSP" to Known(
@@ -58,6 +59,11 @@ object RomFeed {
             "https://raw.githubusercontent.com/Evolution-X/OTA/{evo_branch}/changelogs/{device}.txt"),
         "LineageOS" to Known("https://download.lineageos.org/api/v1/{device}/{type}/{incr}"),
         "/e/OS" to Known("https://ota.ecloud.global/api/v1/{device}/{type}/{incr}"),
+        // Its own updater app keeps one address per flavour (GAPPS, CORE, VANILLA, MICROG);
+        // the branch is called "fifteen" for every Android version.
+        "RisingOS" to Known(
+            "https://raw.githubusercontent.com/RisingOS-Revived/official_devices/fifteen/OTA/device/{rising_type}/{device}.json",
+            "https://raw.githubusercontent.com/RisingOS-Revived/official_devices/fifteen/OTA/changelogs/{device}.txt"),
     )
 
     /** Evolution X keeps one OTA branch per Android version (SDK level). */
@@ -79,12 +85,18 @@ object RomFeed {
         fill(context, RomDetect.detect(props)?.name?.let { KNOWN_FEEDS[it]?.changelog }, props)
 
     private fun fill(context: Context, template: String?, props: Map<String, String>): String? {
-        if (template.isNullOrEmpty() || !template.startsWith("https://")) return null
-        val device = props["ro.lineage.device"]?.takeIf { it.isNotBlank() }
-            ?: props["ro.product.device"].orEmpty()
         val sdk = android.os.Build.VERSION.SDK_INT
         // Evolution X ships vanilla (no Google apps) builds on a "-vanilla" branch.
         val gms = runCatching { context.packageManager.getPackageInfo("com.google.android.gms", 0); true }.getOrDefault(false)
+        return fill(template, props, sdk, gms)
+    }
+
+    internal fun knownFeed(rom: String): String? = KNOWN_FEEDS[rom]?.feed
+
+    internal fun fill(template: String?, props: Map<String, String>, sdk: Int, gms: Boolean): String? {
+        if (template.isNullOrEmpty() || !template.startsWith("https://")) return null
+        val device = props["ro.lineage.device"]?.takeIf { it.isNotBlank() }
+            ?: props["ro.product.device"].orEmpty()
         val evo = EVO_BRANCH[sdk]?.let { if (gms) it else "$it-vanilla" }.orEmpty()
         val android = props["ro.build.version.release"].orEmpty().substringBefore('.')
         val url = template
@@ -94,6 +106,7 @@ object RomFeed {
             .replace("{packagetype}", props["ro.lineage.packagetype"].orEmpty())
             .replace("{android}", android)
             .replace("{evo_branch}", evo)
+            .replace("{rising_type}", props["ro.rising.packagetype"].orEmpty().trim())
         // An empty placeholder would point at the wrong file: no feed rather than a wrong one.
         return url.takeIf { '{' !in it && "//" !in it.removePrefix("https://") && device.isNotEmpty() }
     }

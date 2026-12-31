@@ -77,4 +77,33 @@ class RomFeedTest {
         assertEquals("Android 16 notes", b.changes)
         assertEquals(2, RomFeed.parse(json).size)   // no filter without a known SDK
     }
+
+    // RisingOS 9 on panther: props and feed as read on 2026-12-31.
+    private val rising = mapOf(
+        "ro.lineage.version" to "RisingOS-9-261114-1219-GAPPS-OFFICIAL-panther", "ro.rising.version" to "9",
+        "ro.rising.packagetype" to "GAPPS", "ro.product.device" to "panther")
+
+    @Test fun rising_isNamedAndGetsTheFeedOfItsFlavour() {
+        val rom = RomDetect.detect(rising)!!
+        assertEquals("RisingOS", rom.name)
+        assertEquals("9", rom.version)
+        assertEquals("https://raw.githubusercontent.com/RisingOS-Revived/official_devices/fifteen/OTA/device/GAPPS/panther.json",
+            RomFeed.fill(RomFeed.knownFeed("RisingOS"), rising, 37, true))
+        // Without the flavour: no feed rather than the wrong one.
+        assertEquals(null, RomFeed.fill(RomFeed.knownFeed("RisingOS"), rising - "ro.rising.packagetype", 37, true))
+        // Builds that only carry the longer names are still RisingOS.
+        assertEquals("RisingOS", RomDetect.detect(mapOf("ro.rising.display.version" to "9-GAPPS-OFFICIAL-panther"))!!.name)
+    }
+
+    @Test fun rising_parsesItsFeed() {
+        val json = """{"response":[{"maintainer":"X","device":"panther",
+            "filename":"RisingOS-9-261114-1225-GAPPS-OFFICIAL-panther-ota.zip",
+            "download":"https://sourceforge.net/projects/risingos-revived/files/9.x/GAPPS/panther/RisingOS-9-261114-1225-GAPPS-OFFICIAL-panther-ota.zip/download",
+            "timestamp":1794676745,"md5":"2b4ef60c46a641c30315ffd95885208a",
+            "sha256":"21f0608d04e58673224d2d71b90f08c6e17a87aed07577eba1fc48ccd72751c4","size":3631057980,"version":"9"}]}"""
+        val b = RomFeed.parse(json, sdk = 37).single()
+        assertEquals("RisingOS-9-261114-1225-GAPPS-OFFICIAL-panther-ota.zip", b.fileName)
+        assertEquals(1794676745L, b.datetime)
+        assertEquals(3631057980L, b.size)
+    }
 }

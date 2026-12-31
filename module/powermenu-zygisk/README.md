@@ -1,7 +1,7 @@
 # Sovereign System UI — one module for everything Sovereign adds to System UI
 
 Its parts: the Foxgate power menu (FoxgateHook), the fox volume panel (FoxVolume), the
-Sovereign Island (FoxIsland) and the charger signal for the charge animation and alarm.
+Sovereign Island (FoxIsland; its song, downloads and timers come from FoxIslandFeed) and the charger signal for the charge animation and alarm.
 Each has its own switch in the app. The module id stays `sovereign_powermenu` so that
 older installs update in place.
 

@@ -8615,6 +8615,7 @@ fun SovereignBoost() {
         TabHeader("⚡", "BOOST", tr(R.string.sv_tune_your_phone_to_the_max))
         WakelockCard()
         WokeUpCard()
+        SlowBootCard()
         BatteryGuardianCard()
         Spacer(modifier = Modifier.height(16.dp))
         ChargeAlarmCard()
@@ -9951,6 +9952,13 @@ fun SovereignSuperuser() {
         refreshData()
     }
 
+    var showPatchScreen by remember { mutableStateOf(false) }
+    if (showPatchScreen) {
+        androidx.activity.compose.BackHandler { showPatchScreen = false }
+        BootPatchScreen(onBack = { showPatchScreen = false })
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -9961,6 +9969,7 @@ fun SovereignSuperuser() {
     ) {
         TabHeader("👑", "THRONE", tr(R.string.sv_rule_your_phone))
         RescueRecoveryCard()   // first: only there when something needs turning back on
+        RootDoctorCard(onPatch = { showPatchScreen = true })
         RootProfilesCard()
 
         val grants = liveGrants
@@ -11696,6 +11705,7 @@ private fun PowerMenuCard() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var island by remember { mutableStateOf(SovereignIsland.current(context) != null) }
+    var islandWithout by remember { mutableStateOf(SovereignIsland.without(context)) }
     var volume by remember { mutableStateOf(FoxVolume.current(context) != null) }
     val words = islandWords()
     val theme = currentTheme()
@@ -11758,6 +11768,17 @@ private fun PowerMenuCard() {
                     work {
                         if (!SovereignIsland.set(context, if (want) SovereignIsland.value(words) else null)) message = notSaved
                         island = SovereignIsland.current(context) != null
+                    }
+                }
+                if (island && (s.installedVersion ?: 0) >= SovereignIsland.EXTRAS_VERSION) {
+                    for ((part, name) in listOf(SovereignIsland.MUSIC to R.string.auto_island_music, SovereignIsland.PROGRESS to R.string.auto_island_progress)) {
+                        SystemUiPart("    " + stringResource(name), null, part !in islandWithout, !busy) { want ->
+                            message = null
+                            work {
+                                if (!SovereignIsland.setPart(context, part, want)) message = notSaved
+                                islandWithout = SovereignIsland.without(context)
+                            }
+                        }
                     }
                 }
                 SystemUiPart(stringResource(R.string.auto_vol_title), null, volume, !busy) { want ->
@@ -16886,6 +16907,18 @@ val roadmapItems get() = listOf(
             tr(R.string.auto_vote_oc_5)
         ),
         expandedText = tr(R.string.auto_vote_oc_more)
+    ),
+    RoadmapItem(
+        id = "app_speed_limit",
+        title = tr(R.string.auto_vote_speed_title),
+        badge = tr(R.string.sov2_community_vote),
+        bulletPoints = listOf(
+            tr(R.string.auto_vote_speed_1),
+            tr(R.string.auto_vote_speed_2),
+            tr(R.string.auto_vote_speed_3),
+            tr(R.string.auto_vote_speed_4)
+        ),
+        expandedText = tr(R.string.auto_vote_speed_more)
     )
 )
 

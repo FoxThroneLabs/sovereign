@@ -13,9 +13,12 @@ import android.animation.ValueAnimator;
 import android.app.Application;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -36,19 +39,20 @@ import android.view.animation.LinearInterpolator;
 import android.view.animation.PathInterpolator;
 
 final class FoxIslandView extends View {
-    enum State { HIDDEN, CHIP, CARD }
+    enum State { HIDDEN, CHIP, CARD, SONG }
 
     // Right above the status bar and under the shade; before Android 12 there is only the layer over both.
     private static final int WINDOW_TYPE = Build.VERSION.SDK_INT >= 31 ? 2041 /* TYPE_STATUS_BAR_ADDITIONAL */
             : 2017 /* TYPE_STATUS_BAR_SUB_PANEL */;
     private static final int ORANGE = 0xFFFF7A1A, EMBER = 0xFFFFB35C, WHITE = 0xFFFFFFFF, SOFT = 0xFFB9B4BE;
-    private static final float CHIP_H = 32, CARD_H = 104, CARD_W = 356, CARD_R = 30, GLOW = 18, SIDE = 13, GAP = 8;
+    private static final float CHIP_H = 32, CARD_H = 104, CARD_W = 356, CARD_R = 30, GLOW = 18, SIDE = 13, GAP = 8, BADGE = 20;
 
     private final Context context;
     private final WindowManager wm;
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG),
-            rim = new Paint(Paint.ANTI_ALIAS_FLAG), mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rim = new Paint(Paint.ANTI_ALIAS_FLAG), mark = new Paint(Paint.ANTI_ALIAS_FLAG),
+            picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL),
             bold = Typeface.create("sans-serif", Typeface.BOLD);
     private final RectF pill = new RectF(), box = new RectF();
@@ -63,6 +67,13 @@ final class FoxIslandView extends View {
     private String time = "", title = "", eta = "";
     private int level = -1;
     private boolean plugged;
+
+    private Bitmap art;                      // the song's cover; null: none, or not loaded yet
+    private boolean music, songShown;        // a song is playing; the open card is the song's
+    private float progress = -1, timerShare; // a download 0..1 (-1: none); what the countdown has left
+    private String timer = "", song = "", artist = "";
+    private float songAt = -1;
+    private final Path note = new Path();
 
     private State want = State.HIDDEN;
     private float shown, open, bar;          // 0..1: visible, opened to the card, the progress bar
@@ -83,6 +94,16 @@ final class FoxIslandView extends View {
         bolt.lineTo(0.82f, 0.41f);
         bolt.lineTo(0.54f, 0.41f);
         bolt.close();
+        // Two notes under one beam, for a song without a cover.
+        note.addOval(new RectF(0.08f, 0.66f, 0.40f, 0.92f), Path.Direction.CW);
+        note.addOval(new RectF(0.56f, 0.56f, 0.88f, 0.82f), Path.Direction.CW);
+        note.addRect(0.31f, 0.20f, 0.40f, 0.80f, Path.Direction.CW);
+        note.addRect(0.79f, 0.10f, 0.88f, 0.70f, Path.Direction.CW);
+        note.moveTo(0.31f, 0.18f);
+        note.lineTo(0.88f, 0.06f);
+        note.lineTo(0.88f, 0.26f);
+        note.lineTo(0.31f, 0.38f);
+        note.close();
     }
 
     private static Context windowContext(Application app) {
@@ -184,8 +205,28 @@ final class FoxIslandView extends View {
         invalidate();
     }
 
+    /** What the chip carries besides the time and the battery. */
+    void extras(Bitmap art, boolean music, float progress, String timer, float timerShare) {
+        if (art == this.art && music == this.music && progress == this.progress && timer.equals(this.timer)) return;
+        this.art = art;
+        this.music = music;
+        this.progress = progress;
+        this.timer = timer;
+        this.timerShare = timerShare;
+        invalidate();
+    }
+
+    void song(String title, String artist, float at) {
+        song = title;
+        this.artist = artist;
+        songAt = at;
+        invalidate();
+    }
+
     void state(State s) {
         want = s;
+        // Which card it is stays put while the card closes.
+        if (s == State.CARD || s == State.SONG) songShown = s == State.SONG;
         move();
     }
 
@@ -206,7 +247,7 @@ final class FoxIslandView extends View {
             shown = v;
             if (v == 0 && want == State.HIDDEN) setVisibility(INVISIBLE);
         });
-        boolean card = s == State.CARD;
+        boolean card = s == State.CARD || s == State.SONG;
         opening = glide(opening, open, card ? 1 : 0, card ? 520 : 380, v -> {
             open = v;
             bar = share() * Math.min(1, Math.max(0, v));
@@ -267,13 +308,16 @@ final class FoxIslandView extends View {
         text.setTypeface(medium);
         text.setTextSize(14.5f);
         String percent = level < 0 ? "" : level + "%";
-        float battery = 11 + 5 + text.measureText(percent);
-        float half = Math.max(camR, 10) + GAP + Math.max(text.measureText(time), battery) + SIDE;
+        // A countdown takes the battery's place; digits all measured alike, or the chip would twitch.
+        float battery = timer.isEmpty() ? 11 + 5 + text.measureText(percent)
+                : 14 + 5 + text.measureText(timer.replaceAll("[0-9]", "0"));
+        float clock = text.measureText(time) + (progress >= 0 || music ? BADGE + 6 : 0);
+        float half = Math.max(camR, 10) + GAP + Math.max(clock, battery) + SIDE;
         float cardW = Math.min(CARD_W, width - 20), h = mix(CHIP_H, CARD_H, open), top = Math.max(4, camY - CHIP_H / 2);
         float from = camX - half, to = camX + half;
         padLeft = padRight = SIDE;
         // A camera in the corner: it takes one end of the chip, with both texts beside it.
-        float both = text.measureText(time) + 16 + battery + SIDE, eye = camR + GAP;
+        float both = clock + 16 + battery + SIDE, eye = camR + GAP;
         if (from < 4) {
             from = Math.max(4, camX - eye);
             padLeft = camX + eye - from;
@@ -315,7 +359,7 @@ final class FoxIslandView extends View {
         c.clipPath(clip);
         float chip = shown * Math.max(0, 1 - open * 2.4f), card = shown * Math.max(0, open * 1.8f - 0.8f);
         if (chip > 0) chip(c, percent, chip);
-        if (card > 0) card(c, percent, card);
+        if (card > 0) if (songShown) song(c, card); else card(c, percent, card);
     }
 
     private void chip(Canvas c, String percent, float a) {
@@ -325,10 +369,100 @@ final class FoxIslandView extends View {
         text.setColor(alpha(WHITE, a));
         float base = y - (text.ascent() + text.descent()) / 2;
         text.setTextAlign(Paint.Align.LEFT);
-        c.drawText(time, pill.left + padLeft, base, text);
+        float x = pill.left + padLeft;
+        if (progress >= 0) {
+            ring(c, x + BADGE / 2, y, 7.6f, 3, progress, a);
+            x += BADGE + 6;
+        } else if (music) {
+            cover(c, x, y - BADGE / 2, BADGE, BADGE / 2, a);
+            x += BADGE + 6;
+        }
+        c.drawText(time, x, base, text);
+        if (!timer.isEmpty()) {
+            float from = pill.right - padRight - text.measureText(timer.replaceAll("[0-9]", "0"));
+            ring(c, from - 5 - 7, y, 5.8f, 2.4f, timerShare, a);
+            text.setColor(alpha(EMBER, a));
+            c.drawText(timer, from, base, text);
+            return;
+        }
         text.setTextAlign(Paint.Align.RIGHT);
         c.drawText(percent, pill.right - padRight, base, text);
         if (level >= 0) battery(c, pill.right - padRight - text.measureText(percent) - 5 - 11, y - 8, a);
+    }
+
+    private void ring(Canvas c, float x, float y, float r, float thick, float share, float a) {
+        mark.setShader(null);
+        mark.setStyle(Paint.Style.STROKE);
+        mark.setStrokeCap(Paint.Cap.ROUND);
+        mark.setStrokeWidth(thick);
+        mark.setColor(alpha(WHITE, a * 0.2f));
+        c.drawCircle(x, y, r, mark);
+        mark.setColor(alpha(ORANGE, a));
+        box.set(x - r, y - r, x + r, y + r);
+        c.drawArc(box, -90, 360 * Math.max(0.01f, Math.min(1, share)), false, mark);
+        mark.setStyle(Paint.Style.FILL);
+    }
+
+    /** The song's cover, or a note while there is none. */
+    private void cover(Canvas c, float x, float y, float size, float round, float a) {
+        box.set(x, y, x + size, y + size);
+        if (art != null) {
+            BitmapShader sh = new BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            Matrix fit = new Matrix();
+            fit.setScale(size / art.getWidth(), size / art.getHeight());
+            fit.postTranslate(x, y);
+            sh.setLocalMatrix(fit);
+            picture.setShader(sh);
+            picture.setAlpha(Math.round(255 * Math.max(0, Math.min(1, a))));
+            c.drawRoundRect(box, round, round, picture);
+            return;
+        }
+        mark.setColor(WHITE);
+        mark.setShader(new LinearGradient(x, y, x + size, y + size, alpha(ORANGE, a), alpha(0xFFB5400A, a), Shader.TileMode.CLAMP));
+        c.drawRoundRect(box, round, round, mark);
+        mark.setShader(null);
+        mark.setColor(alpha(WHITE, a));
+        int saved = c.save();
+        c.translate(x + size * 0.24f, y + size * 0.24f);
+        c.scale(size * 0.5f, size * 0.5f);
+        c.drawPath(note, mark);
+        c.restoreToCount(saved);
+    }
+
+    private void song(Canvas c, float a) {
+        float left = pill.left + 16, right = pill.right - 20, size = 56, y = pill.top + 34;   // clear of the camera
+        float breath = 0.5f + 0.5f * (float) Math.sin(sweep * Math.PI * 2);
+        glow.setColor(alpha(ORANGE, a * mix(0.25f, 0.6f, breath)));
+        glow.setMaskFilter(new BlurMaskFilter(9, BlurMaskFilter.Blur.NORMAL));
+        box.set(left + 4, y + 4, left + size - 4, y + size);
+        c.drawRoundRect(box, 14, 14, glow);
+        cover(c, left, y, size, 14, a);
+
+        // Four bars that move with the light.
+        for (int i = 0; i < 4; i++) {
+            float up = 5 + 11 * Math.abs((float) Math.sin(sweep * Math.PI * 2 + i * 1.7f));
+            box.set(right - 21 + i * 6, y + 19 - up, right - 21 + i * 6 + 3, y + 19);
+            mark.setColor(alpha(i % 2 == 0 ? ORANGE : EMBER, a));
+            c.drawRoundRect(box, 1.5f, 1.5f, mark);
+        }
+
+        float x = left + size + 14, room = right - 32 - x;
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTypeface(medium);
+        text.setTextSize(16);
+        text.setColor(alpha(WHITE, a));
+        c.drawText(TextUtils.ellipsize(song, text, room, TextUtils.TruncateAt.END).toString(), x, artist.isEmpty() ? y + 24 : y + 16, text);
+        text.setTypeface(Typeface.DEFAULT);
+        text.setTextSize(13);
+        text.setColor(alpha(SOFT, a));
+        c.drawText(TextUtils.ellipsize(artist, text, right - x, TextUtils.TruncateAt.END).toString(), x, y + 34, text);
+        if (songAt < 0) return;
+        box.set(x, y + 46, right, y + 50);
+        mark.setColor(alpha(WHITE, a * 0.15f));
+        c.drawRoundRect(box, 2, 2, mark);
+        box.right = x + Math.max(4, (right - x) * songAt);
+        mark.setColor(alpha(ORANGE, a));
+        c.drawRoundRect(box, 2, 2, mark);
     }
 
     /** A standing battery, 11 x 16, filled as far as it is charged. */
