@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import java.io.File
 
 /**
- * The app side of the Foxgate power menu.
+ * The app side of Sovereign's System UI module: the Foxgate power menu here, and in
+ * their own files the Sovereign Island, the fox volume panel and the charger signal.
+ * (The module's id is still sovereign_powermenu, so older installs update in place.)
  *
  * Sovereign's own Zygisk module (module/powermenu-zygisk, bundled here as
  * assets/powermenu/sovereign_powermenu.zip) runs a small hook inside System UI. When
@@ -24,7 +26,7 @@ object PowerMenuIntegration {
 
     const val MODULE_ID = "sovereign_powermenu"
     /** versionCode of the module bundled in this build (module/powermenu-zygisk/module.prop). */
-    const val BUNDLED_VERSION = 6
+    const val BUNDLED_VERSION = 7
     /** First module version that passes the charger's plug events on (PlugReceiver). */
     const val PLUG_VERSION = 4
     const val STOCK_SPELL = "@stock"
@@ -92,10 +94,10 @@ object PowerMenuIntegration {
         return null
     }
 
-    /** Takes the module out at the next restart; the Foxgate and the fox volume panel go off now. */
+    /** Takes the module out at the next restart; everything it draws goes off now. */
     suspend fun remove(context: Context) {
         setFoxgate(context, false)
-        RootShell.execute("settings delete global ${FoxVolume.KEY}; rm -rf $STAGED; [ -d $DIR ] && touch $DIR/remove")
+        RootShell.execute("settings delete global ${FoxVolume.KEY}; settings delete global ${SovereignIsland.KEY}; rm -rf $STAGED; [ -d $DIR ] && touch $DIR/remove")
     }
 
     /** Clears the crash guard and restarts System UI so the hook comes back now. */

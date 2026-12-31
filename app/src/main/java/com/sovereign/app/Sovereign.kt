@@ -1299,6 +1299,7 @@ class MainActivity : ComponentActivity() {
                 LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * CustomUiStore.textScale)
             ) {
                 FoxVolumeSync(remember { PowerMenuPresets.chosen(this)?.id })
+                SovereignIslandSync()
                 SovereignApp()
             }
         }
@@ -11683,11 +11684,9 @@ private fun ThroneRoadmapRow(title: String, desc: String, status: String) {
     }
 }
 
-// Power-menu setup card (experimental). The actual items are added by an
-// LSPosed module running inside SystemUI (module/powermenu/); this card detects
-// where setup stands, guides the LSPosed/module install, and toggles the flag
-// the module reads. It does NOT itself hook anything. Unproven on-device, so the
-// enable switch warns and is gated behind ConfirmActionDialog.
+// Sovereign's System UI module (module/powermenu-zygisk): installs or updates it and
+// switches its parts on and off: the Foxgate, the Sovereign Island and the fox volume
+// panel. The module also passes the charger on for the charge animation and alarm.
 @Composable
 private fun PowerMenuCard() {
     val context = LocalContext.current
@@ -11696,6 +11695,11 @@ private fun PowerMenuCard() {
     var confirmInstall by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var island by remember { mutableStateOf(SovereignIsland.current(context) != null) }
+    var volume by remember { mutableStateOf(FoxVolume.current(context) != null) }
+    val words = islandWords()
+    val theme = currentTheme()
+    val notSaved = stringResource(R.string.auto_vol_failed)
 
     fun reload() {
         scope.launch { status = withContext(Dispatchers.IO) { PowerMenuIntegration.detect(context) } }
@@ -11710,8 +11714,8 @@ private fun PowerMenuCard() {
         }
     }
 
-    InfoCard(tr(R.string.pmf_title)) {
-        Text(tr(R.string.pmf_desc), color = Color.Gray, fontSize = 12.sp)
+    InfoCard(stringResource(R.string.auto_sysui_title)) {
+        Text(stringResource(R.string.auto_sysui_desc), color = Color.Gray, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(10.dp))
         val s = status
         val warn = Color(0xFFF2771A)
@@ -11738,21 +11742,39 @@ private fun PowerMenuCard() {
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 if (s.tripped) {
-                    Text(tr(R.string.pmf_tripped), color = Color(0xFFEF4444), fontSize = 13.sp)
+                    Text(stringResource(R.string.auto_sysui_tripped), color = Color(0xFFEF4444), fontSize = 13.sp)
                     TextButton(onClick = { work { PowerMenuIntegration.rearm() } }, enabled = !busy) {
                         Text(tr(R.string.pmf_rearm), color = warn)
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.pmf_switch), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = s.foxgateOn,
-                        enabled = !busy,
-                        onCheckedChange = { want -> work { PowerMenuIntegration.setFoxgate(context, want) } }
-                    )
+                SystemUiPart(tr(R.string.pmf_switch), null, s.foxgateOn, !busy) { want ->
+                    work { PowerMenuIntegration.setFoxgate(context, want) }
                 }
                 if (s.foxgateOn) PowerMenuLockSection()
-                TextButton(onClick = { work { PowerMenuIntegration.remove(context) } }, enabled = !busy) {
+                SystemUiPart(
+                    stringResource(R.string.auto_island_title), stringResource(R.string.auto_island_desc), island, !busy
+                ) { want ->
+                    message = null
+                    work {
+                        if (!SovereignIsland.set(context, if (want) SovereignIsland.value(words) else null)) message = notSaved
+                        island = SovereignIsland.current(context) != null
+                    }
+                }
+                SystemUiPart(stringResource(R.string.auto_vol_title), null, volume, !busy) { want ->
+                    message = null
+                    work {
+                        val look = if (want) FoxVolume.look(PowerMenuPresets.chosen(context), theme.accent, theme.secondaryAccent) else null
+                        if (!FoxVolume.set(context, look)) message = notSaved
+                        volume = FoxVolume.current(context) != null
+                    }
+                }
+                TextButton(onClick = {
+                    work {
+                        PowerMenuIntegration.remove(context)
+                        island = false
+                        volume = false
+                    }
+                }, enabled = !busy) {
                     Text(tr(R.string.pmf_remove), color = Color.Gray)
                 }
             }
@@ -11765,21 +11787,28 @@ private fun PowerMenuCard() {
 
     if (confirmInstall) {
         ConfirmActionDialog(
-            title = tr(R.string.pmf_title),
-            message = tr(R.string.pmf_confirm),
+            title = stringResource(R.string.auto_sysui_title),
+            message = stringResource(R.string.auto_sysui_confirm),
             confirmText = tr(R.string.pmf_setup),
             onConfirm = {
                 confirmInstall = false
                 message = null
-                // An update leaves the Foxgate switch as the user had it.
-                val first = status?.installed != true
-                work {
-                    val err = PowerMenuIntegration.install(context)
-                    if (err != null) message = err else if (first) PowerMenuIntegration.setFoxgate(context, true)
-                }
+                // The module alone changes nothing: each part has its own switch.
+                work { PowerMenuIntegration.install(context)?.let { message = it } }
             },
             onDismiss = { confirmInstall = false }
         )
+    }
+}
+
+@Composable
+private fun SystemUiPart(title: String, desc: String?, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, color = Color.White, fontSize = 14.sp)
+            if (desc != null) Text(desc, color = Color.Gray, fontSize = 12.sp)
+        }
+        Switch(checked = on, enabled = enabled, onCheckedChange = onChange)
     }
 }
 

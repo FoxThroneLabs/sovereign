@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app side of the fox volume panel.
  *
- * The panel itself runs inside System UI (FoxVolume.java in the power menu module). It
+ * The panel itself runs inside System UI (FoxVolume.java in Sovereign's System UI module). It
  * is on while the phone's global setting KEY holds a design, "effect;background;accent;
  * secondary;ring", and takes its two pictures from this app's assets/foxvolume. An empty
  * setting, or Sovereign uninstalled, means Android's own slider.

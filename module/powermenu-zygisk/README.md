@@ -1,4 +1,11 @@
-# Sovereign Power Menu — Sovereign's own System UI hook
+# Sovereign System UI — one module for everything Sovereign adds to System UI
+
+Its parts: the Foxgate power menu (FoxgateHook), the fox volume panel (FoxVolume), the
+Sovereign Island (FoxIsland) and the charger signal for the charge animation and alarm.
+Each has its own switch in the app. The module id stays `sovereign_powermenu` so that
+older installs update in place.
+
+## The Foxgate
 
 Holding the power button on an unlocked phone opens Sovereign's Foxgate
 (`PowerMenuActivity`) instead of Android's power menu. No LSPosed, no ART method

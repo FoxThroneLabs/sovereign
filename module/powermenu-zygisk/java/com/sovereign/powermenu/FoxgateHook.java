@@ -22,7 +22,8 @@ package com.sovereign.powermenu;
  * Android doesn't deliver that broadcast to apps that aren't running, and System UI
  * always is. Sovereign's charge animation and charge alarm start from it.
  *
- * And it puts Sovereign's volume panel in place of Android's volume slider (FoxVolume).
+ * And it puts Sovereign's volume panel in place of Android's volume slider (FoxVolume)
+ * and draws the Sovereign Island around the front camera (FoxIsland).
  */
 
 import android.app.Application;
@@ -90,6 +91,13 @@ public final class FoxgateHook {
                 if (!plugOn) {   // on its own: works even if the power-menu part is never found
                     plugOn = true;
                     watchCharger(app);
+                    new Handler(Looper.getMainLooper()).post(() -> {
+                        try {
+                            FoxIsland.attach(app, target.getPackageName());
+                        } catch (Throwable t) {
+                            Log.w(TAG, "no island here", t);
+                        }
+                    });
                 }
                 if (main == null) main = new Handler(Looper.getMainLooper());
                 if (!volumeOn) {

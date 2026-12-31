@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the Sovereign Power Menu Zygisk module zip:
+# Build Sovereign's System UI module (Zygisk) zip:
 #   zygisk/<abi>.so   the module (Magisk's Zygisk API, nothing else linked)
-#   classes.dex       FoxgateHook and FoxVolume, the Java parts that run in System UI
+#   classes.dex       FoxgateHook, FoxVolume and FoxIsland, the Java parts that run in System UI
 #   module.prop, sepolicy.rule
 # Output: out/sovereign_powermenu.zip, also copied into the app's assets so
 # Sovereign can install it itself.
