@@ -61,10 +61,12 @@ import org.json.JSONObject
  * finds the real egg first.
  *
  * Dates, honestly: this is ONE fixed hunt, [BetaEggBoardRules.SET_ID],
- * the December 2026 beta hunt. It is not a rotation engine. The countdown
- * runs to the end of December 2026 in the phone's local time; after that
- * the card says the hunt is closed instead of inventing a January hunt
- * that no build shipped. A new month means a new build with a new set id.
+ * the January 2027 hunt, "The Turning Year". It is not a rotation
+ * engine. The countdown runs to the end of January 2027 in the phone's
+ * local time; after that the card says the hunt is closed instead of
+ * inventing a February hunt that no build shipped. A new month means
+ * a new build with a new set id. (December 2026's set shipped the
+ * same way, in this same file.)
  *
  * The board is the Worker's real answer or an honest empty/offline/not-live
  * state — never a placeholder name. Debug builds show the whole UI but can
@@ -114,10 +116,10 @@ data class BetaEggClaimResult(
 
 object BetaEggBoardRules {
     /** The one set id the app and the Worker config must agree on. */
-    const val SET_ID = "beta-2026-12"
-    const val HUNT_YEAR = 2026
+    const val SET_ID = "beta-2027-01"
+    const val HUNT_YEAR = 2027
     /** 1-12, like a calendar on a wall. */
-    const val HUNT_MONTH = 12
+    const val HUNT_MONTH = 1
     /** Month name in the app's language (standalone form, e.g. "December", "Dezember", "декабрь"). */
     val HUNT_MONTH_LABEL: String get() {
         val loc = L10n.context()?.resources?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
@@ -518,8 +520,16 @@ fun BetaEggHuntProgressCard() {
     val claimMessage = prefs.getString(betaEggClaimMessagePref(), "") ?: ""
 
     InfoCard(tr(R.string.egg_egg_hunt, BetaEggBoardRules.HUNT_MONTH_LABEL)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BetaEggAnimatedNumber(progress.left, 56, theme.accent)
+        // Two January doors hide on this card: ten rhythm taps anywhere
+        // on the count row (The Countdown), and a three-pulse hold on
+        // the number itself (Midnight Ledger) — see JanuaryEggTriggers.kt.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.januaryCountdownDoor()
+        ) {
+            Box(modifier = Modifier.januaryMidnightLedger()) {
+                BetaEggAnimatedNumber(progress.left, 56, theme.accent)
+            }
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(
                     if (progress.left == 1) tr(R.string.auto_door_left) else tr(R.string.auto_doors_left),

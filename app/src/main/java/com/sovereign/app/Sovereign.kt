@@ -2490,7 +2490,8 @@ fun TabHeader(icon: String, title: String, subtitle: String) {
         fontWeight = FontWeight.Bold,
         // Egg hunt: some header titles hide a door (BetaEggHunt.kt registry).
         // forHeader() returns null for the rest, so this is a no-op there.
-        modifier = Modifier.betaEggHeader(title)
+        // January's doors route through their own triggers (JanuaryEggTriggers.kt).
+        modifier = Modifier.januaryEggHeader(title)
     )
     Text(
         text = subtitle,
@@ -4068,6 +4069,18 @@ internal fun FoxgateSession(
         isSafeModeChecked = SafeMode.isSet()
     }
 
+    // January door (Last Year's Ghost): the gate counts its own
+    // openings — open, close, open again arms her, and holding the fox
+    // while she is armed calls her up (see JanuaryEggTriggers.kt).
+    var ghostFound by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        JanuaryGhost.noteOpened(context)
+        onDispose { JanuaryGhost.noteClosed(context) }
+    }
+    if (ghostFound) {
+        BetaEggOutcome("last-years-ghost", onDismiss = { ghostFound = false })
+    }
+
     if (isPortalOpen) {
         FoxgatePortalOverlay(
             accentColor = accent,
@@ -4100,7 +4113,10 @@ internal fun FoxgateSession(
                 onClose()
             },
             spellsBefore = spellsBefore,
-            spellsAfter = spellsAfter
+            spellsAfter = spellsAfter,
+            onFoxLongPress = {
+                if (JanuaryGhost.tryFoxLongPress(context)) ghostFound = true
+            }
         )
     }
     pendingSafeMode?.let { want ->
@@ -4246,7 +4262,11 @@ internal fun FoxgatePortalOverlay(
     // The design's own moving background (FoxgateEffects.kt), behind either layout.
     design: PowerMenuPreset? = null,
     // The menu's shape (PowerMenuLayouts.kt): "radial", "list", or an arranged layout.
-    layoutId: String = "list"
+    layoutId: String = "list",
+    // Holding the fox, as opposed to tapping it (which closes): the
+    // January ghost door listens here. Defaulted so other callers
+    // of the overlay keep today's behaviour.
+    onFoxLongPress: () -> Unit = {}
 ) {
     val spells = remember(fxDanger, spellsBefore, spellsAfter) {
         spellsBefore + listOf(
@@ -4333,7 +4353,8 @@ internal fun FoxgatePortalOverlay(
                     isSafeModeChecked = isSafeModeChecked,
                     onSafeModeToggle = onSafeModeToggle,
                     onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
-                    onClose = { animateClose(onDismiss) }
+                    onClose = { animateClose(onDismiss) },
+                    onFoxLongPress = onFoxLongPress
                 )
             } else if (arranged != null) {
                 FoxgateArranged(
@@ -4349,7 +4370,8 @@ internal fun FoxgatePortalOverlay(
                     isSafeModeChecked = isSafeModeChecked,
                     onSafeModeToggle = onSafeModeToggle,
                     onPick = { spell -> animateClose { onSelectSpell(spell.label, spell.command) } },
-                    onClose = { animateClose(onDismiss) }
+                    onClose = { animateClose(onDismiss) },
+                    onFoxLongPress = onFoxLongPress
                 )
             } else
             Box(
@@ -4390,7 +4412,14 @@ internal fun FoxgatePortalOverlay(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
-                            .clickable { animateClose(onDismiss) },
+                            // Tap closes, as always; holding the fox is
+                            // the January ghost door's knock.
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { animateClose(onDismiss) },
+                                    onLongPress = { onFoxLongPress() }
+                                )
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -16976,14 +17005,18 @@ fun RoadmapItemCard(item: RoadmapItem) {
 
 @Composable
 fun RoadmapScreen(onBack: () -> Unit) {
+    val roadmapScroll = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(roadmapScroll),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // January door (The Ball Drop): a full still minute on this
+        // screen, scrolling cancels — see JanuaryEggTriggers.kt.
+        JanuaryBallDropTrigger(roadmapScroll)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

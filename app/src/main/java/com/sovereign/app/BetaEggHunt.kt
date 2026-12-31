@@ -203,6 +203,10 @@ fun BetaEggOutcome(
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.back_to_the_hunt)) }
             }
         )
+        // January's haunted door: the one jump scare (see JanuaryEggScenes.kt).
+        id == "last-years-ghost" -> GhostScareScene(onDismiss)
+        // January decoys open onto their own art and lore fragment.
+        JanuaryEggs.isJanuaryDoor(id) -> JanuaryDoorScene(candidate, onDismiss)
         id == "margin-fox" -> MarginFoxEggScene(onDismiss)
         id == "package-not-found" -> CatalogFoxEggScene(onDismiss)
         else -> {
@@ -219,8 +223,9 @@ fun BetaEggOutcome(
 
 /**
  * Tap-count trigger for static text/art. The count comes from the loaded
- * key ([BetaHuntKey.tapsFor]); taps decay after three idle seconds, so it
- * takes deliberate knocking. Inert outside beta, when the key is unloaded,
+ * key ([BetaHuntKey.tapsFor]); taps decay after 1.5 idle seconds (the
+ * January set's global rule — December's was three), so it takes
+ * deliberate knocking. Inert outside beta, when the key is unloaded,
  * and never attached to a control that already does something.
  */
 @Composable
@@ -236,7 +241,7 @@ fun Modifier.betaEggTaps(id: String): Modifier {
         indication = null
     ) {
         val now = System.currentTimeMillis()
-        taps = if (now - lastTapMs > 3000L) 1 else taps + 1
+        taps = if (now - lastTapMs > 1500L) 1 else taps + 1
         lastTapMs = now
         if (taps >= need) {
             taps = 0

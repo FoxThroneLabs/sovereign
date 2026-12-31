@@ -397,6 +397,10 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
             )
         )
 
+        // January egg door (Year One): the store search is judged by the
+        // worker once the hunter has knocked somewhere else first.
+        JanuaryYearOneEgg(query)
+
         Spacer(modifier = Modifier.height(12.dp))
 
         when {

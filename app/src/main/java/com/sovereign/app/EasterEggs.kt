@@ -95,13 +95,14 @@ fun sovereignEggReply(prompt: String): String? {
 
 private const val FOX_LINE = "Your phone, your rules. — A."
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WinkingFoxEgg(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var awakened by remember { mutableStateOf(false) }
     var betaDoor by remember { mutableStateOf(false) }
-    if (betaDoor) BetaEggOutcome("winking-fox", onDismiss = { betaDoor = false })
+    if (betaDoor) BetaEggOutcome("baby-new-year", onDismiss = { betaDoor = false })
 
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(Unit) {
@@ -129,24 +130,34 @@ fun WinkingFoxEgg(modifier: Modifier = Modifier) {
             fontSize = 64.sp,
             modifier = Modifier
                 .scale(scale)
-                .clickable {
-                    taps++
-                    if (isBetaHuntChannel()) {
-                        // Beta: one of the fifteen doors, no toast/TTS.
-                        if (taps >= 7) { taps = 0; betaDoor = true }
-                        return@clickable
-                    }
-                    when {
-                        taps == 7 -> {
-                            awakened = true
-                            Toast.makeText(context, FOX_LINE, Toast.LENGTH_LONG).show()
+                .combinedClickable(
+                    onClick = {
+                        if (isBetaHuntChannel()) {
+                            // January door (Baby New Year): six taps wake
+                            // him; the seventh greeting is a long-press,
+                            // not a tap. A seventh tap starts over.
+                            taps = if (taps >= 6) 1 else taps + 1
+                            return@combinedClickable
                         }
-                        taps > 7 && taps % 7 == 0 -> {
-                            tts?.speak(FOX_LINE, TextToSpeech.QUEUE_FLUSH, null, "fox-egg")
-                            Toast.makeText(context, context.getString(R.string.the_fox_speaks), Toast.LENGTH_SHORT).show()
+                        taps++
+                        when {
+                            taps == 7 -> {
+                                awakened = true
+                                Toast.makeText(context, FOX_LINE, Toast.LENGTH_LONG).show()
+                            }
+                            taps > 7 && taps % 7 == 0 -> {
+                                tts?.speak(FOX_LINE, TextToSpeech.QUEUE_FLUSH, null, "fox-egg")
+                                Toast.makeText(context, context.getString(R.string.the_fox_speaks), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onLongClick = {
+                        if (isBetaHuntChannel() && taps >= 6) {
+                            taps = 0
+                            betaDoor = true
                         }
                     }
-                }
+                )
         )
         if (awakened) {
             Text(
@@ -192,21 +203,47 @@ fun MascotEggs(rooted: Boolean, modifier: Modifier = Modifier) {
     var betaDoor by remember { mutableStateOf<String?>(null) }
     betaDoor?.let { id -> BetaEggOutcome(id, onDismiss = { betaDoor = null }) }
 
+    // January doors on the mascot. Fireworks: one tap, then touch
+    // nothing for ten seconds — a second tap kills it. Auld Lang Syne:
+    // long-press, release, long-press again inside four seconds.
+    var fireworksWait by remember { mutableStateOf(false) }
+    var fireworksFound by remember { mutableStateOf(false) }
+    var lastLongPressMs by remember { mutableStateOf(0L) }
+    if (fireworksWait) {
+        LaunchedEffect(fireworksWait) {
+            delay(10_000)
+            fireworksFound = true
+            fireworksWait = false
+        }
+    }
+    if (fireworksFound) {
+        BetaEggOutcome("fireworks", onDismiss = { fireworksFound = false })
+    }
+
     Box(
         modifier = modifier.combinedClickable(
             onClick = {
-                val now = System.currentTimeMillis()
-                taps = if (now - lastTapMs > 3000L) 1 else taps + 1
-                lastTapMs = now
-                if (taps >= 9) {
-                    taps = 0
-                    if (isBetaHuntChannel()) betaDoor = "court-summons"
-                    else courtInSession = true
+                if (isBetaHuntChannel()) {
+                    fireworksWait = !fireworksWait
+                } else {
+                    val now = System.currentTimeMillis()
+                    taps = if (now - lastTapMs > 3000L) 1 else taps + 1
+                    lastTapMs = now
+                    if (taps >= 9) {
+                        taps = 0
+                        courtInSession = true
+                    }
                 }
             },
             onLongClick = {
                 if (isBetaHuntChannel()) {
-                    betaDoor = "lineage-erasure"
+                    val now = System.currentTimeMillis()
+                    if (lastLongPressMs > 0L && now - lastLongPressMs <= 4000L) {
+                        lastLongPressMs = 0L
+                        betaDoor = "auld-lang-syne"
+                    } else {
+                        lastLongPressMs = now
+                    }
                 } else {
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     erasing = true
@@ -381,6 +418,7 @@ fun TerminalFoxEggDialog(onDismiss: () -> Unit) {
 /** The Riddlebook's ordinary description, with a fox asleep in its margin. */
 @Composable
 fun RiddlebookMarginEggDescription() {
+    val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableStateOf(0L) }
     var found by remember { mutableStateOf(false) }
@@ -393,18 +431,29 @@ fun RiddlebookMarginEggDescription() {
         color = Color.Gray,
         fontSize = 13.sp,
         modifier = Modifier.clickable {
+            if (!isBetaHuntChannel()) return@clickable
+            // January door (The Fresh Page): five taps wake the margin,
+            // opening the book turns the page, one more tap begins it.
+            // The stage lives in prefs — the sequence spans screens.
+            if (JanuaryFreshPage.stage(context) == 2) {
+                JanuaryFreshPage.setStage(context, 0)
+                found = true
+                return@clickable
+            }
             val now = System.currentTimeMillis()
-            taps = if (now - lastTapMs > 3000L) 1 else taps + 1
+            taps = if (now - lastTapMs > 1500L) 1 else taps + 1
             lastTapMs = now
-            val need = BetaHuntKey.tapsFor("margin-fox")
+            val need = BetaHuntKey.tapsFor("the-fresh-page")
             if (need > 0 && taps >= need) {
                 taps = 0
-                if (isBetaHuntChannel()) found = true
+                if (JanuaryFreshPage.stage(context) == 0) {
+                    JanuaryFreshPage.setStage(context, 1)
+                }
             }
         }
     )
     if (found) {
-        BetaEggOutcome("margin-fox", onDismiss = { found = false })
+        BetaEggOutcome("the-fresh-page", onDismiss = { found = false })
     }
 }
 

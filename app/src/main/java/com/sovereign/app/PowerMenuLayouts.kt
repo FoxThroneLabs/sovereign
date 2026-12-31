@@ -249,7 +249,9 @@ internal fun FoxgateArranged(
     isSafeModeChecked: Boolean,
     onSafeModeToggle: (Boolean) -> Unit,
     onPick: (FoxgateSpellData) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    // Holding the fox (a tap still closes): the January ghost door's knock.
+    onFoxLongPress: () -> Unit = {}
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val ringsDown = ((fit.top + fit.bottom) / 2f).dp - maxHeight / 2
@@ -334,13 +336,18 @@ internal fun FoxgateArranged(
                 }
             }
 
-            // The fox at the layout's anchor. Tap it to close.
+            // The fox at the layout's anchor. Tap it to close; hold it for the ghost.
             val foxSize = (fit.fox.r * 2f).dp
             Box(
                 modifier = Modifier
                     .offset(x = (fit.fox.x - fit.fox.r).dp, y = (fit.fox.y - fit.fox.r).dp)
                     .size(foxSize)
-                    .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { onClose() },
+                            onLongPress = { onFoxLongPress() }
+                        )
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.size(foxSize * 1.35f)) {

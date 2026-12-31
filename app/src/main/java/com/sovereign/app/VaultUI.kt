@@ -98,7 +98,8 @@ fun VaultLockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(text = stringResource(R.string.str_14), fontSize = 48.sp, modifier = Modifier.betaEggTaps("vault-knock"))
+        // January door (First Footing): nine knocks in two groups — four, a breath, five.
+        Text(text = stringResource(R.string.str_14), fontSize = 48.sp, modifier = Modifier.januaryFirstFooting())
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = if (isNewVault) tr(R.string.vu_create_sovereign_vault) else tr(R.string.vu_unlock_sovereign_vault),

@@ -79,7 +79,9 @@ internal fun FoxgateWheel(
     isSafeModeChecked: Boolean,
     onSafeModeToggle: (Boolean) -> Unit,
     onPick: (FoxgateSpellData) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    // Holding the fox (a tap still closes): the January ghost door's knock.
+    onFoxLongPress: () -> Unit = {}
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wheelSize = foxgateWheelSize(maxWidth)
@@ -125,7 +127,12 @@ internal fun FoxgateWheel(
             Box(
                 modifier = Modifier
                     .size(foxSize)
-                    .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { onClose() },
+                            onLongPress = { onFoxLongPress() }
+                        )
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.size(foxSize * 1.35f)) {
