@@ -118,7 +118,7 @@
     <string name="battery">Батарея</string>
     <string name="beta_edition">Бета-версия</string>
     <string name="beta_period_ended">Период беты завершён</string>
-    <string name="binary_file_shown_by_name_size_and_hash_instead">Двоичный файл — показан по имени, размеру и хэшу вместо содержимого.</string>
+    <string name="binary_file_shown_by_name_size_and_hash_instead">Двоичный файл — показан по имени, размеру и хешу вместо содержимого.</string>
     <string name="biometric_unlock">Разблокировка по биометрии</string>
     <string name="biometric_unlock_enabled">Разблокировка по биометрии включена</string>
     <string name="board_closed_these_winners_stay">Доска закрыта — эти победители остаются.</string>
@@ -135,7 +135,7 @@
     <string name="button">Кнопка</string>
     <string name="by">"от "</string>
     <string name="by_app">По приложениям</string>
-    <string name="cache_sizes_live_behind_android_s_usage_access_g">Размеры кэша находятся за доступом к данным об использовании Android. Предоставь его — и этот экран сможет взвесить кэш каждого приложения.</string>
+    <string name="cache_sizes_live_behind_android_s_usage_access_g">Размеры кеша находятся за доступом к данным об использовании Android. Предоставь его — и этот экран сможет взвесить кеш каждого приложения.</string>
     <string name="cancel">Отмена</string>
     <string name="cannot_open_play_store_link">Не удаётся открыть ссылку Play Store</string>
     <string name="cannot_open_url">Не удаётся открыть URL</string>
@@ -354,7 +354,7 @@
     <string name="hollow_door_2">Пустая дверь</string>
     <string name="hollow_door_this_one_installed_itself">Пустая дверь. Эта установилась сама.</string>
     <string name="home_cards_tap_to_hide_or_show">Карточки главного экрана (нажми, чтобы скрыть или показать)</string>
-    <string name="how_it_works_the_password_is_hashed_on_this_phon">Как это работает: пароль хэшируется на этом телефоне, и отправляются только первые 5 символов хэша; совпадение ищется здесь, а поле очищается после каждой проверки. Ничего не хранится. Проверка адреса эл. почты по записям утечек требует платной стороны того сервиса — эта часть запланирована на потом, и эта карточка не притворяется, что делает это.</string>
+    <string name="how_it_works_the_password_is_hashed_on_this_phon">Как это работает: пароль хешируется на этом телефоне, и отправляются только первые 5 символов хеша; совпадение ищется здесь, а поле очищается после каждой проверки. Ничего не хранится. Проверка адреса эл. почты по записям утечек требует платной стороны того сервиса — эта часть запланирована на потом, и эта карточка не притворяется, что делает это.</string>
     <string name="how_long_each_app_has_been_on_screen_today_from">Как долго каждое приложение было на экране сегодня, из собственной статистики использования Android. Только чтение — Sovereign никогда не меняет данные других приложений.</string>
     <string name="how_sovereign_keeps_root_across_a_google_update">Как Sovereign сохраняет рут после обновления Google:</string>
     <string name="i_found_this_one_your_word_the_book_doesn_t_peek">Я нашёл это (на твоё слово — книга не подглядывает)</string>
@@ -392,7 +392,7 @@
     <string name="layout">Компоновка</string>
     <string name="leaderboard_isn_t_live_yet">Таблица лидеров ещё не запущена.</string>
     <string name="ledger_updated_these_versions_are_the_new_baseli">Журнал обновлён — эти версии теперь новая база</string>
-    <string name="library_is_large_only_the_first_500_same_size_ca">Библиотека большая — только первые 500 кандидатов одинакового размера были проверены по хэшу.</string>
+    <string name="library_is_large_only_the_first_500_same_size_ca">Библиотека большая — только первые 500 кандидатов одинакового размера были проверены по хешу.</string>
     <string name="library_totals">Итоги библиотеки</string>
     <string name="lineage_erasure">СТИРАНИЕ РОДОСЛОВНОЙ</string>
     <string name="link_app">Связать приложение</string>
@@ -510,7 +510,7 @@
     <string name="one_extra_word_of_your_own_on_top_of_the_24_reco">Одно дополнительное слово от тебя поверх 24. При восстановлении его спросят вместе с твоей фразой — тот, у кого есть только записанная фраза, всё равно не войдёт.</string>
     <string name="one_of_the_repo_indexes_could_not_be_downloaded">Один из индексов репозиториев не удалось загрузить — показана последняя хорошая копия.</string>
     <string name="one_snapshot_is_added_each_time_you_open_this_sc">"Снимок добавляется каждый раз, когда ты открываешь этот экран, и хранится только на этом телефоне (последние 500). "</string>
-    <string name="one_tap_clears_sovereign_s_own_cache_then_asks_a">Одно нажатие: очищает собственный кэш Sovereign, затем просит Android обрезать кэши приложений так же, как это делает «Освободить место» в Настройках. Вторая часть требует канала Spirit Link или рута. Свободное место измеряется до и после — показанное число — реальное изменение, ничего не прибавлено.</string>
+    <string name="one_tap_clears_sovereign_s_own_cache_then_asks_a">Одно нажатие: очищает собственный кеш Sovereign, затем просит Android обрезать кеши приложений так же, как это делает «Освободить место» в Настройках. Вторая часть требует канала Spirit Link или рута. Свободное место измеряется до и после — показанное число — реальное изменение, ничего не прибавлено.</string>
     <string name="one_tap_makes_a_plain_text_summary_of_this_scree">Одно нажатие создаёт текстовую сводку этого экрана — состояние Spirit Link, демон, канал Foxlink, количества доступов приложений — готовую для вставки в Discord или куда угодно.</string>
     <string name="one_time_codes_generated_on_this_device_setup_ke">Одноразовые коды, генерируемые на этом устройстве. Ключи настройки остаются зашифрованными в твоём сейфе — а твои коды включены в зашифрованную резервную копию сейфа, поэтому восстановление вернёт и их.</string>
     <string name="only_pre_approved_safe_apps_are_listed_system_ap">Перечислены только предварительно одобренные безопасные приложения. Системные приложения никогда не трогаются.</string>
@@ -633,7 +633,7 @@
     <string name="revealing_a_password_or_exporting_a_backup_asks">Показ пароля или экспорт резервной копии каждый раз снова просит твой отпечаток пальца или пароль — каждый раз.</string>
     <string name="revoke">Отозвать</string>
     <string name="revoked_by_sovereign">Отозвано Sovereign</string>
-    <string name="revoked_by_sovereign_2">⚠ ОТЗВАНО SOVEREIGN</string>
+    <string name="revoked_by_sovereign_2">⚠ ОТОЗВАНО SOVEREIGN</string>
     <string name="root_app_store">🦊 Root App Store</string>
     <string name="root_apps_from_random_apk_sites_are_how_people_g">Рут-приложения со случайных сайтов APK — так людей и взламывают. Sovereign будет скачивать только с официального релиза разработчика, проверять SHA-256 и сертификат подписи и останавливаться, если что-то из этого не совпадёт.</string>
     <string name="root_apps_verified_from_the_source">Рут-приложения, проверенные из источника.</string>
@@ -654,7 +654,7 @@
     <string name="s_1_first_finder">#1 — ПЕРВЫЙ НАШЕДШИЙ</string>
     <string name="s_1_min">1 мин</string>
     <string name="s_1_open_wireless_debugging_settings">1. Открой настройки беспроводной отладки</string>
-    <string name="s_1_the_update_downloads_onto_the_inactive_slot">1. Обновление загружается в неактивный слот — тот, который ты не используешь.\n2. Перед перезагрузкой Sovereign патчит этот слот проверенным по хэшу образом с рутом.\n3. Патч проверяется чтением обратно — плохая запись никогда не загрузится.\n4. Ты перезагружаешься один раз, сразу в новую сборку, уже с рутом.</string>
+    <string name="s_1_the_update_downloads_onto_the_inactive_slot">1. Обновление загружается в неактивный слот — тот, который ты не используешь.\n2. Перед перезагрузкой Sovereign патчит этот слот проверенным по хешу образом с рутом.\n3. Патч проверяется чтением обратно — плохая запись никогда не загрузится.\n4. Ты перезагружаешься один раз, сразу в новую сборку, уже с рутом.</string>
     <string name="s_25th_word">25-е слово</string>
     <string name="s_2_foxlink_auto_connect_paired">2. Автоподключение Foxlink (Сопряжено ✓)</string>
     <string name="s_2_pair_device_mdns_auto_discovery">2. Сопряжение устройства (автообнаружение mDNS)</string>
@@ -807,7 +807,7 @@
     <string name="that_qr_isn_t_a_2fa_code_nothing_was_added">Этот QR не является кодом 2FA — ничего не было добавлено.</string>
     <string name="the_backup_file_holds_your_entries_passkeys_2fa">Файл резервной копии содержит твои записи, ключи доступа, коды 2FA и ключи API Sage, всё зашифровано под парольной фразой, которую ты выбираешь при экспорте. Она не обязана совпадать с паролем твоего сейфа — и если ты её забудешь, файл нельзя будет открыть.</string>
     <string name="the_battery_facts_android_buries_health_charge_c">Факты о батарее, которые Android прячет: здоровье, циклы заряда и оценочная полная ёмкость, вычисленная из счётчика заряда. Оценки помечены — ничего здесь не выдумано.</string>
-    <string name="the_catalog_publishes_no_hash_for_this_module_so">Каталог не публикует хэш для этого модуля, поэтому это вычисленный хэш именно того файла, который ты читаешь, — а не проверка.</string>
+    <string name="the_catalog_publishes_no_hash_for_this_module_so">Каталог не публикует хеш для этого модуля, поэтому это вычисленный хеш именно того файла, который ты читаешь, — а не проверка.</string>
     <string name="the_court_is_in_recess">Двор на перерыве.</string>
     <string name="the_court_keeps_strange_hours">двор работает в странные часы.</string>
     <string name="the_decoy_pin_opens_a_separate_vault_with_its_ow">PIN приманки открывает отдельный сейф со своими элементами. Он должен отличаться от твоего главного пароля.</string>
@@ -822,8 +822,8 @@
     <string name="the_fox_weighs_your_knock">Лис взвешивает твой стук…</string>
     <string name="the_hunt_is_on">Охота началась</string>
     <string name="the_lane_is_down_so_freeze_and_unfreeze_are_grey">Канал не работает, поэтому «Заморозить» и «Разморозить» серые — сначала подключи канал Foxlink.</string>
-    <string name="the_largest_files_in_your_storage_index_plus_tru">Самые большие файлы в твоём индексе хранилища плюс настоящие дубликаты — одинаковый размер и одинаковый хэш содержимого, а не просто одинаковое имя. Сканирование только читает; удаление — всегда твоё нажатие в твоём файловом приложении.</string>
-    <string name="the_list_above_is_hand_verified_against_each_dev">Список выше проверен вручную по ключу каждого разработчика. Поиск забрасывает сеть шире: F-Droid и IzzyOnDroid публикуют большие каталоги приложений, и Sovereign сверяет каждую загрузку с хэшем, который тот репозиторий опубликовал для неё. Другая проверка, чётко помеченная — репозиторий ручается за файл, а не за ключ разработчика.</string>
+    <string name="the_largest_files_in_your_storage_index_plus_tru">Самые большие файлы в твоём индексе хранилища плюс настоящие дубликаты — одинаковый размер и одинаковый хеш содержимого, а не просто одинаковое имя. Сканирование только читает; удаление — всегда твоё нажатие в твоём файловом приложении.</string>
+    <string name="the_list_above_is_hand_verified_against_each_dev">Список выше проверен вручную по ключу каждого разработчика. Поиск забрасывает сеть шире: F-Droid и IzzyOnDroid публикуют большие каталоги приложений, и Sovereign сверяет каждую загрузку с хешем, который тот репозиторий опубликовал для неё. Другая проверка, чётко помеченная — репозиторий ручается за файл, а не за ключ разработчика.</string>
     <string name="the_listener_is_registered_only_while_this_view">Слушатель зарегистрирован, только пока это представление открыто.</string>
     <string name="the_riddlebook">Riddlebook</string>
     <string name="the_root_toolkit_that_answers_to_its_owner_print">Рут-инструментарий, который отвечает своему владельцу, — печатается свежим каждое утро, без опровержений.</string>
@@ -837,9 +837,9 @@
     <string name="this_app_wants_to_use_sovereign_s_shizuku_access">"Это приложение хочет использовать доступ Sovereign к Shizuku. "</string>
     <string name="this_deletes_the_separate_vault_and_everything_i">Это удаляет отдельный сейф и всё в нём. Твой основной сейф не трогается.</string>
     <string name="this_device_hasn_t_set_double_tap_to_wake_the_sw">На этом устройстве не задано пробуждение двойным нажатием — переключатель пытается записать и сообщает, что прочиталось обратно.</string>
-    <string name="this_entry_stays_locked_until_sovereign_has_down">Эта запись остаётся заблокированной, пока Sovereign не загрузит официальный APK и не проверит оба хэша. Зеркальная копия не используется.</string>
+    <string name="this_entry_stays_locked_until_sovereign_has_down">Эта запись остаётся заблокированной, пока Sovereign не загрузит официальный APK и не проверит оба хеша. Зеркальная копия не используется.</string>
     <string name="this_file_doesn_t_parse_as_an_android_boot_image">"Этот файл не распознаётся как загрузочный образ Android. Убедись, что ты выбрал "</string>
-    <string name="this_file_is_over_the_1_mb_display_limit_its_has">Этот файл превышает лимит показа в 1 МБ — его хэш выше всё равно покрывает точные байты.</string>
+    <string name="this_file_is_over_the_1_mb_display_limit_its_has">Этот файл превышает лимит показа в 1 МБ — его хеш выше всё равно покрывает точные байты.</string>
     <string name="this_image_is_already_sovereign_patched_you_norm">"Этот образ уже пропатчен Sovereign. Обычно нужен "</string>
     <string name="this_is_sovereign_itself_guardian_does_not_grade">Это сам Sovereign — Страж не оценивает собственное приложение.</string>
     <string name="this_password_has_appeared">"Этот пароль появлялся "</string>
@@ -901,7 +901,7 @@
     <string name="whatever_text_is_on_the_clipboard_right_now_is_i">Какой бы текст ни был сейчас в буфере обмена, он в поле. Отредактируй его, отправь обратно или очисти буфер обмена полностью.</string>
     <string name="when_each_app_was_last_opened_today_and_how_long">Когда каждое приложение открывалось сегодня в последний раз и как долго оно работало — вторая половина картины Аудитора разрешений: что приложение может делать, рядом с тем, как много оно на самом деле работает.</string>
     <string name="where_the_whole_storage_goes_in_one_look_the_tot">Куда уходит всё хранилище, одним взглядом — итоги за «Большими файлами». Читается вживую из статистики хранилища Android.</string>
-    <string name="which_apps_are_sitting_on_the_biggest_caches_rea">Какие приложения сидят на самых больших кэшах, читается вживую из Android. Нажми на приложение, чтобы открыть его системную страницу, где Android позволяет очистить его.</string>
+    <string name="which_apps_are_sitting_on_the_biggest_caches_rea">Какие приложения сидят на самых больших кешах, читается вживую из Android. Нажми на приложение, чтобы открыть его системную страницу, где Android позволяет очистить его.</string>
     <string name="which_apps_used_your_data_this_month_mobile_and">Какие приложения использовали твои данные в этом месяце, мобильные и Wi-Fi, читается вживую из Android. Ничего не покидает телефон.</string>
     <string name="why_did_that_notification_never_show_up_the_usua">Почему это уведомление так и не появилось? Обычные виновники: уведомления приложения выключены или оно давно не открывалось, и оптимизация батареи задерживает то, что оно всё же отправляет. Читается вживую — нажми на приложение, чтобы открыть его системную страницу и исправить это там.</string>
     <string name="wi_fi">Wi-Fi</string>
@@ -1877,11 +1877,11 @@
     <string name="sv_needs_usage_access_to_read_per">Нужен доступ к истории использования, чтобы читать данные по приложениям</string>
     <string name="sv_reading_this_month">Чтение данных за месяц...</string>
     <string name="sv_no_data_recorded_this_month">За этот месяц данных нет</string>
-    <string name="sv_this_month_across_apps">%1$s за этот месяц в %2$s приложениях</string>
+    <string name="sv_this_month_across_apps">%1$s за этот месяц · приложений: %2$s</string>
     <string name="sv_needs_usage_access_to_read_cache">Нужен доступ к истории использования, чтобы читать размер кеша</string>
     <string name="sv_measuring_caches">Измерение кеша...</string>
     <string name="sv_no_app_caches_over_1_mb">Нет приложений с кешем больше 1 МБ</string>
-    <string name="sv_of_cache_across_apps">%1$s кеша в %2$s приложениях</string>
+    <string name="sv_of_cache_across_apps">%1$s кеша · приложений: %2$s</string>
     <string name="sv_clipboard_auto_cleared">Буфер обмена очищен автоматически.</string>
     <string name="sv_clipboard_has_text_wiping_in_s">В буфере обмена есть текст — очистка через %1$s с</string>
     <string name="sv_clipboard_has_text">В буфере обмена есть текст</string>
@@ -1911,7 +1911,7 @@
     <string name="sv_apps_did_not_come_from_the">Приложений не из Play Маркета: %1$s</string>
     <string name="sv_used_of">Занято %1$s из %2$s</string>
     <string name="sv_no_app_time_recorded_yet_today">Сегодня время использования ещё не записано</string>
-    <string name="sv_on_screen_across_apps">%1$s на экране в %2$s приложениях</string>
+    <string name="sv_on_screen_across_apps">%1$s на экране · приложений: %2$s</string>
     <string name="sv_nothing_opened_yet_today">Сегодня ещё ничего не открывали</string>
     <string name="sv_last_opened">Последнее открытие: %1$s</string>
     <string name="sv_over_voltage_2">Перенапряжение</string>

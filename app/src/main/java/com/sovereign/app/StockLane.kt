@@ -18,6 +18,7 @@ import android.service.notification.StatusBarNotification
 import android.widget.Toast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -304,6 +305,7 @@ fun SideloadUpdateWatchCard() {
         }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
+            modifier = Modifier.fillMaxWidth(),
             value = pkgInput,
             onValueChange = { pkgInput = it },
             label = { Text(stringResource(R.string.app_package_name_e_g_com_example_app)) },
@@ -312,6 +314,7 @@ fun SideloadUpdateWatchCard() {
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = repoInput,
+            modifier = Modifier.fillMaxWidth(),
             onValueChange = { repoInput = it },
             label = { Text(stringResource(R.string.github_repo_owner_repo_or_url)) },
             singleLine = true

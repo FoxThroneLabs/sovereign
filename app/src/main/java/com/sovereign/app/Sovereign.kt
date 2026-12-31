@@ -44,6 +44,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
@@ -2426,7 +2427,8 @@ fun TabJumper(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 96.dp),
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 88.dp),
             horizontalAlignment = Alignment.End
         ) {
             if (expanded) {
@@ -14782,9 +14784,9 @@ fun runConnectionChecks(context: Context): List<DocRow> {
     val network = cm.activeNetwork
     val caps = if (network != null) cm.getNetworkCapabilities(network) else null
     val transport = when {
-        caps == null -> "None"
+        caps == null -> tr(R.string.st_none)
         caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> tr(R.string.tw_mobile_data)
         caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
         else -> tr(R.string.sov2_other)
     }
@@ -15906,7 +15908,7 @@ fun SovereignSpiritLink() {
                                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                     PolicyRow(
                                         name = app.name,
-                                        stateText = "${when (state) { "allow" -> "Allowed"; "deny" -> "Denied"; else -> "Ask" }} · ${app.packageName}",
+                                        stateText = "${when (state) { "allow" -> tr(R.string.st_granted); "deny" -> tr(R.string.st_denied); else -> tr(R.string.ask) }} · ${app.packageName}",
                                         stateColor = when (state) { "allow" -> Color(0xFF22C55E); "deny" -> Color(0xFFEF4444); else -> Color(0xFFF97316) },
                                         locked = app.packageName == context.packageName,
                                         onAllow = { setSpiritPolicy(app, "allow") },
@@ -15978,7 +15980,8 @@ fun SovereignSpiritLink() {
                         // A daemon error used to render as "No requests
                         // yet" - indistinguishable from an empty log.
                         logLines = emptyList()
-                        logError = rawLog.removePrefix("Error:").trim().take(140)
+                        val reason = rawLog.removePrefix("Error:").trim()
+                        logError = if (reason == "Daemon not ready") tr(R.string.auto_daemon_not_ready) else reason.take(140)
                     }
                     isLoadingLog = false
                 }

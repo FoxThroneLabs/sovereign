@@ -321,6 +321,7 @@ fun SovereignTweaks() {
         BootScriptsCard()
         MemoryTuningCard()
         RescueBackupCard()
+        RomMoverCard()
         CrashCatcherCard()
         UsbStickCard()
         DeviceInfoCard()

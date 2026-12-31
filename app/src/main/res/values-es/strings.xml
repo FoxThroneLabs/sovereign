@@ -1892,11 +1892,11 @@
     <string name="sv_needs_usage_access_to_read_per">Necesita acceso al uso para leer los datos por app</string>
     <string name="sv_reading_this_month">Leyendo este mes...</string>
     <string name="sv_no_data_recorded_this_month">No hay datos registrados este mes</string>
-    <string name="sv_this_month_across_apps">%1$s este mes en %2$s apps</string>
+    <string name="sv_this_month_across_apps">%1$s este mes · apps: %2$s</string>
     <string name="sv_needs_usage_access_to_read_cache">Necesita acceso al uso para leer el tamaño de la caché</string>
     <string name="sv_measuring_caches">Midiendo cachés...</string>
     <string name="sv_no_app_caches_over_1_mb">Ninguna app tiene más de 1 MB de caché</string>
-    <string name="sv_of_cache_across_apps">%1$s de caché en %2$s apps</string>
+    <string name="sv_of_cache_across_apps">%1$s de caché · apps: %2$s</string>
     <string name="sv_clipboard_auto_cleared">Portapapeles borrado automáticamente.</string>
     <string name="sv_clipboard_has_text_wiping_in_s">El portapapeles tiene texto: se borra en %1$s s</string>
     <string name="sv_clipboard_has_text">El portapapeles tiene texto</string>
@@ -1923,10 +1923,10 @@
     <string name="sv_of_5_doors_open_to_apps">%1$s de 5 puertas abiertas a apps que instalaste</string>
     <string name="sv_no_store_recorded_sideloaded">Sin tienda registrada (instalada manualmente)</string>
     <string name="sv_every_app_came_from_the_play">Todas las apps vienen de Play Store</string>
-    <string name="sv_apps_did_not_come_from_the">%1$s apps no vienen de Play Store</string>
+    <string name="sv_apps_did_not_come_from_the">Apps que no vienen de Play Store: %1$s</string>
     <string name="sv_used_of">%1$s usados de %2$s</string>
     <string name="sv_no_app_time_recorded_yet_today">Todavía no hay tiempo de uso registrado hoy</string>
-    <string name="sv_on_screen_across_apps">%1$s en pantalla en %2$s apps</string>
+    <string name="sv_on_screen_across_apps">%1$s en pantalla · apps: %2$s</string>
     <string name="sv_nothing_opened_yet_today">Todavía no se ha abierto nada hoy</string>
     <string name="sv_last_opened">Última apertura: %1$s</string>
     <string name="sv_over_voltage_2">Sobretensión</string>

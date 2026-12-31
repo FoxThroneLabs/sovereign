@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.net.HttpURLConnection
 import java.net.URL
+import android.text.format.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Collections
 import java.util.Date
@@ -340,12 +341,13 @@ fun RepoSearchSection(accent: Color = Color(0xFFF97316)) {
                 lineHeight = 19.sp
             )
             Spacer(modifier = Modifier.height(10.dp))
+            val dateLocale = LocalContext.current.resources.configuration.locales[0]
             for (repo in REPO_SOURCES) {
                 val catalog = catalogs[repo.id]
                 val status = when {
                     catalog != null -> {
                         val whenText = SimpleDateFormat(
-                            "MMM d, h:mm a", Locale.US
+                            DateFormat.getBestDateTimePattern(dateLocale, "MMMdjmm"), dateLocale
                         ).format(Date(catalog.fetchedAtMillis))
                         tr(R.string.rsui_apps_updated, repo.displayName, catalog.apps.size, whenText)
                     }

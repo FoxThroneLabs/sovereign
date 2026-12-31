@@ -29,6 +29,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -426,6 +428,7 @@ fun RootAppStoreDetailPanel(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RootAppStoreRow(
     entry: RootAppStoreEntryUi,
@@ -447,15 +450,16 @@ private fun RootAppStoreRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         entry.name,
                         color = Color.White,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false)
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     RootAppStoreBadge(
                         text = entry.availabilityLabel(),
                         color = entry.availabilityColor()
@@ -491,6 +495,7 @@ private fun RootAppStoreRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RootAppStoreContent(
     accent: Color = Color(0xFFF97316),
@@ -565,12 +570,10 @@ fun RootAppStoreContent(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             RootAppStoreFilter.values().forEach { item ->
                 RootAppStoreFilterChip(
@@ -580,14 +583,15 @@ fun RootAppStoreContent(
                     onClick = { filter = item }
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
             Text(
                 stringResource(R.string.refresh),
                 color = accent,
                 fontSize = 13.sp,
                 softWrap = false,
                 maxLines = 1,
-                modifier = Modifier.clickable { onRefreshClick() }
+                modifier = Modifier
+                    .clickable { onRefreshClick() }
+                    .padding(vertical = 8.dp)
             )
         }
 

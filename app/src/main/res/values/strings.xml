@@ -1884,11 +1884,11 @@
     <string name="sv_needs_usage_access_to_read_per">Needs Usage access to read per-app data</string>
     <string name="sv_reading_this_month">Reading this month...</string>
     <string name="sv_no_data_recorded_this_month">No data recorded this month</string>
-    <string name="sv_this_month_across_apps">%1$s this month across %2$s apps</string>
+    <string name="sv_this_month_across_apps">%1$s this month · apps: %2$s</string>
     <string name="sv_needs_usage_access_to_read_cache">Needs Usage access to read cache sizes</string>
     <string name="sv_measuring_caches">Measuring caches...</string>
     <string name="sv_no_app_caches_over_1_mb">No app caches over 1 MB</string>
-    <string name="sv_of_cache_across_apps">%1$s of cache across %2$s apps</string>
+    <string name="sv_of_cache_across_apps">%1$s of cache · apps: %2$s</string>
     <string name="sv_clipboard_auto_cleared">Clipboard auto-cleared.</string>
     <string name="sv_clipboard_has_text_wiping_in_s">Clipboard has text - wiping in %1$ss</string>
     <string name="sv_clipboard_has_text">Clipboard has text</string>
@@ -1915,10 +1915,10 @@
     <string name="sv_of_5_doors_open_to_apps">%1$s of 5 doors open to apps you installed</string>
     <string name="sv_no_store_recorded_sideloaded">No store recorded (sideloaded)</string>
     <string name="sv_every_app_came_from_the_play">Every app came from the Play Store</string>
-    <string name="sv_apps_did_not_come_from_the">%1$s apps did not come from the Play Store</string>
+    <string name="sv_apps_did_not_come_from_the">Apps not from the Play Store: %1$s</string>
     <string name="sv_used_of">%1$s used of %2$s</string>
     <string name="sv_no_app_time_recorded_yet_today">No app time recorded yet today</string>
-    <string name="sv_on_screen_across_apps">%1$s on screen across %2$s apps</string>
+    <string name="sv_on_screen_across_apps">%1$s on screen · apps: %2$s</string>
     <string name="sv_nothing_opened_yet_today">Nothing opened yet today</string>
     <string name="sv_last_opened">Last opened: %1$s</string>
     <string name="sv_over_voltage_2">Over voltage</string>

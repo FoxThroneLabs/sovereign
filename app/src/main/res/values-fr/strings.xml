@@ -1877,11 +1877,11 @@
     <string name="sv_needs_usage_access_to_read_per">Nécessite l\'accès aux données d\'utilisation pour lire les données par application</string>
     <string name="sv_reading_this_month">Lecture de ce mois...</string>
     <string name="sv_no_data_recorded_this_month">Aucune donnée enregistrée ce mois-ci</string>
-    <string name="sv_this_month_across_apps">%1$s ce mois-ci sur %2$s applications</string>
+    <string name="sv_this_month_across_apps">%1$s ce mois-ci · applications : %2$s</string>
     <string name="sv_needs_usage_access_to_read_cache">Nécessite l\'accès aux données d\'utilisation pour lire la taille des caches</string>
     <string name="sv_measuring_caches">Mesure des caches...</string>
     <string name="sv_no_app_caches_over_1_mb">Aucun cache d\'application de plus de 1 Mo</string>
-    <string name="sv_of_cache_across_apps">%1$s de cache sur %2$s applications</string>
+    <string name="sv_of_cache_across_apps">%1$s de cache · applications : %2$s</string>
     <string name="sv_clipboard_auto_cleared">Presse-papiers vidé automatiquement.</string>
     <string name="sv_clipboard_has_text_wiping_in_s">Le presse-papiers contient du texte : effacement dans %1$s s</string>
     <string name="sv_clipboard_has_text">Le presse-papiers contient du texte</string>
@@ -1908,10 +1908,10 @@
     <string name="sv_of_5_doors_open_to_apps">%1$s portes sur 5 ouvertes aux applications que vous avez installées</string>
     <string name="sv_no_store_recorded_sideloaded">Aucune boutique enregistrée (installée manuellement)</string>
     <string name="sv_every_app_came_from_the_play">Toutes les applications viennent du Play Store</string>
-    <string name="sv_apps_did_not_come_from_the">%1$s applications ne viennent pas du Play Store</string>
+    <string name="sv_apps_did_not_come_from_the">Applications ne venant pas du Play Store : %1$s</string>
     <string name="sv_used_of">%1$s utilisés sur %2$s</string>
     <string name="sv_no_app_time_recorded_yet_today">Aucun temps d\'utilisation enregistré aujourd\'hui</string>
-    <string name="sv_on_screen_across_apps">%1$s à l\'écran sur %2$s applications</string>
+    <string name="sv_on_screen_across_apps">%1$s à l\'écran · applications : %2$s</string>
     <string name="sv_nothing_opened_yet_today">Rien d\'ouvert aujourd\'hui pour l\'instant</string>
     <string name="sv_last_opened">Dernière ouverture : %1$s</string>
     <string name="sv_over_voltage_2">Surtension</string>
