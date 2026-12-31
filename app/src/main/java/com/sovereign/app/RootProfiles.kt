@@ -352,15 +352,16 @@ object RootProfiles {
     internal val SCAN = """
         me=${'$'}${'$'}
         links() { for n in 0 1 2; do readlink "/proc/${'$'}1/fd/${'$'}n" 2>/dev/null; done | tr '\n' ' '; }
-        ps -A -o PID=,PPID=,UID=,LABEL=,CMD= | while read -r pid ppid uid label cmd; do
+        ps -A -o PID=,PPID=,UID=,LABEL=,CMD=,NAME= | while read -r pid ppid uid label cmd name; do
           case "${'$'}label" in
             u:r:magisk:s0|u:r:su:s0)
               [ "${'$'}pid" = "${'$'}me" ] && continue
               [ "${'$'}ppid" = "${'$'}me" ] && continue
               [ "${'$'}cmd" = magiskd ] && continue
+              name=${'$'}{name%% *}; name=${'$'}{name##*/}
               cap=
               while read -r k v; do [ "${'$'}k" = CapEff: ] && cap=${'$'}v; done 2>/dev/null < "/proc/${'$'}pid/status"
-              [ -n "${'$'}cap" ] && echo "R ${'$'}pid ${'$'}ppid ${'$'}label ${'$'}cap ${'$'}{cmd%% *} ${'$'}(links ${'$'}pid)" ;;
+              [ -n "${'$'}cap" ] && echo "R ${'$'}pid ${'$'}ppid ${'$'}label ${'$'}cap ${'$'}{name:-${'$'}cmd} ${'$'}(links ${'$'}pid)" ;;
             *)
               [ "${'$'}cmd" = su ] && [ "${'$'}uid" -ge 10000 ] && echo "U ${'$'}uid ${'$'}(links ${'$'}pid)" ;;
           esac
