@@ -349,7 +349,13 @@ fun JanuaryBallDropTrigger(scrollState: ScrollState) {
             }
         }
     }
-    if (found) BetaEggOutcome("the-ball-drop", onDismiss = { found = false })
+    if (found) {
+        BetaEggOutcome("the-ball-drop", onDismiss = {
+            // The still minute starts over; otherwise the scene would be back at once.
+            lastMoveMs = System.currentTimeMillis()
+            found = false
+        })
+    }
 }
 
 /**

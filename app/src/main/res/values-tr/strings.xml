@@ -3233,5 +3233,5 @@
     <string name="sage_court_silent">Divan\'a seslendim, yalnızca sessizlik duydum; yol kapalı. Sorun HARCANMADI. Yol açılınca bana yine sor.</string>
     <string name="sage_trades_left">Açık hesap avcı: bugün kalan ipucu %1$d; günde bir tane ve asla gerçek yumurtayı söylemez. Bu ay Divan\'a kalan soru: %2$d / 1. Gerçek mi tuzak mı, yalnızca Divan söyler.</string>
     <string name="sage_hunt_rules">Takaslarım şöyle işler avcı. İpucu için İngilizce yaz: \"what clue can you give me today\". Günde bir tane; ay başında fısıltı, sonra daha açık, ve asla gerçek yumurtayı söylemez. Asıl cevap için kapının numarasıyla \"court, door 7\" yaz: ayda bir kez Divan, yalnızca Divan, gerçek mi tuzak mı söyler. Ben hiçbir tahmini doğrulamam.</string>
-    <string name="egg_sage_trades_note">Sage ipucu takas eder: ona İngilizce \"what clue can you give me today\" yaz. Günde bir tane, ay ilerledikçe daha açık ve asla gerçek yumurtayı söylemez. Ayda bir kez kapının numarasıyla \"court, door 7\" yaz: gerçek mi tuzak mı, yalnızca Divan söyler.</string>
+    <string name="egg_sage_trades_note">Sage ipucu takas eder: ona İngilizce \"what clue can you give me today\" yaz. Günde bir tane ve asla gerçek yumurtayı söylemez. Ayda bir kez kapının numarasıyla \"court, door 7\" yaz: gerçek mi tuzak mı, yalnızca Divan söyler.</string>
 </resources>

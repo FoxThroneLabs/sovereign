@@ -36,7 +36,8 @@ object BetaHuntRemote {
         UNAVAILABLE
     }
 
-    private const val WON_PREF = "beta_egg_won"
+    /** Kept per set: a December win must not show up as a January one. */
+    internal val WON_PREF: String get() = "beta_egg_won_${BetaEggBoardRules.SET_ID}"
 
     /**
      * Terminal gate: a short single word, letters/digits only. No spaces and
