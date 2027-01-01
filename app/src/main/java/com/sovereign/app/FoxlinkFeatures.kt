@@ -137,7 +137,9 @@ private fun FoxlinkTerminal() {
     // never assumed.
     var asRoot by remember { mutableStateOf<Boolean?>(null) }
     val history = remember { mutableStateListOf<TermEntry>() }
-    var terminalFoxFound by remember { mutableStateOf(false) }
+    // January's terminal door (Midnight): the worker's verdict for a
+    // word typed in the midnight hour, shown through BetaEggOutcome.
+    var januaryDoorVerdict by remember { mutableStateOf<BetaHuntRemote.Verdict?>(null) }
 
     LaunchedEffect(Unit) {
         asRoot = try { RootShell.isRooted() } catch (e: Exception) { false }
@@ -148,18 +150,21 @@ private fun FoxlinkTerminal() {
         if (c.isEmpty() || busy) return
         busy = true
         scope.launch {
-            // Easter egg first: a short single word is judged by the worker
-            // (never a real command). If the worker confirms the egg, the
-            // word never reaches sovereignd or a shell; otherwise it runs
-            // normally below. The answer is not on this phone.
+            // Egg door first: in the midnight hour, a short single word is
+            // judged by the worker against the Midnight door (never a real
+            // command). If the worker confirms the door — egg or decoy —
+            // the word never reaches sovereignd or a shell; otherwise, and
+            // at every other hour, it runs normally below. The answer is
+            // not on this phone.
             if (isBetaHuntChannel() && BetaHuntRemote.isSendableWord(c) &&
-                BetaHuntRemote.judge(context, "terminal-fox", c) ==
-                    BetaHuntRemote.Verdict.EGG
+                JanuaryMidnight.isOpenNow()
             ) {
-                BetaHuntRemote.markWon(context)
-                terminalFoxFound = true
-                busy = false
-                return@launch
+                val v = BetaHuntRemote.judge(context, "midnight", c)
+                if (v == BetaHuntRemote.Verdict.EGG || v == BetaHuntRemote.Verdict.DECOY) {
+                    januaryDoorVerdict = v
+                    busy = false
+                    return@launch
+                }
             }
             // The Terminal talks to sovereignd DIRECTLY through SovereignSu —
             // the same call the Root Check screen makes — and never through
@@ -195,8 +200,13 @@ private fun FoxlinkTerminal() {
         }
     }
 
-    if (terminalFoxFound) {
-        TerminalFoxEggDialog(onDismiss = { terminalFoxFound = false })
+    januaryDoorVerdict?.let { v ->
+        BetaEggOutcome(
+            id = "midnight",
+            secret = null,
+            preResolved = v,
+            onDismiss = { januaryDoorVerdict = null }
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

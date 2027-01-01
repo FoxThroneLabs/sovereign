@@ -45,7 +45,7 @@ class EggFindsCoreTest {
     }
 
     @Test fun boardCarriesHuntersAndTotal() {
-        val r = BetaEggBoardRules.parseLeaderboard(200, """{"ok":true,"live":true,"setId":"beta-2026-12","total":15,
+        val r = BetaEggBoardRules.parseLeaderboard(200, """{"ok":true,"live":true,"setId":"beta-2027-01","total":15,
             "winners":[],"progress":[{"discordUsername":"fox","found":2}]}""") as BetaEggBoardResult.Loaded
         assertEquals(15, r.board.total)
         assertEquals(1, r.board.hunters.size)

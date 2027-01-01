@@ -15,15 +15,16 @@ import org.json.JSONObject
  *
  * The daily trade:
  *  - Ask Sage for a hunt hint (or a clue) and she serves ONE hint for
- *    the whole day: the Riddlebook entry for the day, read at the
- *    depth the month has earned — Whispers in the first stretch of
- *    the hunt month, Riddles in the middle, Nudges near the end.
- *  - The day's door is the same for every hunter (the day of the
- *    month picks it), so the trade can't be farmed by asking twice,
- *    and a second ask the same day is politely refused.
- *  - Everything she serves already lives in the Riddlebook. She adds
- *    nothing the book doesn't say, so she can never leak which door
- *    is real — she doesn't know, and neither does this file.
+ *    the whole day, so the trade can't be farmed by asking twice, and
+ *    a second ask the same day is refused in her own words.
+ *  - December's trade served the day's Riddlebook entry at a depth the
+ *    month had earned. January's set (founder, 2026-12-28) changed the
+ *    trade: the day's door is RANDOM per hunter — drawn from a deck
+ *    that never repeats a door until all fifteen have been served,
+ *    and never wastes a hint on a door the hunter has already opened.
+ *    The hints are this set's own lines (JanuaryEggs.sageHints), in
+ *    her voice; she still never names or confirms which door is real —
+ *    she doesn't know, and neither does this file.
  *
  * The Court's one answer (founder addition, 2026-12-26):
  *  - Once a month, a hunter may have Sage consult the Court on ONE
@@ -105,11 +106,29 @@ object SageHuntHints {
         val confirmAsk = CONFIRM_ASKS.any { it in p } || verifyAsk
         if (confirmAsk || "court" in p) {
             courtReply(context, p)?.let { return it }
-            if (confirmAsk) return tr(R.string.sage_hunt_never_confirm)
+            // A plain "which door is real" ask, with no Court question
+            // spent, gets this set's own refusal — she never confirms.
+            if (confirmAsk) return JanuaryEggs.GUARDRAIL_REAL_EGG
             // A "court" mention with no confirm ask and no named door
             // falls through to the hint trade below only if it asks
             // for one; otherwise let the providers answer normally.
             if (HINT_ASKS.none { it in p }) return null
+        }
+
+        // This set's guardrail lines (JanuaryEggs), held before the trade.
+        if ((("door 8" in p) || ("ghost" in p)) &&
+            ("scare" in p || "jump" in p || "haunt" in p || "afraid" in p)
+        ) {
+            return JanuaryEggs.GUARDRAIL_GHOST
+        }
+        if (("skip" in p || "bypass" in p || "just tell me" in p) &&
+            HUNT_WORDS.any { it in p }
+        ) {
+            return JanuaryEggs.GUARDRAIL_BYPASS
+        }
+        // A hint ask that names its door: the day's door chooses itself.
+        if (HINT_ASKS.any { it in p } && parseDoor(p) != null) {
+            return JanuaryEggs.GUARDRAIL_SPECIFIC_DOOR
         }
         if (HINT_ASKS.none { it in p }) return null
 
@@ -119,29 +138,54 @@ object SageHuntHints {
                 (cal.get(Calendar.MONTH) + 1) == BetaEggBoardRules.HUNT_MONTH
         if (!inHuntMonth) return tr(R.string.sage_hunt_closed)
 
-        val pack = if (isBetaHuntChannel()) {
-            RiddlebookPacks.betaBundled()
-        } else {
-            RiddlebookPacks.bundled()
-        }
-        if (pack == null || pack.entries.isEmpty()) return null
-
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
         if (prefs.getString(PREF_LAST_DAY, "") == today) {
-            return tr(R.string.sage_hunt_already_traded)
+            return JanuaryEggs.GUARDRAIL_SECOND_HINT
         }
 
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val entry = pack.entries[(day - 1) % pack.entries.size]
-        val tier = tierForDay(day)
-        prefs.edit().putString(PREF_LAST_DAY, today).apply()
-        return tr(
-            R.string.sage_hunt_serve,
-            tier.label,
-            entry.eggName,
-            entry.textFor(tier)
-        )
+        val door = pickFromDeck(prefs) ?: return null
+        recordServed(prefs, door.id, today)
+        return JanuaryEggs.sageHints[door.id] ?: return null
+    }
+
+    // ── January's deck ───────────────────────────────────────────────
+    // One random door per hunter per day: no repeats until every door
+    // has been served, then the deck reshuffles; doors the hunter has
+    // already opened are never served at all.
+
+    private const val PREF_SERVED_DECK = "sage_jan_served"
+
+    private fun pickFromDeck(prefs: android.content.SharedPreferences): BetaEggCandidate? {
+        val doors = BetaHuntKey.candidates()
+            .filter { JanuaryEggs.sageHints.containsKey(it.id) }
+        if (doors.isEmpty()) return null
+        val opened = doors
+            .filter { prefs.getBoolean(BetaEggHunt.seenPref(it.id), false) }
+            .map { it.id }.toSet()
+        var served = prefs.getStringSet(PREF_SERVED_DECK, emptySet())?.toSet() ?: emptySet()
+        var pool = doors.filter { it.id !in served && it.id !in opened }
+        if (pool.isEmpty()) {
+            // The deck is spent: reshuffle, still sparing opened doors.
+            prefs.edit().remove(PREF_SERVED_DECK).apply()
+            served = emptySet()
+            pool = doors.filter { it.id !in opened }
+            if (pool.isEmpty()) pool = doors
+        }
+        return pool.random()
+    }
+
+    private fun recordServed(
+        prefs: android.content.SharedPreferences,
+        doorId: String,
+        today: String
+    ) {
+        val served = (prefs.getStringSet(PREF_SERVED_DECK, emptySet())?.toSet()
+            ?: emptySet()) + doorId
+        prefs.edit()
+            .putStringSet(PREF_SERVED_DECK, served)
+            .putString(PREF_LAST_DAY, today)
+            .apply()
     }
 
     // ── The Court's one answer ────────────────────────────────────────
