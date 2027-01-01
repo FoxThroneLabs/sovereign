@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11736,6 +11737,7 @@ private fun PowerMenuCard() {
     var island by remember { mutableStateOf(SovereignIsland.current(context) != null) }
     var islandWithout by remember { mutableStateOf(SovereignIsland.without(context)) }
     var volume by remember { mutableStateOf(FoxVolume.current(context) != null) }
+    var removed by remember { mutableStateOf(0) }
     val words = islandWords()
     val theme = currentTheme()
     val notSaved = stringResource(R.string.auto_vol_failed)
@@ -11818,9 +11820,13 @@ private fun PowerMenuCard() {
                         volume = FoxVolume.current(context) != null
                     }
                 }
+                if ((s.installedVersion ?: 0) >= KitsuneLook.MODULE_VERSION) key(removed) {
+                    KitsuneSection(!busy) { failed -> message = if (failed) notSaved else null }
+                }
                 TextButton(onClick = {
                     work {
                         PowerMenuIntegration.remove(context)
+                        removed++
                         island = false
                         volume = false
                     }
