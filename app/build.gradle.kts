@@ -23,7 +23,7 @@ android {
         applicationId = "com.sovereign.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 140
+        versionCode = 141
         versionName = "1.1.57"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
