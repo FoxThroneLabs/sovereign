@@ -101,7 +101,10 @@ final class KitColors {
                 right &= shows(app, "android", e.getKey().substring(e.getKey().indexOf('/') + 1), e.getValue());
             compared = true;
             if (!right) {
-                if (++tries > 4) return false;   // something else insists on its colours; let it
+                if (++tries > 4) {   // something else insists on its colours; let it
+                    Log.i(Kitsune.TAG, "colours covered again; leaving them for now");
+                    return false;
+                }
                 lay(app, "SovereignKit", "android", want);
                 Log.i(Kitsune.TAG, "colours laid: " + want.size());
                 did = true;

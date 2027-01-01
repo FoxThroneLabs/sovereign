@@ -41,9 +41,9 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
     boolean tiles, lock;                // which parts are on
     KitFinger finger;                   // dims with the lock screen's own fingerprint icon
 
-    private static final class Tile { final Rect at = new Rect(); boolean on, whole; long since; }
+    private static final class Tile { final Rect at = new Rect(); boolean on, whole; int icon = -9999; long since; }
     private List<Tile> shown = new ArrayList<>(), seen = new ArrayList<>();
-    private final Rect thumb = new Rect(), thumbSeen = new Rect();
+    private final Rect box = new Rect(), thumb = new Rect(), thumbSeen = new Rect();
     private boolean still, waiting;     // the tiles stand where [shown] says; settle is on its way
     private long thumbMoved, scanned;
     private final List<View> composed = new ArrayList<>();
@@ -241,14 +241,9 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
             AccessibilityNodeInfo n = p == null ? null : p.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID);
             if (n != null) walk(p, n, 0, null);
         }
-        for (Tile t : seen) {   // one that slides under the notifications is reported cut off: no rim on what is left of it
-            int h = t.at.height(), most = Math.max(h, tall.get(t.at.width(), 0));
-            tall.put(t.at.width(), most);
-            t.whole = h >= most - 2 && h >= 36 * getResources().getDisplayMetrics().density;
-        }
+        // One that slides under the notifications is reported cut off, and then its icon no longer sits in its middle.
+        for (Tile t : seen) t.whole = Math.abs(t.at.centerY() - t.icon) <= 3 && t.at.height() >= 36 * getResources().getDisplayMetrics().density;
     }
-
-    private final android.util.SparseIntArray tall = new android.util.SparseIntArray();   // the full height of tiles this wide
 
     private void compose(View v) {
         if (v == this || v.getVisibility() != VISIBLE || v.getAlpha() < 0.02f) return;
@@ -269,7 +264,12 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
             n.getBoundsInScreen(in.at);
             in.on = n.isChecked();
         }
-        if (in != null && id.equals("qs_tile_icon") || depth > 40) return;
+        if (in != null && id.equals("qs_tile_icon")) {
+            n.getBoundsInScreen(box);
+            if (!box.isEmpty()) in.icon = box.centerY();
+            return;
+        }
+        if (depth > 40) return;
         for (int i = 0; i < n.getChildCount(); i++) {
             int child = (int) ((long) childId.invoke(n, i) >> 32);
             if (child == AccessibilityNodeProvider.HOST_VIEW_ID) continue;   // a plain view inside

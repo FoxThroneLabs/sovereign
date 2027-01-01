@@ -109,6 +109,7 @@ final class Kitsune {
             @Override public void onLowMemory() {}
         });
         reload();
+        again(15_000, 40_000, 75_000);   // the last one after KitColors has its tries back
     }
 
     private static boolean wants(String part) { return on && !without.contains(part) && !failed.contains(part); }
@@ -132,6 +133,11 @@ final class Kitsune {
         if (!on) return;
         worker.removeCallbacksAndMessages(TAG);
         worker.postAtTime(() -> guard("colors", () -> { if (on) KitColors.check(app); }), TAG, android.os.SystemClock.uptimeMillis() + wait);
+    }
+
+    /** Some ROMs lay their own colours over these late, after a start or an unlock, without a word: looks again. */
+    private static void again(long... waits) {
+        for (long w : waits) worker.postDelayed(() -> guard("colors", () -> { if (on && wants("colors")) KitColors.check(app); }), w);
     }
 
     /** Starts and stops the drawing parts to match the switches. */
@@ -198,6 +204,7 @@ final class Kitsune {
             default:
                 if (shade != null) shade.unlocked();
                 if (finger != null) finger.unlocked();
+                again(1500, 8000, 65_000);
         }
     }
 
