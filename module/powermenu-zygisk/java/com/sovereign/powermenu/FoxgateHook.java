@@ -97,6 +97,11 @@ public final class FoxgateHook {
                         } catch (Throwable t) {
                             Log.w(TAG, "no island here", t);
                         }
+                        try {
+                            Kitsune.attach(app, target.getPackageName());
+                        } catch (Throwable t) {
+                            Log.w(TAG, "no matched set here", t);
+                        }
                     });
                 }
                 if (main == null) main = new Handler(Looper.getMainLooper());

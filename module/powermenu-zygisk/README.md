@@ -1,9 +1,25 @@
 # Sovereign System UI — one module for everything Sovereign adds to System UI
 
 Its parts: the Foxgate power menu (FoxgateHook), the fox volume panel (FoxVolume), the
-Sovereign Island (FoxIsland; its song, downloads and timers come from FoxIslandFeed) and the charger signal for the charge animation and alarm.
+Sovereign Island (FoxIsland; its song, downloads and timers come from FoxIslandFeed), the
+Kitsune matched set (Kitsune and the Kit* files) and the charger signal for the charge
+animation and alarm.
 Each has its own switch in the app. The module id stays `sovereign_powermenu` so that
 older installs update in place.
+
+## The Kitsune matched set
+
+On while `Settings.Global sovereign_look` is `kitsune`; `sovereign_look_without` lists the
+parts that are off and `sovereign_look_play` shows one part once. `Kitsune.java` names the
+parts. Nothing is hooked and nothing is polled:
+
+- Colors are runtime overlays that System UI registers itself (KitColors). The user's own
+  theme setting is kept in `sovereign_look_before` and put back when the set goes off.
+  Android keeps the layers over a restart, so `restore.sh` takes them off when the module
+  can't: after an uninstall (`uninstall.sh`), or when Sovereign finds it isn't running.
+- Everything drawn sits in windows nobody can touch, and only while it moves. The ring is
+  cut out over the fingerprint reader, so the sensor stays clear.
+- `stubs/` holds the hidden Android classes this compiles against. They never ship.
 
 ## The Foxgate
 

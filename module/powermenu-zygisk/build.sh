@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build Sovereign's System UI module (Zygisk) zip:
 #   zygisk/<abi>.so   the module (Magisk's Zygisk API, nothing else linked)
-#   classes.dex       FoxgateHook, FoxVolume, FoxIsland and FoxIslandFeed, the Java parts that run in System UI
+#   classes.dex       FoxgateHook, FoxVolume, FoxIsland, Kitsune and their helpers, the Java parts that run in System UI
 #   module.prop, sepolicy.rule
+#   uninstall.sh, restore.sh   take the Kitsune colours off when the module goes
 # Output: out/sovereign_powermenu.zip, also copied into the app's assets so
 # Sovereign can install it itself.
 set -euo pipefail
@@ -20,7 +21,7 @@ ABIS=("arm64-v8a:aarch64-linux-android" "armeabi-v7a:armv7a-linux-androideabi"
       "x86_64:x86_64-linux-android" "x86:i686-linux-android")
 
 rm -rf build out
-mkdir -p build/zip/zygisk build/classes out
+mkdir -p build/zip/zygisk build/classes build/stubs out
 
 for pair in "${ABIS[@]}"; do
     abi="${pair%%:*}"; triple="${pair##*:}"
@@ -30,11 +31,13 @@ for pair in "${ABIS[@]}"; do
     echo "  built $abi"
 done
 
-"$JAVA_HOME/bin/javac" --release 11 -cp "$AJAR" -d build/classes \
+# Hidden Android classes, as stand-ins to compile against; the phone has the real ones.
+"$JAVA_HOME/bin/javac" --release 11 -cp "$AJAR" -d build/stubs $(find stubs -name '*.java')
+"$JAVA_HOME/bin/javac" --release 11 -cp "$AJAR:build/stubs" -d build/classes \
     java/com/sovereign/powermenu/*.java
-"$D8" --release --min-api "$API" --lib "$AJAR" --output build/zip \
+"$D8" --release --min-api "$API" --lib "$AJAR" --classpath build/stubs --output build/zip \
     $(find build/classes -name '*.class')
-cp module.prop sepolicy.rule build/zip/
+cp module.prop sepolicy.rule restore.sh uninstall.sh build/zip/
 
 (cd build/zip && zip -q -r -X ../../out/sovereign_powermenu.zip .)
 mkdir -p ../../app/src/main/assets/powermenu

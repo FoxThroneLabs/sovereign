@@ -883,4 +883,17 @@
     <string name="auto_btn_failed">That didn\'t work. The buttons do what they always did.</string>
     <string name="auto_island_music">Show the song that\'s playing</string>
     <string name="auto_island_progress">Show downloads and timers</string>
+    <string name="auto_kit_title">Kitsune matched set</string>
+    <string name="auto_kit_desc">One red, pink and gold look for the whole phone: colors, quick settings, fingerprint, lock screen, notifications, back swipe, swipe pill and screen off. Your own colors come back when you turn it off.</string>
+    <string name="auto_kit_show_parts">Choose the parts</string>
+    <string name="auto_kit_hide_parts">Hide the parts</string>
+    <string name="auto_kit_try">Try it</string>
+    <string name="auto_kit_colors">Colors of the phone</string>
+    <string name="auto_kit_tiles">Gold edges in quick settings</string>
+    <string name="auto_kit_fingerprint">Ring around the fingerprint reader (only readers under the screen)</string>
+    <string name="auto_kit_lock">Petals on the lock screen</string>
+    <string name="auto_kit_notifications">Petals when a notification pops up</string>
+    <string name="auto_kit_back">Petal on the back swipe</string>
+    <string name="auto_kit_pill">Gold swipe pill</string>
+    <string name="auto_kit_screen_off">Petals when the screen turns off</string>
 </resources>
