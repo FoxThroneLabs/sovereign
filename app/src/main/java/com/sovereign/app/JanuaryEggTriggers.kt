@@ -157,7 +157,14 @@ private fun Modifier.januaryResolutionTaps(id: String): Modifier {
             found = true
         }
     }
-    if (found) BetaEggOutcome(id, onDismiss = { found = false })
+    if (found) {
+        BetaEggOutcome(id, onDismiss = {
+            // The hand opens again; otherwise the door would be back in six seconds.
+            taps = 0
+            armed = false
+            found = false
+        })
+    }
     return this.clickable(
         interactionSource = remember(id) { MutableInteractionSource() },
         indication = null

@@ -1510,7 +1510,7 @@ fun SovereignApp() {
     var bgColorHex by remember { mutableStateOf(prefs.getString("app_bg_color_hex", null)) }
     // Reopens on the tab you were last on (TabMemory), also after Sovereign was closed.
     var selectedTab by rememberSaveable { mutableStateOf(TabMemory.lastTab(context, "main", 8)) }
-    var standardSelectedTab by rememberSaveable { mutableStateOf(TabMemory.lastTab(context, "standard", 5)) }
+    var standardSelectedTab by rememberSaveable { mutableStateOf(TabMemory.lastTab(context, "standard", 6)) }
     LaunchedEffect(selectedTab) { TabMemory.saveTab(context, "main", selectedTab) }
     LaunchedEffect(standardSelectedTab) { TabMemory.saveTab(context, "standard", standardSelectedTab) }
     val tabs = listOf(
@@ -1703,7 +1703,7 @@ fun SovereignApp() {
     // Tweaks' power menu card on stock ROMs: the setup is in Throne.
     LaunchedEffect(PowerMenuLaunch.requested) {
         if (PowerMenuLaunch.requested) {
-            selectedTab = 3
+            if (currentInterfaceStyle == "standard") standardSelectedTab = 2 else selectedTab = 3
             PowerMenuLaunch.requested = false
         }
     }
@@ -2394,7 +2394,8 @@ fun SovereignApp() {
             }
             if (uiVisible && !TabJumperGate.hidden) {
                 val jumperTabs = if (currentInterfaceStyle == "standard") {
-                    listOf(tabs[0], tabs[3], tabs[2], tabs[4], tabs[6])
+                    // Same order as standardTabs: a jump goes by position.
+                    listOf(tabs[0], tabs[2], tabs[3], tabs[4], tabs[6], tabs[7])
                 } else {
                     tabs
                 }
@@ -2651,7 +2652,7 @@ fun StandardHomeContent(
                 modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = stringResource(R.string.str_5), fontSize = 42.sp)
+                MascotEggs(rooted = rootGood, modifier = Modifier.size(76.dp).clip(CircleShape))
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     Text(
@@ -3441,6 +3442,8 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
     val red = Color(0xFFC81E1E)
     val muted = Color(0xFF78716C)
     val rule = Color(0xFFD6CFC2)
+    var rootGood by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { rootGood = RootShell.isRooted() }
     val today = remember { localDateFormat("yMMMMEEEEd").format(java.util.Date()) }
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp).verticalScroll(rememberTabScroll("home_newsprint")).padding(bottom = 96.dp),
@@ -3459,6 +3462,8 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
         Spacer(modifier = Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ink))
         Spacer(modifier = Modifier.height(16.dp))
+        MascotEggs(rooted = rootGood, modifier = Modifier.size(96.dp).clip(CircleShape))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(text = stringResource(R.string.your_phone_your_rules), color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = stringResource(R.string.the_root_toolkit_that_answers_to_its_owner_print), color = muted, fontSize = 13.sp)
@@ -5097,6 +5102,11 @@ fun SovereignNightwireHome(onNavigateToTab: (Int) -> Unit) {
             .padding(16.dp)
             .verticalScroll(rememberTabScroll("home_nightwire"))
     ) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(64.dp).clip(CircleShape))
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
         // TOP: Status core panel
         Box(
             modifier = Modifier
@@ -5399,6 +5409,11 @@ fun SovereignAwakenedHome() {
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .verticalScroll(rememberTabScroll("home_awakened")),
     ) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(64.dp).clip(CircleShape))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
         // SOVEREIGN title, mock-style gradient
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             FitText(
@@ -6027,7 +6042,7 @@ fun SovereignSecureCodeHome(onNavigateToTab: (Int) -> Unit) {
         SecureCodeHeroFrame {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 SecureCodeEmblemRing {
-                    M3Text(text = "🦊", fontSize = 32.sp)
+                    MascotEggs(rooted = rootGood, modifier = Modifier.size(64.dp).clip(CircleShape))
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
@@ -6433,14 +6448,7 @@ fun SovereignCrestHome(onNavigateToTab: (Int) -> Unit) {
                     .border(1.dp, Color(0xFF22D3EE), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.fox_logo),
-                    contentDescription = tr(R.string.sv_sovereign_fox_crest),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(76.dp)
-                        .clip(CircleShape)
-                )
+                MascotEggs(rooted = rootGood, modifier = Modifier.size(76.dp).clip(CircleShape))
             }
             Spacer(modifier = Modifier.height(12.dp))
             M3Text(
@@ -6809,9 +6817,11 @@ fun SovereignTacticalHome(onNavigateToTab: (Int) -> Unit) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 M3Text(text = tr(R.string.sv_sovereign_tactical), color = Color(0xFFFF3131), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 M3Text(text = tr(R.string.sv_tactical_hud), color = Color(0xFFFFC9C9), fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
@@ -7125,7 +7135,7 @@ fun SovereignNetrunnerHome(onNavigateToTab: (Int) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            M3Text(text = "🦊", fontSize = 22.sp)
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
             Spacer(modifier = Modifier.width(10.dp))
             Column {
                 M3Text(text = "SOVEREIGN", color = Color(0xFFD8E021), fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -7467,9 +7477,11 @@ fun SovereignSunsetHome(onNavigateToTab: (Int) -> Unit) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 M3Text(text = tr(R.string.sv_sovereign_sunset), color = Color(0xFFFF7A59), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 M3Text(text = tr(R.string.sv_sunset_deck), color = Color(0xFFF5EEFF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -7840,9 +7852,11 @@ fun SovereignPrismHome(onNavigateToTab: (Int) -> Unit) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            MascotEggs(rooted = rootGood, modifier = Modifier.size(44.dp).clip(CircleShape))
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 M3Text(text = tr(R.string.sv_sovereign_prism), color = Color(0xFFA855F7), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 M3Text(text = tr(R.string.sv_prism_deck), color = Color(0xFFE0F2FE), fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -8068,7 +8082,7 @@ fun SovereignCitadelHome(onNavigateToTab: (Int) -> Unit) {
                         .border(3.dp, Color(0xFF8A7A52), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    M3Text(text = "🦊", fontSize = 26.sp)
+                    MascotEggs(rooted = rootGood, modifier = Modifier.size(76.dp).clip(CircleShape))
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
