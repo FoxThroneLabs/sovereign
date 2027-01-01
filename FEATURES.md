@@ -32,6 +32,13 @@ locked phones. Open source under GPL-3.0.
 - DenyList control
 - Zygisk control
 - Shizuku support
+- Root Profiles (Magisk engine), in the Throne tab: save root settings as a
+  profile and put many apps on it at once — root forever, root for some hours,
+  ask me, or no root. It also shows what is running as root right now (new in
+  1.1.57)
+- Root Doctor, in the Throne tab: checks root, Zygisk, your modules, boot
+  scripts and the System UI module, says what is wrong in plain words, and
+  offers safe fixes (new in 1.1.57)
 
 ## Modules
 
@@ -84,6 +91,10 @@ locked phones. Open source under GPL-3.0.
 - Scheduled backups (root): runs the full root snapshot on its own while
   the phone charges, into a folder you pick, and keeps the newest few.
   Snapshots you make by hand are never deleted (new in 1.1.39)
+- ROM Mover (root), in the Tweaks tab: save your root setup to one file before
+  you change ROMs, and choose what you want back afterwards — root permissions,
+  modules, boot scripts, internet and tracker blocks and per-app settings. Your
+  apps, photos and Vault are not in it (new in 1.1.57)
 
 ## Tools
 
@@ -93,6 +104,7 @@ locked phones. Open source under GPL-3.0.
   run (for example AuroraOSP, crDroid, /e/OS, LineageOS) and lists that
   ROM's official zips, checksum-verified (new in 1.1.37). Now also
   Evolution X, with each build's changelog (new in 1.1.38)
+  and RisingOS (new in 1.1.57)
 - Custom ROM updates installed inside Sovereign (new in 1.1.37; needs
   root and a ROM that publishes an update feed). With the Magisk engine
   it re-roots the updated slot before you restart
@@ -148,6 +160,11 @@ locked phones. Open source under GPL-3.0.
 - What woke my phone (root or Foxlink), in the Boost tab: what turned your
   screen on and which apps woke your phone from sleep, when and why, with a
   button to block an app (new in 1.1.55)
+- Slow Boot Finder (root), in the Boost tab: how long your phone took to start,
+  and which modules and apps took the time (new in 1.1.57)
+- Button Remapper (root), in the Tweaks tab: a long or double press of a volume
+  button does something else, such as the flashlight, the next song, the camera
+  or opening an app. A normal press still changes the volume (new in 1.1.57)
 - Leftover cleaner (root or Foxlink), in the Spirit tab: finds folders left
   behind by apps you deleted, also on SD cards. It warns you when photos or
   documents are inside and asks before it deletes (new in 1.1.55)
@@ -226,6 +243,16 @@ locked phones. Open source under GPL-3.0.
   in its portal instead of the phone's slider, in your Foxgate design. The three
   dots open every volume and the ring, vibrate and silent buttons. Off until you
   turn it on (new in 1.1.52)
+- Sovereign System UI module (root with Zygisk), in the Throne tab: the power
+  menu module is now one module for everything Sovereign adds to System UI, with
+  a switch for each part (new in 1.1.57)
+- Sovereign Island (root with Zygisk): a dark pill around the front camera with
+  the time and battery. It opens when you plug in or another song starts, and
+  shows downloads and timers. Off until you turn it on (new in 1.1.57)
+- Kitsune matched set (root with Zygisk): one red, pink and gold look for the
+  colors, quick settings, fingerprint, lock screen, notifications, back swipe,
+  swipe pill and screen off, each with its own switch. Your own colors come back
+  when you turn it off (new in 1.1.57)
 - Edge Lighting (Boost tab): the edge of the screen lights up when a
   notification arrives, in the color you pick (new in 1.1.51)
 - A store for root apps
@@ -242,6 +269,8 @@ locked phones. Open source under GPL-3.0.
   and once a month the Court tells you if a door is real or a decoy (new in 1.1.50)
 - Egg hunt leaderboard: share the doors you find and see the top hunters, only
   if you turn sharing on (new in 1.1.51)
+- January's egg hunt, The Turning Year: 15 new doors with their own scenes, and
+  only one hides the real egg. It works in every look (new in 1.1.57)
 - Support bundle export for bug reports
 
 ## Languages

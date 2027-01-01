@@ -2652,7 +2652,10 @@ fun StandardHomeContent(
                 modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                MascotEggs(rooted = rootGood, modifier = Modifier.size(76.dp).clip(CircleShape))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    MascotEggs(rooted = rootGood, modifier = Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape))
+                    Box(modifier = Modifier.align(Alignment.TopEnd)) { HomePowerButton() }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     Text(
@@ -3462,7 +3465,10 @@ fun SovereignNewsprintHome(onNavigateToTab: (Int) -> Unit = {}) {
         Spacer(modifier = Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ink))
         Spacer(modifier = Modifier.height(16.dp))
-        MascotEggs(rooted = rootGood, modifier = Modifier.size(96.dp).clip(CircleShape))
+        Box(modifier = Modifier.fillMaxWidth()) {
+            MascotEggs(rooted = rootGood, modifier = Modifier.align(Alignment.Center).size(96.dp).clip(CircleShape))
+            Box(modifier = Modifier.align(Alignment.CenterStart)) { HomePowerButton(accentColor = red) }
+        }
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = stringResource(R.string.your_phone_your_rules), color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
         Spacer(modifier = Modifier.height(8.dp))
