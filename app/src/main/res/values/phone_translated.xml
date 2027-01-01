@@ -754,6 +754,12 @@
     <string name="auto_mover_restart">Restart the phone once so the modules load.</string>
     <string name="auto_mover_service">Per-app settings need Sovereign\'s service. Switch it on in the Per-app settings card.</string>
     <string name="auto_mover_count">%1$s: %2$d</string>
+    <!-- Tweaks: the ROM's power menu settings, or the way to Sovereign's own power menu -->
+    <string name="auto_pm_rom_title">Custom ROM power menu</string>
+    <string name="auto_pm_own_title">Sovereign power menu</string>
+    <string name="auto_pm_own_desc">Hold the power button and Sovereign\'s own menu opens, with Recovery and Fastboot in it. It needs root and Sovereign\'s System UI module. You set it up in Throne.</string>
+    <string name="auto_pm_own_open">Open the setup</string>
+
     <!-- Sovereign's System UI module and the Sovereign Island -->
     <string name="auto_sysui_title">Sovereign System UI module</string>
     <string name="auto_sysui_desc">One module for everything Sovereign adds to System UI, the part of Android that draws the power menu, the volume slider and the top of the screen. Turn on the parts you want. It also tells Sovereign when you plug in, for the charge animation and the charge alarm.</string>

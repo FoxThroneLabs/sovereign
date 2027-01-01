@@ -3128,7 +3128,6 @@
     <string name="pmf_rearm">Nyalakan lagi</string>
     <string name="pmf_remove">Hapus modul</string>
     <string name="pmf_removing">Modul akan dihapus saat mulai ulang berikutnya.</string>
-    <string name="pmt_title">Menu daya ponsel</string>
     <string name="pmt_note">Yang Anda lihat saat menahan tombol daya. Mulai ulang… juga menampilkan Recovery, Bootloader, dan Fastbootd selama Mulai ulang lanjutan aktif. Perubahan terlihat saat Anda membukanya lagi.</string>
     <string name="nav_designs">Desain</string>
     <string name="sv_fox_teleport">Teleportasi Rubah</string>

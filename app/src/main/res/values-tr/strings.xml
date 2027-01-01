@@ -3129,7 +3129,6 @@
     <string name="pmf_rearm">Yeniden aç</string>
     <string name="pmf_remove">Modülü kaldır</string>
     <string name="pmf_removing">Modül bir sonraki yeniden başlatmada kaldırılır.</string>
-    <string name="pmt_title">Telefonun güç menüsü</string>
     <string name="pmt_note">Güç tuşunu basılı tuttuğunuzda gördükleriniz. Gelişmiş yeniden başlatma açıkken Yeniden başlat… ayrıca Recovery, Bootloader ve Fastbootd seçeneklerini gösterir. Değişiklikler menüyü bir sonraki açışınızda görünür.</string>
     <string name="nav_designs">Tasarımlar</string>
     <string name="sv_fox_teleport">Tilki Işınlanması</string>

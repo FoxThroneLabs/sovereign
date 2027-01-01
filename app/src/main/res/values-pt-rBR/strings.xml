@@ -3130,7 +3130,6 @@
     <string name="pmf_rearm">Ligar de novo</string>
     <string name="pmf_remove">Remover módulo</string>
     <string name="pmf_removing">O módulo sai na próxima reinicialização.</string>
-    <string name="pmt_title">Menu de energia do celular</string>
     <string name="pmt_note">O que aparece quando você segura o botão liga/desliga. Reiniciar… também mostra Recovery, Bootloader e Fastbootd enquanto a reinicialização avançada estiver ativada. As mudanças aparecem na próxima vez que você abrir.</string>
     <string name="nav_designs">Designs</string>
     <string name="sv_fox_teleport">Teletransporte da raposa</string>

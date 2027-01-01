@@ -1,5 +1,6 @@
 package com.sovereign.app
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.res.stringResource
 import com.sovereign.app.shizuku.Stage3Shizuku
@@ -1696,6 +1697,14 @@ fun SovereignApp() {
         if (RecoveryLaunch.requested) {
             selectedTab = 3
             RecoveryLaunch.requested = false
+        }
+    }
+
+    // Tweaks' power menu card on stock ROMs: the setup is in Throne.
+    LaunchedEffect(PowerMenuLaunch.requested) {
+        if (PowerMenuLaunch.requested) {
+            selectedTab = 3
+            PowerMenuLaunch.requested = false
         }
     }
 
@@ -11755,7 +11764,16 @@ private fun PowerMenuCard() {
         }
     }
 
-    InfoCard(stringResource(R.string.auto_sysui_title)) {
+    val spot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(PowerMenuLaunch.showCard, status != null) {
+        if (PowerMenuLaunch.showCard && status != null) {
+            kotlinx.coroutines.delay(600)   // after the tab has gone back to where it was
+            spot.bringIntoView()
+            PowerMenuLaunch.showCard = false
+        }
+    }
+
+    Box(modifier = Modifier.bringIntoViewRequester(spot)) { InfoCard(stringResource(R.string.auto_sysui_title)) {
         Text(stringResource(R.string.auto_sysui_desc), color = Color.Gray, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(10.dp))
         val s = status
@@ -11839,7 +11857,7 @@ private fun PowerMenuCard() {
             Spacer(modifier = Modifier.height(6.dp))
             Text(it, color = Color(0xFFEF4444), fontSize = 12.sp)
         }
-    }
+    } }
 
     if (confirmInstall) {
         ConfirmActionDialog(

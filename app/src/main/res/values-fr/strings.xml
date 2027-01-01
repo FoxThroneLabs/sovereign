@@ -3130,7 +3130,6 @@
     <string name="pmf_rearm">Le réactiver</string>
     <string name="pmf_remove">Retirer le module</string>
     <string name="pmf_removing">Le module sera retiré au prochain redémarrage.</string>
-    <string name="pmt_title">Menu Marche/Arrêt du téléphone</string>
     <string name="pmt_note">Ce que vous voyez en maintenant le bouton Marche/Arrêt. Redémarrer… propose aussi Recovery, Bootloader et Fastbootd tant que le redémarrage avancé est activé. Les changements s\'affichent à la prochaine ouverture.</string>
     <string name="nav_designs">Designs</string>
     <string name="sv_fox_teleport">Téléportation du renard</string>

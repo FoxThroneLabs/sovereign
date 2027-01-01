@@ -1,5 +1,8 @@
 package com.sovereign.app
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Row
@@ -67,6 +70,12 @@ object PowerMenuCore {
 
     fun rows(out: String): Map<String, String> =
         out.lineSequence().mapNotNull { ROW.find(it)?.let { m -> m.groupValues[1] to m.groupValues[2] } }.toMap()
+}
+
+/** Raised by the Tweaks card: the main screen goes to Throne, where the System UI module card scrolls into view. */
+object PowerMenuLaunch {
+    var requested by mutableStateOf(false)
+    var showCard by mutableStateOf(false)
 }
 
 object PowerMenuTweaks {
@@ -154,10 +163,22 @@ fun PowerMenuTweaksCard() {
         )
     }
 
-    InfoCard(tr(R.string.pmt_title)) {
+    // Phones whose ROM has no such settings (stock) are shown the way to Sovereign's own power menu.
+    if (titles == null) {
+        InfoCard(stringResource(R.string.auto_pm_own_title)) {
+            Text(stringResource(R.string.auto_pm_own_desc), color = theme.mutedText, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = { PowerMenuLaunch.requested = true; PowerMenuLaunch.showCard = true },
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = Color.White),
+            ) { Text(stringResource(R.string.auto_pm_own_open), fontWeight = FontWeight.Bold) }
+        }
+        return
+    }
+
+    InfoCard(stringResource(R.string.auto_pm_rom_title)) {
         val s = state
         when {
-            titles == null -> Text(tr(R.string.stb_not_offered), color = theme.mutedText, fontSize = 13.sp)
             shell == null -> Text(tr(R.string.ba_checking), color = theme.mutedText, fontSize = 13.sp)
             shell == false -> Text(tr(R.string.dt_needs_lane), color = Color(0xFFF87171), fontSize = 13.sp)
             s == null -> Text(tr(R.string.ba_checking), color = theme.mutedText, fontSize = 13.sp)
@@ -167,7 +188,7 @@ fun PowerMenuTweaksCard() {
                     titles["advanced_summary"]?.let { Text(it, color = theme.mutedText, fontSize = 12.sp) }
                     Spacer(modifier = Modifier.height(10.dp))
                 }
-                Text((titles["section"] ?: tr(R.string.pmt_title)).uppercase(), color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text((titles["section"] ?: stringResource(R.string.auto_pm_rom_title)).uppercase(), color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(modifier = Modifier.height(6.dp))
                 PowerMenuCore.ITEMS.forEach { item ->
                     val t = titles[item] ?: return@forEach

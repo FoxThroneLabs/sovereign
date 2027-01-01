@@ -3129,7 +3129,6 @@
     <string name="pmf_rearm">Wieder einschalten</string>
     <string name="pmf_remove">Modul entfernen</string>
     <string name="pmf_removing">Das Modul wird beim nächsten Neustart entfernt.</string>
-    <string name="pmt_title">Ein/Aus-Menü des Telefons</string>
     <string name="pmt_note">Was du siehst, wenn du die Ein/Aus-Taste gedrückt hältst. Neu starten… zeigt auch Recovery, Bootloader und Fastbootd, solange Erweiterter Neustart an ist. Änderungen siehst du beim nächsten Öffnen.</string>
     <string name="nav_designs">Designs</string>
     <string name="sv_fox_teleport">Fuchs-Teleport</string>

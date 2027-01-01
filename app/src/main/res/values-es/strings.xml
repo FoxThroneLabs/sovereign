@@ -3139,7 +3139,6 @@
     <string name="pmf_rearm">Volver a activarlo</string>
     <string name="pmf_remove">Quitar módulo</string>
     <string name="pmf_removing">El módulo se quitará en el próximo reinicio.</string>
-    <string name="pmt_title">Menú de apagado del teléfono</string>
     <string name="pmt_note">Lo que ves al mantener pulsado el botón de encendido. Reiniciar… también muestra Recovery, Bootloader y Fastbootd mientras Reinicio avanzado está activado. Los cambios se ven la próxima vez que lo abras.</string>
     <string name="nav_designs">Diseños</string>
     <string name="sv_fox_teleport">Teletransporte del zorro</string>
