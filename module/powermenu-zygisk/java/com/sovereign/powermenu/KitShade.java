@@ -41,7 +41,7 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
     boolean tiles, lock;                // which parts are on
     KitFinger finger;                   // dims with the lock screen's own fingerprint icon
 
-    private static final class Tile { final Rect at = new Rect(); boolean on; long since; }
+    private static final class Tile { final Rect at = new Rect(); boolean on, whole; long since; }
     private List<Tile> shown = new ArrayList<>(), seen = new ArrayList<>();
     private final Rect thumb = new Rect(), thumbSeen = new Rect();
     private boolean still, waiting;     // the tiles stand where [shown] says; settle is on its way
@@ -154,7 +154,12 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
             raised = now;
             post(this::bringToFront);
         }
-        if ((tiles || behindLock) && now - scanned >= (now - thumbMoved < 300 ? 0 : 50)) Kitsune.guard("tiles", () -> {
+        boolean look = tiles || behindLock, soon = now - scanned < (now - thumbMoved < 300 ? 0 : 50);
+        if (look && soon && !waiting) {   // this may be the last frame: what it changed is looked at a moment later
+            waiting = true;
+            postDelayed(settle, 110);
+        }
+        if (look && !soon) Kitsune.guard("tiles", () -> {
             scanned = now;
             scan();
             if (!thumbSeen.equals(thumb)) {
@@ -184,7 +189,7 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
         @Override public void run() {
             waiting = false;
             Kitsune.guard("tiles", () -> {
-                if (!tiles || !isShown()) return;
+                if (!tiles && !behindLock || !isShown()) return;
                 List<Tile> before = seen;
                 scan();
                 if (same(before, seen) && SystemClock.uptimeMillis() - thumbMoved > 300) {
@@ -193,9 +198,13 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
                         shown = new ArrayList<>();
                     }
                     adopt(SystemClock.uptimeMillis());
-                } else if (!seen.isEmpty()) {
-                    waiting = true;
-                    postDelayed(this, 110);
+                } else {
+                    still = false;
+                    invalidate();
+                    if (!seen.isEmpty()) {
+                        waiting = true;
+                        postDelayed(this, 110);
+                    }
                 }
             });
         }
@@ -232,7 +241,14 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
             AccessibilityNodeInfo n = p == null ? null : p.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID);
             if (n != null) walk(p, n, 0, null);
         }
+        for (Tile t : seen) {   // one that slides under the notifications is reported cut off: no rim on what is left of it
+            int h = t.at.height(), most = Math.max(h, tall.get(t.at.width(), 0));
+            tall.put(t.at.width(), most);
+            t.whole = h >= most - 2 && h >= 36 * getResources().getDisplayMetrics().density;
+        }
     }
+
+    private final android.util.SparseIntArray tall = new android.util.SparseIntArray();   // the full height of tiles this wide
 
     private void compose(View v) {
         if (v == this || v.getVisibility() != VISIBLE || v.getAlpha() < 0.02f) return;
@@ -343,7 +359,7 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
         long now = SystemClock.uptimeMillis();
         boolean more = false;
         try {
-            if (tiles && still) for (Tile t : shown) {
+            if (tiles && still) for (Tile t : shown) if (t.whole) {
                 if (!t.on || t.at.isEmpty()) continue;
                 float v = KitPaint.part(now - t.since, 0, 260), e = paint.dp * 1.4f, r = Math.min(t.at.width(), t.at.height()) * 0.285f;
                 more |= v < 1;
