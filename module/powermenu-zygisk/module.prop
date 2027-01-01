@@ -1,6 +1,6 @@
 id=sovereign_powermenu
 name=Sovereign System UI
-version=11.0
-versionCode=11
+version=12.0
+versionCode=12
 author=FoxThrone Labs
 description=One module for everything Sovereign adds to System UI (no LSPosed): the Foxgate when you hold power, the Sovereign Island around the front camera, the fox volume panel, the Kitsune matched set, and the charger signal for the charge animation and charge alarm. Each part has its own switch in Sovereign, under Throne.

@@ -41,7 +41,7 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
     boolean tiles, lock;                // which parts are on
     KitFinger finger;                   // dims with the lock screen's own fingerprint icon
 
-    private static final class Tile { final Rect at = new Rect(); boolean on, whole; int icon = -9999; long since; }
+    private static final class Tile { final Rect at = new Rect(); boolean on, whole, bright; int icon = -9999; long since; }
     private List<Tile> shown = new ArrayList<>(), seen = new ArrayList<>();
     private final Rect box = new Rect(), thumb = new Rect(), thumbSeen = new Rect();
     private boolean still, waiting;     // the tiles stand where [shown] says; settle is on its way
@@ -224,7 +224,7 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
         for (int i = 0; i < seen.size(); i++) {
             Tile s = seen.get(i), old = changed ? null : shown.get(i);
             s.since = old != null && old.on == s.on ? old.since : now;
-            if (old == null || old.on != s.on) changed = true;
+            if (old == null || old.on != s.on || old.whole != s.whole) changed = true;
         }
         shown = seen;
         if (changed) invalidate();
@@ -237,12 +237,34 @@ final class KitShade extends View implements ViewTreeObserver.OnPreDrawListener 
         composed.clear();
         compose(root);
         for (View v : composed) {
+            int from = seen.size();
             AccessibilityNodeProvider p = v.getAccessibilityNodeProvider();
             AccessibilityNodeInfo n = p == null ? null : p.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID);
             if (n != null) walk(p, n, 0, null);
+            for (Tile t : seen.subList(from, seen.size())) t.bright = alpha(v) > 0.9f;   // not while the panel fades
         }
-        // One that slides under the notifications is reported cut off, and then its icon no longer sits in its middle.
-        for (Tile t : seen) t.whole = Math.abs(t.at.centerY() - t.icon) <= 3 && t.at.height() >= 36 * getResources().getDisplayMetrics().density;
+        // One that slides under the notifications is reported cut off, and then its icon no longer sits in its
+        // middle. Other ROMs leave it where it is and let the notifications lie over it.
+        List<Rect> over = seen.isEmpty() ? null : notes();
+        for (Tile t : seen) {
+            t.whole = t.bright && Math.abs(t.at.centerY() - t.icon) <= 3 && t.at.height() >= 36 * getResources().getDisplayMetrics().density;
+            for (Rect n : over) t.whole &= n.top >= t.at.bottom - 2 || n.bottom <= t.at.top + 2 || n.right <= t.at.left || n.left >= t.at.right;
+        }
+    }
+
+    /** Where notifications show now, on the screen. */
+    private List<Rect> notes() {
+        List<Rect> l = new ArrayList<>();
+        int id = getResources().getIdentifier("notification_stack_scroller", "id", "com.android.systemui");
+        View v = id == 0 ? null : root.findViewById(id);
+        if (!(v instanceof ViewGroup) || alpha(v) < 0.05f) return l;
+        for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            View n = ((ViewGroup) v).getChildAt(i);
+            if (n.getVisibility() != VISIBLE || n.getAlpha() < 0.05f || n.getHeight() == 0) continue;
+            n.getLocationOnScreen(spot);
+            l.add(new Rect(spot[0], spot[1], spot[0] + n.getWidth(), spot[1] + n.getHeight()));
+        }
+        return l;
     }
 
     private void compose(View v) {
