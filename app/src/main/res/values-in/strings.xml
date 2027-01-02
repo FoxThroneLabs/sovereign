@@ -3235,4 +3235,10 @@
     <string name="webui_open">BUKA WEBUI</string>
     <string name="webui_cant_read">Halaman web modul ini tidak bisa dibaca.</string>
     <string name="webui_no_webview">Halaman ini memerlukan Android System WebView, yang tidak ada atau dimatikan di ponsel ini.</string>
+    <string name="mrm_title">Hapus %1$s?</string>
+    <string name="mrm_body">Modul dihapus saat ponsel dimulai ulang berikutnya. Sebelum itu kamu bisa membatalkannya di sini.</string>
+    <string name="mrm_pending">Akan dihapus setelah mulai ulang</string>
+    <string name="mrm_undo">URUNGKAN</string>
+    <string name="mrm_kept">%1$s tetap ada</string>
+    <string name="mrm_undo_failed">Tidak bisa membatalkan penghapusan %1$s</string>
 </resources>

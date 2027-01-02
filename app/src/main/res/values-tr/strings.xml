@@ -3236,4 +3236,10 @@
     <string name="webui_open">WEBUI’Yİ AÇ</string>
     <string name="webui_cant_read">Bu modülün web sayfası okunamadı.</string>
     <string name="webui_no_webview">Bu sayfa için Android System WebView gerekiyor; bu telefonda yok ya da kapalı.</string>
+    <string name="mrm_title">%1$s kaldırılsın mı?</string>
+    <string name="mrm_body">Modül, telefon bir sonraki yeniden başlatmada silinir. O zamana kadar buradan geri alabilirsin.</string>
+    <string name="mrm_pending">Yeniden başlatınca kaldırılacak</string>
+    <string name="mrm_undo">GERİ AL</string>
+    <string name="mrm_kept">%1$s kalıyor</string>
+    <string name="mrm_undo_failed">%1$s için kaldırma geri alınamadı</string>
 </resources>

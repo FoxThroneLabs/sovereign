@@ -3236,4 +3236,10 @@
     <string name="webui_open">WEBUI ÖFFNEN</string>
     <string name="webui_cant_read">Die Webseite dieses Moduls konnte nicht gelesen werden.</string>
     <string name="webui_no_webview">Diese Seite braucht Android System WebView. Es fehlt auf diesem Handy oder ist ausgeschaltet.</string>
+    <string name="mrm_title">%1$s entfernen?</string>
+    <string name="mrm_body">Das Modul wird beim nächsten Neustart des Handys gelöscht. Bis dahin kannst du es hier rückgängig machen.</string>
+    <string name="mrm_pending">Wird nach dem Neustart entfernt</string>
+    <string name="mrm_undo">RÜCKGÄNGIG</string>
+    <string name="mrm_kept">%1$s bleibt</string>
+    <string name="mrm_undo_failed">Entfernen von %1$s konnte nicht rückgängig gemacht werden</string>
 </resources>

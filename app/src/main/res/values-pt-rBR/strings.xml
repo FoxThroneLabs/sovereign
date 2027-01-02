@@ -3237,4 +3237,10 @@
     <string name="webui_open">ABRIR WEBUI</string>
     <string name="webui_cant_read">Não foi possível ler a página web deste módulo.</string>
     <string name="webui_no_webview">Esta página precisa do Android System WebView, que está ausente ou desativado neste celular.</string>
+    <string name="mrm_title">Remover %1$s?</string>
+    <string name="mrm_body">O módulo é apagado na próxima vez que o celular reiniciar. Até lá, você pode desfazer aqui.</string>
+    <string name="mrm_pending">Será removido após reiniciar</string>
+    <string name="mrm_undo">DESFAZER</string>
+    <string name="mrm_kept">%1$s fica</string>
+    <string name="mrm_undo_failed">Não foi possível desfazer a remoção de %1$s</string>
 </resources>

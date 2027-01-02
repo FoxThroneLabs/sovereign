@@ -3238,4 +3238,10 @@
     <string name="webui_open">ОТКРЫТЬ WEBUI</string>
     <string name="webui_cant_read">Не удалось прочитать веб-страницу этого модуля.</string>
     <string name="webui_no_webview">Этой странице нужен Android System WebView, а на этом телефоне его нет или он отключён.</string>
+    <string name="mrm_title">Убрать %1$s?</string>
+    <string name="mrm_body">Модуль удалится при следующей перезагрузке телефона. До этого удаление можно отменить здесь.</string>
+    <string name="mrm_pending">Будет удалён после перезагрузки</string>
+    <string name="mrm_undo">ОТМЕНИТЬ</string>
+    <string name="mrm_kept">%1$s остаётся</string>
+    <string name="mrm_undo_failed">Не удалось отменить удаление %1$s</string>
 </resources>

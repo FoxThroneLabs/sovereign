@@ -3237,4 +3237,10 @@
     <string name="webui_open">OUVRIR LA WEBUI</string>
     <string name="webui_cant_read">Impossible de lire la page web de ce module.</string>
     <string name="webui_no_webview">Cette page a besoin d’Android System WebView, absent ou désactivé sur ce téléphone.</string>
+    <string name="mrm_title">Retirer %1$s ?</string>
+    <string name="mrm_body">Le module sera supprimé au prochain redémarrage du téléphone. D’ici là, tu peux annuler ici.</string>
+    <string name="mrm_pending">Sera retiré après le redémarrage</string>
+    <string name="mrm_undo">ANNULER</string>
+    <string name="mrm_kept">%1$s est conservé</string>
+    <string name="mrm_undo_failed">Impossible d’annuler le retrait de %1$s</string>
 </resources>

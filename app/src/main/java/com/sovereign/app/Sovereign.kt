@@ -2897,7 +2897,11 @@ fun StandardModules() {
     var showRebootPromptDialog by remember { mutableStateOf(false) }
     var codeViewerModuleId by remember { mutableStateOf<String?>(null) }
     var webUis by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    LaunchedEffect(modulesList) { if (!modulesList.isNullOrEmpty()) webUis = WebUi.find() }
+    var removing by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var marksRead by remember { mutableStateOf(0) }   // counts up when a module was marked or unmarked for removal
+    LaunchedEffect(modulesList, marksRead) {
+        if (!modulesList.isNullOrEmpty()) { removing = ModuleRemove.marked(); webUis = WebUi.find() }
+    }
 
     val reloadModules: () -> Unit = {
         coroutineScope.launch {
@@ -3181,7 +3185,7 @@ fun StandardModules() {
                                 }
                                 // A release Sovereign pulled doesn't get its root page opened from here.
                                 val webUi = webUis[mod.id]
-                                if (webUi != null && mod.isEnabled && installedRevocation == null) {
+                                if (webUi != null && mod.isEnabled && mod.id !in removing && installedRevocation == null) {
                                     TextButton(onClick = { context.startActivity(WebUiActivity.intent(context, mod.id, mod.name, webUi)) }) {
                                         Text(stringResource(R.string.webui_open), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
@@ -3193,25 +3197,7 @@ fun StandardModules() {
                                         Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
-                                TextButton(
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            val removeFailed = if (mod.id in sovereignEngineModuleIds) {
-                                                !withContext(Dispatchers.IO) { ModuleEngine.markRemove(mod.id) }
-                                            } else {
-                                                RootShell.execute("touch /data/adb/modules/${mod.id}/remove").startsWith("Error")
-                                            }
-                                            if (removeFailed) {
-                                                Toast.makeText(context, context.getString(R.string.fmt_couldnt_mark_removal, mod.name), Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(context, context.getString(R.string.fmt_marked_removal, mod.name), Toast.LENGTH_SHORT).show()
-                                            }
-                                            reloadModules()
-                                        }
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.remove_2), color = Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
+                                ModuleRemoveButton(mod.id, mod.name, mod.id in removing, onChanged = { marksRead++ })
                             }
                         }
                     }
@@ -9361,7 +9347,11 @@ fun SovereignModules() {
     var showRebootPromptDialog by remember { mutableStateOf(false) }
     var codeViewerModuleId by remember { mutableStateOf<String?>(null) }
     var webUis by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    LaunchedEffect(modules) { if (!modules.isNullOrEmpty()) webUis = WebUi.find() }
+    var removing by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var marksRead by remember { mutableStateOf(0) }   // counts up when a module was marked or unmarked for removal
+    LaunchedEffect(modules, marksRead) {
+        if (!modules.isNullOrEmpty()) { removing = ModuleRemove.marked(); webUis = WebUi.find() }
+    }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -9578,30 +9568,30 @@ fun SovereignModules() {
                     ) {
                         StatusRow(name, if (isEnabled) "ON" else "OFF", isEnabled)
                     }
-                    val webUi = webUis[name].takeIf { isEnabled }
+                    val webUi = webUis[name].takeIf { isEnabled && name !in removing }
                     val hasCode = name in sovereignEngineModuleIds
-                    if (webUi != null || hasCode) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            if (webUi != null) {
-                                TextButton(
-                                    onClick = { context.startActivity(WebUiActivity.intent(context, name, name, webUi)) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp)
-                                ) {
-                                    Text(stringResource(R.string.webui_open), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
-                            }
-                            if (hasCode) {
-                                TextButton(
-                                    onClick = { codeViewerModuleId = name },
-                                    contentPadding = PaddingValues(horizontal = 8.dp)
-                                ) {
-                                    Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (webUi != null) {
+                            TextButton(
+                                onClick = { context.startActivity(WebUiActivity.intent(context, name, name, webUi)) },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Text(stringResource(R.string.webui_open), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
+                        if (hasCode) {
+                            TextButton(
+                                onClick = { codeViewerModuleId = name },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                        ModuleRemoveButton(name, name, name in removing, onChanged = { marksRead++ })
                     }
                     }
                 }

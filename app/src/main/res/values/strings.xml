@@ -3236,4 +3236,10 @@
     <string name="webui_open">OPEN WEBUI</string>
     <string name="webui_cant_read">This module\'s web page could not be read.</string>
     <string name="webui_no_webview">This page needs Android System WebView, which is missing or turned off on this phone.</string>
+    <string name="mrm_title">Remove %1$s?</string>
+    <string name="mrm_body">The module is deleted the next time the phone restarts. Until then you can undo it here.</string>
+    <string name="mrm_pending">Will be removed after reboot</string>
+    <string name="mrm_undo">UNDO</string>
+    <string name="mrm_kept">%1$s stays</string>
+    <string name="mrm_undo_failed">Couldn\'t undo the removal of %1$s</string>
 </resources>
