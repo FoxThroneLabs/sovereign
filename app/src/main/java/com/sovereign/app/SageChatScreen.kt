@@ -89,12 +89,17 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
     var showChats by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SageChat?>(null) }
+    var showMemory by remember { mutableStateOf(false) }
+    var facts by remember { mutableStateOf(SageMemory.all(context)) }
+    var newFact by rememberSaveable { mutableStateOf("") }
+    var editingFact by remember { mutableStateOf<SageFact?>(null) }
+    var clearingMemory by remember { mutableStateOf(false) }
 
     fun reload() {
         chatId = SageChats.openId(context)
         turns = SageChats.openTurns(context)
     }
-    fun clean() { asked = null; unsaved = null; showChats = false; reload() }
+    fun clean() { asked = null; unsaved = null; showChats = false; showMemory = false; reload() }
     fun ask(prompt: String) {
         asked = prompt
         unsaved = null
@@ -108,7 +113,7 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BackHandler { if (showChats) showChats = false else onDismiss() }
+        BackHandler { if (showMemory) showMemory = false else if (showChats) showChats = false else onDismiss() }
         val back = theme.backgroundFill?.let { SolidColor(it) }
             ?: if (theme.backgroundGradientColors.size > 1) Brush.verticalGradient(theme.backgroundGradientColors) else SolidColor(Color(0xFF101014))
         Column(
@@ -121,11 +126,11 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 val closeText = tr(R.string.close)
                 TextButton(
-                    onClick = { if (showChats) showChats = false else onDismiss() },
+                    onClick = { if (showMemory) showMemory = false else if (showChats) showChats = false else onDismiss() },
                     modifier = Modifier.semantics { contentDescription = closeText }
                 ) { Text("←", color = theme.accent, fontSize = 24.sp) }
                 Text(
-                    if (showChats) tr(R.string.auto_sage_chats) else tr(R.string.sage_ai_assistant),
+                    if (showChats) tr(R.string.auto_sage_chats) else if (showMemory) tr(R.string.auto_sage_what_sage_remembers) else tr(R.string.sage_ai_assistant),
                     color = theme.headingText, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                 )
@@ -140,11 +145,12 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(theme.cardFill)
                         .clickable(enabled = on, onClick = click).padding(horizontal = 14.dp, vertical = 9.dp)
                 )
-                chip("＋ " + tr(R.string.auto_sage_new_chat), !thinking && (turns.isNotEmpty() || unsaved != null || showChats)) {
+                chip("＋ " + tr(R.string.auto_sage_new_chat), !thinking && (turns.isNotEmpty() || unsaved != null || showChats || showMemory)) {
                     SageChats.startNew(context); clean()
                 }
-                if (!showChats) {
+                if (!showChats && !showMemory) {
                     chip("🕘 " + tr(R.string.auto_sage_chats), !thinking) { showChats = true }
+                    chip("🧠 " + tr(R.string.auto_sage_memory), !thinking) { facts = SageMemory.all(context); showMemory = true }
                     chip(tr(R.string.diagnose), !thinking) { ask(HEALTH_CHECK) }
                     chip(tr(R.string.forget), !thinking && turns.isNotEmpty()) {
                         deleting = SageChats.all(context).firstOrNull { it.id == chatId }
@@ -177,6 +183,50 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                             }
                         }
                     }
+                }
+            } else if (showMemory) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    OutlinedTextField(
+                        value = newFact,
+                        onValueChange = { newFact = it },
+                        placeholder = { Text(tr(R.string.auto_sage_memory_hint), color = theme.mutedText) },
+                        maxLines = 3,
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = theme.accent, unfocusedBorderColor = theme.mutedText,
+                            focusedTextColor = theme.bodyText, unfocusedTextColor = theme.bodyText
+                        )
+                    )
+                    val addReady = newFact.isNotBlank()
+                    TextButton(enabled = addReady, onClick = {
+                        SageMemory.remember(context, newFact); newFact = ""; facts = SageMemory.all(context)
+                    }) {
+                        Text(tr(R.string.auto_sage_add), color = if (addReady) theme.accent else theme.mutedText, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (facts.isEmpty()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(tr(R.string.auto_sage_no_memories), color = theme.mutedText, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(facts, key = { it.id }) { fact ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                    .background(theme.cardFill)
+                                    .clickable { editingFact = fact }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Text(fact.text, color = theme.bodyText, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                Text("✏️", fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = { clearingMemory = true }, enabled = facts.isNotEmpty()) {
+                    Text(tr(R.string.auto_sage_forget_everything), color = if (facts.isNotEmpty()) Color(0xFFEF4444) else theme.mutedText, fontSize = 14.sp)
                 }
             } else {
                 val shown = turns + listOfNotNull(
@@ -277,6 +327,60 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                     }) { Text(tr(R.string.files_act_delete), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold) }
                 },
                 dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel), color = Color.Gray) } }
+            )
+        }
+
+        editingFact?.let { fact ->
+            var draft by remember(fact.id) { mutableStateOf(fact.text) }
+            AlertDialog(
+                onDismissRequest = { editingFact = null },
+                containerColor = Color(0xFF1A1A24),
+                title = { Text(tr(R.string.auto_sage_edit_memory), color = Color.White, fontSize = 17.sp) },
+                text = {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        maxLines = 4,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = theme.accent, unfocusedBorderColor = Color.Gray,
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (draft.isNotBlank()) SageMemory.replace(context, fact.id, draft)
+                        editingFact = null
+                        facts = SageMemory.all(context)
+                    }) { Text(tr(R.string.auto_sage_save), color = theme.accent, fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            SageMemory.forget(context, fact.id)
+                            editingFact = null
+                            facts = SageMemory.all(context)
+                        }) { Text(tr(R.string.files_act_delete), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { editingFact = null }) { Text(tr(R.string.cancel), color = Color.Gray) }
+                    }
+                }
+            )
+        }
+
+        if (clearingMemory) {
+            AlertDialog(
+                onDismissRequest = { clearingMemory = false },
+                containerColor = Color(0xFF1A1A24),
+                title = { Text(tr(R.string.auto_sage_forget_everything), color = Color.White, fontSize = 17.sp) },
+                text = { Text(tr(R.string.auto_sage_forget_everything_confirm), color = Color(0xFFC8C8D0)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        SageMemory.clear(context)
+                        clearingMemory = false
+                        facts = SageMemory.all(context)
+                    }) { Text(tr(R.string.files_act_delete), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = { TextButton(onClick = { clearingMemory = false }) { Text(tr(R.string.cancel), color = Color.Gray) } }
             )
         }
     }
