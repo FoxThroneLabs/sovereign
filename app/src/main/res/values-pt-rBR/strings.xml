@@ -3234,4 +3234,15 @@
     <string name="sage_trades_left">Contas claras, caçador: resta %1$d dica hoje, uma por dia, e ela nunca diz qual é o ovo real. Perguntas à Corte neste mês: %2$d de 1. Só a Corte diz se é real ou isca.</string>
     <string name="sage_hunt_rules">Assim funcionam minhas trocas, caçador. Para uma dica, escreva em inglês: \"what clue can you give me today\". Uma por dia, um sussurro no começo do mês e mais clara depois, e ela nunca diz qual é o ovo real. Para a resposta que importa, escreva \"court, door 7\" com o número da sua porta: uma vez por mês a Corte, e só a Corte, responde real ou isca. Nunca confirmo um palpite.</string>
     <string name="egg_sage_trades_note">O Sage troca dicas: escreva em inglês \"what clue can you give me today\". Uma por dia, e ela nunca diz qual é o ovo real. Uma vez por mês, escreva \"court, door 7\" com o número da sua porta: só a Corte responde real ou isca.</string>
+    <string name="webui_open">ABRIR WEBUI</string>
+    <string name="webui_cant_read">Não foi possível ler a página web deste módulo.</string>
+    <string name="webui_no_webview">Esta página precisa do Android System WebView, que está ausente ou desativado neste celular.</string>
+    <string name="mrm_title">Remover %1$s?</string>
+    <string name="mrm_body">O módulo é apagado na próxima vez que o celular reiniciar. Até lá, você pode desfazer aqui.</string>
+    <string name="mrm_pending">Será removido após reiniciar</string>
+    <string name="mrm_undo">DESFAZER</string>
+    <string name="mrm_kept">%1$s fica</string>
+    <string name="mrm_undo_failed">Não foi possível desfazer a remoção de %1$s</string>
+    <string name="webui_saved">%1$s salvo</string>
+    <string name="webui_save_failed">Não foi possível salvar %1$s</string>
 </resources>
