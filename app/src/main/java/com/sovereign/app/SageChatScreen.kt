@@ -57,6 +57,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +98,7 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
     var newFact by rememberSaveable { mutableStateOf("") }
     var editingFact by remember { mutableStateOf<SageFact?>(null) }
     var clearingMemory by remember { mutableStateOf(false) }
+    var learns by remember { mutableStateOf(SageMemory.learns(context)) }
 
     fun reload() {
         chatId = SageChats.openId(context)
@@ -185,6 +190,18 @@ internal fun SageChatScreen(scope: CoroutineScope, onDismiss: () -> Unit) {
                     }
                 }
             } else if (showMemory) {
+                Text(tr(R.string.auto_sage_memory_privacy), color = theme.mutedText, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        .toggleable(learns, role = Role.Switch) { learns = it; SageMemory.setLearns(context, it) }
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(tr(R.string.auto_sage_learn), color = theme.bodyText, fontSize = 15.sp)
+                        Text(tr(R.string.auto_sage_learn_desc), color = theme.mutedText, fontSize = 13.sp)
+                    }
+                    Switch(checked = learns, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = theme.accent))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                     OutlinedTextField(
                         value = newFact,

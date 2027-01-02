@@ -32,10 +32,12 @@ class SageMemoryTest {
     fun forgetsByIdAndByWords() {
         var f = SageMemoryCore.remember(emptyList(), "Dog is called Biscuit", 1000L)
         f = SageMemoryCore.remember(f, "Cat is called Miso", 2000L)
-        val (kept, gone) = SageMemoryCore.forgetMatching(f, "biscuit")
-        assertEquals(1, gone)
-        assertEquals("Cat is called Miso", kept[0].text)
-        assertEquals(0, SageMemoryCore.forgetMatching(f, "hamster").second)
+        fun found(q: String) = SageMemoryCore.matching(f, q).map { it.text }
+        assertEquals(listOf("Dog is called Biscuit"), found("biscuit"))
+        assertEquals(listOf("Dog is called Biscuit"), found("about my dog."))
+        assertEquals(2, found("is called").size)
+        assertEquals(emptyList<String>(), found("hamster"))
+        for (q in listOf("it", "is", "cat called", "the", "", "bis")) assertEquals(q, if (q == "is") 2 else 0, found(q).size)
         assertTrue(SageMemoryCore.forget(f, f[0].id).none { it.id == f[0].id })
     }
 
@@ -52,6 +54,8 @@ class SageMemoryTest {
         assertNull(SageMemoryCore.command("remember when we talked about kernels?"))
         assertNull(SageMemoryCore.command("what is my battery at?"))
         assertNull(SageMemoryCore.command("remember"))
+        for (p in listOf("Forget it", "forget it.", "forget about that", "forget that, how full is my storage?")) assertNull(p, SageMemoryCore.command(p))
+        assertEquals(SageMemoryCore.Command.FORGET to "that I like tea", SageMemoryCore.command("forget that I like tea"))
         assertNull(SageMemoryCore.command("remembering things is fun"))
     }
 

@@ -41,12 +41,17 @@ internal object SageMemoryCore {
 
     fun forget(facts: List<SageFact>, id: Long): List<SageFact> = facts.filter { it.id != id }
 
-    /** Drops every fact whose words contain [query] (case-insensitive). Returns the facts left and how many went. */
-    fun forgetMatching(facts: List<SageFact>, query: String): Pair<List<SageFact>, Int> {
-        val q = norm(query)
-        if (q.isEmpty()) return facts to 0
-        val kept = facts.filter { !norm(it.text).contains(q) }
-        return kept to (facts.size - kept.size)
+    private val FILLER = setOf("about", "that", "the", "my", "a", "an")
+
+    private fun words(text: String): List<String> =
+        norm(text).map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }
+
+    /** The facts that have the words of [query] in them, as whole words in that order ("it" is not in "kittens"). */
+    fun matching(facts: List<SageFact>, query: String): List<SageFact> {
+        val q = words(query).dropWhile { it in FILLER }
+        if (q.isEmpty()) return emptyList()
+        val wanted = q.joinToString(" ", " ", " ")
+        return facts.filter { words(it.text).joinToString(" ", " ", " ").contains(wanted) }
     }
 
     fun toJson(facts: List<SageFact>): String = JSONObject()
@@ -67,11 +72,14 @@ internal object SageMemoryCore {
     /** The block folded into Sage's system prompt; empty when there is nothing saved. */
     fun promptBlock(facts: List<SageFact>): String {
         if (facts.isEmpty()) return ""
-        return "\n\nWHAT YOU REMEMBER ABOUT THIS USER (facts you saved from your earlier chats with them, stored only on this phone; trust them and use them naturally — never recite the list back unless they ask what you remember):\n" +
+        return "\n\nWHAT YOU REMEMBER ABOUT THIS USER (facts you saved from your earlier chats with them; trust them and use them naturally — never recite the list back unless they ask what you remember):\n" +
             facts.joinToString("\n") { "- " + it.text }
     }
 
     enum class Command { REMEMBER, FORGET }
+
+    /** "forget it", "forget about that, ..." — a turn of phrase, not a fact to delete. */
+    private val FORGET_IT = Regex("(about\\s+)?(it|this|that|them)\\s*([^\\p{L}\\p{N}\\s].*)?", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
     /**
      * A typed memory command ("remember …" / "forget …"), or null when the message is
@@ -86,6 +94,7 @@ internal object SageMemoryCore {
                 val text = rest.trimStart(':', ' ', '\t')
                 if (text.isEmpty()) return null
                 if (kind == Command.REMEMBER && text.startsWith("when ", ignoreCase = true)) return null
+                if (kind == Command.FORGET && FORGET_IT.matches(text)) return null
                 return kind to text
             }
         }
@@ -96,7 +105,7 @@ internal object SageMemoryCore {
     fun extractionSystem(facts: List<SageFact>): String {
         val current = if (facts.isEmpty()) "(nothing saved yet)"
             else facts.joinToString("\n") { it.id.toString() + ": " + it.text }
-        return "You keep Sage's memory about its user. Sage is an assistant in the Sovereign app; its memory is a short list of saved facts stored only on the user's phone.\n\n" +
+        return "You keep Sage's memory about its user. Sage is an assistant in the Sovereign app; its memory is a short list of saved facts.\n\n" +
             "Currently saved:\n" + current + "\n\n" +
             "Read the exchange and answer with ONLY a JSON array of operations — no other words. Operations:\n" +
             "{\"op\":\"save\",\"text\":\"a short durable fact\"}\n" +
@@ -129,11 +138,21 @@ internal object SageMemoryCore {
 
 /**
  * SageMemory — what Sage remembers about its user, as curated facts.
- * Kept in filesDir/sage_memory.json, on this phone only: never uploaded, never synced.
+ * Kept in filesDir/sage_memory.json. Sovereign doesn't upload or sync that file, but the
+ * facts are part of what every chat sends to the AI provider the user chose ([promptBlock]),
+ * and the screen says so.
  * The user can read, fix and delete every fact on the "What Sage remembers" screen.
  */
 object SageMemory {
+    private const val AUTO = "sage_memory_auto"
     private var cache: List<SageFact>? = null
+
+    private fun prefs(context: Context) = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+
+    /** Whether Sage picks up facts from chats by itself (a second AI call after each reply). */
+    fun learns(context: Context): Boolean = prefs(context).getBoolean(AUTO, true)
+
+    fun setLearns(context: Context, on: Boolean) = prefs(context).edit().putBoolean(AUTO, on).apply()
 
     private fun file(context: Context) = AtomicFile(File(context.applicationContext.filesDir, "sage_memory.json"))
 
@@ -174,28 +193,24 @@ object SageMemory {
 
     fun forget(context: Context, id: Long) = change(context) { SageMemoryCore.forget(it, id) }
 
-    /** Drops every fact mentioning [query]; returns how many went. */
-    fun forgetMatching(context: Context, query: String): Int {
-        var gone = 0
+    /** Drops the fact mentioning [query], if exactly one does. Returns all that mention it. */
+    fun forgetMatching(context: Context, query: String): List<SageFact> {
+        var found = emptyList<SageFact>()
         change(context) { facts ->
-            val (kept, n) = SageMemoryCore.forgetMatching(facts, query)
-            gone = n
-            kept
+            found = SageMemoryCore.matching(facts, query)
+            if (found.size == 1) SageMemoryCore.forget(facts, found[0].id) else facts
         }
-        return gone
+        return found
     }
 
     fun clear(context: Context) = change(context) { emptyList() }
 
-    /** Applies memory-keeper operations; returns true when anything actually changed. */
-    fun applyOps(context: Context, reply: String): Boolean {
-        var changed = false
-        change(context) { facts ->
-            val out = SageMemoryCore.applyOps(facts, reply, System.currentTimeMillis())
-            changed = out != facts
-            out
-        }
-        return changed
+    /**
+     * Applies memory-keeper operations. [asked] is the list the keeper was shown: if the user
+     * changed or cleared it since, or turned learning off, the answer is dropped.
+     */
+    fun applyOps(context: Context, asked: List<SageFact>, reply: String) = change(context) { facts ->
+        if (facts == asked && learns(context)) SageMemoryCore.applyOps(facts, reply, System.currentTimeMillis()) else facts
     }
 
     fun promptBlock(context: Context): String = SageMemoryCore.promptBlock(all(context))

@@ -9,6 +9,9 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -224,7 +227,7 @@ object SageAI {
                 claudeLowWarning(context)?.let { w -> finalReply += w }
             }
             SageChats.add(context, chat, listOf(Turn("user", prompt), Turn("sage", finalReply)))
-            updateMemoryFromExchange(context, prompt, finalReply)
+            if (SageMemory.learns(context)) memoryScope.launch { updateMemoryFromExchange(context.applicationContext, prompt, reply) }
             finalReply
         } else if (lastError.isNotBlank()) {
             errorMsg + "\n\nDetails: " + lastError
@@ -245,11 +248,18 @@ object SageAI {
                 tr(R.string.auto_sage_remembered)
             }
             SageMemoryCore.Command.FORGET -> {
-                if (SageMemory.forgetMatching(context, text) > 0) tr(R.string.auto_sage_forgotten)
-                else tr(R.string.auto_sage_nothing_like_that)
+                val found = SageMemory.forgetMatching(context, text)
+                when (found.size) {
+                    0 -> tr(R.string.auto_sage_nothing_like_that)
+                    1 -> tr(R.string.auto_sage_forgotten, found[0].text)
+                    else -> tr(R.string.auto_sage_forget_which, found.size)
+                }
             }
         }
     }
+
+    /** Learning runs here, after the answer is on screen, so nobody waits for it. */
+    private val memoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * After a real exchange, a second small call through the same provider keeps
@@ -260,7 +270,7 @@ object SageAI {
         try {
             val facts = SageMemory.all(context)
             val answer = completeOnce(context, SageMemoryCore.extractionSystem(facts), "User: " + prompt + "\nSage: " + reply) ?: return
-            SageMemory.applyOps(context, answer)
+            SageMemory.applyOps(context, facts, answer)
         } catch (e: Exception) { }
     }
 
