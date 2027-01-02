@@ -3241,4 +3241,6 @@
     <string name="mrm_undo">URUNGKAN</string>
     <string name="mrm_kept">%1$s tetap ada</string>
     <string name="mrm_undo_failed">Tidak bisa membatalkan penghapusan %1$s</string>
+    <string name="webui_saved">%1$s disimpan</string>
+    <string name="webui_save_failed">Tidak bisa menyimpan %1$s</string>
 </resources>

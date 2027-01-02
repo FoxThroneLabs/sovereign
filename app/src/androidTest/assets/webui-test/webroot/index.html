@@ -16,6 +16,15 @@ button{background:var(--primary);color:var(--onPrimary);border:0;border-radius:8
 <button onclick="full=!full;ksu.fullScreen(full)">Full screen</button>
 <button onclick="location.href='https://github.com/FoxThroneLabs'">Outside link</button>
 <button onclick="ksu.exit()">Close</button></p>
+<p><button onclick="saveMade()">Save a file</button>
+<a id="own" href="sub/data.json" download="from-module.json">Save a module file</a></p>
+<script>
+function saveMade() {   // the way most pages do it: a hidden link, gone again right after the click
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['Saved by the WebUI test module 🦊\n'.repeat(50000)], {type: 'text/plain'}));
+  a.download = 'webui-test.txt'; a.click(); URL.revokeObjectURL(a.href);
+}
+</script>
 <p><input type="file"></p>
 <script type="module">
 window.full = false;
@@ -47,7 +56,7 @@ await check('exec: large output', async () => { const r = await call('seq 1 6000
 await check('exec: background job does not hold it up', async () => { const t = performance.now(); const r = await call('sleep 8 & echo started'); return (r.out === 'started' && performance.now() - t < 6000) || {r, ms: performance.now() - t}; });
 await check('spawn: lines arrive one by one', async () => { const g = await spawn('echo one; sleep 1; echo', ['two', 'three']); return (g.out.join('|') === 'one|two three' && g.code === 0 && g.at[1] - g.at[0] > 600) || g; });
 await check('spawn: failure', async () => { const g = await spawn('echo bad >&2; exit 4', []); return (g.err[0] === 'bad' && g.code === 4 && g.error.exitCode === 4) || g; });
-await check('module info', async () => { const m = JSON.parse(ksu.moduleInfo()); return (m.id === 'sovereign_webui_test' && m.version === 'v1' && m.moduleDir.endsWith('/sovereign_webui_test')) || m; });
+await check('module info', async () => { const m = JSON.parse(ksu.moduleInfo()); return (m.id === 'sovereign_webui_test' && m.version === 'v2' && m.moduleDir.endsWith('/sovereign_webui_test')) || m; });
 await check('app list', async () => { const all = JSON.parse(ksu.listPackages('all')); const i = JSON.parse(ksu.getPackagesInfo(JSON.stringify(['com.android.settings', 'no.such.app']))); return (all.includes('com.android.settings') && i[0].isSystem === true && i[0].appLabel.length > 0 && 'error' in i[1]) || i; });
 await check('app icon', () => new Promise(r => { const i = new Image(); i.onload = () => r(i.width > 10); i.onerror = () => r('no icon'); i.src = 'ksu://icon/com.android.settings'; }));
 await check('outside frames are blocked', () => new Promise(r => { let hit = false; document.addEventListener('securitypolicyviolation', e => { hit = true; r(e.violatedDirective.startsWith('frame-src')); }); const f = document.createElement('iframe'); f.src = 'https://example.com/'; f.hidden = true; document.body.append(f); setTimeout(() => hit || r('frame was not blocked'), 3000); }));

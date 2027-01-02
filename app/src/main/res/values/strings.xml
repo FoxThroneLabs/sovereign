@@ -3242,4 +3242,6 @@
     <string name="mrm_undo">UNDO</string>
     <string name="mrm_kept">%1$s stays</string>
     <string name="mrm_undo_failed">Couldn\'t undo the removal of %1$s</string>
+    <string name="webui_saved">Saved %1$s</string>
+    <string name="webui_save_failed">Couldn\'t save %1$s</string>
 </resources>

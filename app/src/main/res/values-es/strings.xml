@@ -3252,4 +3252,6 @@
     <string name="mrm_undo">DESHACER</string>
     <string name="mrm_kept">%1$s se queda</string>
     <string name="mrm_undo_failed">No se pudo deshacer la eliminación de %1$s</string>
+    <string name="webui_saved">%1$s guardado</string>
+    <string name="webui_save_failed">No se pudo guardar %1$s</string>
 </resources>

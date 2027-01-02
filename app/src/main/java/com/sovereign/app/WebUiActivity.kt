@@ -70,6 +70,10 @@ class WebUiActivity : ComponentActivity() {
         picked = null
     }
 
+    private val save = WebUiSave(this, { later(it) }) { path ->
+        WebUiCore.fileFor(path)?.let { lane.read(WebUiCore.readCommand("$dir/webroot", it)) }?.takeIf { it.code == 0 }?.data
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(try { AutoTranslate.wrap(LocaleHelper.wrap(newBase)) } catch (e: Exception) { newBase })
     }
@@ -115,6 +119,7 @@ class WebUiActivity : ComponentActivity() {
         work.shutdownNow()
         picked?.onReceiveValue(null)
         picked = null
+        save.close()
         web?.let { box.removeView(it); it.destroy() }
         web = null
         super.onDestroy()
@@ -139,6 +144,7 @@ class WebUiActivity : ComponentActivity() {
         view.webViewClient = Pages()
         view.webChromeClient = Chrome()
         view.addJavascriptInterface(Bridge(), "ksu")
+        save.attach(view)
     }
 
     // ---- look ----
@@ -241,7 +247,11 @@ class WebUiActivity : ComponentActivity() {
             return true
         }
 
+        // Twice, as the first can still reach the page before this one; it only takes effect once.
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = view.evaluateJavascript(WebUiSave.SCRIPT, null)
+
         override fun onPageFinished(view: WebView, url: String?) {
+            view.evaluateJavascript(WebUiSave.SCRIPT, null)
             if (edgeToEdge) view.evaluateJavascript(WebUiCore.insetsJs(insets), null)
         }
 

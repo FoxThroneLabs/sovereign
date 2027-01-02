@@ -3244,4 +3244,6 @@
     <string name="mrm_undo">ОТМЕНИТЬ</string>
     <string name="mrm_kept">%1$s остаётся</string>
     <string name="mrm_undo_failed">Не удалось отменить удаление %1$s</string>
+    <string name="webui_saved">Сохранено: %1$s</string>
+    <string name="webui_save_failed">Не удалось сохранить %1$s</string>
 </resources>

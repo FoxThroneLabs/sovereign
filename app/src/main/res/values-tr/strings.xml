@@ -3242,4 +3242,6 @@
     <string name="mrm_undo">GERİ AL</string>
     <string name="mrm_kept">%1$s kalıyor</string>
     <string name="mrm_undo_failed">%1$s için kaldırma geri alınamadı</string>
+    <string name="webui_saved">%1$s kaydedildi</string>
+    <string name="webui_save_failed">%1$s kaydedilemedi</string>
 </resources>

@@ -52,7 +52,8 @@ locked phones. Open source under GPL-3.0.
   causing a conflict
 - WebUI: a module that comes with its own web page (a webroot folder) gets an
   Open WebUI button, and the page opens inside the app. Most pages made
-  for KernelSU work (new in the next version)
+  for KernelSU work, and a page can save a file to the phone: you pick where
+  (new in the next version)
 - Remove a module from any look: it asks first, and can be undone until the
   next restart (new in the next version)
 - Module update alerts: checks your modules for newer versions once a day,

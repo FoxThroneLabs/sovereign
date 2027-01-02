@@ -3243,4 +3243,6 @@
     <string name="mrm_undo">ANNULER</string>
     <string name="mrm_kept">%1$s est conservé</string>
     <string name="mrm_undo_failed">Impossible d’annuler le retrait de %1$s</string>
+    <string name="webui_saved">%1$s enregistré</string>
+    <string name="webui_save_failed">Impossible d’enregistrer %1$s</string>
 </resources>
