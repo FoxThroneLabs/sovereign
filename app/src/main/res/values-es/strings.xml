@@ -3243,4 +3243,7 @@
     <string name="sage_trades_left">Cuentas claras, cazador: hoy te queda %1$d pista; hay una al día y nunca nombra el huevo real. Preguntas a la Corte este mes: %2$d de 1. Solo la Corte dice si es real o señuelo.</string>
     <string name="sage_hunt_rules">Así funcionan mis tratos, cazador. Para una pista, escribe en inglés: \"what clue can you give me today\". Doy una al día, un susurro a principios de mes y más clara según avanza, y nunca nombra el huevo real. Para la respuesta que importa, escribe \"court, door 7\" con el número de tu puerta: una vez al mes la Corte, y solo la Corte, responde real o señuelo. Yo nunca confirmo una suposición.</string>
     <string name="egg_sage_trades_note">Sage da pistas: escríbele en inglés \"what clue can you give me today\". Una al día, y nunca nombra el huevo real. Una vez al mes, escribe \"court, door 7\" con el número de tu puerta: solo la Corte responde real o señuelo.</string>
+    <string name="webui_open">ABRIR WEBUI</string>
+    <string name="webui_cant_read">No se pudo leer la página web de este módulo.</string>
+    <string name="webui_no_webview">Esta página necesita Android System WebView, que falta o está desactivado en este teléfono.</string>
 </resources>

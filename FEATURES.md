@@ -50,7 +50,9 @@ locked phones. Open source under GPL-3.0.
   (updates since 1.1.52)
 - Virtual spaces: switch between module sets to find which module is
   causing a conflict
-- WebUI support for modules that use it
+- WebUI: a module that comes with its own web page (a webroot folder) gets an
+  Open WebUI button, and the page opens inside the app. Most pages made
+  for KernelSU work (new in the next version)
 - Module update alerts: checks your modules for newer versions once a day,
   tells you, and updates one with a tap. The download has to be the same
   module before it installs (new in 1.1.39)

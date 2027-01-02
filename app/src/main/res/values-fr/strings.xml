@@ -3234,4 +3234,7 @@
     <string name="sage_trades_left">Comptons bien, chasseur : il te reste %1$d indice aujourd\'hui, un par jour, et il ne nomme jamais le vrai œuf. Questions à la Cour ce mois-ci : %2$d sur 1. Seule la Cour dit vrai ou leurre.</string>
     <string name="sage_hunt_rules">Voici mes règles, chasseur. Pour un indice, écris en anglais : \"what clue can you give me today\". Un par jour, un murmure en début de mois, plus clair ensuite, et il ne nomme jamais le vrai œuf. Pour la réponse qui compte, écris \"court, door 7\" avec le numéro de ta porte : une fois par mois la Cour, et elle seule, répond vrai ou leurre. Je ne confirme jamais une supposition.</string>
     <string name="egg_sage_trades_note">Sage échange des indices : écris-lui en anglais \"what clue can you give me today\". Un par jour, et il ne nomme jamais le vrai œuf. Une fois par mois, écris \"court, door 7\" avec le numéro de ta porte : seule la Cour répond vrai ou leurre.</string>
+    <string name="webui_open">OUVRIR LA WEBUI</string>
+    <string name="webui_cant_read">Impossible de lire la page web de ce module.</string>
+    <string name="webui_no_webview">Cette page a besoin d’Android System WebView, absent ou désactivé sur ce téléphone.</string>
 </resources>

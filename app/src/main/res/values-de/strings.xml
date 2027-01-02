@@ -3233,4 +3233,7 @@
     <string name="sage_trades_left">Klar gezählt, Jäger: Heute noch %1$d Hinweis – einer pro Tag, und er nennt nie das echte Ei. Fragen an den Hof in diesem Monat: %2$d von 1. Nur der Hof sagt, ob echt oder Köder.</string>
     <string name="sage_hunt_rules">So handle ich, Jäger. Für einen Hinweis schreib auf Englisch: \"what clue can you give me today\". Einer pro Tag, am Monatsanfang ein Flüstern, später deutlicher, und er nennt nie das echte Ei. Für die eine Antwort, die zählt, schreib \"court, door 7\" mit der Nummer deiner Tür: Einmal im Monat antwortet der Hof, und nur der Hof, echt oder Köder. Ich bestätige nie eine Vermutung.</string>
     <string name="egg_sage_trades_note">Sage handelt mit Hinweisen: Schreib auf Englisch \"what clue can you give me today\". Einer pro Tag, und er nennt nie das echte Ei. Einmal im Monat schreib \"court, door 7\" mit der Nummer deiner Tür: Nur der Hof antwortet echt oder Köder.</string>
+    <string name="webui_open">WEBUI ÖFFNEN</string>
+    <string name="webui_cant_read">Die Webseite dieses Moduls konnte nicht gelesen werden.</string>
+    <string name="webui_no_webview">Diese Seite braucht Android System WebView. Es fehlt auf diesem Handy oder ist ausgeschaltet.</string>
 </resources>

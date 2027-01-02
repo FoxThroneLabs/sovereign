@@ -129,6 +129,14 @@
             android:configChanges="density|screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|fontScale|uiMode"
             android:theme="@style/Theme.Sovereign" />
 
+        <!-- A module's own web page. It can run commands as root, so nothing outside may open it. -->
+        <activity
+            android:name=".WebUiActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale|assetsPaths"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Sovereign" />
+
         <activity
             android:name=".AppLockActivity"
             android:exported="false"

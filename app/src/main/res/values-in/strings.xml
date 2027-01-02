@@ -3232,4 +3232,7 @@
     <string name="sage_trades_left">Hitungan jelas, pemburu: sisa petunjuk hari ini %1$d, satu sehari, dan tidak pernah menyebut telur asli. Sisa pertanyaan ke Mahkamah bulan ini: %2$d dari 1. Hanya Mahkamah yang bilang asli atau umpan.</string>
     <string name="sage_hunt_rules">Begini cara tukar-menukarku, pemburu. Untuk petunjuk, tulis dalam bahasa Inggris: \"what clue can you give me today\". Satu sehari, bisikan di awal bulan lalu makin jelas, dan tidak pernah menyebut telur asli. Untuk jawaban yang penting, tulis \"court, door 7\" dengan nomor pintumu: sebulan sekali Mahkamah, dan hanya Mahkamah, menjawab asli atau umpan. Aku tidak pernah membenarkan tebakan.</string>
     <string name="egg_sage_trades_note">Sage menukar petunjuk: tulis dalam bahasa Inggris \"what clue can you give me today\". Satu sehari, dan tidak pernah menyebut telur asli. Sebulan sekali tulis \"court, door 7\" dengan nomor pintumu: hanya Mahkamah yang menjawab asli atau umpan.</string>
+    <string name="webui_open">BUKA WEBUI</string>
+    <string name="webui_cant_read">Halaman web modul ini tidak bisa dibaca.</string>
+    <string name="webui_no_webview">Halaman ini memerlukan Android System WebView, yang tidak ada atau dimatikan di ponsel ini.</string>
 </resources>

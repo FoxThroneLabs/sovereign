@@ -2896,6 +2896,8 @@ fun StandardModules() {
     var assignDialogSpaceIndex by remember { mutableStateOf<Int?>(null) }
     var showRebootPromptDialog by remember { mutableStateOf(false) }
     var codeViewerModuleId by remember { mutableStateOf<String?>(null) }
+    var webUis by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    LaunchedEffect(modulesList) { if (!modulesList.isNullOrEmpty()) webUis = WebUi.find() }
 
     val reloadModules: () -> Unit = {
         coroutineScope.launch {
@@ -3175,6 +3177,13 @@ fun StandardModules() {
                                         }
                                     ) {
                                         Text(stringResource(R.string.update), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                                // A release Sovereign pulled doesn't get its root page opened from here.
+                                val webUi = webUis[mod.id]
+                                if (webUi != null && mod.isEnabled && installedRevocation == null) {
+                                    TextButton(onClick = { context.startActivity(WebUiActivity.intent(context, mod.id, mod.name, webUi)) }) {
+                                        Text(stringResource(R.string.webui_open), color = Color(0xFFFF7A1A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                                 if (mod.id in sovereignEngineModuleIds) {
@@ -9351,6 +9360,8 @@ fun SovereignModules() {
     var assignDialogSpaceIndex by remember { mutableStateOf<Int?>(null) }
     var showRebootPromptDialog by remember { mutableStateOf(false) }
     var codeViewerModuleId by remember { mutableStateOf<String?>(null) }
+    var webUis by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    LaunchedEffect(modules) { if (!modules.isNullOrEmpty()) webUis = WebUi.find() }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -9567,16 +9578,28 @@ fun SovereignModules() {
                     ) {
                         StatusRow(name, if (isEnabled) "ON" else "OFF", isEnabled)
                     }
-                    if (name in sovereignEngineModuleIds) {
-                        Row(
+                    val webUi = webUis[name].takeIf { isEnabled }
+                    val hasCode = name in sovereignEngineModuleIds
+                    if (webUi != null || hasCode) {
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
                         ) {
-                            TextButton(
-                                onClick = { codeViewerModuleId = name },
-                                contentPadding = PaddingValues(horizontal = 8.dp)
-                            ) {
-                                Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            if (webUi != null) {
+                                TextButton(
+                                    onClick = { context.startActivity(WebUiActivity.intent(context, name, name, webUi)) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(stringResource(R.string.webui_open), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                            if (hasCode) {
+                                TextButton(
+                                    onClick = { codeViewerModuleId = name },
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(stringResource(R.string.view_code), color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
                             }
                         }
                     }

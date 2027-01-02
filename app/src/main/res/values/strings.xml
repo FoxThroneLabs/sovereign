@@ -3233,4 +3233,7 @@
     <string name="safe_mode_over_title">Sovereign: Safe Mode is over</string>
     <string name="safe_mode_over_body">Safe Mode turned off your modules and Zygisk. Root is still on — tap to turn them back on.</string>
     <string name="safe_mode_over_card">You used Safe Mode, and it turned off your modules and Zygisk. Root is still on. Re-enable turns back on the ones that were on before.</string>
+    <string name="webui_open">OPEN WEBUI</string>
+    <string name="webui_cant_read">This module\'s web page could not be read.</string>
+    <string name="webui_no_webview">This page needs Android System WebView, which is missing or turned off on this phone.</string>
 </resources>

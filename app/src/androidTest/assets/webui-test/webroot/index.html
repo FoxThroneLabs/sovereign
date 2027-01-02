@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebUI test</title>
+<link rel="stylesheet" href="/internal/insets.css">
+<link rel="stylesheet" href="/internal/colors.css">
+<link rel="stylesheet" href="sub/style.css">
+<style>
+body{margin:0;padding:calc(var(--window-inset-top) + 16px) 16px calc(var(--window-inset-bottom) + 16px);background:var(--background);color:var(--onBackground);font:15px sans-serif}
+h1{color:var(--primary);font-size:20px} li{margin:6px 0;overflow-wrap:anywhere} .ok{color:#4ade80} .bad{color:#f87171}
+button{background:var(--primary);color:var(--onPrimary);border:0;border-radius:8px;padding:12px 16px;margin:4px 4px 4px 0;font-size:15px}
+</style></head>
+<body>
+<h1>WebUI test page</h1>
+<p id="sum">Running…</p><ul id="list"></ul>
+<p><button onclick="ksu.toast('Hello from the module')">Toast</button>
+<button onclick="full=!full;ksu.fullScreen(full)">Full screen</button>
+<button onclick="location.href='https://github.com/FoxThroneLabs'">Outside link</button>
+<button onclick="ksu.exit()">Close</button></p>
+<p><input type="file"></p>
+<script type="module">
+window.full = false;
+let n = 0;
+const call = (cmd, opts) => new Promise(r => { const f = 'cb' + (++n); window[f] = (code, out, err) => { delete window[f]; r({code, out, err}); };
+  opts === undefined ? ksu.exec(cmd, f) : ksu.exec(cmd, JSON.stringify(opts), f); });
+const spawn = (cmd, args, opts) => new Promise(r => { const f = 'sp' + (++n), got = {out: [], err: [], at: []};
+  window[f] = { stdout: {emit: (e, d) => { got.out.push(d); got.at.push(performance.now()); }}, stderr: {emit: (e, d) => got.err.push(d)},
+    emit: (e, v) => { if (e === 'exit') { got.code = v; delete window[f]; setTimeout(() => r(got), 200); } else got.error = v; } };
+  ksu.spawn(cmd, JSON.stringify(args), JSON.stringify(opts || {}), f); });
+const results = {};
+async function check(name, f) {
+  let ok = false, note = '';
+  try { const v = await Promise.race([f(), new Promise((_, j) => setTimeout(() => j(new Error('no answer in 15 s')), 15000))]); ok = v === true; if (!ok) note = JSON.stringify(v); } catch (e) { note = String(e); }
+  results[name] = ok ? 'ok' : note || 'failed';
+  const li = document.createElement('li'); li.className = ok ? 'ok' : 'bad'; li.textContent = (ok ? '✓ ' : '✗ ') + name + (ok ? '' : ': ' + note); list.append(li);
+}
+await check('commands run as root', async () => { const r = await call('id -u'); return r.out === '0' || r; });
+await check('style sheet', async () => getComputedStyle(document.body).getPropertyValue('--from-css').trim() === 'yes');
+await check('script module', async () => (await import('./sub/part.mjs')).fromModule === 'yes');
+await check('fetch json', async () => (await (await fetch('sub/data.json')).json()).hello === 'fox');
+await check('missing file is 404', async () => (await fetch('nope.txt')).status === 404);
+await check('link out of webroot is refused', async () => (await fetch('escape.txt')).status === 404);
+await check('insets and colours', async () => { const s = getComputedStyle(document.documentElement); return /px$/.test(s.getPropertyValue('--window-inset-top').trim()) && /^#/.test(s.getPropertyValue('--primary').trim()); });
+await check('exec: output, errors, exit code', async () => { const r = await call(`printf 'a "b"\\n\\\\c é🦊\\n'; echo oops >&2; exit 3`); return (r.code === 3 && r.out === 'a "b"\n\\c é🦊' && r.err === 'oops') || r; });
+await check('exec: cwd and env', async () => { const r = await call('pwd; echo "$FOX"', {cwd: '/', env: {TAIL: "nine", FOX: "$TAIL 'tails' \"x\""}}); return r.out === "/\nnine 'tails' \"x\"" || r; });
+await check('exec: answers at once', async () => ksu.exec('echo now') === 'now');
+await check('exec: large output', async () => { const r = await call('seq 1 60000'); return r.out.length === 348893 || r.out.length; });
+await check('exec: background job does not hold it up', async () => { const t = performance.now(); const r = await call('sleep 8 & echo started'); return (r.out === 'started' && performance.now() - t < 6000) || {r, ms: performance.now() - t}; });
+await check('spawn: lines arrive one by one', async () => { const g = await spawn('echo one; sleep 1; echo', ['two', 'three']); return (g.out.join('|') === 'one|two three' && g.code === 0 && g.at[1] - g.at[0] > 600) || g; });
+await check('spawn: failure', async () => { const g = await spawn('echo bad >&2; exit 4', []); return (g.err[0] === 'bad' && g.code === 4 && g.error.exitCode === 4) || g; });
+await check('module info', async () => { const m = JSON.parse(ksu.moduleInfo()); return (m.id === 'sovereign_webui_test' && m.version === 'v1' && m.moduleDir.endsWith('/sovereign_webui_test')) || m; });
+await check('app list', async () => { const all = JSON.parse(ksu.listPackages('all')); const i = JSON.parse(ksu.getPackagesInfo(JSON.stringify(['com.android.settings', 'no.such.app']))); return (all.includes('com.android.settings') && i[0].isSystem === true && i[0].appLabel.length > 0 && 'error' in i[1]) || i; });
+await check('app icon', () => new Promise(r => { const i = new Image(); i.onload = () => r(i.width > 10); i.onerror = () => r('no icon'); i.src = 'ksu://icon/com.android.settings'; }));
+await check('outside frames are blocked', () => new Promise(r => { let hit = false; document.addEventListener('securitypolicyviolation', e => { hit = true; r(e.violatedDirective.startsWith('frame-src')); }); const f = document.createElement('iframe'); f.src = 'https://example.com/'; f.hidden = true; document.body.append(f); setTimeout(() => hit || r('frame was not blocked'), 3000); }));
+await check('storage', async () => { localStorage.setItem('k', 'v'); return localStorage.getItem('k') === 'v'; });
+const bad = Object.values(results).filter(v => v !== 'ok').length;
+sum.textContent = bad ? bad + ' of ' + Object.keys(results).length + ' checks failed' : 'All ' + Object.keys(results).length + ' checks passed';
+window.results = results;
+</script></body></html>
