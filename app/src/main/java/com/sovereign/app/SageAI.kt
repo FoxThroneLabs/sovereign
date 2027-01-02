@@ -9,6 +9,9 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -165,6 +168,10 @@ object SageAI {
             SageChats.add(context, chat, listOf(Turn("user", prompt, local = true), Turn("sage", it, local = true)))
             return@withContext it
         }
+        memoryCommandReply(context, prompt)?.let {
+            SageChats.add(context, chat, listOf(Turn("user", prompt, local = true), Turn("sage", it, local = true)))
+            return@withContext it
+        }
         val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
         val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
         val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
@@ -172,7 +179,7 @@ object SageAI {
         val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
         val localModel = prefs.getString("local_llm_model", "") ?: ""
         val history = loadHistory(context, chat)
-        val system = diagnosticsSystemPrompt(context)
+        val system = diagnosticsSystemPrompt(context) + SageMemory.promptBlock(context)
 
         val errorMsg = tr(R.string.sai_sage_is_taking_a_nap_check)
 
@@ -220,11 +227,75 @@ object SageAI {
                 claudeLowWarning(context)?.let { w -> finalReply += w }
             }
             SageChats.add(context, chat, listOf(Turn("user", prompt), Turn("sage", finalReply)))
+            if (SageMemory.learns(context)) memoryScope.launch { updateMemoryFromExchange(context.applicationContext, prompt, reply) }
             finalReply
         } else if (lastError.isNotBlank()) {
             errorMsg + "\n\nDetails: " + lastError
         } else {
             reply
+        }
+    }
+
+    /**
+     * Typed memory commands ("remember …" / "forget …") are answered on the phone,
+     * like egg-hunt answers: they never reach an AI provider.
+     */
+    private fun memoryCommandReply(context: Context, prompt: String): String? {
+        val (kind, text) = SageMemoryCore.command(prompt) ?: return null
+        return when (kind) {
+            SageMemoryCore.Command.REMEMBER -> {
+                SageMemory.remember(context, text)
+                tr(R.string.auto_sage_remembered)
+            }
+            SageMemoryCore.Command.FORGET -> {
+                val found = SageMemory.forgetMatching(context, text)
+                when (found.size) {
+                    0 -> tr(R.string.auto_sage_nothing_like_that)
+                    1 -> tr(R.string.auto_sage_forgotten, found[0].text)
+                    else -> tr(R.string.auto_sage_forget_which, found.size)
+                }
+            }
+        }
+    }
+
+    /** Learning runs here, after the answer is on screen, so nobody waits for it. */
+    private val memoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * After a real exchange, a second small call through the same provider keeps
+     * Sage's saved facts current (see SageMemoryCore.extractionSystem). Quiet on
+     * any failure: memory is a bonus, never a reason to fail a chat.
+     */
+    private fun updateMemoryFromExchange(context: Context, prompt: String, reply: String) {
+        try {
+            val facts = SageMemory.all(context)
+            val answer = completeOnce(context, SageMemoryCore.extractionSystem(facts), "User: " + prompt + "\nSage: " + reply) ?: return
+            SageMemory.applyOps(context, facts, answer)
+        } catch (e: Exception) { }
+    }
+
+    /** One raw completion through whichever provider Sage is set to, Auto order included. */
+    private fun completeOnce(context: Context, system: String, prompt: String): String? {
+        val prefs = context.getSharedPreferences("sovereign_prefs", Context.MODE_PRIVATE)
+        val provider = prefs.getString("sage_provider", "Auto (Claude → Groq → Local)") ?: "Auto (Claude → Groq → Local)"
+        val claudeKey = SageKeyStore.get(context, SageKeyStore.CLAUDE_KEY)
+        val groqKey = SageKeyStore.get(context, SageKeyStore.GROQ_KEY)
+        val localUrl = prefs.getString("local_llm_url", "http://10.0.2.2:1234/v1/chat/completions") ?: "http://10.0.2.2:1234/v1/chat/completions"
+        val localModel = prefs.getString("local_llm_model", "") ?: ""
+        return when {
+            provider.startsWith("Claude", ignoreCase = true) ->
+                if (claudeKey.isNotBlank()) callClaude(claudeKey, emptyList(), prompt, system, context) else null
+            provider.startsWith("Groq", ignoreCase = true) ->
+                if (groqKey.isNotBlank()) callGroq(groqKey, emptyList(), prompt, system) else null
+            provider.startsWith("Local", ignoreCase = true) ->
+                callLocalLLM(localUrl, localModel, emptyList(), prompt, system)
+            else -> {
+                var res: String? = null
+                if (claudeKey.isNotBlank()) res = callClaude(claudeKey, emptyList(), prompt, system, context)
+                if (res == null && groqKey.isNotBlank()) res = callGroq(groqKey, emptyList(), prompt, system)
+                if (res == null) res = callLocalLLM(localUrl, localModel, emptyList(), prompt, system)
+                res
+            }
         }
     }
 

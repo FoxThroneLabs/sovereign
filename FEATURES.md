@@ -270,6 +270,9 @@ locked phones. Open source under GPL-3.0.
   what you write (new in 1.1.56)
 - Sage can answer with Claude Opus 5.6 when you add your own Claude key with API
   credits (new in 1.1.56)
+- Sage can remember facts about you and use them in later chats: see, edit or
+  delete each one, and turn learning off. They are saved on the phone and sent
+  to the AI you chose with each chat (new in the next version)
 - Sage and the egg hunt: ask for one hint a day, plainer as the month goes on,
   and once a month the Court tells you if a door is real or a decoy (new in 1.1.50)
 - Egg hunt leaderboard: share the doors you find and see the top hunters, only
