@@ -53,9 +53,9 @@ locked phones. Open source under GPL-3.0.
 - WebUI: a module that comes with its own web page (a webroot folder) gets an
   Open WebUI button, and the page opens inside the app. Most pages made
   for KernelSU work, and a page can save a file to the phone: you pick where
-  (new in the next version)
+  (new in 1.1.58)
 - Remove a module from any look: it asks first, and can be undone until the
-  next restart (new in the next version)
+  next restart (new in 1.1.58)
 - Module update alerts: checks your modules for newer versions once a day,
   tells you, and updates one with a tap. The download has to be the same
   module before it installs (new in 1.1.39)
@@ -272,7 +272,7 @@ locked phones. Open source under GPL-3.0.
   credits (new in 1.1.56)
 - Sage can remember facts about you and use them in later chats: see, edit or
   delete each one, and turn learning off. They are saved on the phone and sent
-  to the AI you chose with each chat (new in the next version)
+  to the AI you chose with each chat (new in 1.1.58)
 - Sage and the egg hunt: ask for one hint a day, plainer as the month goes on,
   and once a month the Court tells you if a door is real or a decoy (new in 1.1.50)
 - Egg hunt leaderboard: share the doors you find and see the top hunters, only
